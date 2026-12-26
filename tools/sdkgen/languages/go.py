@@ -134,7 +134,8 @@ class Input:
 def properties(model: Model, names: Names) -> list[Property]:
     entry = names.type(model)
     given, forced, always = entry.get("fields") or {}, entry.get("pointer") or [], entry.get("always") or []
-    unknown = {*given, *forced, *always} - {f.wire for f in model.fields}
+    send_null = entry.get("send_null") or []
+    unknown = {*given, *forced, *always, *send_null} - {f.wire for f in model.fields}
     if unknown:
         raise Unsupported(f"{names.file}: {model.schemas[0]} has no field {', '.join(sorted(unknown))}")
     found = []
@@ -145,7 +146,8 @@ def properties(model: Model, names: Names) -> list[Property]:
                               f"{names.file}")
         kind = go_type(f, f.wire in forced)
         required = f.required or f.wire in always
-        empty = kind + "{}" if model.sent and required and f.type.kind in ("list", "map") else ""
+        filled = model.sent and required and f.type.kind in ("list", "map") and f.wire not in send_null
+        empty = kind + "{}" if filled else ""
         if f.secret and kind not in HIDDEN:
             raise Unsupported(f"{model.schemas[0]}.{f.wire} is a secret of type {kind}, which the Go templates cannot hide")
         found.append(Property(name, kind, f.wire, documentation(f), required, HIDDEN[kind] if f.secret else "",

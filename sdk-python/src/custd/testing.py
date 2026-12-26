@@ -522,6 +522,8 @@ class FakeCustd:
             )
         )
         upper = method.upper()
+        if _refuses_application_user(path, lower_headers.get("authorization", "")):
+            return _problem_response(401, "unauthorized", "caller token is invalid or withdrawn")
         if upper == "GET" and path == "/.well-known/jwks.json":
             self.jwks_fetches += 1
             return _json_response(200, self.jwks_payload())
@@ -1030,6 +1032,22 @@ class FakeCustd:
     def _next_seq(self) -> int:
         self._seq += 1
         return self._seq
+
+
+_SERVER_CREDENTIAL_ROUTES = ("/api/v1/admin/", "/v1/notifications/", "/api/v1/processing/")
+
+
+def _refuses_application_user(path: str, authorization: str) -> bool:
+    """Mirror real Custd: these routes refuse an app user's own token and accept only a server credential."""
+    parts = authorization.split(".")
+    if not path.startswith(_SERVER_CREDENTIAL_ROUTES) or len(parts) != 3:
+        return False
+    try:
+        claims = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
+    except ValueError:
+        return False
+    ext = claims.get("ext") if isinstance(claims, dict) else None
+    return isinstance(ext, dict) and ext.get("principal_kind") == APPLICATION_PRINCIPAL_KIND
 
 
 def _first_query(query: dict[str, list[str]], key: str) -> str:

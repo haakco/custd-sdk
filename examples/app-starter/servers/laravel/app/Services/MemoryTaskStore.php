@@ -42,6 +42,22 @@ final class MemoryTaskStore implements TaskStore
         return $task;
     }
 
+    public function createMissing(array $tasks): void
+    {
+        foreach ($tasks as $task) {
+            $this->tasks[$task->id] ??= $task;
+        }
+    }
+
+    public function deleteByIdPrefix(string $organisationId, string $idPrefix): void
+    {
+        $this->tasks = array_filter(
+            $this->tasks,
+            static fn (TaskRecord $task): bool => $task->organisationId !== $organisationId
+                || !str_starts_with($task->id, $idPrefix),
+        );
+    }
+
     public function toggleComplete(string $organisationId, string $taskId, string $updatedAt): ?TaskRecord
     {
         $existing = $this->get($organisationId, $taskId);

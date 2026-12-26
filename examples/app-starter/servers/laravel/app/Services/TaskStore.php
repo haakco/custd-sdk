@@ -18,6 +18,16 @@ interface TaskStore
 
     public function create(TaskRecord $task): TaskRecord;
 
+    /**
+     * Stores the tasks whose ID is not stored yet, so a repeated import changes nothing.
+     *
+     * @param list<TaskRecord> $tasks
+     */
+    public function createMissing(array $tasks): void;
+
+    /** Deletes the organisation's tasks whose ID starts with the prefix. */
+    public function deleteByIdPrefix(string $organisationId, string $idPrefix): void;
+
     public function toggleComplete(string $organisationId, string $taskId, string $updatedAt): ?TaskRecord;
 
     public function update(

@@ -631,6 +631,13 @@ fn handle_fake_request(
         body: request.body.clone(),
     });
 
+    if refuses_application_user(
+        &path,
+        request_header(request, "authorization").unwrap_or(""),
+    ) {
+        return problem_response(401, "unauthorized", "caller token is invalid or withdrawn");
+    }
+
     match (request.method, segments.as_slice()) {
         // --- Auth: JWKS, OAuth2 token, authority checks ---
         (Method::Get, [".well-known", "jwks.json"]) => Ok(HttpResponse {
@@ -906,6 +913,30 @@ fn handle_fake_request(
             }
         }
     }
+}
+
+/// Mirrors real Custd: these routes refuse an app user's own token and accept only a server
+/// credential.
+fn refuses_application_user(path: &str, authorization: &str) -> bool {
+    let server_only = [
+        "/api/v1/admin/",
+        "/v1/notifications/",
+        "/api/v1/processing/",
+    ]
+    .iter()
+    .any(|prefix| path.starts_with(prefix));
+    let mut parts = authorization.split('.');
+    let (Some(_), Some(payload), Some(_), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return false;
+    };
+    server_only
+        && URL_SAFE_NO_PAD
+            .decode(payload)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+            .is_some_and(|claims| claims["ext"]["principal_kind"] == "application")
 }
 
 fn handle_authority_check(

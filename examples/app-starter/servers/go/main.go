@@ -52,6 +52,9 @@ type TaskStore interface {
 	StorageName() string
 	List(ctx context.Context, orgID string) ([]Task, error)
 	Create(ctx context.Context, task Task) (Task, error)
+	// CreateMissing stores the tasks whose ID is not stored yet, so a repeated import changes nothing.
+	CreateMissing(ctx context.Context, tasks []Task) error
+	DeleteImported(ctx context.Context, orgID, importID string) error
 	Update(ctx context.Context, orgID, taskID string, patch TaskPatch) (Task, error)
 	ToggleComplete(ctx context.Context, orgID, taskID string) (Task, error)
 	SetAttachment(ctx context.Context, orgID, taskID, fileID, filename string) (Task, error)
@@ -126,6 +129,30 @@ func (s *PostgresTaskStore) Create(ctx context.Context, task Task) (Task, error)
 		          created_by, created_at, updated_at`,
 		task.ID, task.OrganisationID, task.Title, task.Completed, task.CreatedBy, task.CreatedAt, task.UpdatedAt))
 	return t, err
+}
+
+func (s *PostgresTaskStore) CreateMissing(ctx context.Context, tasks []Task) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, t := range tasks {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO tasks (id, organisation_id, title, completed, created_by, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)
+			ON CONFLICT (id) DO NOTHING`,
+			t.ID, t.OrganisationID, t.Title, t.Completed, t.CreatedBy, t.CreatedAt, t.UpdatedAt); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *PostgresTaskStore) DeleteImported(ctx context.Context, orgID, importID string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM tasks WHERE organisation_id = $1 AND starts_with(id, $2)`,
+		orgID, importedTaskPrefix(importID))
+	return err
 }
 
 func (s *PostgresTaskStore) Update(ctx context.Context, orgID, taskID string, patch TaskPatch) (Task, error) {
@@ -229,6 +256,28 @@ func (m *MemoryTaskStore) Create(_ context.Context, task Task) (Task, error) {
 	return task, nil
 }
 
+func (m *MemoryTaskStore) CreateMissing(_ context.Context, tasks []Task) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, t := range tasks {
+		if _, stored := m.tasks[t.ID]; !stored {
+			m.tasks[t.ID] = t
+		}
+	}
+	return nil
+}
+
+func (m *MemoryTaskStore) DeleteImported(_ context.Context, orgID, importID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for id, t := range m.tasks {
+		if t.OrganisationID == orgID && strings.HasPrefix(id, importedTaskPrefix(importID)) {
+			delete(m.tasks, id)
+		}
+	}
+	return nil
+}
+
 func (m *MemoryTaskStore) Update(_ context.Context, orgID, taskID string, patch TaskPatch) (Task, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -303,9 +352,14 @@ func newTaskID() string {
 	return "task-" + hex.EncodeToString(raw[:])
 }
 
+// importedTaskPrefix starts the ID of every task from one import. The row number completes it, so each row
+// becomes at most one task however often the import is handed over.
+func importedTaskPrefix(importID string) string { return "task-import-" + importID + "-" }
+
 // Server wires Custd verification, files, and notifications with the task store.
 type Server struct {
 	custd    *custd.CustdClient
+	gateway  *custd.AppUserGateway
 	verifier *custd.ApplicationTokenVerifier
 	store    TaskStore
 }
@@ -315,17 +369,52 @@ func NewServer(client *custd.CustdClient, store TaskStore) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{custd: client, verifier: verifier, store: store}, nil
+	server := &Server{custd: client, verifier: verifier, store: store}
+	server.gateway, err = custd.NewAppUserGateway(client.App, custd.AppUserGatewayConfig{
+		Imports: custd.AppUserGatewayImports{
+			Fields: []custd.AppUserImportField{{
+				FieldRule: custd.FieldRule{Name: "title", Type: "string", Required: new(true)}, Label: "Task title",
+			}},
+			OnCommitted: server.createImportedTasks,
+			OnUndone: func(ctx context.Context, p custd.ApplicationPrincipal, importID string) error {
+				return store.DeleteImported(ctx, p.OrganisationID, importID)
+			},
+		},
+	})
+	return server, err
 }
 
-// SendTaskReminder sends a task email notification through Custd in under 10 lines.
-func (s *Server) SendTaskReminder(ctx context.Context, task Task, recipientEmail string) (*custd.AppNotificationSendResult, error) {
-	return s.custd.App.Notifications.SendAppNotification(ctx, s.custd.App.EnvironmentID, custd.SendAppNotificationRequest{
-		TemplateKey:    "task_reminder",
-		SourceKey:      fmt.Sprintf("task-reminder:%s:%s", task.ID, recipientEmail),
-		RecipientEmail: recipientEmail,
-		Variables:      map[string]any{"taskTitle": task.Title},
+func (s *Server) createImportedTasks(
+	ctx context.Context, p custd.ApplicationPrincipal, importID string, rows []custd.AppUserImportedRow,
+) error {
+	now := time.Now().UTC()
+	tasks := make([]Task, 0, len(rows))
+	for _, row := range rows {
+		title, _ := row.Values["title"].(string)
+		tasks = append(tasks, Task{
+			ID: fmt.Sprintf("%s%d", importedTaskPrefix(importID), row.RowNumber), OrganisationID: p.OrganisationID,
+			Title: strings.TrimSpace(title), CreatedBy: p.Subject, CreatedAt: now, UpdatedAt: now,
+		})
+	}
+	return s.store.CreateMissing(ctx, tasks)
+}
+
+// SendTaskReminder emails a task reminder through Custd. It needs no template: Custd sends the title and body.
+func (s *Server) SendTaskReminder(ctx context.Context, task Task, recipientEmail string) (*custd.NotifyResult, error) {
+	result, err := s.custd.App.Inbox.Notify(ctx, custd.NotifyRequest{
+		SourceKey: fmt.Sprintf("task-reminder:%s:%s", task.ID, recipientEmail),
+		EventKey:  "task.reminder",
+		// The address may belong to someone without an account, so it stands in for the person.
+		RecipientSubject:  recipientEmail,
+		RecipientEmail:    recipientEmail,
+		PreferredChannels: []string{"email"},
+		Title:             "Reminder: " + task.Title,
+		Body:              fmt.Sprintf("The task %q is waiting for you.", task.Title),
 	})
+	if err == nil && result.ChosenChannel != "email" {
+		err = fmt.Errorf("reminder was not sent: %s", result.Status)
+	}
+	return result, err
 }
 
 func (s *Server) Handler() http.Handler {
@@ -333,6 +422,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "storage": s.store.StorageName()})
 	})
+	mux.Handle(custd.AppUserGatewayPrefix+"/", http.StripPrefix(custd.AppUserGatewayPrefix, s.gateway))
 	mux.HandleFunc("GET /api/me", s.withPrincipal(func(w http.ResponseWriter, _ *http.Request, p custd.ApplicationPrincipal) {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"subject": p.Subject, "organisationId": p.OrganisationID, "role": p.Role, "roles": p.Roles,
@@ -381,16 +471,6 @@ func isAdmin(p custd.ApplicationPrincipal) bool {
 	return false
 }
 
-func notificationID(res *custd.AppNotificationSendResult) string {
-	if res.MessageUUID != "" {
-		return res.MessageUUID
-	}
-	if res.DeliveryUUID != "" {
-		return res.DeliveryUUID
-	}
-	return res.SourceKey
-}
-
 func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request, p custd.ApplicationPrincipal) {
 	tasks, err := s.store.List(r.Context(), p.OrganisationID)
 	if err != nil {
@@ -401,7 +481,9 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request, p custd
 }
 
 func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request, p custd.ApplicationPrincipal) {
-	var body struct{ Title string `json:"title"` }
+	var body struct {
+		Title string `json:"title"`
+	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.Title) == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "title_required"})
 		return
@@ -572,7 +654,9 @@ func (s *Server) handleRemindTask(w http.ResponseWriter, r *http.Request, p cust
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "store_error"})
 		return
 	}
-	var body struct{ RecipientEmail string `json:"recipientEmail"` }
+	var body struct {
+		RecipientEmail string `json:"recipientEmail"`
+	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.RecipientEmail) == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "recipient_email_required"})
 		return
@@ -582,7 +666,7 @@ func (s *Server) handleRemindTask(w http.ResponseWriter, r *http.Request, p cust
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "notify_failed"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"notificationId": notificationID(res)})
+	writeJSON(w, http.StatusOK, map[string]string{"notificationId": res.NotificationID})
 }
 
 func (s *Server) handleNotifyTask(w http.ResponseWriter, r *http.Request, p custd.ApplicationPrincipal) {
@@ -599,7 +683,9 @@ func (s *Server) handleNotifyTask(w http.ResponseWriter, r *http.Request, p cust
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "store_error"})
 		return
 	}
-	var body struct{ RecipientEmail string `json:"recipientEmail"` }
+	var body struct {
+		RecipientEmail string `json:"recipientEmail"`
+	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.RecipientEmail) == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "recipient_email_required"})
 		return
@@ -610,9 +696,8 @@ func (s *Server) handleNotifyTask(w http.ResponseWriter, r *http.Request, p cust
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]string{
-		"status":         res.State,
-		"sourceKey":      res.SourceKey,
-		"notificationId": notificationID(res),
+		"status":         res.Status,
+		"notificationId": res.NotificationID,
 	})
 }
 
@@ -654,12 +739,14 @@ func main() {
 	if err != nil {
 		log.Fatalf("NewServer: %v", err)
 	}
+	host := strings.TrimSpace(os.Getenv("HOST"))
 	port := strings.TrimSpace(os.Getenv("PORT"))
 	if port == "" {
 		port = "8080"
 	}
+	addr := host + ":" + port
 	httpServer := &http.Server{
-		Addr:              ":" + port,
+		Addr:              addr,
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
@@ -670,7 +757,7 @@ func main() {
 		_ = httpServer.Shutdown(shutdownCtx)
 	}()
 
-	log.Printf("app-starter Go server listening on :%s (storage=%s)", port, store.StorageName())
+	log.Printf("app-starter Go server listening on %s (storage=%s)", addr, store.StorageName())
 	if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("ListenAndServe: %v", err)
 	}

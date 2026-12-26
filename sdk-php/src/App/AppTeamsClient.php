@@ -34,12 +34,14 @@ final readonly class AppTeamsClient
         );
     }
 
-    public function revokeInvitation(string $organisationId, string $invitationId): void
+    /** $actorSubject is the signed-in person acting: Custd refuses a server that names nobody. */
+    public function revokeInvitation(string $organisationId, string $invitationId, string $actorSubject): void
     {
         $this->apps->revokeEnvironmentOrgInvitation(
             $this->requireEnv('teams.revokeInvitation'),
             $organisationId,
             $invitationId,
+            $actorSubject,
         );
     }
 
@@ -56,7 +58,8 @@ final readonly class AppTeamsClient
         );
     }
 
-    public function removeMember(string $organisationId, string $membershipId, ?string $actorSubject = null): void
+    /** $actorSubject is the signed-in person acting: Custd refuses a server that names nobody. */
+    public function removeMember(string $organisationId, string $membershipId, string $actorSubject): void
     {
         $this->apps->removeEnvironmentOrgMember(
             $this->requireEnv('teams.removeMember'),

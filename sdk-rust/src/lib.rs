@@ -54,6 +54,7 @@ mod app_processing;
 mod app_realtime;
 mod app_steps_2_to_6;
 mod app_story;
+mod app_user_gateway;
 mod application_token_verifier;
 mod auth_domains;
 mod auth_project_deletion;
@@ -63,6 +64,7 @@ mod campaign_email;
 mod checks;
 mod client;
 mod company_domains;
+mod custd_signature;
 mod device;
 mod discovery;
 mod domain_releases;
@@ -132,6 +134,11 @@ pub use app_story::{
     AppForecastStoryProvenance, AppForecastStorySnapshot, AppForecastStoryTarget,
     AppForecastStoryTrust,
 };
+pub use app_user_gateway::{
+    APP_USER_GATEWAY_MAX_BODY_BYTES, APP_USER_GATEWAY_PREFIX, AppUserGateway,
+    AppUserGatewayImports, AppUserGatewayRequest, AppUserGatewayResponse, AppUserImportCommitted,
+    AppUserImportField, AppUserImportResult, AppUserImportUndone, AppUserImportedRow,
+};
 pub use application_token_verifier::{
     ApplicationPrincipal, ApplicationTokenError, ApplicationTokenVerifier,
     ApplicationTokenVerifierConfig,
@@ -151,6 +158,10 @@ pub use company_domains::{
     COMPANY_DOMAIN_STATE_PROVEN, COMPANY_DOMAIN_STATE_UNPROVEN, DOMAIN_PROOF_MISSING_CODE,
     DOMAIN_TAKEOVER_REFUSED_CODE, TAKEOVER_REFUSAL_OPERATOR_PROVEN,
     TAKEOVER_REFUSAL_RECORD_PUBLISHED, TAKEOVER_REFUSAL_RESOLVER_UNAVAILABLE,
+};
+pub use custd_signature::{
+    CUSTD_JOB_SIGNATURE_HEADER, CUSTD_WEBHOOK_SIGNATURE_HEADER, DEFAULT_SIGNATURE_TOLERANCE,
+    verify_custd_signature, verify_custd_signature_at,
 };
 pub use device::{
     DeviceInstructions, DeviceLogin, DeviceLoginError, DeviceRefreshError, DeviceToken,

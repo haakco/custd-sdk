@@ -10,13 +10,23 @@ import re
 import signal
 import threading
 import uuid
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Protocol
-from urllib.parse import unquote
+from urllib.parse import parse_qsl, unquote, urlsplit
 
-from custd import ApplicationPrincipal, CustdClient
+from custd import (
+    APP_USER_GATEWAY_PREFIX,
+    ApplicationPrincipal,
+    AppUserGateway,
+    AppUserGatewayImports,
+    AppUserGatewayRequest,
+    AppUserGatewayResponse,
+    AppUserImportedRow,
+    CustdClient,
+)
 
 
 @dataclass
@@ -53,6 +63,10 @@ class TaskStore(Protocol):
 
     def list(self, org_id: str) -> list[Task]: ...
     def create(self, task: Task) -> Task: ...
+    def create_missing(self, tasks: Iterable[Task]) -> None:
+        """Store the tasks whose ID is not stored yet, so a repeated import changes nothing."""
+
+    def delete_imported(self, org_id: str, import_id: str) -> None: ...
     def update(
         self,
         org_id: str,
@@ -66,6 +80,14 @@ class TaskStore(Protocol):
     def get(self, org_id: str, task_id: str) -> Task | None: ...
     def delete(self, org_id: str, task_id: str) -> bool: ...
     def close(self) -> None: ...
+
+
+def _imported_task_prefix(import_id: str) -> str:
+    """Start the ID of every task from one import.
+
+    The row number completes it, so each row becomes at most one task however often the import is handed over.
+    """
+    return f"task-import-{import_id}-"
 
 
 def _fmt_ts(value: Any) -> str:
@@ -148,6 +170,27 @@ class PostgresTaskStore:
             row = cur.fetchone()
             assert row is not None
             return _row_to_task(row)
+
+    def create_missing(self, tasks: Iterable[Task]) -> None:
+        with self._lock, self._conn.transaction(), self._conn.cursor() as cur:
+            cur.executemany(
+                """
+                INSERT INTO tasks (id, organisation_id, title, completed, created_by, created_at, updated_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (id) DO NOTHING
+                """,
+                [
+                    (t.id, t.organisationId, t.title, t.completed, t.createdBy, t.createdAt, t.updatedAt)
+                    for t in tasks
+                ],
+            )
+
+    def delete_imported(self, org_id: str, import_id: str) -> None:
+        with self._lock, self._conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM tasks WHERE organisation_id = %s AND starts_with(id, %s)",
+                (org_id, _imported_task_prefix(import_id)),
+            )
 
     def update(
         self,
@@ -254,6 +297,18 @@ class MemoryTaskStore:
             self._rows[task.id] = task
         return task
 
+    def create_missing(self, tasks: Iterable[Task]) -> None:
+        with self._lock:
+            for task in tasks:
+                self._rows.setdefault(task.id, task)
+
+    def delete_imported(self, org_id: str, import_id: str) -> None:
+        prefix = _imported_task_prefix(import_id)
+        with self._lock:
+            for task in list(self._rows.values()):
+                if task.organisationId == org_id and task.id.startswith(prefix):
+                    del self._rows[task.id]
+
     def update(
         self,
         org_id: str,
@@ -307,18 +362,27 @@ class MemoryTaskStore:
 
 
 def send_task_reminder(client: CustdClient, task: Task, recipient_email: str) -> dict[str, Any]:
-    """Send a task reminder email through Custd in fewer than 10 lines."""
-    return dict(
-        client.app.notifications.send_app_notification(
-            client.app.environment_id,
-            {
-                "templateKey": "task_reminder",
-                "sourceKey": f"task-reminder:{task.id}:{recipient_email}",
-                "recipientEmail": recipient_email,
-                "variables": {"taskTitle": task.title},
-            },
-        )
+    """Email a task reminder through Custd. It needs no template: Custd sends the title and body."""
+    sent = client.app.inbox.notify(
+        {
+            "sourceKey": f"task-reminder:{task.id}:{recipient_email}",
+            "eventKey": "task.reminder",
+            # The address may belong to someone without an account, so it stands in for the person.
+            "recipientSubject": recipient_email,
+            "recipientEmail": recipient_email,
+            "preferredChannels": ["email"],
+            "title": f"Reminder: {task.title}",
+            "body": f'The task "{task.title}" is waiting for you.',
+        }
     )
+    if sent.get("chosenChannel") != "email":
+        raise RuntimeError(f"reminder was not sent: {sent['status']}")
+    return dict(sent)
+
+
+def _bearer_token(headers: dict[str, str]) -> str:
+    auth = headers.get("authorization", "")
+    return auth[7:].strip() if auth.lower().startswith("bearer ") else ""
 
 
 def _is_admin(principal: ApplicationPrincipal) -> bool:
@@ -354,15 +418,49 @@ def _parse_attachment(headers: dict[str, str], body: bytes) -> tuple[str, str, b
     return filename, content_type, body
 
 
-def _notification_id(sent: dict[str, Any]) -> str:
-    return str(sent.get("messageUuid") or sent.get("deliveryUuid") or sent.get("sourceKey") or "")
-
-
 class TaskApp:
     def __init__(self, client: CustdClient, store: TaskStore) -> None:
         self.client = client
         self.verifier = client.app.verifier()
         self.store = store
+        self.gateway = AppUserGateway(
+            client.app,
+            imports=AppUserGatewayImports(
+                fields=[{"name": "title", "type": "string", "required": True, "label": "Task title"}],
+                on_committed=self._create_imported_tasks,
+                on_undone=lambda principal, import_id: store.delete_imported(principal.organisation_id, import_id),
+            ),
+        )
+
+    def _create_imported_tasks(
+        self, principal: ApplicationPrincipal, import_id: str, rows: list[AppUserImportedRow]
+    ) -> None:
+        now = _fmt_ts(datetime.now(UTC))
+        self.store.create_missing(
+            Task(
+                id=f"{_imported_task_prefix(import_id)}{row['rowNumber']}",
+                organisationId=principal.organisation_id,
+                title=str(row["values"].get("title") or "").strip(),
+                completed=False,
+                createdBy=principal.subject,
+                createdAt=now,
+                updatedAt=now,
+            )
+            for row in rows
+        )
+
+    def handle_custd(self, method: str, target: str, headers: dict[str, str], body: bytes) -> AppUserGatewayResponse:
+        """Answer the web app's Custd screens."""
+        url = urlsplit(target)
+        return self.gateway.handle(
+            AppUserGatewayRequest(
+                method=method,
+                path=url.path.removeprefix(APP_USER_GATEWAY_PREFIX),
+                query=dict(parse_qsl(url.query)),
+                body=body,
+                bearer_token=_bearer_token(headers),
+            )
+        )
 
     def handle(
         self,
@@ -374,10 +472,8 @@ class TaskApp:
         if method == "GET" and path == "/healthz":
             return 200, {"ok": True, "storage": self.store.storage_name}
 
-        auth = headers.get("authorization", "")
-        token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
         try:
-            principal = self.verifier.verify(token)
+            principal = self.verifier.verify(_bearer_token(headers))
         except Exception:
             return 401, {"error": "unauthorized"}
 
@@ -457,7 +553,7 @@ class TaskApp:
                 if not recipient:
                     return 400, {"error": "recipient_email_required"}
                 sent = send_task_reminder(self.client, task, recipient)
-                return 200, {"notificationId": _notification_id(sent)}
+                return 200, {"notificationId": sent["notificationId"]}
 
         if m := re.fullmatch(r"/api/tasks/([^/]+)/notify", path):
             if method == "POST":
@@ -471,11 +567,7 @@ class TaskApp:
                 if not recipient:
                     return 400, {"error": "recipient_email_required"}
                 sent = send_task_reminder(self.client, task, recipient)
-                return 202, {
-                    "status": sent["state"],
-                    "sourceKey": sent["sourceKey"],
-                    "notificationId": _notification_id(sent),
-                }
+                return 202, {"status": sent["status"], "notificationId": sent["notificationId"]}
 
         if m := re.fullmatch(r"/api/tasks/([^/]+)", path):
             task_id = unquote(m.group(1))
@@ -524,21 +616,28 @@ def create_http_server(app: TaskApp, host: str = "0.0.0.0", port: int = 8080) ->
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length) if length > 0 else b""
             hdrs = {k.lower(): v for k, v in self.headers.items()}
+            if self.path.startswith(f"{APP_USER_GATEWAY_PREFIX}/"):
+                answer = app.handle_custd(self.command, self.path, hdrs, raw)
+                self._reply(answer.status, answer.body, answer.headers)
+                return
             try:
                 status, payload = app.handle(self.command, self.path.split("?", 1)[0], hdrs, raw)
             except Exception:
                 status, payload = 500, {"error": "internal_error"}
             encoded = json.dumps(payload).encode("utf-8") if payload is not None else b""
+            self._reply(status, encoded, {"Content-Type": "application/json"} if encoded else {})
+
+        def _reply(self, status: int, body: bytes, headers: Mapping[str, str]) -> None:
             self.send_response(status)
-            if payload is not None:
-                self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(encoded)))
+            for name, value in headers.items():
+                self.send_header(name, value)
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            if encoded:
-                self.wfile.write(encoded)
+            self.wfile.write(body)
 
         do_GET = _dispatch
         do_POST = _dispatch
+        do_PUT = _dispatch
         do_PATCH = _dispatch
         do_DELETE = _dispatch
 

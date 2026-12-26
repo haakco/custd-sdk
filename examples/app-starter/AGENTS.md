@@ -6,7 +6,7 @@ Use this file to orient yourself quickly when working in this app.
 
 - **Frontend (`web/`):** React + Vite + TypeScript. Uses `CustdHostedAppProvider` and
   `useCustdSession` from `@haakco/custd-react` for sign-in. Calls `/api/tasks*` on the same origin
-  with the signed-in bearer token.
+  with the signed-in bearer token. The Custd screens call `/api/custd/*`, also on the app's server.
 - **Database (`migrations/001_tasks.sql`):** PostgreSQL table `tasks`. Every query **must** filter
   by `organisation_id = $1` derived from the verified `ApplicationPrincipal` — never from request
   query parameters or body fields.
@@ -18,7 +18,12 @@ Use this file to orient yourself quickly when working in this app.
   - `DELETE /api/tasks/{id}` — deletes a task (requires `administrator` role).
   - `POST /api/tasks/{id}/attachment` — uploads a file via `app.files` and stores `attachment_file_id`.
   - `GET /api/tasks/{id}/attachment` — issues a short-lived signed download grant via `app.files`.
-  - `POST /api/tasks/{id}/notify` — sends a task email via `app.notifications` (requires `administrator` role).
+  - `POST /api/tasks/{id}/notify` — sends a task email via `app.inbox.notify`, without a template (requires `administrator` role).
+  - `/api/custd/*` — the SDK's `AppUserGateway`: organisations, team, inbox, preferences, plan, and
+    CSV imports. Imported rows become tasks with the ID `task-import-<importId>-<rowNumber>`, so a
+    repeated commit adds nothing.
+- **Never call Custd's admin, notifications, or processing APIs from the browser.** They refuse an
+  app user's token. Add a server route instead.
 - **Custd SDK setup:** Each server calls `FromEnvironment` / `fromEnvironment` / `from_environment`
   and verifies incoming tokens with `app.verifier()`. Never construct one-off HTTP clients for Custd.
 

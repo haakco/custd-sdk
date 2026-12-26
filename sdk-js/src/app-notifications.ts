@@ -366,6 +366,12 @@ export type RenderedAppNotificationTemplate = {
   subject?: string;
 };
 
+/** Signing secret response. */
+export type SigningSecretResponse = {
+  /** Verify X-Custd-Job-Signature with this secret. Keep it on your server. Secret: never log it. */
+  signingSecret: string;
+};
+
 /** Update preferences request. */
 export type UpdatePreferencesRequest = {
   quietHoursEnabled: boolean;
@@ -686,6 +692,32 @@ export class AppNotificationsClient {
         options,
       ),
       listJobsResponseLists,
+    );
+  }
+
+  /**
+   * Get the secret that verifies durable job calls.
+   * @param environmentId Project environment UUID.
+   */
+  async getDurableJobSigningSecret(environmentId: string, options?: RequestOptions): Promise<SigningSecretResponse> {
+    return this.request<SigningSecretResponse>(
+      "GET",
+      apiPath("/v1/notifications/environments/{environmentId}/jobs/signing-secret", { environmentId }),
+      undefined,
+      options,
+    );
+  }
+
+  /**
+   * Replace the durable job signing secret.
+   * @param environmentId Project environment UUID.
+   */
+  async rotateDurableJobSigningSecret(environmentId: string, options?: RequestOptions): Promise<SigningSecretResponse> {
+    return this.request<SigningSecretResponse>(
+      "POST",
+      apiPath("/v1/notifications/environments/{environmentId}/jobs/signing-secret/rotate", { environmentId }),
+      undefined,
+      options,
     );
   }
 

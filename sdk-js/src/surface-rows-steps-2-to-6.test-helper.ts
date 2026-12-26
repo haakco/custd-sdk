@@ -13,12 +13,12 @@ export const steps2To6Rows: RowArea = {
     {
       id: "admin-api DELETE /api/v1/admin/environments/{environmentId}/organisations/{organisationId}/api-keys/{keyId}",
       params: { ...org, keyId: "key-1" },
-      call: (c) => c.custd.admin.authProjects.revokeEnvironmentOrgApiKey("env-1", "org-1", "key-1"),
+      call: (c) => c.custd.admin.authProjects.revokeEnvironmentOrgApiKey("env-1", "org-1", "key-1", "user-1"),
     },
     {
       id: "admin-api DELETE /api/v1/admin/environments/{environmentId}/organisations/{organisationId}/invitations/{invitationId}",
       params: { ...org, invitationId: "inv-1" },
-      call: (c) => c.custd.admin.authProjects.revokeEnvironmentOrgInvitation("env-1", "org-1", "inv-1"),
+      call: (c) => c.custd.admin.authProjects.revokeEnvironmentOrgInvitation("env-1", "org-1", "inv-1", "user-1"),
     },
     {
       id: "admin-api DELETE /api/v1/admin/environments/{environmentId}/organisations/{organisationId}/members/{membershipId}",
@@ -199,6 +199,16 @@ export const steps2To6Rows: RowArea = {
       id: "notification-api POST /v1/notifications/environments/{environmentId}/jobs/{jobId}/cancel",
       params: { ...env, jobId: "job-1" },
       call: (c) => c.custd.appNotifications.cancelDurableJob("env-1", "job-1"),
+    },
+    {
+      id: "notification-api GET /v1/notifications/environments/{environmentId}/jobs/signing-secret",
+      params: env,
+      call: (c) => c.custd.appNotifications.getDurableJobSigningSecret("env-1"),
+    },
+    {
+      id: "notification-api POST /v1/notifications/environments/{environmentId}/jobs/signing-secret/rotate",
+      params: env,
+      call: (c) => c.custd.appNotifications.rotateDurableJobSigningSecret("env-1"),
     },
     {
       id: "notification-api POST /v1/notifications/environments/{environmentId}/jobs/{jobId}/retry",

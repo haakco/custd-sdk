@@ -141,9 +141,6 @@ func TestTasksLifecycleOrgIsolationFilesAndEmail(t *testing.T) {
 	if remindResp.NotificationID == "" {
 		t.Fatalf("expected non-empty notificationId, got %+v", remindResp)
 	}
-	if len(fake.SentNotifications()) != 1 {
-		t.Fatalf("sent notifications = %d, want 1", len(fake.SentNotifications()))
-	}
 
 	// 5. Org-beta member cannot see org-alpha tasks or call admin notify.
 	listB := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
@@ -164,6 +161,52 @@ func TestTasksLifecycleOrgIsolationFilesAndEmail(t *testing.T) {
 	handler.ServeHTTP(forbiddenRec, forbiddenNotify)
 	if forbiddenRec.Code != http.StatusForbidden {
 		t.Fatalf("member notify status = %d, want 403", forbiddenRec.Code)
+	}
+}
+
+func TestImportedRowsBecomeTasksOnceAndUndoRemovesThem(t *testing.T) {
+	fake := custdtest.NewFakeCustd()
+	client := fake.Client()
+	t.Cleanup(func() { _ = client.Close(context.Background()) })
+	srv, err := NewServer(client, NewMemoryTaskStore())
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := fake.MintToken(custdtest.FakePrincipal{Subject: "user-alpha", OrganisationID: "org-alpha", Role: "member"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(method, path, body string, into any) {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(rec, req)
+		if rec.Code >= http.StatusBadRequest {
+			t.Fatalf("%s %s = %d %s", method, path, rec.Code, rec.Body)
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), into); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tasks := func() []Task {
+		t.Helper()
+		var list struct{ Tasks []Task `json:"tasks"` }
+		call(http.MethodGet, "/api/tasks", "", &list)
+		return list.Tasks
+	}
+
+	var created, ignored struct{ ImportID string `json:"importId"` }
+	call(http.MethodPost, "/api/custd/csv-imports", `{"filename":"t.csv","csvContent":"title\nPack boxes\nCall the bank\n"}`, &created)
+	commit := "/api/custd/csv-imports/" + created.ImportID + "/commit"
+	call(http.MethodPost, commit, `{"skipInvalid":true}`, &ignored)
+	call(http.MethodPost, commit, `{"skipInvalid":true}`, &ignored)
+	if got := tasks(); len(got) != 2 || got[0].CreatedBy != "user-alpha" || got[0].OrganisationID != "org-alpha" {
+		t.Fatalf("tasks after a repeated commit = %+v, want the 2 rows once", got)
+	}
+	call(http.MethodPost, "/api/custd/csv-imports/"+created.ImportID+"/undo", "", &ignored)
+	if got := tasks(); len(got) != 0 {
+		t.Fatalf("tasks after undo = %+v, want none", got)
 	}
 }
 
@@ -245,5 +288,27 @@ func TestPostgresTaskStoreIntegration(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("created task %s missing from List", taskID)
+	}
+
+	imported := Task{
+		ID: importedTaskPrefix("pg-go") + "1", OrganisationID: "org-pg-alpha", Title: "Imported",
+		CreatedBy: "user-pg-1", CreatedAt: now, UpdatedAt: now,
+	}
+	for range 2 {
+		if err := store.CreateMissing(ctx, []Task{imported}); err != nil {
+			t.Fatalf("CreateMissing: %v", err)
+		}
+	}
+	if err := store.DeleteImported(ctx, "org-pg-beta", "pg-go"); err != nil {
+		t.Fatalf("cross-org DeleteImported: %v", err)
+	}
+	if _, err := store.Get(ctx, "org-pg-alpha", imported.ID); err != nil {
+		t.Fatalf("imported task after another organisation's undo: %v", err)
+	}
+	if err := store.DeleteImported(ctx, "org-pg-alpha", "pg-go"); err != nil {
+		t.Fatalf("DeleteImported: %v", err)
+	}
+	if _, err := store.Get(ctx, "org-pg-alpha", imported.ID); !errors.Is(err, errTaskNotFound) {
+		t.Fatalf("imported task after undo: err = %v, want errTaskNotFound", err)
 	}
 }

@@ -326,6 +326,11 @@ export type RenderedAppNotificationTemplate = {
     html?: string;
     subject?: string;
 };
+/** Signing secret response. */
+export type SigningSecretResponse = {
+    /** Verify X-Custd-Job-Signature with this secret. Keep it on your server. Secret: never log it. */
+    signingSecret: string;
+};
 /** Update preferences request. */
 export type UpdatePreferencesRequest = {
     quietHoursEnabled: boolean;
@@ -475,6 +480,16 @@ export declare class AppNotificationsClient {
      * @param environmentId Project environment UUID.
      */
     listDurableJobs(environmentId: string, query?: ListDurableJobsQuery, options?: RequestOptions): Promise<ListJobsResponse>;
+    /**
+     * Get the secret that verifies durable job calls.
+     * @param environmentId Project environment UUID.
+     */
+    getDurableJobSigningSecret(environmentId: string, options?: RequestOptions): Promise<SigningSecretResponse>;
+    /**
+     * Replace the durable job signing secret.
+     * @param environmentId Project environment UUID.
+     */
+    rotateDurableJobSigningSecret(environmentId: string, options?: RequestOptions): Promise<SigningSecretResponse>;
     /**
      * Get a durable job by ID.
      * @param environmentId Project environment UUID.

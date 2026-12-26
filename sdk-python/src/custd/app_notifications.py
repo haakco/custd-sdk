@@ -426,6 +426,13 @@ class RenderedAppNotificationTemplate(TypedDict):
     subject: NotRequired[str]
 
 
+class SigningSecretResponse(TypedDict):
+    """Signing secret response."""
+
+    # Verify X-Custd-Job-Signature with this secret. Keep it on your server.
+    signingSecret: Annotated[str, SECRET]
+
+
 class UpdatePreferencesRequest(TypedDict):
     """Update preferences request."""
 
@@ -701,6 +708,40 @@ class AppNotificationsClient:
                 "GET",
                 f"/v1/notifications/environments/{segment(environment_id)}/jobs",
                 query={"status": status, "organisationId": organisation_id, "jobKey": job_key, "limit": limit},
+                options=options,
+            ),
+        )
+
+    def get_durable_job_signing_secret(
+        self, environment_id: str, options: AdminRequestOptions | None = None
+    ) -> SigningSecretResponse:
+        """Get the secret that verifies durable job calls.
+
+        ``environment_id``: Project environment UUID.
+        """
+        return decode(
+            SigningSecretResponse,
+            send(
+                self._api,
+                "GET",
+                f"/v1/notifications/environments/{segment(environment_id)}/jobs/signing-secret",
+                options=options,
+            ),
+        )
+
+    def rotate_durable_job_signing_secret(
+        self, environment_id: str, options: AdminRequestOptions | None = None
+    ) -> SigningSecretResponse:
+        """Replace the durable job signing secret.
+
+        ``environment_id``: Project environment UUID.
+        """
+        return decode(
+            SigningSecretResponse,
+            send(
+                self._api,
+                "POST",
+                f"/v1/notifications/environments/{segment(environment_id)}/jobs/signing-secret/rotate",
                 options=options,
             ),
         )

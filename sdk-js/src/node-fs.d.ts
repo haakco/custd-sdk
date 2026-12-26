@@ -65,6 +65,12 @@ declare module "node:crypto" {
       digest(): Uint8Array;
     };
   };
+  export interface Hmac {
+    update(data: string | Uint8Array): Hmac;
+    digest(encoding: "hex"): string;
+  }
+  export function createHmac(algorithm: string, key: string): Hmac;
+  export function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean;
   export function createPublicKey(key: { key: Record<string, unknown>; format: "jwk" }): KeyObject;
   export function generateKeyPairSync(
     type: "rsa",

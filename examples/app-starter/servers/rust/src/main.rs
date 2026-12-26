@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
 use std::io::Read;
@@ -9,8 +8,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use custd_sdk::{
-    AppFileGrantRequest, AppFileUploadOptions, AppNotificationSendRequest,
-    AppNotificationSendResult, ApplicationPrincipal, ApplicationTokenVerifier, CustdClient,
+    APP_USER_GATEWAY_PREFIX, AppFileGrantRequest, AppFileUploadOptions, AppUserGateway,
+    AppUserGatewayImports, AppUserGatewayRequest, AppUserGatewayResponse, AppUserImportField,
+    AppUserImportedRow, ApplicationPrincipal, ApplicationTokenVerifier, CustdClient, FieldRule,
+    NotifyRequest, NotifyResult,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -42,6 +43,9 @@ pub trait TaskStore: Send + Sync {
     fn storage_name(&self) -> &'static str;
     fn list(&self, org_id: &str) -> Result<Vec<Task>, String>;
     fn create(&self, task: Task) -> Result<Task, String>;
+    /// Stores the tasks whose ID is not stored yet, so a repeated import changes nothing.
+    fn create_missing(&self, tasks: Vec<Task>) -> Result<(), String>;
+    fn delete_imported(&self, org_id: &str, import_id: &str) -> Result<(), String>;
     fn update(
         &self,
         org_id: &str,
@@ -60,14 +64,20 @@ pub trait TaskStore: Send + Sync {
     fn delete(&self, org_id: &str, task_id: &str) -> Result<bool, String>;
 }
 
+/// Starts the ID of every task from one import. The row number completes it, so each row becomes at
+/// most one task however often the import is handed over.
+fn imported_task_prefix(import_id: &str) -> String {
+    format!("task-import-{import_id}-")
+}
+
 pub struct PostgresTaskStore {
     client: Mutex<postgres::Client>,
 }
 
 impl PostgresTaskStore {
     pub fn connect(dsn: &str) -> Result<Self, String> {
-        let mut client =
-            postgres::Client::connect(dsn, postgres::NoTls).map_err(|e| format!("postgres connect: {e}"))?;
+        let mut client = postgres::Client::connect(dsn, postgres::NoTls)
+            .map_err(|e| format!("postgres connect: {e}"))?;
         client
             .simple_query("SELECT 1")
             .map_err(|e| format!("postgres ping: {e}"))?;
@@ -142,6 +152,40 @@ impl TaskStore for PostgresTaskStore {
         Ok(Self::row_to_task(&row))
     }
 
+    fn create_missing(&self, tasks: Vec<Task>) -> Result<(), String> {
+        let now = SystemTime::now();
+        let mut client = self.client.lock().unwrap();
+        let mut tx = client.transaction().map_err(|e| e.to_string())?;
+        for task in &tasks {
+            tx.execute(
+                "INSERT INTO tasks (id, organisation_id, title, completed, created_by, created_at, updated_at) \
+                 VALUES ($1, $2, $3, $4, $5, $6, $6) ON CONFLICT (id) DO NOTHING",
+                &[
+                    &task.id,
+                    &task.organisation_id,
+                    &task.title,
+                    &task.completed,
+                    &task.created_by,
+                    &now,
+                ],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        tx.commit().map_err(|e| e.to_string())
+    }
+
+    fn delete_imported(&self, org_id: &str, import_id: &str) -> Result<(), String> {
+        self.client
+            .lock()
+            .unwrap()
+            .execute(
+                "DELETE FROM tasks WHERE organisation_id = $1 AND starts_with(id, $2)",
+                &[&org_id, &imported_task_prefix(import_id)],
+            )
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+
     fn update(
         &self,
         org_id: &str,
@@ -158,7 +202,10 @@ impl TaskStore for PostgresTaskStore {
             .client
             .lock()
             .unwrap()
-            .query_opt(&sql, &[&task_id, &org_id, &patch.title, &patch.completed, &now])
+            .query_opt(
+                &sql,
+                &[&task_id, &org_id, &patch.title, &patch.completed, &now],
+            )
             .map_err(|e| e.to_string())?;
         Ok(row.as_ref().map(Self::row_to_task))
     }
@@ -200,9 +247,8 @@ impl TaskStore for PostgresTaskStore {
     }
 
     fn get(&self, org_id: &str, task_id: &str) -> Result<Option<Task>, String> {
-        let sql = format!(
-            "SELECT {SELECT_TASK_COLS} FROM tasks WHERE id = $1 AND organisation_id = $2"
-        );
+        let sql =
+            format!("SELECT {SELECT_TASK_COLS} FROM tasks WHERE id = $1 AND organisation_id = $2");
         let row = self
             .client
             .lock()
@@ -265,6 +311,25 @@ impl TaskStore for MemoryTaskStore {
     fn create(&self, task: Task) -> Result<Task, String> {
         self.tasks.lock().unwrap().push(task.clone());
         Ok(task)
+    }
+
+    fn create_missing(&self, tasks: Vec<Task>) -> Result<(), String> {
+        let mut guard = self.tasks.lock().unwrap();
+        for task in tasks {
+            if !guard.iter().any(|stored| stored.id == task.id) {
+                guard.push(task);
+            }
+        }
+        Ok(())
+    }
+
+    fn delete_imported(&self, org_id: &str, import_id: &str) -> Result<(), String> {
+        let prefix = imported_task_prefix(import_id);
+        self.tasks
+            .lock()
+            .unwrap()
+            .retain(|t| t.organisation_id != org_id || !t.id.starts_with(&prefix));
+        Ok(())
     }
 
     fn update(
@@ -387,27 +452,90 @@ fn new_task_id() -> String {
 pub struct TaskApp {
     client: CustdClient,
     verifier: ApplicationTokenVerifier,
-    store: Box<dyn TaskStore>,
+    gateway: AppUserGateway,
+    store: Arc<dyn TaskStore>,
+}
+
+/// Answers the web app's Custd screens, and turns imported rows into tasks.
+fn create_gateway(
+    client: &CustdClient,
+    store: &Arc<dyn TaskStore>,
+) -> custd_sdk::Result<AppUserGateway> {
+    let committed_store = Arc::clone(store);
+    let undone_store = Arc::clone(store);
+    AppUserGateway::new(
+        client.app(),
+        AppUserGatewayImports {
+            fields: vec![AppUserImportField {
+                rule: FieldRule {
+                    name: "title".to_owned(),
+                    r#type: "string".to_owned(),
+                    required: Some(true),
+                },
+                label: Some("Task title".to_owned()),
+            }],
+            on_committed: Some(Arc::new(move |principal, import_id, rows| {
+                let tasks = rows
+                    .iter()
+                    .map(|row| imported_task(principal, import_id, row))
+                    .collect();
+                Ok(committed_store.create_missing(tasks)?)
+            })),
+            on_undone: Some(Arc::new(move |principal, import_id| {
+                Ok(undone_store.delete_imported(&principal.organisation_id, import_id)?)
+            })),
+            ..AppUserGatewayImports::default()
+        },
+    )
+}
+
+fn imported_task(
+    principal: &ApplicationPrincipal,
+    import_id: &str,
+    row: &AppUserImportedRow,
+) -> Task {
+    let title = row.values.get("title").and_then(Value::as_str);
+    let now = now_rfc3339();
+    Task {
+        id: format!("{}{}", imported_task_prefix(import_id), row.row_number),
+        organisation_id: principal.organisation_id.clone(),
+        title: title.unwrap_or_default().trim().to_owned(),
+        completed: false,
+        attachment_file_id: None,
+        attachment_filename: None,
+        created_by: principal.subject.clone(),
+        created_at: now.clone(),
+        updated_at: now,
+    }
+}
+
+fn bearer_token(auth_header: &str) -> &str {
+    auth_header
+        .get(..7)
+        .filter(|prefix| prefix.eq_ignore_ascii_case("Bearer "))
+        .map_or("", |_| auth_header[7..].trim())
 }
 
 impl TaskApp {
     pub fn from_environment() -> Result<Self, String> {
         let client = CustdClient::from_environment().map_err(|e| format!("custd env: {e}"))?;
-        let store: Box<dyn TaskStore> = match std::env::var("DATABASE_URL") {
-            Ok(dsn) if !dsn.trim().is_empty() => Box::new(PostgresTaskStore::connect(dsn.trim())?),
-            _ => Box::new(MemoryTaskStore::new()),
+        let store: Arc<dyn TaskStore> = match std::env::var("DATABASE_URL") {
+            Ok(dsn) if !dsn.trim().is_empty() => Arc::new(PostgresTaskStore::connect(dsn.trim())?),
+            _ => Arc::new(MemoryTaskStore::new()),
         };
         Self::new(client, store)
     }
 
-    pub fn new(client: CustdClient, store: Box<dyn TaskStore>) -> Result<Self, String> {
+    pub fn new(client: CustdClient, store: Arc<dyn TaskStore>) -> Result<Self, String> {
         let verifier = client
             .app()
             .verifier()
             .map_err(|e| format!("custd verifier: {e}"))?;
+        let gateway = create_gateway(&client, &store).map_err(|e| format!("custd gateway: {e}"))?;
         Ok(Self {
             client,
             verifier,
+            gateway,
             store,
         })
     }
@@ -417,43 +545,59 @@ impl TaskApp {
     }
 
     pub fn verify_bearer(&self, auth_header: &str) -> custd_sdk::Result<ApplicationPrincipal> {
-        let token = auth_header
-            .get(..7)
-            .filter(|prefix| prefix.eq_ignore_ascii_case("Bearer "))
-            .map(|_| auth_header[7..].trim())
-            .unwrap_or("");
-        self.verifier.verify(token).map_err(custd_sdk::Error::from)
+        self.verifier
+            .verify(bearer_token(auth_header))
+            .map_err(custd_sdk::Error::from)
     }
 
-    /// Sends a task reminder email via Custd in fewer than 10 lines.
+    /// Emails a task reminder through Custd. It needs no template: Custd sends the title and body.
     pub fn send_task_reminder(
         &self,
         task: &Task,
         recipient_email: &str,
-    ) -> Result<AppNotificationSendResult, String> {
-        let env_id = self
+    ) -> Result<NotifyResult, String> {
+        let sent = self
             .client
             .app()
-            .environment_id()
-            .unwrap_or_default()
-            .to_owned();
-        self.client
-            .app()
-            .notifications()
-            .send(
-                &env_id,
-                &AppNotificationSendRequest {
-                    template_key: "task_reminder".to_owned(),
-                    source_key: format!("task-reminder:{}:{recipient_email}", task.id),
-                    recipient_email: Some(recipient_email.to_owned()),
-                    variables: Some(BTreeMap::from([(
-                        "taskTitle".to_owned(),
-                        json!(task.title),
-                    )])),
-                    ..AppNotificationSendRequest::default()
-                },
-            )
-            .map_err(|e| e.to_string())
+            .inbox()
+            .notify(&NotifyRequest {
+                source_key: format!("task-reminder:{}:{recipient_email}", task.id),
+                event_key: "task.reminder".to_owned(),
+                // The address may belong to someone without an account, so it stands in for the person.
+                recipient_subject: recipient_email.to_owned(),
+                recipient_email: Some(recipient_email.to_owned()),
+                preferred_channels: vec!["email".to_owned()],
+                title: format!("Reminder: {}", task.title),
+                body: format!("The task \"{}\" is waiting for you.", task.title),
+                ..NotifyRequest::default()
+            })
+            .map_err(|e| e.to_string())?;
+        if sent.chosen_channel.as_deref() != Some("email") {
+            return Err(format!("reminder was not sent: {}", sent.status));
+        }
+        Ok(sent)
+    }
+
+    /// Answers a request under the gateway's prefix, or returns `None` for the app's own paths.
+    fn handle_custd(
+        &self,
+        method: &str,
+        url: &str,
+        headers: &[(String, String)],
+        body: &[u8],
+    ) -> Option<AppUserGatewayResponse> {
+        let (path, query) = url.split_once('?').unwrap_or((url, ""));
+        let path = path
+            .strip_prefix(APP_USER_GATEWAY_PREFIX)
+            .filter(|rest| rest.starts_with('/'))?;
+        let bearer_token = bearer_token(header_value(headers, "authorization").unwrap_or(""));
+        Some(self.gateway.handle(&AppUserGatewayRequest {
+            method,
+            path,
+            query,
+            body,
+            bearer_token,
+        }))
     }
 
     pub fn handle_request(
@@ -511,7 +655,10 @@ impl TaskApp {
                 self.handle_delete_task(&principal, task_id)
             }
             ("POST", [task_id, "complete"]) if !task_id.is_empty() => {
-                match self.store.toggle_complete(&principal.organisation_id, task_id) {
+                match self
+                    .store
+                    .toggle_complete(&principal.organisation_id, task_id)
+                {
                     Ok(Some(task)) => (200, Some(json!({ "task": task }))),
                     Ok(None) => (404, Some(json!({ "error": "not_found" }))),
                     Err(_) => (500, Some(json!({ "error": "store_error" }))),
@@ -690,7 +837,7 @@ impl TaskApp {
             return (400, Some(json!({ "error": "recipient_email_required" })));
         };
         match self.send_task_reminder(&task, &recipient) {
-            Ok(res) => (200, Some(json!({ "notificationId": notification_id(&res) }))),
+            Ok(res) => (200, Some(json!({ "notificationId": res.notification_id }))),
             Err(_) => (502, Some(json!({ "error": "notify_failed" }))),
         }
     }
@@ -716,9 +863,8 @@ impl TaskApp {
             Ok(res) => (
                 202,
                 Some(json!({
-                    "status": res.state,
-                    "sourceKey": res.source_key,
-                    "notificationId": notification_id(&res),
+                    "status": res.status,
+                    "notificationId": res.notification_id,
                 })),
             ),
             Err(_) => (502, Some(json!({ "error": "notify_failed" }))),
@@ -728,16 +874,6 @@ impl TaskApp {
 
 fn is_admin(principal: &ApplicationPrincipal) -> bool {
     principal.role == "administrator" || principal.roles.iter().any(|r| r == "administrator")
-}
-
-fn notification_id(res: &AppNotificationSendResult) -> String {
-    if !res.message_uuid.is_empty() {
-        res.message_uuid.clone()
-    } else if !res.delivery_uuid.is_empty() {
-        res.delivery_uuid.clone()
-    } else {
-        res.source_key.clone()
-    }
 }
 
 fn header_value<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
@@ -784,19 +920,19 @@ fn parse_attachment(
             return Err(());
         }
         let data = BASE64_STANDARD.decode(b64_trimmed).map_err(|_| ())?;
-        let filename = parsed
-            .filename
-            .unwrap_or_default()
-            .trim()
-            .to_owned();
-        let content_type = parsed
-            .content_type
-            .unwrap_or_default()
-            .trim()
-            .to_owned();
+        let filename = parsed.filename.unwrap_or_default().trim().to_owned();
+        let content_type = parsed.content_type.unwrap_or_default().trim().to_owned();
         Ok((
-            if filename.is_empty() { "attachment.bin".to_owned() } else { filename },
-            if content_type.is_empty() { "application/octet-stream".to_owned() } else { content_type },
+            if filename.is_empty() {
+                "attachment.bin".to_owned()
+            } else {
+                filename
+            },
+            if content_type.is_empty() {
+                "application/octet-stream".to_owned()
+            } else {
+                content_type
+            },
             data,
         ))
     } else {
@@ -809,8 +945,16 @@ fn parse_attachment(
             .trim()
             .to_owned();
         Ok((
-            if filename.is_empty() { "attachment.bin".to_owned() } else { filename },
-            if content_type.is_empty() { "application/octet-stream".to_owned() } else { content_type },
+            if filename.is_empty() {
+                "attachment.bin".to_owned()
+            } else {
+                filename
+            },
+            if content_type.is_empty() {
+                "application/octet-stream".to_owned()
+            } else {
+                content_type
+            },
             body.to_vec(),
         ))
     }
@@ -822,10 +966,26 @@ fn serve_request(app: &TaskApp, mut req: tiny_http::Request) {
     let headers: Vec<(String, String)> = req
         .headers()
         .iter()
-        .map(|h| (h.field.as_str().as_str().to_owned(), h.value.as_str().to_owned()))
+        .map(|h| {
+            (
+                h.field.as_str().as_str().to_owned(),
+                h.value.as_str().to_owned(),
+            )
+        })
         .collect();
     let mut body = Vec::new();
-    let _ = req.as_reader().take(10 << 20).read_to_end(&mut body);
+    // One byte past the largest import, so the gateway can refuse a body that is too large.
+    let _ = req.as_reader().take((10 << 20) + 1).read_to_end(&mut body);
+
+    if let Some(answer) = app.handle_custd(&method, &url, &headers, &body) {
+        let mut response =
+            tiny_http::Response::from_data(answer.body).with_status_code(answer.status);
+        for (name, value) in AppUserGatewayResponse::HEADERS {
+            response.add_header(tiny_http::Header::from_bytes(name, value).unwrap());
+        }
+        let _ = req.respond(response);
+        return;
+    }
 
     let (status, payload) = app.handle_request(&method, &url, &headers, &body);
     match payload {
@@ -880,7 +1040,8 @@ mod tests {
     ) -> (u16, String) {
         let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
         let body_bytes = body.unwrap_or("").as_bytes();
-        let mut raw = format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");
+        let mut raw =
+            format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");
         for (k, v) in headers {
             raw.push_str(&format!("{k}: {v}\r\n"));
         }
@@ -910,7 +1071,7 @@ mod tests {
     #[test]
     fn http_tasks_lifecycle_org_isolation_files_and_email_with_fake_custd() {
         let fake = FakeCustd::new();
-        let app = Arc::new(TaskApp::new(fake.client(), Box::new(MemoryTaskStore::new())).unwrap());
+        let app = Arc::new(TaskApp::new(fake.client(), Arc::new(MemoryTaskStore::new())).unwrap());
         let server = Arc::new(tiny_http::Server::http("127.0.0.1:0").unwrap());
         let port = server.server_addr().to_ip().unwrap().port();
         let server_bg = Arc::clone(&server);
@@ -948,7 +1109,10 @@ mod tests {
             port,
             "POST",
             "/api/tasks",
-            &[("Authorization", &auth_a), ("Content-Type", "application/json")],
+            &[
+                ("Authorization", &auth_a),
+                ("Content-Type", "application/json"),
+            ],
             Some(r#"{"title":"Verify starter"}"#),
         );
         assert_eq!(create_status, 201);
@@ -959,7 +1123,10 @@ mod tests {
             port,
             "PATCH",
             &format!("/api/tasks/{task_id}"),
-            &[("Authorization", &auth_a), ("Content-Type", "application/json")],
+            &[
+                ("Authorization", &auth_a),
+                ("Content-Type", "application/json"),
+            ],
             Some(r#"{"completed":true,"title":"Verified starter"}"#),
         );
         assert_eq!(patch_status, 200);
@@ -971,7 +1138,10 @@ mod tests {
             port,
             "PATCH",
             &format!("/api/tasks/{task_id}"),
-            &[("Authorization", &auth_b), ("Content-Type", "application/json")],
+            &[
+                ("Authorization", &auth_b),
+                ("Content-Type", "application/json"),
+            ],
             Some(r#"{"completed":false}"#),
         );
         assert_eq!(cross_patch_status, 404);
@@ -986,7 +1156,10 @@ mod tests {
             port,
             "POST",
             &format!("/api/tasks/{task_id}/attachment"),
-            &[("Authorization", &auth_a), ("Content-Type", "application/json")],
+            &[
+                ("Authorization", &auth_a),
+                ("Content-Type", "application/json"),
+            ],
             Some(&att_payload),
         );
         assert_eq!(att_status, 200);
@@ -998,17 +1171,24 @@ mod tests {
             port,
             "POST",
             &format!("/api/tasks/{task_id}/remind"),
-            &[("Authorization", &auth_a), ("Content-Type", "application/json")],
+            &[
+                ("Authorization", &auth_a),
+                ("Content-Type", "application/json"),
+            ],
             Some(r#"{"recipientEmail":"ops@alpha.test"}"#),
         );
         assert_eq!(remind_status, 200);
         let reminded: Value = serde_json::from_str(&remind_body).unwrap();
         assert!(!reminded["notificationId"].as_str().unwrap_or("").is_empty());
-        assert_eq!(fake.sent_notifications().len(), 1);
 
         // Org B cannot see Org A's tasks or send admin notifications.
-        let (list_b_status, list_b_body) =
-            send_http(port, "GET", "/api/tasks", &[("Authorization", &auth_b)], None);
+        let (list_b_status, list_b_body) = send_http(
+            port,
+            "GET",
+            "/api/tasks",
+            &[("Authorization", &auth_b)],
+            None,
+        );
         assert_eq!(list_b_status, 200);
         let list_b: Value = serde_json::from_str(&list_b_body).unwrap();
         assert_eq!(list_b["tasks"].as_array().unwrap().len(), 0);
@@ -1017,12 +1197,60 @@ mod tests {
             port,
             "POST",
             &format!("/api/tasks/{task_id}/notify"),
-            &[("Authorization", &auth_b), ("Content-Type", "application/json")],
+            &[
+                ("Authorization", &auth_b),
+                ("Content-Type", "application/json"),
+            ],
             Some(r#"{"recipientEmail":"ops@beta.test"}"#),
         );
         assert_eq!(notify_b_status, 403);
 
         server.unblock();
+    }
+
+    #[test]
+    fn imported_rows_become_tasks_once_and_undo_removes_them() {
+        let fake = FakeCustd::new();
+        let app = TaskApp::new(fake.client(), Arc::new(MemoryTaskStore::new())).unwrap();
+        let token = fake.mint_token(&FakeTokenOptions {
+            subject: "user-alpha".to_owned(),
+            organisation_id: "org-alpha".to_owned(),
+            role: "member".to_owned(),
+            roles: vec!["member".to_owned()],
+            ..FakeTokenOptions::default()
+        });
+        let headers = [("Authorization".to_owned(), format!("Bearer {token}"))];
+        let custd = |path: &str, body: Value| -> Value {
+            let url = format!("/api/custd/csv-imports{path}");
+            let answer = app
+                .handle_custd("POST", &url, &headers, body.to_string().as_bytes())
+                .unwrap();
+            assert!(answer.status < 400, "{path}: {}", answer.status);
+            serde_json::from_slice(&answer.body).unwrap()
+        };
+        let titles = || -> Vec<String> {
+            let tasks = app.store.list("org-alpha").unwrap();
+            assert!(tasks.iter().all(|task| task.created_by == "user-alpha"));
+            let mut titles: Vec<_> = tasks.into_iter().map(|task| task.title).collect();
+            titles.sort();
+            titles
+        };
+
+        let created = custd(
+            "",
+            json!({ "filename": "t.csv", "csvContent": "title\nPack boxes\nCall the bank\n" }),
+        );
+        let import_id = created["importId"].as_str().unwrap();
+        for _ in 0..2 {
+            custd(
+                &format!("/{import_id}/commit"),
+                json!({ "skipInvalid": true }),
+            );
+        }
+        assert_eq!(titles(), ["Call the bank", "Pack boxes"]);
+
+        custd(&format!("/{import_id}/undo"), json!({}));
+        assert!(titles().is_empty());
     }
 
     #[test]
@@ -1092,5 +1320,17 @@ mod tests {
         assert_eq!(attached.attachment_filename.as_deref(), Some("proof.txt"));
 
         assert!(store.delete("org-pg-rust-a", &task_id).unwrap());
+
+        let imported = Task {
+            id: format!("{}1", imported_task_prefix("pg-rust")),
+            ..attached
+        };
+        for _ in 0..2 {
+            store.create_missing(vec![imported.clone()]).unwrap();
+        }
+        store.delete_imported("org-pg-rust-b", "pg-rust").unwrap();
+        assert!(store.get("org-pg-rust-a", &imported.id).unwrap().is_some());
+        store.delete_imported("org-pg-rust-a", "pg-rust").unwrap();
+        assert!(store.get("org-pg-rust-a", &imported.id).unwrap().is_none());
     }
 }

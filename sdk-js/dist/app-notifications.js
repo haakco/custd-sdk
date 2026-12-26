@@ -105,6 +105,20 @@ export class AppNotificationsClient {
         return fillLists(await this.request("GET", apiPath("/v1/notifications/environments/{environmentId}/jobs", { environmentId }, query), undefined, options), listJobsResponseLists);
     }
     /**
+     * Get the secret that verifies durable job calls.
+     * @param environmentId Project environment UUID.
+     */
+    async getDurableJobSigningSecret(environmentId, options) {
+        return this.request("GET", apiPath("/v1/notifications/environments/{environmentId}/jobs/signing-secret", { environmentId }), undefined, options);
+    }
+    /**
+     * Replace the durable job signing secret.
+     * @param environmentId Project environment UUID.
+     */
+    async rotateDurableJobSigningSecret(environmentId, options) {
+        return this.request("POST", apiPath("/v1/notifications/environments/{environmentId}/jobs/signing-secret/rotate", { environmentId }), undefined, options);
+    }
+    /**
      * Get a durable job by ID.
      * @param environmentId Project environment UUID.
      * @param jobId Durable job UUID.

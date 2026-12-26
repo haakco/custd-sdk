@@ -8,6 +8,7 @@ use HaakCo\Custd\AppNotifications\Client as AppNotificationsClient;
 use HaakCo\Custd\AppNotifications\DurableJob;
 use HaakCo\Custd\AppNotifications\EnqueueJobRequest;
 use HaakCo\Custd\AppNotifications\ListJobsResponse;
+use HaakCo\Custd\AppNotifications\SigningSecretResponse;
 
 final readonly class AppJobsClient
 {
@@ -50,6 +51,17 @@ final readonly class AppJobsClient
     public function retry(string $jobId): DurableJob
     {
         return $this->notifications->retryDurableJob($this->requireEnv('jobs.retry'), $jobId);
+    }
+
+    /** The secret that signs X-Custd-Job-Signature. Keep it on your server. */
+    public function signingSecret(): SigningSecretResponse
+    {
+        return $this->notifications->getDurableJobSigningSecret($this->requireEnv('jobs.signingSecret'));
+    }
+
+    public function rotateSigningSecret(): SigningSecretResponse
+    {
+        return $this->notifications->rotateDurableJobSigningSecret($this->requireEnv('jobs.rotateSigningSecret'));
     }
 
     private function requireEnv(string $operation): string

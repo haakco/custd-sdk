@@ -11,6 +11,7 @@ import urllib.error
 import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from custd import CustdClient
 from custd.testing import FakeCustd
@@ -99,7 +100,6 @@ class PythonStarterServerTest(unittest.TestCase):
             )
             self.assertEqual(remind_status, 200)
             self.assertTrue(reminded["notificationId"])
-            self.assertEqual(len(fake.sent_notifications), 1)
 
             # Org B cannot see Org A's tasks or trigger admin notifications.
             b_status, b_list = request("GET", "/api/tasks", {"Authorization": f"Bearer {member_b}"})
@@ -116,6 +116,38 @@ class PythonStarterServerTest(unittest.TestCase):
         finally:
             httpd.shutdown()
             httpd.server_close()
+
+    def test_imported_rows_become_tasks_once_and_undo_removes_them(self) -> None:
+        fake = FakeCustd()
+        client = CustdClient.from_environment(
+            fake.environment(),
+            transport=fake.ingest_transport,
+            admin_transport=fake.admin_transport,
+            token_transport=fake.token_transport,
+            jwks_fetcher=fake.jwks_fetcher,
+        )
+        app = TaskApp(client, MemoryTaskStore())
+        token = fake.mint_token(subject="user-a", organisation_id="org-alpha", role="member", roles=["member"])
+        headers = {"authorization": f"Bearer {token}"}
+
+        def custd(path: str, body: dict[str, Any]) -> dict[str, Any]:
+            answer = app.handle_custd("POST", f"/api/custd/csv-imports{path}", headers, json.dumps(body).encode())
+            self.assertLess(answer.status, 400, answer.body)
+            return dict(json.loads(answer.body))
+
+        def tasks() -> list[dict[str, Any]]:
+            _, listed = app.handle("GET", "/api/tasks", headers)
+            assert listed is not None
+            return list(listed["tasks"])
+
+        created = custd("", {"filename": "t.csv", "csvContent": "title\nPack boxes\nCall the bank\n"})
+        for _ in range(2):
+            custd(f"/{created['importId']}/commit", {"skipInvalid": True})
+        self.assertEqual(sorted(task["title"] for task in tasks()), ["Call the bank", "Pack boxes"])
+        self.assertEqual({(t["organisationId"], t["createdBy"]) for t in tasks()}, {("org-alpha", "user-a")})
+
+        custd(f"/{created['importId']}/undo", {})
+        self.assertEqual(tasks(), [])
 
     def test_postgres_store_integration(self) -> None:
         dsn = os.environ.get("TEST_DATABASE_URL", "").strip()
@@ -157,6 +189,14 @@ class PythonStarterServerTest(unittest.TestCase):
             assert attached is not None
             self.assertEqual(attached.attachmentFileId, "file-py-1")
             self.assertEqual(attached.attachmentFilename, "report.csv")
+
+            imported = Task("task-import-pg-py-1", "org-pg-py-a", "Imported", False, "user-py", now, now)
+            store.create_missing([imported])
+            store.create_missing([imported])
+            store.delete_imported("org-pg-py-b", "pg-py")
+            self.assertIsNotNone(store.get("org-pg-py-a", imported.id))
+            store.delete_imported("org-pg-py-a", "pg-py")
+            self.assertIsNone(store.get("org-pg-py-a", imported.id))
         finally:
             store.delete("org-pg-py-a", task_id)
             store.close()

@@ -67,7 +67,7 @@ export type CustdCsvImportHandlers = {
 };
 
 export function createCsvImportHandlers(
-  baseEndpoint = "/api/csv-imports",
+  baseEndpoint = "/api/custd/csv-imports",
   options?: AppEndpointOptions,
 ): CustdCsvImportHandlers {
   const base = baseEndpoint.replace(/\/$/, "");
@@ -76,7 +76,7 @@ export function createCsvImportHandlers(
       const csvText = await file.text();
       return fetchAppJson<CustdCsvImportSession>(
         base,
-        { method: "POST", body: JSON.stringify({ filename: file.name, content: csvText }) },
+        { method: "POST", body: JSON.stringify({ filename: file.name, csvContent: csvText }) },
         options,
       );
     },
@@ -89,11 +89,16 @@ export function createCsvImportHandlers(
     patchRows: (importId, patches) =>
       fetchAppJson<CustdCsvImportSession>(
         `${base}/${encodeURIComponent(importId)}/rows`,
-        { method: "PATCH", body: JSON.stringify({ patches }) },
+        { method: "PATCH", body: JSON.stringify({ rows: patches }) },
         options,
       ),
+    // The commit button names only the valid rows, so rows with errors are skipped.
     commitImport: (importId) =>
-      fetchAppJson<CustdCsvCommitResult>(`${base}/${encodeURIComponent(importId)}/commit`, { method: "POST" }, options),
+      fetchAppJson<CustdCsvCommitResult>(
+        `${base}/${encodeURIComponent(importId)}/commit`,
+        { method: "POST", body: JSON.stringify({ skipInvalid: true }) },
+        options,
+      ),
     undoImport: (importId) =>
       fetchAppJson<CustdCsvUndoResult>(`${base}/${encodeURIComponent(importId)}/undo`, { method: "POST" }, options),
   };
@@ -130,7 +135,7 @@ function initialStepForSession(session: CustdCsvImportSession | null | undefined
 
 export function CustdCsvImporter({
   initialSession = null,
-  endpoint = "/api/csv-imports",
+  endpoint = "/api/custd/csv-imports",
   endpointOptions,
   onUpload,
   onUpdateMapping,

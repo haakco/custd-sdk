@@ -76,6 +76,15 @@ final class PostgresTaskStoreTest extends TestCase
 
             $this->assertTrue($fresh->delete($orgA, $taskId));
             $this->assertNull($fresh->get($orgA, $taskId));
+
+            // Imported tasks are stored once and removed only for their own organisation.
+            $imported = new TaskRecord("task-import-{$orgA}-1", $orgA, 'Imported', false, 'user-pg-admin', $now, $now);
+            $fresh->createMissing([$imported]);
+            $fresh->createMissing([$imported]);
+            $fresh->deleteByIdPrefix($orgB, "task-import-{$orgA}-");
+            $this->assertCount(1, $fresh->listForOrganisation($orgA));
+            $fresh->deleteByIdPrefix($orgA, "task-import-{$orgA}-");
+            $this->assertSame([], $fresh->listForOrganisation($orgA));
         } finally {
             $connection->delete('DELETE FROM tasks WHERE organisation_id IN (?, ?)', [$orgA, $orgB]);
         }

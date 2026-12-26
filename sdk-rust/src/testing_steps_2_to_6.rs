@@ -58,6 +58,8 @@ pub(crate) struct FakeSteps2To6State {
     search_docs_by_org: HashMap<String, HashMap<String, Document>>,
     imports_by_org: HashMap<String, HashMap<String, ImportDetail>>,
     pdf_templates: Vec<TemplateRecord>,
+    /// Set once rotated.
+    job_signing_secret: Option<String>,
 }
 
 const NOW_ISO: &str = "2026-01-01T00:00:00Z";
@@ -67,6 +69,11 @@ impl FakeSteps2To6State {
     fn next_id(&mut self, prefix: &str) -> String {
         self.seq += 1;
         format!("{prefix}-{:012}", self.seq)
+    }
+
+    fn job_secret_resp(&self) -> std::result::Result<HttpResponse, TransportError> {
+        let secret = self.job_signing_secret.as_deref().unwrap_or("jobsec_fake");
+        json_resp(200, &json!({ "signingSecret": secret }))
     }
 
     pub(crate) fn add_org_member(&mut self, org_id: &str, mut member: OrgMember) {
@@ -198,6 +205,13 @@ impl FakeSteps2To6State {
                 Some(json_resp(200, &plan))
             }
             (Method::Delete, ["api", "v1", "admin", "environments", _, "plans", plan_key]) => {
+                if self.org_plans.values().any(|sub| sub.plan_key == *plan_key) {
+                    return Some(problem(
+                        409,
+                        "plan_in_use",
+                        "an organisation is on this plan",
+                    ));
+                }
                 self.plans.remove(*plan_key);
                 Some(no_content())
             }
@@ -316,6 +330,117 @@ impl FakeSteps2To6State {
         }
     }
 
+    /// Why Custd would refuse who is acting. A server must name the person acting on members,
+    /// invitations and keys. Team writes enforce active membership, `team.manage` / administrator
+    /// authorization and built-in role rank bounds; API key writes bound requested scopes against
+    /// a seeded member's permissions without requiring `team.manage`.
+    fn refused_actor(
+        &self,
+        org_id: &str,
+        rest: &[&str],
+        query: &HashMap<String, String>,
+        request: &HttpRequest,
+    ) -> Option<&'static str> {
+        let area = rest.first().copied().unwrap_or_default();
+        if request.method == Method::Get || !["members", "invitations", "api-keys"].contains(&area)
+        {
+            return None;
+        }
+        let body: Value = parse_json(request).unwrap_or_default();
+        let subject = body["actorSubject"]
+            .as_str()
+            .or_else(|| query.get("actorSubject").map(String::as_str))
+            .unwrap_or_default()
+            .trim();
+        if subject.is_empty() {
+            return Some("actorSubject is required");
+        }
+        let actor = self
+            .members_by_org
+            .get(org_id)
+            .and_then(|members| members.values().find(|m| m.subject == subject));
+        if area == "api-keys" {
+            let actor = actor?;
+            let holds = |scope: &str| actor.permissions.iter().any(|p| p == "*" || p == scope);
+            let exceeds = body["scopes"]
+                .as_array()?
+                .iter()
+                .filter_map(Value::as_str)
+                .any(|scope| !holds(scope));
+            return exceeds.then_some("a key cannot do more than the person creating it");
+        }
+        self.refused_team_write(org_id, rest, request.method, &body, actor)
+    }
+
+    fn refused_team_write(
+        &self,
+        org_id: &str,
+        rest: &[&str],
+        method: Method,
+        body: &Value,
+        actor: Option<&OrgMember>,
+    ) -> Option<&'static str> {
+        let Some(actor) = actor else {
+            return Some("actor is not an active member of this organisation");
+        };
+        if !can_manage_team(actor) {
+            return Some("actor is not allowed to manage the team");
+        }
+        if is_administrator(actor) {
+            return None;
+        }
+        let actor_rank = highest_built_in_role_rank(&actor.role, &actor.roles);
+        let exceeds_roles = |roles: &[String]| {
+            roles
+                .iter()
+                .map(|r| built_in_role_rank(r))
+                .any(|rank| rank > 0 && rank > actor_rank)
+        };
+        match (method, rest) {
+            (Method::Post, ["invitations"]) => {
+                let requested = requested_roles_from_body(body);
+                exceeds_roles(&requested)
+                    .then_some("cannot grant a role higher than the actor holds")
+            }
+            (Method::Delete, ["invitations", inv_id]) => {
+                let target_rank = self
+                    .invites_by_org
+                    .get(org_id)
+                    .and_then(|m| m.get(*inv_id))
+                    .map(|inv| highest_built_in_role_rank(&inv.role, &inv.roles))
+                    .unwrap_or(0);
+                (target_rank > actor_rank).then_some(
+                    "cannot revoke an invitation with a higher role than the actor holds",
+                )
+            }
+            (Method::Put, ["members", mem_id, "roles"]) => {
+                let target_rank = self
+                    .members_by_org
+                    .get(org_id)
+                    .and_then(|m| m.get(*mem_id))
+                    .map(|m| highest_built_in_role_rank(&m.role, &m.roles))
+                    .unwrap_or(0);
+                if target_rank > actor_rank {
+                    return Some("cannot modify a member with a higher role than the actor holds");
+                }
+                let requested = requested_roles_from_body(body);
+                exceeds_roles(&requested)
+                    .then_some("cannot grant a role higher than the actor holds")
+            }
+            (Method::Delete, ["members", mem_id]) => {
+                let target_rank = self
+                    .members_by_org
+                    .get(org_id)
+                    .and_then(|m| m.get(*mem_id))
+                    .map(|m| highest_built_in_role_rank(&m.role, &m.roles))
+                    .unwrap_or(0);
+                (target_rank > actor_rank)
+                    .then_some("cannot remove a member with a higher role than the actor holds")
+            }
+            _ => None,
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn dispatch_admin_org(
         &mut self,
@@ -327,6 +452,9 @@ impl FakeSteps2To6State {
         request: &HttpRequest,
         audit_events: &[FakeRecordedAuditEvent],
     ) -> Option<std::result::Result<HttpResponse, TransportError>> {
+        if let Some(refusal) = self.refused_actor(org_id, rest, query, request) {
+            return Some(problem(403, "privilege_escalation_refused", refusal));
+        }
         match (method, rest) {
             (Method::Get, ["members"]) => Some(json_resp(
                 200,
@@ -392,7 +520,10 @@ impl FakeSteps2To6State {
                     Err(e) => return Some(Err(e)),
                 };
                 let id = self.next_id("01950000-0000-7000-8500");
-                let role = req.role.unwrap_or_else(|| "member".to_owned());
+                let role = req
+                    .role
+                    .or_else(|| req.roles.first().cloned())
+                    .unwrap_or_else(|| "member".to_owned());
                 let roles = if req.roles.is_empty() {
                     vec![role.clone()]
                 } else {
@@ -440,7 +571,7 @@ impl FakeSteps2To6State {
                     name: req.name,
                     key_prefix: raw_key[..12].to_owned(),
                     scopes: req.scopes,
-                    created_by: req.created_by.unwrap_or_default(),
+                    created_by: req.actor_subject.unwrap_or_default(),
                     expires_at: req.expires_at,
                     revoked_at: None,
                     last_used_at: None,
@@ -826,6 +957,32 @@ impl FakeSteps2To6State {
                     jobs: self.jobs.values().cloned().collect(),
                 },
             )),
+            (
+                Method::Get,
+                [
+                    "v1",
+                    "notifications",
+                    "environments",
+                    _,
+                    "jobs",
+                    "signing-secret",
+                ],
+            ) => Some(self.job_secret_resp()),
+            (
+                Method::Post,
+                [
+                    "v1",
+                    "notifications",
+                    "environments",
+                    _,
+                    "jobs",
+                    "signing-secret",
+                    "rotate",
+                ],
+            ) => {
+                self.job_signing_secret = Some(format!("jobsec_{}", self.next_id("rotated")));
+                Some(self.job_secret_resp())
+            }
             (Method::Get, ["v1", "notifications", "environments", _, "jobs", job_id]) => {
                 match self.jobs.get(*job_id) {
                     Some(j) => Some(json_resp(200, j)),
@@ -1184,6 +1341,14 @@ impl FakeSteps2To6State {
                     Ok(v) => v,
                     Err(e) => return Some(Err(e)),
                 };
+                if req
+                    .documents
+                    .iter()
+                    .any(|d| d.required_permissions.is_none())
+                {
+                    let detail = "every document must set requiredPermissions; use [] to show it to the whole organisation";
+                    return Some(problem(422, "search_permissions_required", detail));
+                }
                 let count = req.documents.len() as i64;
                 let store = self
                     .search_docs_by_org
@@ -1220,6 +1385,7 @@ impl FakeSteps2To6State {
                                     || req.entity_types.contains(&d.entity_type))
                                     && d.required_permissions
                                         .iter()
+                                        .flatten()
                                         .all(|p| req.caller_permissions.contains(p))
                                     && (needle.is_empty()
                                         || format!("{} {}", d.title, d.body)
@@ -1707,6 +1873,60 @@ fn external_prereq_failure(req: &NotifyRequest, ch: &str) -> Option<&'static str
     }
 }
 
+fn built_in_role_rank(role: &str) -> u8 {
+    match role.trim().to_ascii_lowercase().as_str() {
+        "viewer" => 1,
+        "member" => 2,
+        "administrator" => 3,
+        _ => 0,
+    }
+}
+
+fn highest_built_in_role_rank(primary: &str, roles: &[String]) -> u8 {
+    roles
+        .iter()
+        .map(|r| built_in_role_rank(r))
+        .fold(built_in_role_rank(primary), u8::max)
+}
+
+fn is_administrator(member: &OrgMember) -> bool {
+    member.role.trim().eq_ignore_ascii_case("administrator")
+        || member
+            .roles
+            .iter()
+            .any(|r| r.trim().eq_ignore_ascii_case("administrator"))
+}
+
+fn can_manage_team(member: &OrgMember) -> bool {
+    is_administrator(member)
+        || member
+            .permissions
+            .iter()
+            .any(|p| matches!(p.trim(), "team.manage" | "*"))
+}
+
+fn requested_roles_from_body(body: &Value) -> Vec<String> {
+    let mut roles = Vec::new();
+    if let Some(role) = body["role"].as_str().map(str::trim)
+        && !role.is_empty()
+    {
+        roles.push(role.to_owned());
+    }
+    if let Some(arr) = body["roles"].as_array() {
+        for item in arr {
+            if let Some(role) = item.as_str().map(str::trim)
+                && !role.is_empty()
+            {
+                roles.push(role.to_owned());
+            }
+        }
+    }
+    if roles.is_empty() {
+        roles.push("member".to_owned());
+    }
+    roles
+}
+
 fn parse_clock(raw: &str) -> Option<(u32, u32)> {
     let trimmed = raw.trim();
     if trimmed.len() != 5 || trimmed.as_bytes()[2] != b':' {
@@ -1796,8 +2016,16 @@ fn no_content() -> std::result::Result<HttpResponse, TransportError> {
 }
 
 fn not_found(detail: &str) -> std::result::Result<HttpResponse, TransportError> {
+    problem(404, "not_found", detail)
+}
+
+fn problem(
+    status: u16,
+    code: &str,
+    detail: &str,
+) -> std::result::Result<HttpResponse, TransportError> {
     json_resp(
-        404,
-        &json!({ "status": 404, "code": "not_found", "detail": detail }),
+        status,
+        &json!({ "status": status, "code": code, "detail": detail }),
     )
 }

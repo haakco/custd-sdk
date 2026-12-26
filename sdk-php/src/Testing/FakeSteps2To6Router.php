@@ -49,6 +49,8 @@ final class FakeSteps2To6Router
     /** @var array<string, array<string, mixed>> */
     private array $jobs = [];
 
+    private string $jobSigningSecret = 'jobsec_fake';
+
     /** @var array<string, array<string, array<string, mixed>>> */
     private array $searchDocsByOrg = [];
 
@@ -67,6 +69,7 @@ final class FakeSteps2To6Router
         $member['role'] = $role;
         $member['roles'] = is_array($member['roles'] ?? null) ? $member['roles'] : [$role];
         $member['permissions'] = is_array($member['permissions'] ?? null) ? $member['permissions'] : [];
+        $member['emailVerified'] = ($member['emailVerified'] ?? false) === true;
         $member['joinedAt'] = is_string($member['joinedAt'] ?? null) ? $member['joinedAt'] : gmdate('Y-m-d\TH:i:s\Z');
         $this->membersByOrg[$orgId][$id] = $member;
     }
@@ -142,7 +145,7 @@ final class FakeSteps2To6Router
                     'planKey' => $planKey,
                     'name' => is_string($payload['name'] ?? null) ? $payload['name'] : $planKey,
                     'features' => is_array($payload['features'] ?? null) ? array_values($payload['features']) : [],
-                    'limits' => is_array($payload['limits'] ?? null) ? $payload['limits'] : (object) [],
+                    'limits' => is_array($payload['limits'] ?? null) && $payload['limits'] !== [] ? $payload['limits'] : (object) [],
                     'trialDays' => is_int($payload['trialDays'] ?? null) ? $payload['trialDays'] : 0,
                     'monthlyPriceCents' => is_int($payload['monthlyPriceCents'] ?? null) ? $payload['monthlyPriceCents'] : 0,
                     'currency' => is_string($payload['currency'] ?? null) ? $payload['currency'] : 'USD',
@@ -156,6 +159,9 @@ final class FakeSteps2To6Router
                 return self::json(200, $plan);
             }
             if ($method === 'DELETE') {
+                if (in_array($planKey, array_column($this->orgPlans, 'planKey'), true)) {
+                    return self::problem(409, 'plan_in_use', 'an organisation is on this plan');
+                }
                 unset($this->plans[$planKey]);
 
                 return self::noContent();
@@ -222,6 +228,227 @@ final class FakeSteps2To6Router
     }
 
     /**
+     * Why Custd would refuse who is acting, or null. A server must name the person acting on members,
+     * invitations and keys. Team writes require an active organisation member who can manage the team
+     * without outranking their own built-in role. A key cannot do more than a seeded member holds.
+     *
+     * @param array<string, mixed> $query
+     * @param array<string, mixed> $payload
+     */
+    private function refusedActor(string $method, string $orgId, string $rest, array $query, array $payload): ?string
+    {
+        $area = explode('/', $rest)[0];
+        if ($method === 'GET' || !in_array($area, ['members', 'invitations', 'api-keys'], true)) {
+            return null;
+        }
+        $rawSubject = $payload['actorSubject'] ?? $query['actorSubject'] ?? null;
+        if (!is_string($rawSubject) || trim($rawSubject) === '') {
+            return 'actorSubject is required';
+        }
+        $subject = trim($rawSubject);
+        if ($area === 'api-keys') {
+            return $this->refusedApiKeyActor($orgId, $subject, $payload);
+        }
+
+        return $this->refusedTeamActor($method, $orgId, $rest, $subject, $payload);
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function refusedApiKeyActor(string $orgId, string $subject, array $payload): ?string
+    {
+        $scopes = is_array($payload['scopes'] ?? null) ? $payload['scopes'] : [];
+        $member = $this->findMemberBySubject($orgId, $subject);
+        if ($member === null) {
+            return null;
+        }
+        $held = self::extractPermissions($member);
+        if (!in_array('*', $held, true) && array_diff($scopes, $held) !== []) {
+            return 'a key cannot do more than the person creating it';
+        }
+
+        return null;
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function refusedTeamActor(string $method, string $orgId, string $rest, string $subject, array $payload): ?string
+    {
+        $actor = $this->findMemberBySubject($orgId, $subject);
+        if ($actor === null) {
+            return 'actor is not an active member of the organisation';
+        }
+        if (!self::canManageTeam($actor)) {
+            return 'actor is not permitted to manage organisation members';
+        }
+        if (self::isAdministrator($actor)) {
+            return null;
+        }
+
+        $actorRank = self::highestBuiltInRoleRank(self::extractRoles($actor));
+
+        if ($rest === 'invitations' && $method === 'POST') {
+            return self::refusedRequestedRoles($payload, $actorRank, 'cannot invite a role that outranks the actor');
+        }
+        if ($method === 'DELETE' && preg_match('#^invitations/([^/]+)$#', $rest, $m) === 1) {
+            $inv = $this->invitesByOrg[$orgId][rawurldecode($m[1])] ?? null;
+
+            return is_array($inv) && self::rolesExceedRank(self::extractRoles($inv), $actorRank)
+                ? 'cannot revoke an invitation that outranks the actor'
+                : null;
+        }
+        if ($method === 'PUT' && preg_match('#^members/([^/]+)/roles$#', $rest, $m) === 1) {
+            $target = $this->membersByOrg[$orgId][rawurldecode($m[1])] ?? null;
+            if (is_array($target) && self::rolesExceedRank(self::extractRoles($target), $actorRank)) {
+                return 'cannot modify a member that outranks the actor';
+            }
+
+            return self::refusedRequestedRoles($payload, $actorRank, 'cannot grant a role that outranks the actor');
+        }
+        if ($method === 'DELETE' && preg_match('#^members/([^/]+)$#', $rest, $m) === 1) {
+            $target = $this->membersByOrg[$orgId][rawurldecode($m[1])] ?? null;
+
+            return is_array($target) && self::rolesExceedRank(self::extractRoles($target), $actorRank)
+                ? 'cannot remove a member that outranks the actor'
+                : null;
+        }
+
+        return null;
+    }
+
+    /** @param array<string, mixed> $payload */
+    private static function refusedRequestedRoles(array $payload, int $actorRank, string $message): ?string
+    {
+        $requested = self::extractRoles($payload);
+        if ($requested === []) {
+            $requested = ['member'];
+        }
+
+        return self::rolesExceedRank($requested, $actorRank) ? $message : null;
+    }
+
+    /** @return array<string, mixed>|null */
+    private function findMemberBySubject(string $orgId, string $subject): ?array
+    {
+        foreach ($this->membersByOrg[$orgId] ?? [] as $member) {
+            if (is_string($member['subject'] ?? null) && trim($member['subject']) === $subject) {
+                return $member;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, mixed> $record
+     * @return list<string>
+     */
+    private static function extractRoles(array $record): array
+    {
+        $out = [];
+        if (is_string($record['role'] ?? null)) {
+            $role = strtolower(trim($record['role']));
+            if ($role !== '') {
+                $out[] = $role;
+            }
+        }
+        if (is_array($record['roles'] ?? null)) {
+            foreach ($record['roles'] as $item) {
+                if (!is_string($item)) {
+                    continue;
+                }
+                $role = strtolower(trim($item));
+                if ($role !== '' && !in_array($role, $out, true)) {
+                    $out[] = $role;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<string, mixed> $member
+     * @return list<string>
+     */
+    private static function extractPermissions(array $member): array
+    {
+        if (!is_array($member['permissions'] ?? null)) {
+            return [];
+        }
+        $out = [];
+        foreach ($member['permissions'] as $item) {
+            if (!is_string($item)) {
+                continue;
+            }
+            $perm = trim($item);
+            if ($perm !== '' && !in_array($perm, $out, true)) {
+                $out[] = $perm;
+            }
+        }
+
+        return $out;
+    }
+
+    /** @param array<string, mixed> $member */
+    private static function isAdministrator(array $member): bool
+    {
+        return in_array('administrator', self::extractRoles($member), true);
+    }
+
+    /** @param array<string, mixed> $member */
+    private static function canManageTeam(array $member): bool
+    {
+        if (self::isAdministrator($member)) {
+            return true;
+        }
+        $permissions = self::extractPermissions($member);
+
+        return in_array('team.manage', $permissions, true) || in_array('*', $permissions, true);
+    }
+
+    private static function builtInRoleRank(string $role): int
+    {
+        return match (strtolower(trim($role))) {
+            'viewer' => 1,
+            'member' => 2,
+            'administrator' => 3,
+            default => 0,
+        };
+    }
+
+    /** @param list<string> $roles */
+    private static function highestBuiltInRoleRank(array $roles): int
+    {
+        $best = 0;
+        foreach ($roles as $role) {
+            $rank = self::builtInRoleRank($role);
+            if ($rank > $best) {
+                $best = $rank;
+            }
+        }
+
+        return $best;
+    }
+
+    /** @param list<string> $roles */
+    private static function rolesExceedRank(array $roles, int $actorRank): bool
+    {
+        foreach ($roles as $role) {
+            $rank = self::builtInRoleRank($role);
+            if ($rank > 0 && $rank > $actorRank) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return array{status:int, body:string, headers:array<string, string>} */
+    private static function problem(int $status, string $code, string $detail): array
+    {
+        return self::json($status, ['status' => $status, 'code' => $code, 'detail' => $detail]);
+    }
+
+    /**
      * @param array<string, mixed> $query
      * @param array<string, mixed> $payload
      * @param list<array<string, mixed>> $auditEvents
@@ -237,6 +464,10 @@ final class FakeSteps2To6Router
         array $auditEvents,
         string $now,
     ): ?array {
+        $refusal = $this->refusedActor($method, $orgId, $rest, $query, $payload);
+        if ($refusal !== null) {
+            return self::problem(403, 'privilege_escalation_refused', $refusal);
+        }
         if ($rest === 'members' && $method === 'GET') {
             return self::json(200, [
                 'environmentId' => $envId,
@@ -264,12 +495,16 @@ final class FakeSteps2To6Router
         if ($rest === 'invitations' && $method === 'POST') {
             $invId = $this->nextId('01950000-0000-7000-8500');
             $exp = gmdate('Y-m-d\TH:i:s\Z', time() + 72 * 3600);
-            $role = is_string($payload['role'] ?? null) ? $payload['role'] : 'member';
+            $roles = is_array($payload['roles'] ?? null) ? array_values($payload['roles']) : [];
+            $role = is_string($payload['role'] ?? null) ? $payload['role'] : (is_string($roles[0] ?? null) ? $roles[0] : 'member');
+            if ($roles === []) {
+                $roles = [$role];
+            }
             $inv = [
                 'invitationId' => $invId,
                 'email' => is_string($payload['email'] ?? null) ? $payload['email'] : '',
                 'role' => $role,
-                'roles' => is_array($payload['roles'] ?? null) ? array_values($payload['roles']) : [$role],
+                'roles' => $roles,
                 'state' => 'pending',
                 'expiresAt' => $exp,
                 'createdAt' => $now,
@@ -293,7 +528,7 @@ final class FakeSteps2To6Router
                 'name' => is_string($payload['name'] ?? null) ? $payload['name'] : '',
                 'keyPrefix' => substr($raw, 0, 12),
                 'scopes' => is_array($payload['scopes'] ?? null) ? array_values($payload['scopes']) : [],
-                'createdBy' => is_string($payload['createdBy'] ?? null) ? $payload['createdBy'] : '',
+                'createdBy' => is_string($payload['actorSubject'] ?? null) ? $payload['actorSubject'] : '',
                 'createdAt' => $now,
             ];
             $this->apiKeysByOrg[$orgId][$kid] = ['summary' => $summary, 'rawKey' => $raw, 'revoked' => false];
@@ -524,6 +759,14 @@ final class FakeSteps2To6Router
                 return self::json(200, ['jobs' => array_values($this->jobs)]);
             }
         }
+        if ($method === 'GET' && preg_match('#^/v1/notifications/environments/[^/]+/jobs/signing-secret$#', $path) === 1) {
+            return self::json(200, ['signingSecret' => $this->jobSigningSecret]);
+        }
+        if ($method === 'POST' && preg_match('#^/v1/notifications/environments/[^/]+/jobs/signing-secret/rotate$#', $path) === 1) {
+            $this->jobSigningSecret = 'jobsec_' . $this->nextId('rotated');
+
+            return self::json(200, ['signingSecret' => $this->jobSigningSecret]);
+        }
         if ($method === 'GET' && preg_match('#^/v1/notifications/environments/([^/]+)/jobs/([^/]+)$#', $path, $m) === 1) {
             $job = $this->jobs[rawurldecode($m[2])] ?? null;
 
@@ -716,6 +959,15 @@ final class FakeSteps2To6Router
     {
         if ($rest === 'search/documents' && $method === 'PUT') {
             $docs = is_array($payload['documents'] ?? null) ? $payload['documents'] : [];
+            foreach ($docs as $d) {
+                if (is_array($d) && !is_array($d['requiredPermissions'] ?? null)) {
+                    return self::problem(
+                        422,
+                        'search_permissions_required',
+                        'every document must set requiredPermissions; use [] to show it to the whole organisation',
+                    );
+                }
+            }
             foreach ($docs as $d) {
                 if (is_array($d) && is_string($d['docId'] ?? null)) {
                     $this->searchDocsByOrg[$orgId][$d['docId']] = $d;

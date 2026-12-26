@@ -7,7 +7,6 @@ namespace App\Http\Controllers;
 use App\Services\TaskException;
 use App\Services\TaskRecord;
 use App\Services\TaskService;
-use HaakCo\Custd\AppNotifications\SendNotificationResult;
 use HaakCo\Custd\Auth\ApplicationPrincipal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -115,7 +114,7 @@ final class TaskController
             $recipient = is_string($request->input('recipientEmail')) ? $request->input('recipientEmail') : '';
             $sent = $this->tasks->sendTaskReminder($principal, $id, $recipient, requireAdmin: false);
 
-            return new JsonResponse(['notificationId' => self::notificationId($sent)]);
+            return new JsonResponse(['notificationId' => $sent->notificationId]);
         });
     }
 
@@ -126,9 +125,8 @@ final class TaskController
             $sent = $this->tasks->sendTaskReminder($principal, $id, $recipient, requireAdmin: true);
 
             return new JsonResponse([
-                'status' => $sent->state,
-                'sourceKey' => $sent->sourceKey,
-                'notificationId' => self::notificationId($sent),
+                'status' => $sent->status,
+                'notificationId' => $sent->notificationId,
             ], 202);
         });
     }
@@ -170,18 +168,6 @@ final class TaskController
             (string) $request->header('Content-Type', 'application/octet-stream'),
             $request->getContent(),
         ];
-    }
-
-    private static function notificationId(SendNotificationResult $sent): string
-    {
-        if ($sent->messageUuid !== '') {
-            return $sent->messageUuid;
-        }
-        if ($sent->deliveryUuid !== '') {
-            return $sent->deliveryUuid;
-        }
-
-        return $sent->sourceKey;
     }
 
     /**
