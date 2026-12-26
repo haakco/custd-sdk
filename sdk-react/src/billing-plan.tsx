@@ -41,7 +41,7 @@ export type CustdBillingPlanData = {
 };
 
 export function createBillingPlanFetcher(
-  endpoint = "/api/billing/plan",
+  endpoint = "/api/custd/billing/plan",
   options?: AppEndpointOptions,
 ): () => Promise<CustdBillingPlanData> {
   return () => fetchAppJson<CustdBillingPlanData>(endpoint, { method: "GET" }, options);
@@ -129,7 +129,7 @@ function buildStatusNotice(
 export function CustdBillingPlanScreen({
   data: providedData,
   loadPlan,
-  endpoint = "/api/billing/plan",
+  endpoint = "/api/custd/billing/plan",
   endpointOptions,
   usage: overrideUsage,
   limitLabels,

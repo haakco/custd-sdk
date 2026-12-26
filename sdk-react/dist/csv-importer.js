@@ -1,16 +1,18 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useId, useMemo, useState } from "react";
 import { fetchAppJson, formatComponentError } from "./app-endpoint.js";
-export function createCsvImportHandlers(baseEndpoint = "/api/csv-imports", options) {
+export function createCsvImportHandlers(baseEndpoint = "/api/custd/csv-imports", options) {
     const base = baseEndpoint.replace(/\/$/, "");
     return {
         uploadCsv: async (file) => {
             const csvText = await file.text();
-            return fetchAppJson(base, { method: "POST", body: JSON.stringify({ filename: file.name, content: csvText }) }, options);
+            return fetchAppJson(base, { method: "POST", body: JSON.stringify({ filename: file.name, csvContent: csvText }) }, options);
         },
         updateMapping: (importId, mapping) => fetchAppJson(`${base}/${encodeURIComponent(importId)}/mapping`, { method: "PUT", body: JSON.stringify({ mapping }) }, options),
-        patchRows: (importId, patches) => fetchAppJson(`${base}/${encodeURIComponent(importId)}/rows`, { method: "PATCH", body: JSON.stringify({ patches }) }, options),
-        commitImport: (importId) => fetchAppJson(`${base}/${encodeURIComponent(importId)}/commit`, { method: "POST" }, options),
+        patchRows: (importId, patches) => fetchAppJson(`${base}/${encodeURIComponent(importId)}/rows`, { method: "PATCH", body: JSON.stringify({ rows: patches }) }, options),
+        commitImport: (importId) => 
+        // The commit button names only the valid rows, so rows with errors are skipped.
+        fetchAppJson(`${base}/${encodeURIComponent(importId)}/commit`, { method: "POST", body: JSON.stringify({ skipInvalid: true }) }, options),
         undoImport: (importId) => fetchAppJson(`${base}/${encodeURIComponent(importId)}/undo`, { method: "POST" }, options),
     };
 }
@@ -29,7 +31,7 @@ function initialStepForSession(session) {
         return "review";
     return "map";
 }
-export function CustdCsvImporter({ initialSession = null, endpoint = "/api/csv-imports", endpointOptions, onUpload, onUpdateMapping, onPatchRows, onCommit, onUndo, title = "Import CSV", className, }) {
+export function CustdCsvImporter({ initialSession = null, endpoint = "/api/custd/csv-imports", endpointOptions, onUpload, onUpdateMapping, onPatchRows, onCommit, onUndo, title = "Import CSV", className, }) {
     const defaultHandlers = useMemo(() => createCsvImportHandlers(endpoint, endpointOptions), [endpoint, endpointOptions]);
     const [session, setSession] = useState(initialSession);
     const [step, setStep] = useState(() => initialStepForSession(initialSession));

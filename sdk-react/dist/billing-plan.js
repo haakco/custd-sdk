@@ -1,7 +1,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useEffect, useMemo, useState } from "react";
 import { fetchAppJson, formatComponentError } from "./app-endpoint.js";
-export function createBillingPlanFetcher(endpoint = "/api/billing/plan", options) {
+export function createBillingPlanFetcher(endpoint = "/api/custd/billing/plan", options) {
     return () => fetchAppJson(endpoint, { method: "GET" }, options);
 }
 function formatPrice(cents, currency = "USD") {
@@ -59,7 +59,7 @@ function buildStatusNotice(subscription, plan) {
     }
     return null;
 }
-export function CustdBillingPlanScreen({ data: providedData, loadPlan, endpoint = "/api/billing/plan", endpointOptions, usage: overrideUsage, limitLabels, onUpgrade, onManageBilling, upgradeLabel = "Upgrade plan", manageLabel = "Manage billing", title = "Plan & billing", className, }) {
+export function CustdBillingPlanScreen({ data: providedData, loadPlan, endpoint = "/api/custd/billing/plan", endpointOptions, usage: overrideUsage, limitLabels, onUpgrade, onManageBilling, upgradeLabel = "Upgrade plan", manageLabel = "Manage billing", title = "Plan & billing", className, }) {
     const defaultFetcher = useMemo(() => createBillingPlanFetcher(endpoint, endpointOptions), [endpoint, endpointOptions]);
     const [data, setData] = useState(providedData ?? null);
     const [loading, setLoading] = useState(providedData === undefined);

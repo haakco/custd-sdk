@@ -17,13 +17,24 @@ export async function fetchAppJson<T>(url: string, init?: RequestInit, options?:
   }
   const response = await fetch(url, { ...init, headers });
   if (!response.ok) {
-    const detail = (await response.text()).trim();
-    throw new Error(detail || `Request failed (${response.status})`);
+    throw new Error(errorDetail(await response.text()) || `Request failed (${response.status})`);
   }
   if (response.status === 204) {
     return undefined as T;
   }
   return (await response.json()) as T;
+}
+
+/** The `message` of a JSON error answer, or the plain text itself. */
+function errorDetail(body: string): string {
+  const text = body.trim();
+  if (!text.startsWith("{")) return text;
+  try {
+    const { message } = JSON.parse(text) as { message?: unknown };
+    return typeof message === "string" ? message : "";
+  } catch {
+    return text;
+  }
 }
 
 export function formatComponentError(error: unknown, fallback: string): string {

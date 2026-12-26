@@ -330,6 +330,8 @@ export {
   CUSTD_DEFAULT_TEAM_ROLES,
   type CustdInviteMemberInput,
   type CustdInviteMemberResult,
+  type CustdMemberRolesResult,
+  type CustdOrganisationList,
   type CustdOrganisationMembership,
   CustdOrgSwitcher,
   type CustdOrgSwitcherProps,
