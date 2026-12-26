@@ -227,6 +227,131 @@ export const appHostingRows: RowArea = {
       params: { ...params, migrationUuid: "migration-1" },
       call: (c) => c.custd.appHosting.retryAppHostingOrgDatabaseFleetMigration(env, "migration-1"),
     },
+    {
+      id: `app-delivery GET ${root}/private-access`,
+      params,
+      call: (c) => c.custd.appHosting.getAppHostingPrivateAccess(env),
+    },
+    {
+      id: `app-delivery POST ${root}/private-access/reconcile`,
+      params,
+      call: (c) => c.custd.appHosting.reconcileAppHostingPrivateAccess(env),
+    },
+    {
+      id: `app-delivery GET ${root}/private-access/devices`,
+      params,
+      query: { externalOwnerId: "owner-1" },
+      call: (c) => c.custd.appHosting.listAppHostingPrivateAccessDevices(env, "owner-1"),
+    },
+    {
+      id: `app-delivery POST ${root}/private-access/devices`,
+      params,
+      call: (c) =>
+        c.custd.appHosting.enrollAppHostingPrivateAccessDevice(env, {
+          label: "MacBook Pro",
+          publicKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        }),
+    },
+    {
+      id: `app-delivery DELETE ${root}/private-access/devices/{deviceUuid}`,
+      params: { ...params, deviceUuid: "dev-1" },
+      call: (c) => c.custd.appHosting.revokeAppHostingPrivateAccessDevice(env, "dev-1"),
+    },
+    {
+      id: `app-delivery POST ${root}/private-access/devices/revoke-owner`,
+      params,
+      call: (c) =>
+        c.custd.appHosting.revokeAppHostingPrivateAccessOwnerDevices(env, {
+          externalOwnerId: "owner-1",
+        }),
+    },
+    {
+      id: `app-delivery GET ${root}/private-access/targets`,
+      params,
+      call: (c) => c.custd.appHosting.listAppHostingPrivateAccessTargets(env),
+    },
+    {
+      id: `app-delivery POST ${root}/private-access/targets`,
+      params,
+      call: (c) =>
+        c.custd.appHosting.createAppHostingPrivateAccessTarget(env, {
+          kind: "database",
+          accessMode: "read-only",
+          databaseUuid: "db-1",
+          hostname: "internal.example.com",
+          port: 5432,
+          portName: "pg",
+          protocol: "tcp",
+          workloadUuid: "wl-1",
+        }),
+    },
+    {
+      id: `app-delivery DELETE ${root}/private-access/targets/{targetUuid}`,
+      params: { ...params, targetUuid: "tgt-1" },
+      call: (c) => c.custd.appHosting.deleteAppHostingPrivateAccessTarget(env, "tgt-1"),
+    },
+    {
+      id: `app-delivery GET ${root}/private-access/grants`,
+      params,
+      call: (c) => c.custd.appHosting.listAppHostingPrivateAccessGrants(env),
+    },
+    {
+      id: `app-delivery POST ${root}/private-access/grants`,
+      params,
+      call: (c) =>
+        c.custd.appHosting.createAppHostingPrivateAccessGrant(env, {
+          deviceUuid: "dev-1",
+          targetUuid: "tgt-1",
+          expiresAt: "2026-12-31T23:59:59Z",
+        }),
+    },
+    {
+      id: `app-delivery DELETE ${root}/private-access/grants/{grantUuid}`,
+      params: { ...params, grantUuid: "gnt-1" },
+      call: (c) => c.custd.appHosting.deleteAppHostingPrivateAccessGrant(env, "gnt-1"),
+    },
+    {
+      id: `app-delivery GET ${root}/private-access/connectors`,
+      params,
+      call: (c) => c.custd.appHosting.listAppHostingPrivateAccessConnectors(env),
+    },
+    {
+      id: `app-delivery POST ${root}/private-access/connectors`,
+      params,
+      call: (c) =>
+        c.custd.appHosting.createAppHostingPrivateAccessConnector(env, {
+          label: "HQ Connector",
+          publicKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        }),
+    },
+    {
+      id: `app-delivery DELETE ${root}/private-access/connectors/{connectorUuid}`,
+      params: { ...params, connectorUuid: "conn-1" },
+      call: (c) => c.custd.appHosting.deleteAppHostingPrivateAccessConnector(env, "conn-1"),
+    },
+    {
+      id: `app-delivery GET ${root}/private-access/connector-targets`,
+      params,
+      call: (c) => c.custd.appHosting.listAppHostingPrivateAccessConnectorTargets(env),
+    },
+    {
+      id: `app-delivery POST ${root}/private-access/connector-targets`,
+      params,
+      call: (c) =>
+        c.custd.appHosting.createAppHostingPrivateAccessConnectorTarget(env, {
+          connectorUuid: "conn-1",
+          label: "ERP DB",
+          protocol: "tcp",
+          remoteHost: "10.0.1.10",
+          remotePort: 5432,
+          workloadUuid: "wl-1",
+        }),
+    },
+    {
+      id: `app-delivery DELETE ${root}/private-access/connector-targets/{connectorTargetUuid}`,
+      params: { ...params, connectorTargetUuid: "ctgt-1" },
+      call: (c) => c.custd.appHosting.deleteAppHostingPrivateAccessConnectorTarget(env, "ctgt-1"),
+    },
   ],
   decoded: [],
 };

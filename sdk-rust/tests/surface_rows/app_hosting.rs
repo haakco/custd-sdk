@@ -11,10 +11,21 @@ use custd_sdk::{
     AppHostingGitHubRepositorySelection, AppHostingLogHistory, AppHostingLogHistoryQuery,
     AppHostingLogs, AppHostingOrgDatabase, AppHostingOrgDatabaseList,
     AppHostingOrgDatabaseRestoreRequest, AppHostingOrgDatabaseRetireRequest,
-    AppHostingResourceStatus, AppHostingScheduleJobs, AppHostingScheduleRunAccepted,
-    AppHostingScheduleRunLog, AppHostingScopedDatabaseRestore, AppHostingSelectedRepository,
-    AppHostingStatus, ResourceUsageLive, ResourceUsageRange, ResourceUsageReport,
-    ResourceUsageSpeed,
+    AppHostingPrivateAccessBulkRevoke, AppHostingPrivateAccessConnector,
+    AppHostingPrivateAccessConnectorList, AppHostingPrivateAccessConnectorTarget,
+    AppHostingPrivateAccessConnectorTargetList, AppHostingPrivateAccessCreateConnectorRequest,
+    AppHostingPrivateAccessCreateConnectorTargetRequest,
+    AppHostingPrivateAccessCreateConnectorTargetRequestProtocol,
+    AppHostingPrivateAccessCreateGrantRequest, AppHostingPrivateAccessCreateTargetRequest,
+    AppHostingPrivateAccessCreateTargetRequestKind,
+    AppHostingPrivateAccessCreateTargetRequestProtocol, AppHostingPrivateAccessDevice,
+    AppHostingPrivateAccessDeviceList, AppHostingPrivateAccessEnrollDeviceRequest,
+    AppHostingPrivateAccessGrant, AppHostingPrivateAccessGrantList,
+    AppHostingPrivateAccessOverview, AppHostingPrivateAccessRevokeOwnerRequest,
+    AppHostingPrivateAccessTarget, AppHostingPrivateAccessTargetList, AppHostingResourceStatus,
+    AppHostingScheduleJobs, AppHostingScheduleRunAccepted, AppHostingScheduleRunLog,
+    AppHostingScopedDatabaseRestore, AppHostingSelectedRepository, AppHostingStatus,
+    ResourceUsageLive, ResourceUsageRange, ResourceUsageReport, ResourceUsageSpeed,
 };
 
 use super::round_trip;
@@ -469,6 +480,205 @@ fn domain_rows() -> Vec<Row> {
                 ))
             },
             round_trip::<AppHostingOrgDatabase>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access",
+            |c| drop(c.custd.get_app_hosting_private_access(&env())),
+            round_trip::<AppHostingPrivateAccessOverview>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/reconcile",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/reconcile",
+            |c| drop(c.custd.reconcile_app_hosting_private_access(&env())),
+            round_trip::<AppHostingPrivateAccessOverview>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/devices?externalOwnerId=owner-1",
+            |c| {
+                drop(
+                    c.custd
+                        .list_app_hosting_private_access_devices(&env(), Some("owner-1")),
+                )
+            },
+            round_trip::<AppHostingPrivateAccessDeviceList>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/devices",
+            |c| {
+                drop(c.custd.enroll_app_hosting_private_access_device(
+                    &env(),
+                    &AppHostingPrivateAccessEnrollDeviceRequest {
+                        label: "MacBook Pro".into(),
+                        public_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=".into(),
+                    },
+                ))
+            },
+            round_trip::<AppHostingPrivateAccessDevice>,
+        ),
+        row(
+            "app-delivery DELETE /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices/{deviceUuid}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/devices/dev-1",
+            |c| {
+                drop(
+                    c.custd
+                        .revoke_app_hosting_private_access_device(&env(), "dev-1"),
+                )
+            },
+            round_trip::<AppHostingPrivateAccessDevice>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices/revoke-owner",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/devices/revoke-owner",
+            |c| {
+                drop(c.custd.revoke_app_hosting_private_access_owner_devices(
+                    &env(),
+                    &AppHostingPrivateAccessRevokeOwnerRequest {
+                        external_owner_id: "owner-1".into(),
+                    },
+                ))
+            },
+            round_trip::<AppHostingPrivateAccessBulkRevoke>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/targets",
+            |c| drop(c.custd.list_app_hosting_private_access_targets(&env())),
+            round_trip::<AppHostingPrivateAccessTargetList>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/targets",
+            |c| {
+                drop(c.custd.create_app_hosting_private_access_target(
+                    &env(),
+                    &AppHostingPrivateAccessCreateTargetRequest {
+                        kind: AppHostingPrivateAccessCreateTargetRequestKind::Database,
+                        access_mode: Some("read-only".into()),
+                        database_uuid: Some("db-1".into()),
+                        hostname: Some("internal.example.com".into()),
+                        port: Some(5432),
+                        port_name: Some("pg".into()),
+                        protocol: Some(AppHostingPrivateAccessCreateTargetRequestProtocol::Tcp),
+                        workload_uuid: Some("wl-1".into()),
+                    },
+                ))
+            },
+            round_trip::<AppHostingPrivateAccessTarget>,
+        ),
+        bodiless(
+            "app-delivery DELETE /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets/{targetUuid}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/targets/tgt-1",
+            |c| {
+                drop(
+                    c.custd
+                        .delete_app_hosting_private_access_target(&env(), "tgt-1"),
+                )
+            },
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/grants",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/grants",
+            |c| drop(c.custd.list_app_hosting_private_access_grants(&env())),
+            round_trip::<AppHostingPrivateAccessGrantList>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/grants",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/grants",
+            |c| {
+                drop(c.custd.create_app_hosting_private_access_grant(
+                    &env(),
+                    &AppHostingPrivateAccessCreateGrantRequest {
+                        device_uuid: "dev-1".into(),
+                        target_uuid: "tgt-1".into(),
+                        expires_at: Some("2026-12-31T23:59:59Z".into()),
+                    },
+                ))
+            },
+            round_trip::<AppHostingPrivateAccessGrant>,
+        ),
+        bodiless(
+            "app-delivery DELETE /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/grants/{grantUuid}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/grants/gnt-1",
+            |c| {
+                drop(
+                    c.custd
+                        .delete_app_hosting_private_access_grant(&env(), "gnt-1"),
+                )
+            },
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connectors",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/connectors",
+            |c| drop(c.custd.list_app_hosting_private_access_connectors(&env())),
+            round_trip::<AppHostingPrivateAccessConnectorList>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connectors",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/connectors",
+            |c| {
+                drop(c.custd.create_app_hosting_private_access_connector(
+                    &env(),
+                    &AppHostingPrivateAccessCreateConnectorRequest {
+                        label: "HQ Connector".into(),
+                        public_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=".into(),
+                    },
+                ))
+            },
+            round_trip::<AppHostingPrivateAccessConnector>,
+        ),
+        bodiless(
+            "app-delivery DELETE /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connectors/{connectorUuid}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/connectors/conn-1",
+            |c| {
+                drop(
+                    c.custd
+                        .delete_app_hosting_private_access_connector(&env(), "conn-1"),
+                )
+            },
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connector-targets",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/connector-targets",
+            |c| {
+                drop(
+                    c.custd
+                        .list_app_hosting_private_access_connector_targets(&env()),
+                )
+            },
+            round_trip::<AppHostingPrivateAccessConnectorTargetList>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connector-targets",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/connector-targets",
+            |c| {
+                drop(c.custd.create_app_hosting_private_access_connector_target(
+                    &env(),
+                    &AppHostingPrivateAccessCreateConnectorTargetRequest {
+                        connector_uuid: "conn-1".into(),
+                        label: "ERP DB".into(),
+                        remote_host: "10.0.1.10".into(),
+                        remote_port: 5432,
+                        protocol: Some(
+                            AppHostingPrivateAccessCreateConnectorTargetRequestProtocol::Tcp,
+                        ),
+                        workload_uuid: Some("wl-1".into()),
+                    },
+                ))
+            },
+            round_trip::<AppHostingPrivateAccessConnectorTarget>,
+        ),
+        bodiless(
+            "app-delivery DELETE /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connector-targets/{connectorTargetUuid}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/connector-targets/ctgt-1",
+            |c| {
+                drop(
+                    c.custd
+                        .delete_app_hosting_private_access_connector_target(&env(), "ctgt-1"),
+                )
+            },
         ),
     ]
 }

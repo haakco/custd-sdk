@@ -2,9 +2,9 @@
   "source": {
     "apiReviewedAt": "2026-12-25",
     "sha256": {
-      "admin-api.openapi.yaml": "ff100da5c85c7ded039b06a5482b175e5fb0d603347d27ba18dabb4d0f683caa",
+      "admin-api.openapi.yaml": "567cde4ccf37c3a13e1b627b156c8293da95d5e3a3b1d6e8e1f777df7a4fd7a3",
       "analytics-api.openapi.yaml": "9555ec462c1f509710e4595553dcf9067f862bfcf4a8b3fcf4006f92769b9882",
-      "api-operations.json": "d1a9d81c9b2ea6612d7c44e6fa5bb5e1d98e837bb20f85dc9df1d381eb5f251c",
+      "api-operations.json": "195e8e58ae8682b37fb15d94d3732575a3f08b11b1284868b01a9df733e28d4c",
       "billing.openapi.yaml": "11291625e74c27be4979f01a5d14a212812009bb25e9e3a71e4b84809de421f8",
       "files-api.openapi.yaml": "b29dd7560f47126712058f8e92d921db3ed2867f62249f4a292634c6a0f71590",
       "ingest-api.openapi.yaml": "6840dd56690e2d313805518204a30c7bd48b486ff7efe9cd76da0eab5f6ee5a9",
@@ -14528,6 +14528,47 @@
       "operationId": "removeAppHostingDomain"
     },
     {
+      "id": "app-delivery DELETE /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connector-targets/{connectorTargetUuid}",
+      "service": "app-delivery",
+      "method": "DELETE",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connector-targets/{connectorTargetUuid}",
+      "sdk": "required",
+      "operationId": "deleteAppHostingPrivateAccessConnectorTarget"
+    },
+    {
+      "id": "app-delivery DELETE /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connectors/{connectorUuid}",
+      "service": "app-delivery",
+      "method": "DELETE",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connectors/{connectorUuid}",
+      "sdk": "required",
+      "operationId": "deleteAppHostingPrivateAccessConnector"
+    },
+    {
+      "id": "app-delivery DELETE /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices/{deviceUuid}",
+      "service": "app-delivery",
+      "method": "DELETE",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices/{deviceUuid}",
+      "sdk": "required",
+      "operationId": "revokeAppHostingPrivateAccessDevice",
+      "example": "examples/revokeAppHostingPrivateAccessDevice.json"
+    },
+    {
+      "id": "app-delivery DELETE /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/grants/{grantUuid}",
+      "service": "app-delivery",
+      "method": "DELETE",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/grants/{grantUuid}",
+      "sdk": "required",
+      "operationId": "deleteAppHostingPrivateAccessGrant"
+    },
+    {
+      "id": "app-delivery DELETE /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets/{targetUuid}",
+      "service": "app-delivery",
+      "method": "DELETE",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets/{targetUuid}",
+      "sdk": "required",
+      "operationId": "deleteAppHostingPrivateAccessTarget"
+    },
+    {
       "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environment-limit",
       "service": "app-delivery",
       "method": "GET",
@@ -14693,6 +14734,66 @@
       "sdk": "required",
       "operationId": "getAppHostingOrgDatabase",
       "example": "examples/getAppHostingOrgDatabase.json"
+    },
+    {
+      "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access",
+      "service": "app-delivery",
+      "method": "GET",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access",
+      "sdk": "required",
+      "operationId": "getAppHostingPrivateAccess",
+      "example": "examples/getAppHostingPrivateAccess.json"
+    },
+    {
+      "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connector-targets",
+      "service": "app-delivery",
+      "method": "GET",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connector-targets",
+      "sdk": "required",
+      "operationId": "listAppHostingPrivateAccessConnectorTargets",
+      "example": "examples/listAppHostingPrivateAccessConnectorTargets.json"
+    },
+    {
+      "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connectors",
+      "service": "app-delivery",
+      "method": "GET",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connectors",
+      "sdk": "required",
+      "operationId": "listAppHostingPrivateAccessConnectors",
+      "example": "examples/listAppHostingPrivateAccessConnectors.json"
+    },
+    {
+      "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices",
+      "service": "app-delivery",
+      "method": "GET",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices",
+      "sdk": "required",
+      "operationId": "listAppHostingPrivateAccessDevices",
+      "query": [
+        {
+          "name": "externalOwnerId",
+          "required": false
+        }
+      ],
+      "example": "examples/listAppHostingPrivateAccessDevices.json"
+    },
+    {
+      "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/grants",
+      "service": "app-delivery",
+      "method": "GET",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/grants",
+      "sdk": "required",
+      "operationId": "listAppHostingPrivateAccessGrants",
+      "example": "examples/listAppHostingPrivateAccessGrants.json"
+    },
+    {
+      "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets",
+      "service": "app-delivery",
+      "method": "GET",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets",
+      "sdk": "required",
+      "operationId": "listAppHostingPrivateAccessTargets",
+      "example": "examples/listAppHostingPrivateAccessTargets.json"
     },
     {
       "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/resources",
@@ -15040,6 +15141,169 @@
         }
       ],
       "example": "examples/retireAppHostingOrgDatabase.json"
+    },
+    {
+      "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connector-targets",
+      "service": "app-delivery",
+      "method": "POST",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connector-targets",
+      "sdk": "required",
+      "operationId": "createAppHostingPrivateAccessConnectorTarget",
+      "body": [
+        {
+          "name": "connectorUuid",
+          "required": true
+        },
+        {
+          "name": "label",
+          "required": true
+        },
+        {
+          "name": "protocol",
+          "required": false
+        },
+        {
+          "name": "remoteHost",
+          "required": true
+        },
+        {
+          "name": "remotePort",
+          "required": true
+        },
+        {
+          "name": "workloadUuid",
+          "required": false
+        }
+      ],
+      "example": "examples/createAppHostingPrivateAccessConnectorTarget.json"
+    },
+    {
+      "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connectors",
+      "service": "app-delivery",
+      "method": "POST",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connectors",
+      "sdk": "required",
+      "operationId": "createAppHostingPrivateAccessConnector",
+      "body": [
+        {
+          "name": "label",
+          "required": true
+        },
+        {
+          "name": "publicKey",
+          "required": true
+        }
+      ],
+      "example": "examples/createAppHostingPrivateAccessConnector.json"
+    },
+    {
+      "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices",
+      "service": "app-delivery",
+      "method": "POST",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices",
+      "sdk": "required",
+      "operationId": "enrollAppHostingPrivateAccessDevice",
+      "body": [
+        {
+          "name": "label",
+          "required": true
+        },
+        {
+          "name": "publicKey",
+          "required": true
+        }
+      ],
+      "example": "examples/enrollAppHostingPrivateAccessDevice.json"
+    },
+    {
+      "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices/revoke-owner",
+      "service": "app-delivery",
+      "method": "POST",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices/revoke-owner",
+      "sdk": "required",
+      "operationId": "revokeAppHostingPrivateAccessOwnerDevices",
+      "body": [
+        {
+          "name": "externalOwnerId",
+          "required": true
+        }
+      ],
+      "example": "examples/revokeAppHostingPrivateAccessOwnerDevices.json"
+    },
+    {
+      "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/grants",
+      "service": "app-delivery",
+      "method": "POST",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/grants",
+      "sdk": "required",
+      "operationId": "createAppHostingPrivateAccessGrant",
+      "body": [
+        {
+          "name": "deviceUuid",
+          "required": true
+        },
+        {
+          "name": "expiresAt",
+          "required": false
+        },
+        {
+          "name": "targetUuid",
+          "required": true
+        }
+      ],
+      "example": "examples/createAppHostingPrivateAccessGrant.json"
+    },
+    {
+      "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/reconcile",
+      "service": "app-delivery",
+      "method": "POST",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/reconcile",
+      "sdk": "required",
+      "operationId": "reconcileAppHostingPrivateAccess",
+      "example": "examples/reconcileAppHostingPrivateAccess.json"
+    },
+    {
+      "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets",
+      "service": "app-delivery",
+      "method": "POST",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets",
+      "sdk": "required",
+      "operationId": "createAppHostingPrivateAccessTarget",
+      "body": [
+        {
+          "name": "accessMode",
+          "required": false
+        },
+        {
+          "name": "databaseUuid",
+          "required": false
+        },
+        {
+          "name": "hostname",
+          "required": false
+        },
+        {
+          "name": "kind",
+          "required": true
+        },
+        {
+          "name": "port",
+          "required": false
+        },
+        {
+          "name": "portName",
+          "required": false
+        },
+        {
+          "name": "protocol",
+          "required": false
+        },
+        {
+          "name": "workloadUuid",
+          "required": false
+        }
+      ],
+      "example": "examples/createAppHostingPrivateAccessTarget.json"
     },
     {
       "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/schedules/{key}/pause",

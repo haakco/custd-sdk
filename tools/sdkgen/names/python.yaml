@@ -351,6 +351,24 @@ operations:
   getAppHostingStatus: {method: status, args: [env]}
   getAppHostingUsage: {method: usage, args: [env, range]}
   getAppHostingUsageLive: {method: usage_live, args: [env, speed]}
+  getAppHostingPrivateAccess: {args: [env]}
+  reconcileAppHostingPrivateAccess: {args: [env]}
+  listAppHostingPrivateAccessDevices: {args: [env, '*', external_owner_id]}
+  enrollAppHostingPrivateAccessDevice: {args: [env, request=body]}
+  revokeAppHostingPrivateAccessDevice: {args: [env, device_uuid]}
+  revokeAppHostingPrivateAccessOwnerDevices: {args: [env, request=body]}
+  listAppHostingPrivateAccessTargets: {args: [env]}
+  createAppHostingPrivateAccessTarget: {args: [env, request=body]}
+  deleteAppHostingPrivateAccessTarget: {args: [env, target_uuid]}
+  listAppHostingPrivateAccessGrants: {args: [env]}
+  createAppHostingPrivateAccessGrant: {args: [env, request=body]}
+  deleteAppHostingPrivateAccessGrant: {args: [env, grant_uuid]}
+  listAppHostingPrivateAccessConnectors: {args: [env]}
+  createAppHostingPrivateAccessConnector: {args: [env, request=body]}
+  deleteAppHostingPrivateAccessConnector: {args: [env, connector_uuid]}
+  listAppHostingPrivateAccessConnectorTargets: {args: [env]}
+  createAppHostingPrivateAccessConnectorTarget: {args: [env, request=body]}
+  deleteAppHostingPrivateAccessConnectorTarget: {args: [env, connector_target_uuid]}
   restoreAppHostingBucketObject: {method: restore_bucket_object, args: [env, request=body], prepare: no_blank_text}
   listAppHostingBucketVersions: {method: list_bucket_versions, group: {argument: query, type: AppHostingBucketVersionQuery}, args: [env, query], prepare: positive_limit}
   listAppHostingDatabaseBackupSources: {method: database_backup_sources, args: [env]}

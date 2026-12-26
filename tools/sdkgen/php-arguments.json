@@ -9038,6 +9038,167 @@
     "oldestEventTimestamp",
     "newestEventTimestamp"
   ],
+  "AppHosting\\AppHostingPrivateAccessBulkRevoke": [
+    "environmentUuid",
+    "externalOwnerId",
+    "revokedDeviceCount",
+    "revokedGrantCount"
+  ],
+  "AppHosting\\AppHostingPrivateAccessConnector": [
+    "connectorIp",
+    "createdAt",
+    "environmentUuid",
+    "externalOwnerId",
+    "externalOwnerLabel",
+    "label",
+    "publicKey",
+    "revokedAt",
+    "tunnelPort",
+    "uuid"
+  ],
+  "AppHosting\\AppHostingPrivateAccessConnectorList": [
+    "connectors"
+  ],
+  "AppHosting\\AppHostingPrivateAccessConnectorTarget": [
+    "connectorUuid",
+    "createdAt",
+    "environmentUuid",
+    "label",
+    "listenPort",
+    "protocol",
+    "remoteHost",
+    "remotePort",
+    "targetIp",
+    "uuid",
+    "workloadUuid"
+  ],
+  "AppHosting\\AppHostingPrivateAccessConnectorTargetList": [
+    "connectorTargets"
+  ],
+  "AppHosting\\AppHostingPrivateAccessCreateConnectorRequest": [
+    "label",
+    "publicKey"
+  ],
+  "AppHosting\\AppHostingPrivateAccessCreateConnectorTargetRequest": [
+    "connectorUuid",
+    "label",
+    "remoteHost",
+    "remotePort",
+    "protocol",
+    "workloadUuid"
+  ],
+  "AppHosting\\AppHostingPrivateAccessCreateGrantRequest": [
+    "deviceUuid",
+    "targetUuid",
+    "expiresAt"
+  ],
+  "AppHosting\\AppHostingPrivateAccessCreateTargetRequest": [
+    "kind",
+    "accessMode",
+    "databaseUuid",
+    "hostname",
+    "port",
+    "portName",
+    "protocol",
+    "workloadUuid"
+  ],
+  "AppHosting\\AppHostingPrivateAccessDatabaseConnection": [
+    "caFileName",
+    "caPem",
+    "databaseName",
+    "databaseUuid",
+    "engine",
+    "port",
+    "tunnelIp",
+    "verifyCaMode",
+    "verifyFullHost",
+    "verifyFullMode"
+  ],
+  "AppHosting\\AppHostingPrivateAccessDatabaseOption": [
+    "engine",
+    "name",
+    "uuid",
+    "configurationKey"
+  ],
+  "AppHosting\\AppHostingPrivateAccessDevice": [
+    "createdAt",
+    "deviceIp",
+    "environmentUuid",
+    "externalOwnerId",
+    "externalOwnerLabel",
+    "label",
+    "publicKey",
+    "revokedAt",
+    "status",
+    "uuid"
+  ],
+  "AppHosting\\AppHostingPrivateAccessDeviceList": [
+    "devices"
+  ],
+  "AppHosting\\AppHostingPrivateAccessEnrollDeviceRequest": [
+    "label",
+    "publicKey"
+  ],
+  "AppHosting\\AppHostingPrivateAccessGrant": [
+    "createdAt",
+    "deviceUuid",
+    "environmentUuid",
+    "expiresAt",
+    "revokedAt",
+    "targetIp",
+    "targetPort",
+    "targetProtocol",
+    "targetUuid",
+    "uuid"
+  ],
+  "AppHosting\\AppHostingPrivateAccessGrantList": [
+    "grants"
+  ],
+  "AppHosting\\AppHostingPrivateAccessOverview": [
+    "appliedAt",
+    "appliedGeneration",
+    "connectorCount",
+    "connectorTargets",
+    "connectors",
+    "databases",
+    "desiredGeneration",
+    "deviceCount",
+    "devices",
+    "endpointHostname",
+    "environmentName",
+    "environmentUuid",
+    "gatewayPublicKey",
+    "grantCount",
+    "grants",
+    "lastError",
+    "listenPort",
+    "mtu",
+    "synced",
+    "targetCount",
+    "targets",
+    "defaultWorkloadUuid"
+  ],
+  "AppHosting\\AppHostingPrivateAccessRevokeOwnerRequest": [
+    "externalOwnerId"
+  ],
+  "AppHosting\\AppHostingPrivateAccessTarget": [
+    "accessMode",
+    "createdAt",
+    "databaseConnection",
+    "databaseUuid",
+    "environmentUuid",
+    "hostname",
+    "kind",
+    "port",
+    "portName",
+    "protocol",
+    "targetIp",
+    "uuid",
+    "workloadUuid"
+  ],
+  "AppHosting\\AppHostingPrivateAccessTargetList": [
+    "targets"
+  ],
   "AppHosting\\Bucket": [
     "packageGib",
     "versioning",
