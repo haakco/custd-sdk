@@ -1,13 +1,20 @@
-"""Offline unit tests for the Python starter server using custd.testing.FakeCustd."""
+"""Offline unit tests and optional Postgres integration tests for the Python starter server."""
 
 from __future__ import annotations
 
+import base64
 import json
+import os
+import threading
 import unittest
+import urllib.error
+import urllib.request
+from datetime import UTC, datetime
+from pathlib import Path
 
 from custd import CustdClient
 from custd.testing import FakeCustd
-from server import MemoryTaskStore, TaskApp
+from server import MemoryTaskStore, PostgresTaskStore, Task, TaskApp, create_http_server
 
 
 class PythonStarterServerTest(unittest.TestCase):
@@ -21,52 +28,138 @@ class PythonStarterServerTest(unittest.TestCase):
             jwks_fetcher=fake.jwks_fetcher,
         )
         app = TaskApp(client, MemoryTaskStore())
+        httpd = create_http_server(app, "127.0.0.1", 0)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
 
-        admin_a = fake.mint_token(subject="user-a", organisation_id="org-alpha", role="administrator", roles=["administrator"])
-        member_b = fake.mint_token(subject="user-b", organisation_id="org-beta", role="member", roles=["member"])
+        def request(method: str, path: str, headers: dict[str, str] | None = None, body: Any = None) -> tuple[int, Any]:
+            data = json.dumps(body).encode("utf-8") if body is not None else None
+            hdrs = dict(headers or {})
+            if body is not None and "Content-Type" not in hdrs:
+                hdrs["Content-Type"] = "application/json"
+            req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=data, headers=hdrs, method=method)
+            try:
+                with urllib.request.urlopen(req) as resp:
+                    raw = resp.read()
+                    return resp.status, json.loads(raw.decode("utf-8")) if raw else None
+            except urllib.error.HTTPError as err:
+                raw = err.read()
+                return err.code, json.loads(raw.decode("utf-8")) if raw else None
 
-        status, created = app.handle(
-            "POST",
-            "/api/tasks",
-            {"authorization": f"Bearer {admin_a}"},
-            json.dumps({"title": "Prepare monthly audit"}).encode("utf-8"),
-        )
-        self.assertEqual(status, 201)
-        assert created is not None
-        task_id = created["id"]
+        try:
+            health_status, health = request("GET", "/healthz")
+            self.assertEqual(health_status, 200)
+            self.assertEqual(health, {"ok": True, "storage": "memory"})
 
-        up_status, updated = app.handle(
-            "POST",
-            f"/api/tasks/{task_id}/attachment",
-            {"authorization": f"Bearer {admin_a}", "x-filename": "audit.txt", "content-type": "text/plain"},
-            b"audit notes",
-        )
-        self.assertEqual(up_status, 200)
-        assert updated is not None
-        self.assertEqual(updated["attachmentFilename"], "audit.txt")
+            admin_a = fake.mint_token(subject="user-a", organisation_id="org-alpha", role="administrator", roles=["administrator"])
+            member_b = fake.mint_token(subject="user-b", organisation_id="org-beta", role="member", roles=["member"])
 
-        notify_status, _ = app.handle(
-            "POST",
-            f"/api/tasks/{task_id}/notify",
-            {"authorization": f"Bearer {admin_a}"},
-            json.dumps({"recipientEmail": "ops@alpha.test"}).encode("utf-8"),
-        )
-        self.assertEqual(notify_status, 202)
-        self.assertEqual(len(fake.sent_notifications), 1)
+            status, created = request("POST", "/api/tasks", {"Authorization": f"Bearer {admin_a}"}, {"title": "Prepare monthly audit"})
+            self.assertEqual(status, 201)
+            task_id = created["task"]["id"]
 
-        # Org B cannot see Org A's tasks or trigger admin notifications.
-        b_status, b_list = app.handle("GET", "/api/tasks", {"authorization": f"Bearer {member_b}"})
-        self.assertEqual(b_status, 200)
-        assert b_list is not None
-        self.assertEqual(b_list["tasks"], [])
+            patch_status, patched = request(
+                "PATCH",
+                f"/api/tasks/{task_id}",
+                {"Authorization": f"Bearer {admin_a}"},
+                {"completed": True, "title": "Complete monthly audit"},
+            )
+            self.assertEqual(patch_status, 200)
+            self.assertTrue(patched["task"]["completed"])
+            self.assertEqual(patched["task"]["title"], "Complete monthly audit")
 
-        denied_status, _ = app.handle(
-            "POST",
-            f"/api/tasks/{task_id}/notify",
-            {"authorization": f"Bearer {member_b}"},
-            json.dumps({"recipientEmail": "ops@beta.test"}).encode("utf-8"),
-        )
-        self.assertEqual(denied_status, 403)
+            cross_patch_status, _ = request(
+                "PATCH",
+                f"/api/tasks/{task_id}",
+                {"Authorization": f"Bearer {member_b}"},
+                {"completed": False},
+            )
+            self.assertEqual(cross_patch_status, 404)
+
+            up_status, updated = request(
+                "POST",
+                f"/api/tasks/{task_id}/attachment",
+                {"Authorization": f"Bearer {admin_a}"},
+                {
+                    "filename": "audit.txt",
+                    "contentType": "text/plain",
+                    "contentBase64": base64.b64encode(b"audit notes").decode("ascii"),
+                },
+            )
+            self.assertEqual(up_status, 200)
+            self.assertEqual(updated["task"]["attachmentFilename"], "audit.txt")
+            self.assertTrue(updated["task"]["attachmentFileId"])
+
+            remind_status, reminded = request(
+                "POST",
+                f"/api/tasks/{task_id}/remind",
+                {"Authorization": f"Bearer {admin_a}"},
+                {"recipientEmail": "ops@alpha.test"},
+            )
+            self.assertEqual(remind_status, 200)
+            self.assertTrue(reminded["notificationId"])
+            self.assertEqual(len(fake.sent_notifications), 1)
+
+            # Org B cannot see Org A's tasks or trigger admin notifications.
+            b_status, b_list = request("GET", "/api/tasks", {"Authorization": f"Bearer {member_b}"})
+            self.assertEqual(b_status, 200)
+            self.assertEqual(b_list["tasks"], [])
+
+            denied_status, _ = request(
+                "POST",
+                f"/api/tasks/{task_id}/notify",
+                {"Authorization": f"Bearer {member_b}"},
+                {"recipientEmail": "ops@beta.test"},
+            )
+            self.assertEqual(denied_status, 403)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+    def test_postgres_store_integration(self) -> None:
+        dsn = os.environ.get("TEST_DATABASE_URL", "").strip()
+        if not dsn:
+            self.skipTest("set TEST_DATABASE_URL to run Postgres integration test")
+
+        import psycopg
+
+        migration_sql = (Path(__file__).resolve().parents[3] / "migrations" / "001_tasks.sql").read_text(encoding="utf-8")
+        with psycopg.connect(dsn, autocommit=True) as conn:
+            conn.execute(migration_sql)
+
+        store = PostgresTaskStore(dsn)
+        task_id = f"task-pg-py-{int(datetime.now(UTC).timestamp() * 1000)}"
+        try:
+            now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+            created = store.create(
+                Task(
+                    id=task_id,
+                    organisationId="org-pg-py-a",
+                    title="Persist from Python",
+                    completed=False,
+                    createdBy="user-py",
+                    createdAt=now,
+                    updatedAt=now,
+                )
+            )
+            self.assertEqual(created.id, task_id)
+
+            updated = store.update("org-pg-py-a", task_id, title="Updated from Python", completed=True)
+            assert updated is not None
+            self.assertTrue(updated.completed)
+            self.assertEqual(updated.title, "Updated from Python")
+
+            self.assertIsNone(store.get("org-pg-py-b", task_id))
+            self.assertIsNone(store.update("org-pg-py-b", task_id, completed=False))
+
+            attached = store.set_attachment("org-pg-py-a", task_id, "file-py-1", "report.csv")
+            assert attached is not None
+            self.assertEqual(attached.attachmentFileId, "file-py-1")
+            self.assertEqual(attached.attachmentFilename, "report.csv")
+        finally:
+            store.delete("org-pg-py-a", task_id)
+            store.close()
 
 
 if __name__ == "__main__":

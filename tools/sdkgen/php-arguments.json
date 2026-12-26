@@ -518,7 +518,8 @@
     "actorRole",
     "expiresInSeconds",
     "role",
-    "roles"
+    "roles",
+    "actorSubject"
   ],
   "Admin\\App\\OrgInvitationCreated": [
     "expiresAt",
@@ -550,7 +551,8 @@
     "actorPermissions",
     "actorRole",
     "role",
-    "roles"
+    "roles",
+    "actorSubject"
   ],
   "Admin\\App\\OrgPlanView": [
     "subscription",
@@ -9712,7 +9714,8 @@
     "recipientPhone",
     "templateKey",
     "urgent",
-    "variables"
+    "variables",
+    "channelTemplateKeys"
   ],
   "AppNotifications\\NotifyResult": [
     "attempts",

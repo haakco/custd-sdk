@@ -10,7 +10,7 @@ export declare class AppTeamsClient {
     createInvitation(organisationId: string, body: OrgInvitationCreateRequest, options?: RequestOptions): Promise<OrgInvitationCreated>;
     revokeInvitation(organisationId: string, invitationId: string, options?: RequestOptions): Promise<void>;
     updateMemberRoles(organisationId: string, membershipId: string, body: OrgMemberRolesUpdateRequest, options?: RequestOptions): Promise<OrgMemberRolesResponse>;
-    removeMember(organisationId: string, membershipId: string, options?: RequestOptions): Promise<void>;
+    removeMember(organisationId: string, membershipId: string, actorSubject?: string, options?: RequestOptions): Promise<void>;
     listPrincipalOrganisations(subject: string, options?: RequestOptions): Promise<PrincipalOrganisationsResponse>;
 }
 export declare class AppApiKeysClient {
@@ -35,12 +35,14 @@ export declare class AppEntitlementsClient {
     upsertOrgPlan(organisationId: string, body: UpsertOrgPlanRequest, options?: RequestOptions): Promise<OrgPlanView>;
     check(organisationId: string, body: EntitlementCheckRequest, options?: RequestOptions): Promise<EntitlementCheckResponse>;
     /**
-     * Cached fail-open entitlement check honoring `cacheTtlSeconds`.
-     * If Custd is slow or unreachable, returns stale cached decision or fails open
-     * (`allowed: true, reason: "fail_open_unavailable"`) so paying customers are never locked out.
+     * Cached entitlement check honoring `cacheTtlSeconds`.
+     * On non-429 4xx HTTP errors (for example 401/403 revoked keys), never serves cache and throws immediately.
+     * On transient availability failures (network errors, timeouts, HTTP 429 or 5xx), returns a previously
+     * cached decision with `reason: "stale_cache_unavailable"` if one exists, or fails closed by throwing on a
+     * cold cache miss.
      */
     checkCached(organisationId: string, body: EntitlementCheckRequest, options?: RequestOptions): Promise<EntitlementCheckResponse>;
-    /** Fail-open cached boolean check for a single feature key. */
+    /** Cached boolean check for a single feature key using `checkCached`. */
     may(organisationId: string, feature: string, options?: RequestOptions): Promise<boolean>;
     clearCache(): void;
 }

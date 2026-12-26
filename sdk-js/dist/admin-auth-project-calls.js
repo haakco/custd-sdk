@@ -635,13 +635,10 @@ export class AuthProjectCalls {
      * @param environmentId Project environment UUID.
      * @param organisationId Organisation UUID within the environment.
      * @param membershipId Membership UUID to remove.
+     * @param actorSubject Acting end-user subject (required for machine calls). At most 512 characters.
      */
-    async removeEnvironmentOrgMember(environmentId, organisationId, membershipId, options) {
-        return this.request("DELETE", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/members/{membershipId}", {
-            environmentId,
-            organisationId,
-            membershipId,
-        }), undefined, options);
+    async removeEnvironmentOrgMember(environmentId, organisationId, membershipId, actorSubject, options) {
+        return this.request("DELETE", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/members/{membershipId}", { environmentId, organisationId, membershipId }, { actorSubject }), undefined, options);
     }
     /**
      * Update a member's roles in an organisation.

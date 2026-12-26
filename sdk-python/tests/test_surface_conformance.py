@@ -4278,7 +4278,7 @@ ROUTES: dict[str, RouteCase] = {
         "/organisations/{organisationId}/members/{membershipId}"
     ): RouteCase(
         f"/api/v1/admin/environments/{U}/organisations/{U}/members/{U}",
-        lambda c: c.admin.auth_projects.remove_environment_org_member(U, U, U),
+        lambda c: c.admin.auth_projects.remove_environment_org_member(U, U, U, actor_subject="u1"),
     ),
     "admin-api DELETE /api/v1/admin/environments/{environmentId}/plans/{planKey}": RouteCase(
         f"/api/v1/admin/environments/{U}/plans/pro",

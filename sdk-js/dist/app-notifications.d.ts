@@ -301,6 +301,7 @@ export type NotifyRequest = {
     title: string;
     body: string;
     actionUrl?: string;
+    channelTemplateKeys?: Record<string, string>;
     metadata?: Record<string, unknown>;
     organisationId?: string;
     preferredChannels?: string[];

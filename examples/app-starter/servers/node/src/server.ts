@@ -1,5 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { pathToFileURL } from "node:url";
 import { type ApplicationPrincipal, CustdClient } from "@haakco/custd-sdk";
+import pg from "pg";
+
+const { Pool } = pg;
 
 export type Task = {
   id: string;
@@ -13,24 +18,172 @@ export type Task = {
   updatedAt: string;
 };
 
+export type TaskPatch = {
+  title?: string;
+  completed?: boolean;
+};
+
 export interface TaskStore {
+  readonly storageName: "postgres" | "memory";
   list(orgId: string): Promise<Task[]>;
   create(task: Task): Promise<Task>;
+  update(orgId: string, taskId: string, patch: TaskPatch): Promise<Task | null>;
   toggleComplete(orgId: string, taskId: string): Promise<Task | null>;
   setAttachment(orgId: string, taskId: string, fileId: string, filename: string): Promise<Task | null>;
   get(orgId: string, taskId: string): Promise<Task | null>;
   delete(orgId: string, taskId: string): Promise<boolean>;
+  close?(): Promise<void>;
+}
+
+type TaskRow = {
+  id: string;
+  organisation_id: string;
+  title: string;
+  completed: boolean;
+  attachment_file_id: string | null;
+  attachment_filename: string | null;
+  created_by: string;
+  created_at: Date | string;
+  updated_at: Date | string;
+};
+
+function rowToTask(row: TaskRow): Task {
+  const task: Task = {
+    id: row.id,
+    organisationId: row.organisation_id,
+    title: row.title,
+    completed: row.completed,
+    createdBy: row.created_by,
+    createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
+    updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : String(row.updated_at),
+  };
+  if (row.attachment_file_id) task.attachmentFileId = row.attachment_file_id;
+  if (row.attachment_filename) task.attachmentFilename = row.attachment_filename;
+  return task;
+}
+
+export class PostgresTaskStore implements TaskStore {
+  readonly storageName = "postgres" as const;
+
+  constructor(private readonly pool: pg.Pool) {}
+
+  static async connect(connectionString: string): Promise<PostgresTaskStore> {
+    const pool = new Pool({ connectionString, max: 10 });
+    try {
+      await pool.query("SELECT 1");
+    } catch (err) {
+      await pool.end().catch(() => undefined);
+      throw err;
+    }
+    return new PostgresTaskStore(pool);
+  }
+
+  async close(): Promise<void> {
+    await this.pool.end();
+  }
+
+  async list(orgId: string): Promise<Task[]> {
+    const res = await this.pool.query<TaskRow>(
+      `SELECT id, organisation_id, title, completed, attachment_file_id, attachment_filename,
+              created_by, created_at, updated_at
+       FROM tasks
+       WHERE organisation_id = $1
+       ORDER BY created_at DESC`,
+      [orgId],
+    );
+    return res.rows.map(rowToTask);
+  }
+
+  async create(task: Task): Promise<Task> {
+    const res = await this.pool.query<TaskRow>(
+      `INSERT INTO tasks (id, organisation_id, title, completed, created_by, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, organisation_id, title, completed, attachment_file_id, attachment_filename,
+                 created_by, created_at, updated_at`,
+      [task.id, task.organisationId, task.title, task.completed, task.createdBy, task.createdAt, task.updatedAt],
+    );
+    return rowToTask(res.rows[0]);
+  }
+
+  async update(orgId: string, taskId: string, patch: TaskPatch): Promise<Task | null> {
+    const res = await this.pool.query<TaskRow>(
+      `UPDATE tasks
+       SET title = COALESCE($3, title),
+           completed = COALESCE($4, completed),
+           updated_at = $5
+       WHERE id = $1 AND organisation_id = $2
+       RETURNING id, organisation_id, title, completed, attachment_file_id, attachment_filename,
+                 created_by, created_at, updated_at`,
+      [taskId, orgId, patch.title ?? null, patch.completed ?? null, new Date().toISOString()],
+    );
+    return res.rows[0] ? rowToTask(res.rows[0]) : null;
+  }
+
+  async toggleComplete(orgId: string, taskId: string): Promise<Task | null> {
+    const res = await this.pool.query<TaskRow>(
+      `UPDATE tasks
+       SET completed = NOT completed, updated_at = $3
+       WHERE id = $1 AND organisation_id = $2
+       RETURNING id, organisation_id, title, completed, attachment_file_id, attachment_filename,
+                 created_by, created_at, updated_at`,
+      [taskId, orgId, new Date().toISOString()],
+    );
+    return res.rows[0] ? rowToTask(res.rows[0]) : null;
+  }
+
+  async setAttachment(orgId: string, taskId: string, fileId: string, filename: string): Promise<Task | null> {
+    const res = await this.pool.query<TaskRow>(
+      `UPDATE tasks
+       SET attachment_file_id = $3, attachment_filename = $4, updated_at = $5
+       WHERE id = $1 AND organisation_id = $2
+       RETURNING id, organisation_id, title, completed, attachment_file_id, attachment_filename,
+                 created_by, created_at, updated_at`,
+      [taskId, orgId, fileId, filename, new Date().toISOString()],
+    );
+    return res.rows[0] ? rowToTask(res.rows[0]) : null;
+  }
+
+  async get(orgId: string, taskId: string): Promise<Task | null> {
+    const res = await this.pool.query<TaskRow>(
+      `SELECT id, organisation_id, title, completed, attachment_file_id, attachment_filename,
+              created_by, created_at, updated_at
+       FROM tasks
+       WHERE id = $1 AND organisation_id = $2`,
+      [taskId, orgId],
+    );
+    return res.rows[0] ? rowToTask(res.rows[0]) : null;
+  }
+
+  async delete(orgId: string, taskId: string): Promise<boolean> {
+    const res = await this.pool.query(`DELETE FROM tasks WHERE id = $1 AND organisation_id = $2`, [taskId, orgId]);
+    return (res.rowCount ?? 0) > 0;
+  }
 }
 
 export class MemoryTaskStore implements TaskStore {
+  readonly storageName = "memory" as const;
   private readonly rows = new Map<string, Task>();
 
   async list(orgId: string): Promise<Task[]> {
-    return [...this.rows.values()].filter((t) => t.organisationId === orgId);
+    return [...this.rows.values()]
+      .filter((t) => t.organisationId === orgId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
   async create(task: Task): Promise<Task> {
     this.rows.set(task.id, task);
     return task;
+  }
+  async update(orgId: string, taskId: string, patch: TaskPatch): Promise<Task | null> {
+    const task = this.rows.get(taskId);
+    if (!task || task.organisationId !== orgId) return null;
+    const updated: Task = {
+      ...task,
+      title: patch.title ?? task.title,
+      completed: patch.completed ?? task.completed,
+      updatedAt: new Date().toISOString(),
+    };
+    this.rows.set(taskId, updated);
+    return updated;
   }
   async toggleComplete(orgId: string, taskId: string): Promise<Task | null> {
     const task = this.rows.get(taskId);
@@ -82,118 +235,221 @@ async function readBody(req: IncomingMessage): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
-export function createTaskHandler(client: CustdClient, store: TaskStore) {
-  const verifier = client.app.verifier();
-  let seq = 0;
+function parseJsonBody<T>(raw: Buffer): { ok: true; value: T } | { ok: false } {
+  try {
+    return { ok: true, value: JSON.parse(raw.toString("utf8") || "{}") as T };
+  } catch {
+    return { ok: false };
+  }
+}
 
-  return async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const url = new URL(req.url ?? "/", "http://127.0.0.1");
-    const method = req.method ?? "GET";
+function extractBearerToken(header: string | undefined): string {
+  if (!header) return "";
+  return header.slice(0, 7).toLowerCase() === "bearer " ? header.slice(7).trim() : "";
+}
 
-    if (url.pathname === "/healthz" && method === "GET") {
-      return writeJson(res, 200, { status: "ok" });
+function parseAttachment(
+  req: IncomingMessage,
+  raw: Buffer,
+): { filename: string; contentType: string; bytes: Buffer } | null {
+  const reqCT = String(req.headers["content-type"] ?? "")
+    .split(";")[0]
+    .trim()
+    .toLowerCase();
+  if (reqCT === "application/json") {
+    const parsed = parseJsonBody<{ filename?: string; contentType?: string; contentBase64?: string }>(raw);
+    if (!parsed.ok || typeof parsed.value.contentBase64 !== "string" || !parsed.value.contentBase64.trim()) {
+      return null;
     }
-
-    const auth = req.headers.authorization ?? "";
-    const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-    let principal: ApplicationPrincipal;
-    try {
-      principal = await verifier.verify(token);
-    } catch {
-      return writeJson(res, 401, { error: "unauthorized" });
-    }
-
-    if (url.pathname === "/api/me" && method === "GET") {
-      return writeJson(res, 200, {
-        subject: principal.subject,
-        organisationId: principal.organisationId,
-        role: principal.role,
-        roles: principal.roles,
-      });
-    }
-
-    if (url.pathname === "/api/tasks" && method === "GET") {
-      return writeJson(res, 200, { tasks: await store.list(principal.organisationId) });
-    }
-
-    if (url.pathname === "/api/tasks" && method === "POST") {
-      const payload = JSON.parse((await readBody(req)).toString("utf8") || "{}") as { title?: string };
-      const title = (payload.title ?? "").trim();
-      if (!title) return writeJson(res, 400, { error: "title_required" });
-      seq += 1;
-      const now = new Date().toISOString();
-      const created = await store.create({
-        id: `task-${seq}`,
-        organisationId: principal.organisationId,
-        title,
-        completed: false,
-        createdBy: principal.subject,
-        createdAt: now,
-        updatedAt: now,
-      });
-      return writeJson(res, 201, created);
-    }
-
-    const complete = url.pathname.match(/^\/api\/tasks\/([^/]+)\/complete$/);
-    if (complete && method === "POST") {
-      const updated = await store.toggleComplete(principal.organisationId, complete[1]);
-      return updated ? writeJson(res, 200, updated) : writeJson(res, 404, { error: "not_found" });
-    }
-
-    const attachment = url.pathname.match(/^\/api\/tasks\/([^/]+)\/attachment$/);
-    if (attachment && method === "POST") {
-      const existing = await store.get(principal.organisationId, attachment[1]);
-      if (!existing) return writeJson(res, 404, { error: "not_found" });
-      const filename = String(req.headers["x-filename"] ?? "attachment.bin");
-      const bytes = await readBody(req);
-      const uploaded = await client.app.files.uploadFile(principal.organisationId, bytes, {
-        profile: "document",
-        filename,
-        declaredContentType: String(req.headers["content-type"] ?? "application/octet-stream"),
-      });
-      const updated = await store.setAttachment(principal.organisationId, existing.id, uploaded.fileId, uploaded.originalFilename);
-      return writeJson(res, 200, updated);
-    }
-
-    if (attachment && method === "GET") {
-      const existing = await store.get(principal.organisationId, attachment[1]);
-      if (!existing?.attachmentFileId) return writeJson(res, 404, { error: "not_found" });
-      const grant = await client.app.files.createDownloadGrant(principal.organisationId, existing.attachmentFileId, {
-        disposition: "attachment",
-        ttlSeconds: 300,
-      });
-      return writeJson(res, 200, { downloadUrl: grant.downloadUrl });
-    }
-
-    const notify = url.pathname.match(/^\/api\/tasks\/([^/]+)\/notify$/);
-    if (notify && method === "POST") {
-      if (!isAdmin(principal)) return writeJson(res, 403, { error: "administrator_required" });
-      const existing = await store.get(principal.organisationId, notify[1]);
-      if (!existing) return writeJson(res, 404, { error: "not_found" });
-      const payload = JSON.parse((await readBody(req)).toString("utf8") || "{}") as { recipientEmail?: string };
-      const recipient = (payload.recipientEmail ?? "").trim();
-      if (!recipient) return writeJson(res, 400, { error: "recipient_email_required" });
-      const sent = await sendTaskReminder(client, existing, recipient);
-      return writeJson(res, 202, { status: sent.state, sourceKey: sent.sourceKey });
-    }
-
-    const single = url.pathname.match(/^\/api\/tasks\/([^/]+)$/);
-    if (single && method === "DELETE") {
-      if (!isAdmin(principal)) return writeJson(res, 403, { error: "administrator_required" });
-      const deleted = await store.delete(principal.organisationId, single[1]);
-      if (!deleted) return writeJson(res, 404, { error: "not_found" });
-      res.writeHead(204);
-      res.end();
-      return;
-    }
-
-    writeJson(res, 404, { error: "not_found" });
+    const b64 = parsed.value.contentBase64.trim();
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(b64) || b64.length % 4 !== 0) return null;
+    return {
+      filename: (parsed.value.filename ?? "").trim() || "attachment.bin",
+      contentType: (parsed.value.contentType ?? "").trim() || "application/octet-stream",
+      bytes: Buffer.from(b64, "base64"),
+    };
+  }
+  return {
+    filename: String(req.headers["x-filename"] ?? "").trim() || "attachment.bin",
+    contentType: String(req.headers["content-type"] ?? "").trim() || "application/octet-stream",
+    bytes: raw,
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+export function createTaskHandler(client: CustdClient, store: TaskStore) {
+  const verifier = client.app.verifier();
+
+  return async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    try {
+      const url = new URL(req.url ?? "/", "http://127.0.0.1");
+      const method = req.method ?? "GET";
+
+      if (url.pathname === "/healthz" && method === "GET") {
+        return writeJson(res, 200, { ok: true, storage: store.storageName });
+      }
+
+      const token = extractBearerToken(req.headers.authorization);
+      let principal: ApplicationPrincipal;
+      try {
+        principal = await verifier.verify(token);
+      } catch {
+        return writeJson(res, 401, { error: "unauthorized" });
+      }
+
+      if (url.pathname === "/api/me" && method === "GET") {
+        return writeJson(res, 200, {
+          subject: principal.subject,
+          organisationId: principal.organisationId,
+          role: principal.role,
+          roles: principal.roles,
+        });
+      }
+
+      if (url.pathname === "/api/tasks" && method === "GET") {
+        return writeJson(res, 200, { tasks: await store.list(principal.organisationId) });
+      }
+
+      if (url.pathname === "/api/tasks" && method === "POST") {
+        const parsed = parseJsonBody<{ title?: string }>(await readBody(req));
+        const title = parsed.ok ? String(parsed.value.title ?? "").trim() : "";
+        if (!title) return writeJson(res, 400, { error: "title_required" });
+        const now = new Date().toISOString();
+        const created = await store.create({
+          id: `task-${randomUUID()}`,
+          organisationId: principal.organisationId,
+          title,
+          completed: false,
+          createdBy: principal.subject,
+          createdAt: now,
+          updatedAt: now,
+        });
+        return writeJson(res, 201, { task: created });
+      }
+
+      const complete = url.pathname.match(/^\/api\/tasks\/([^/]+)\/complete$/);
+      if (complete && method === "POST") {
+        const updated = await store.toggleComplete(principal.organisationId, decodeURIComponent(complete[1]));
+        return updated ? writeJson(res, 200, { task: updated }) : writeJson(res, 404, { error: "not_found" });
+      }
+
+      const attachment = url.pathname.match(/^\/api\/tasks\/([^/]+)\/attachment$/);
+      if (attachment && method === "POST") {
+        const taskId = decodeURIComponent(attachment[1]);
+        const existing = await store.get(principal.organisationId, taskId);
+        if (!existing) return writeJson(res, 404, { error: "not_found" });
+        const parsed = parseAttachment(req, await readBody(req));
+        if (!parsed) return writeJson(res, 400, { error: "invalid_attachment" });
+        const uploaded = await client.app.files.uploadFile(principal.organisationId, parsed.bytes, {
+          profile: "document",
+          filename: parsed.filename,
+          declaredContentType: parsed.contentType,
+        });
+        const updated = await store.setAttachment(
+          principal.organisationId,
+          existing.id,
+          uploaded.fileId,
+          uploaded.originalFilename,
+        );
+        return writeJson(res, 200, { task: updated });
+      }
+
+      if (attachment && method === "GET") {
+        const existing = await store.get(principal.organisationId, decodeURIComponent(attachment[1]));
+        if (!existing?.attachmentFileId) return writeJson(res, 404, { error: "not_found" });
+        const grant = await client.app.files.createDownloadGrant(principal.organisationId, existing.attachmentFileId, {
+          disposition: "attachment",
+          ttlSeconds: 300,
+        });
+        return writeJson(res, 200, { downloadUrl: grant.downloadUrl });
+      }
+
+      const remind = url.pathname.match(/^\/api\/tasks\/([^/]+)\/remind$/);
+      if (remind && method === "POST") {
+        const existing = await store.get(principal.organisationId, decodeURIComponent(remind[1]));
+        if (!existing) return writeJson(res, 404, { error: "not_found" });
+        const parsed = parseJsonBody<{ recipientEmail?: string }>(await readBody(req));
+        const recipient = parsed.ok ? String(parsed.value.recipientEmail ?? "").trim() : "";
+        if (!recipient) return writeJson(res, 400, { error: "recipient_email_required" });
+        const sent = await sendTaskReminder(client, existing, recipient);
+        return writeJson(res, 200, { notificationId: sent.messageUuid || sent.deliveryUuid || sent.sourceKey });
+      }
+
+      const notify = url.pathname.match(/^\/api\/tasks\/([^/]+)\/notify$/);
+      if (notify && method === "POST") {
+        if (!isAdmin(principal)) return writeJson(res, 403, { error: "administrator_required" });
+        const existing = await store.get(principal.organisationId, decodeURIComponent(notify[1]));
+        if (!existing) return writeJson(res, 404, { error: "not_found" });
+        const parsed = parseJsonBody<{ recipientEmail?: string }>(await readBody(req));
+        const recipient = parsed.ok ? String(parsed.value.recipientEmail ?? "").trim() : "";
+        if (!recipient) return writeJson(res, 400, { error: "recipient_email_required" });
+        const sent = await sendTaskReminder(client, existing, recipient);
+        return writeJson(res, 202, {
+          status: sent.state,
+          sourceKey: sent.sourceKey,
+          notificationId: sent.messageUuid || sent.deliveryUuid || sent.sourceKey,
+        });
+      }
+
+      const single = url.pathname.match(/^\/api\/tasks\/([^/]+)$/);
+      if (single && method === "PATCH") {
+        const parsed = parseJsonBody<{ title?: unknown; completed?: unknown }>(await readBody(req));
+        if (!parsed.ok) return writeJson(res, 400, { error: "invalid_json" });
+        const patch: TaskPatch = {};
+        if (parsed.value.title !== undefined) {
+          const title = String(parsed.value.title).trim();
+          if (!title) return writeJson(res, 400, { error: "title_required" });
+          patch.title = title;
+        }
+        if (parsed.value.completed !== undefined) {
+          if (typeof parsed.value.completed !== "boolean") {
+            return writeJson(res, 400, { error: "invalid_completed" });
+          }
+          patch.completed = parsed.value.completed;
+        }
+        const updated = await store.update(principal.organisationId, decodeURIComponent(single[1]), patch);
+        return updated ? writeJson(res, 200, { task: updated }) : writeJson(res, 404, { error: "not_found" });
+      }
+
+      if (single && method === "DELETE") {
+        if (!isAdmin(principal)) return writeJson(res, 403, { error: "administrator_required" });
+        const deleted = await store.delete(principal.organisationId, decodeURIComponent(single[1]));
+        if (!deleted) return writeJson(res, 404, { error: "not_found" });
+        res.writeHead(204);
+        res.end();
+        return;
+      }
+
+      writeJson(res, 404, { error: "not_found" });
+    } catch {
+      if (!res.headersSent) {
+        writeJson(res, 500, { error: "internal_error" });
+      }
+    }
+  };
+}
+
+export async function createStoreFromEnv(env: NodeJS.ProcessEnv = process.env): Promise<TaskStore> {
+  const dsn = (env.DATABASE_URL ?? "").trim();
+  if (dsn) {
+    return PostgresTaskStore.connect(dsn);
+  }
+  return new MemoryTaskStore();
+}
+
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isMain) {
   const client = CustdClient.fromEnvironment();
+  const store = await createStoreFromEnv();
   const port = Number(process.env.PORT ?? 8080);
-  const server = createServer(createTaskHandler(client, new MemoryTaskStore()));
-  server.listen(port, () => console.log(`app-starter Node server listening on :${port}`));
+  const server = createServer(createTaskHandler(client, store));
+  server.listen(port, "0.0.0.0", () => {
+    console.log(`app-starter Node server listening on 0.0.0.0:${port} (storage=${store.storageName})`);
+  });
+  const shutdown = async () => {
+    server.close();
+    await store.close?.();
+    process.exit(0);
+  };
+  process.on("SIGINT", () => void shutdown());
+  process.on("SIGTERM", () => void shutdown());
 }

@@ -1,234 +1,208 @@
 import { expect, type Page, test } from "@playwright/test";
 
-type StoredTask = {
-  id: string;
-  organisationId: string;
-  title: string;
-  completed: boolean;
-  attachmentFileId?: string;
-  attachmentFilename?: string;
-  createdBy: string;
-};
+const IS_LIVE_MODE = process.env.STARTER_E2E_MODE === "live";
 
-type SentEmail = {
-  taskId: string;
-  organisationId: string;
-  recipientEmail: string;
-};
+function trackPageErrors(page: Page) {
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
 
-/**
- * Installs an in-browser deterministic Custd + Task API harness so this shared Playwright
- * suite runs identically offline or against any of the five starter server implementations
- * when `APP_API_LIVE=1` is set.
- */
-async function mountOfflineHarness(page: Page) {
-  const tasks = new Map<string, StoredTask>();
-  const emails: SentEmail[] = [];
-  let seq = 0;
-
-  let activeOrg = { id: "org-alpha", name: "Alpha Clinic", role: "administrator" as "administrator" | "member" };
-
-  await page.route("**/.well-known/custd.json", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        environmentId: "01950000-0000-7000-8000-000000000030",
-        issuer: "http://127.0.0.1:4173",
-        apiBaseUrl: "http://127.0.0.1:4173",
-      }),
-    });
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      consoleErrors.push(msg.text());
+    }
+  });
+  page.on("pageerror", (error) => {
+    pageErrors.push(error.message);
   });
 
-  await page.route("**/api/**", async (route) => {
-    const url = new URL(route.request().url());
-    const method = route.request().method();
-    const orgHeader = route.request().headers()["x-demo-org"];
-    if (orgHeader === "org-beta") {
-      activeOrg = { id: "org-beta", name: "Beta Clinic", role: "member" };
-    } else if (orgHeader === "org-alpha") {
-      activeOrg = { id: "org-alpha", name: "Alpha Clinic", role: "administrator" };
-    }
-
-    if (url.pathname === "/api/me" && method === "GET") {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          subject: `user-${activeOrg.id}`,
-          organisationId: activeOrg.id,
-          organisationName: activeOrg.name,
-          role: activeOrg.role,
-          roles: [activeOrg.role],
-        }),
-      });
-      return;
-    }
-
-    if (url.pathname === "/api/tasks" && method === "GET") {
-      const scoped = [...tasks.values()].filter((t) => t.organisationId === activeOrg.id);
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ tasks: scoped }),
-      });
-      return;
-    }
-
-    if (url.pathname === "/api/tasks" && method === "POST") {
-      const body = route.request().postDataJSON() as { title?: string };
-      seq += 1;
-      const task: StoredTask = {
-        id: `task-${seq}`,
-        organisationId: activeOrg.id,
-        title: (body.title ?? "").trim(),
-        completed: false,
-        createdBy: `user-${activeOrg.id}`,
-      };
-      tasks.set(task.id, task);
-      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify(task) });
-      return;
-    }
-
-    const completeMatch = url.pathname.match(/^\/api\/tasks\/([^/]+)\/complete$/);
-    if (completeMatch && method === "POST") {
-      const task = tasks.get(completeMatch[1]);
-      if (!task || task.organisationId !== activeOrg.id) {
-        await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "not_found" }) });
-        return;
-      }
-      task.completed = !task.completed;
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(task) });
-      return;
-    }
-
-    const attachmentMatch = url.pathname.match(/^\/api\/tasks\/([^/]+)\/attachment$/);
-    if (attachmentMatch && method === "POST") {
-      const task = tasks.get(attachmentMatch[1]);
-      if (!task || task.organisationId !== activeOrg.id) {
-        await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "not_found" }) });
-        return;
-      }
-      const filename = route.request().headers()["x-filename"] || "attachment.txt";
-      task.attachmentFileId = `file-${task.id}`;
-      task.attachmentFilename = filename;
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(task) });
-      return;
-    }
-
-    if (attachmentMatch && method === "GET") {
-      const task = tasks.get(attachmentMatch[1]);
-      if (!task || task.organisationId !== activeOrg.id || !task.attachmentFileId) {
-        await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "not_found" }) });
-        return;
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ downloadUrl: `https://files.custd.test/downloads/grant-${task.attachmentFileId}` }),
-      });
-      return;
-    }
-
-    const notifyMatch = url.pathname.match(/^\/api\/tasks\/([^/]+)\/notify$/);
-    if (notifyMatch && method === "POST") {
-      if (activeOrg.role !== "administrator") {
-        await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "forbidden" }) });
-        return;
-      }
-      const task = tasks.get(notifyMatch[1]);
-      if (!task || task.organisationId !== activeOrg.id) {
-        await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "not_found" }) });
-        return;
-      }
-      const body = route.request().postDataJSON() as { recipientEmail?: string };
-      emails.push({
-        taskId: task.id,
-        organisationId: activeOrg.id,
-        recipientEmail: body.recipientEmail ?? "team@example.test",
-      });
-      await route.fulfill({
-        status: 202,
-        contentType: "application/json",
-        body: JSON.stringify({ status: "queued", sourceKey: `task-notify:${task.id}` }),
-      });
-      return;
-    }
-
-    await route.fallback();
-  });
-
-  return { tasks, emails };
+  return {
+    assertClean() {
+      expect(pageErrors, `Uncaught page errors: ${pageErrors.join("; ")}`).toEqual([]);
+      expect(consoleErrors, `Console errors: ${consoleErrors.join("; ")}`).toEqual([]);
+    },
+  };
 }
 
-test.describe("Custd App Starter shared task list", () => {
-  test("signs in, creates & completes a task, uploads a file, sends an email, and enforces org isolation", async ({
+async function signInIfNeeded(page: Page) {
+  await page.goto("/");
+  const signInBtn = page.getByRole("button", { name: /^Sign in$/i });
+  const taskInput = page.getByLabel("New task title");
+  await expect(signInBtn.or(taskInput)).toBeVisible({ timeout: 15_000 });
+  if (await signInBtn.isVisible()) {
+    await signInBtn.click();
+  }
+  await expect(page.getByRole("heading", { name: /Shared Tasks/i })).toBeVisible({ timeout: 15_000 });
+  await expect(taskInput).toBeVisible({ timeout: 15_000 });
+}
+
+test.describe("Custd App Starter end-to-end (real server, zero route mocks)", () => {
+  test("signs in, persists tasks across reload, attaches file, sends reminder, views real Custd screens, and enforces org isolation", async ({
     page,
+    browser,
+    baseURL,
   }) => {
-    const harness = await mountOfflineHarness(page);
+    const errors = trackPageErrors(page);
+    const uniqueSuffix = Date.now().toString(36);
+    const taskTitle = `Quarterly compliance report ${uniqueSuffix}`;
 
-    await page.goto("/");
-
-    // 1. Sign in as administrator in Alpha Clinic.
-    await expect(page.getByRole("heading", { name: /tasks/i })).toBeVisible();
-    await expect(page.getByTestId("org-badge")).toContainText("Alpha Clinic");
+    // 1. Real sign-in through OAuth PKCE redirect.
+    await signInIfNeeded(page);
+    await expect(page.getByTestId("org-badge")).not.toContainText("Loading organisation");
     await expect(page.getByTestId("role-badge")).toContainText("administrator");
 
-    // 2. Create a task.
-    await page.getByLabel("New task title").fill("Prepare quarterly compliance report");
+    // 2. Create a task and reload the page to prove real server / PostgreSQL persistence.
+    await page.getByLabel("New task title").fill(taskTitle);
     await page.getByRole("button", { name: "Add task" }).click();
-    await expect(page.getByText("Prepare quarterly compliance report")).toBeVisible();
+    await expect(page.getByText(taskTitle, { exact: true })).toBeVisible();
 
-    // 3. Upload an attachment onto the task.
-    const fileInput = page.getByLabel(/Attach file to Prepare quarterly compliance report/i);
+    await page.reload();
+    await expect(page.getByText(taskTitle, { exact: true })).toBeVisible();
+
+    // 3. Upload a real attachment onto the task and verify persistence across reload.
+    const taskRow = page.locator("li.task-item", { hasText: taskTitle });
+    const fileInput = page.getByLabel(`Attach file to ${taskTitle}`);
     await fileInput.setInputFiles({
       name: "checklist.txt",
       mimeType: "text/plain",
       buffer: Buffer.from("item 1\nitem 2\n"),
     });
-    await expect(page.getByText("checklist.txt")).toBeVisible();
+    await expect(taskRow.getByRole("button", { name: /Download checklist\.txt/i })).toBeVisible();
 
-    // 4. Trigger email notification as administrator.
+    await page.reload();
+    await expect(taskRow.getByRole("button", { name: /Download checklist\.txt/i })).toBeVisible();
+
+    // 4. Send a real reminder email as administrator.
     await page.getByLabel("Reminder email address").fill("ops@alpha.example");
-    await page.getByRole("button", { name: /Send reminder/i }).click();
-    await expect(page.getByRole("status")).toContainText(/Reminder sent/i);
-    expect(harness.emails).toHaveLength(1);
-    expect(harness.emails[0].recipientEmail).toBe("ops@alpha.example");
+    await taskRow.getByRole("button", { name: /Send reminder/i }).click();
+    await expect(page.getByRole("status").filter({ hasText: /Reminder sent/i })).toBeVisible();
 
-    // 5. Complete the task.
-    await page.getByRole("checkbox", { name: /Prepare quarterly compliance report/i }).click();
-    await expect(page.getByRole("checkbox", { name: /Prepare quarterly compliance report/i })).toBeChecked();
+    if (!IS_LIVE_MODE) {
+      const stateRes = await page.request.get("/__e2e/state");
+      expect(stateRes.ok()).toBe(true);
+      const state = (await stateRes.json()) as {
+        sentNotifications: Array<{ recipientEmail?: string; variables?: { taskTitle?: string } }>;
+      };
+      expect(
+        state.sentNotifications.some(
+          (n) => n.recipientEmail === "ops@alpha.example" && n.variables?.taskTitle === taskTitle,
+        ),
+      ).toBe(true);
+    }
 
-    // 6. Switch to Organisation B (Beta Clinic, member role) and prove org A's tasks are NOT visible.
-    await page.getByRole("button", { name: "Active organisation" }).click();
-    await page.getByRole("option", { name: /Beta Clinic/i }).click();
-    await expect(page.getByTestId("org-badge")).toContainText("Beta Clinic");
-    await expect(page.getByTestId("role-badge")).toContainText("member");
-    await expect(page.getByText("Prepare quarterly compliance report")).toHaveCount(0);
-    await expect(page.getByText(/No tasks yet/i)).toBeVisible();
+    // 5. Toggle task completion and verify persistence across reload.
+    const checkbox = page.getByRole("checkbox", { name: taskTitle });
+    await checkbox.click();
+    await expect(checkbox).toBeChecked();
+
+    await page.reload();
+    await expect(page.getByRole("checkbox", { name: taskTitle })).toBeChecked();
+
+    // 6. Inspect real Notification Inbox loaded from /__custd.
+    const inboxTrigger = page.getByRole("button", { name: /Notifications/i }).first();
+    await inboxTrigger.click();
+    if (!IS_LIVE_MODE) {
+      await expect(page.getByText("Weekly compliance review ready")).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
+
+    // 7. Inspect real Team screen loaded from /__custd (zero hardcoded mock people).
+    await page.getByRole("tab", { name: "Team" }).click();
+    await expect(page.getByText("Ada Lovelace")).toHaveCount(0);
+    await expect(page.getByText("Alan Turing")).toHaveCount(0);
+    if (!IS_LIVE_MODE) {
+      await expect(page.getByText("alpha-admin@example.test")).toBeVisible();
+      await expect(page.getByText("alpha-member@example.test")).toBeVisible();
+    }
+
+    // 8. Inspect real Notification Preferences tab loaded from /__custd.
+    await page.getByRole("tab", { name: "Notifications" }).click();
+    await expect(page.getByRole("heading", { name: /Notification preferences/i })).toBeVisible();
+
+    // 9. Inspect real Plan & Billing tab loaded from /__custd.
+    await page.getByRole("tab", { name: "Plan & Billing" }).click();
+    await expect(page.getByRole("heading", { name: /Plan & billing/i })).toBeVisible();
+    if (!IS_LIVE_MODE) {
+      await expect(page.getByText("Starter Plan")).toBeVisible();
+    }
+
+    // 10. Clean up the test task so repeated runs stay tidy.
+    await page.getByRole("tab", { name: "Tasks" }).click();
+    await page.locator("li.task-item", { hasText: taskTitle }).getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByText(taskTitle, { exact: true })).toHaveCount(0);
+
+    // 11. In harness mode, verify strict multi-tenant org isolation in a separate signed-in browser context.
+    if (!IS_LIVE_MODE && baseURL) {
+      const orgATaskTitle = `Org A private task ${uniqueSuffix}`;
+      await page.getByLabel("New task title").fill(orgATaskTitle);
+      await page.getByRole("button", { name: "Add task" }).click();
+      await expect(page.getByText(orgATaskTitle, { exact: true })).toBeVisible();
+
+      const betaContext = await browser.newContext({ baseURL });
+      const parsedOrigin = new URL(baseURL);
+      await betaContext.addCookies([
+        {
+          name: "custd_e2e_persona",
+          value: "beta-member",
+          domain: parsedOrigin.hostname,
+          path: "/",
+        },
+      ]);
+      const betaPage = await betaContext.newPage();
+      const betaErrors = trackPageErrors(betaPage);
+      try {
+        await signInIfNeeded(betaPage);
+        await expect(betaPage.getByTestId("org-badge")).toContainText("org-beta");
+        await expect(betaPage.getByTestId("role-badge")).toContainText("member");
+        await expect(betaPage.getByText(orgATaskTitle)).toHaveCount(0);
+        await expect(betaPage.getByText(/No tasks yet/i)).toBeVisible();
+
+        // Org B member sees Org B's real team members and NOT Org A's.
+        await betaPage.getByRole("tab", { name: "Team" }).click();
+        await expect(betaPage.getByText("beta-member@example.test")).toBeVisible();
+        await expect(betaPage.getByText("alpha-admin@example.test")).toHaveCount(0);
+
+        betaErrors.assertClean();
+      } finally {
+        await betaContext.close();
+      }
+
+      // Remove the Org A isolation task.
+      await page.locator("li.task-item", { hasText: orgATaskTitle }).getByRole("button", { name: "Delete" }).click();
+      await expect(page.getByText(orgATaskTitle, { exact: true })).toHaveCount(0);
+    }
+
+    errors.assertClean();
   });
 
   test("supports full keyboard navigation and small-screen mobile layout", async ({ page }) => {
+    const errors = trackPageErrors(page);
     await page.setViewportSize({ width: 375, height: 812 });
-    await mountOfflineHarness(page);
 
-    await page.goto("/");
+    await signInIfNeeded(page);
 
     // Verify no horizontal overflow on 375px mobile viewport.
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(overflow).toBe(false);
 
+    const keyboardTask = `Keyboard task ${Date.now().toString(36)}`;
+
     // Keyboard-only task creation: focus input, type, submit with Enter.
     const input = page.getByLabel("New task title");
     await input.focus();
-    await page.keyboard.type("Keyboard-created task");
+    await page.keyboard.type(keyboardTask);
     await page.keyboard.press("Enter");
-    await expect(page.getByText("Keyboard-created task")).toBeVisible();
+    await expect(page.getByText(keyboardTask, { exact: true })).toBeVisible();
 
     // Toggle completion with keyboard Space.
-    const checkbox = page.getByRole("checkbox", { name: /Keyboard-created task/i });
+    const checkbox = page.getByRole("checkbox", { name: keyboardTask });
     await checkbox.focus();
     await page.keyboard.press("Space");
     await expect(checkbox).toBeChecked();
+
+    // Clean up.
+    await page.locator("li.task-item", { hasText: keyboardTask }).getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByText(keyboardTask, { exact: true })).toHaveCount(0);
+
+    errors.assertClean();
   });
 });

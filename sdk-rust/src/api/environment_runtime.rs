@@ -318,16 +318,19 @@ pub struct OrgInvitation {
 pub struct OrgInvitationCreateRequest {
     /// Email address to invite.
     pub email: String,
-    /// Calling end-user permissions.
+    /// Optional permissions narrowing DB authority.
     #[serde(
         default,
         deserialize_with = "null_as_empty",
         skip_serializing_if = "Vec::is_empty"
     )]
     pub actor_permissions: Vec<String>,
-    /// Calling end-user role for escalation checks.
+    /// Optional end-user role to narrow DB authority.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub actor_role: Option<String>,
+    /// Acting end-user subject (required for machine calls).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor_subject: Option<String>,
     /// 300 to 2592000.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires_in_seconds: Option<i64>,
@@ -405,16 +408,19 @@ pub struct OrgMemberRolesResponse {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OrgMemberRolesUpdateRequest {
-    /// Calling end-user permissions.
+    /// Optional permissions narrowing DB authority.
     #[serde(
         default,
         deserialize_with = "null_as_empty",
         skip_serializing_if = "Vec::is_empty"
     )]
     pub actor_permissions: Vec<String>,
-    /// Calling end-user role for escalation checks.
+    /// Optional end-user role to narrow DB authority.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub actor_role: Option<String>,
+    /// Acting end-user subject (required for machine calls).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor_subject: Option<String>,
     /// Primary role to assign.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<String>,
@@ -960,12 +966,17 @@ impl CustdClient {
         environment_id: &str,
         organisation_id: &str,
         membership_id: &str,
+        actor_subject: Option<&str>,
     ) -> Result<()> {
-        let path = format!(
-            "/api/v1/admin/environments/{}/organisations/{}/members/{}",
-            path_value(environment_id)?,
-            path_value(organisation_id)?,
-            path_value(membership_id)?
+        let path = api_path(
+            format!(
+                "/api/v1/admin/environments/{}/organisations/{}/members/{}",
+                path_value(environment_id)?,
+                path_value(organisation_id)?,
+                path_value(membership_id)?
+            ),
+            &[("actorSubject", actor_subject.map(str::to_owned))],
+            None,
         );
         self.call(Method::Delete, &path, NO_BODY)
             .map(|_: IgnoredAny| ())

@@ -1,12 +1,18 @@
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { CustdClient } from "@haakco/custd-sdk";
 import { FakeCustd } from "@haakco/custd-sdk/testing";
+import pg from "pg";
 import { describe, expect, it } from "vitest";
-import { createTaskHandler, MemoryTaskStore, type Task } from "./server.js";
+import { createTaskHandler, MemoryTaskStore, PostgresTaskStore, type Task } from "./server.js";
+
+const here = dirname(fileURLToPath(import.meta.url));
 
 describe("Node starter server with FakeCustd", () => {
-  it("verifies tokens, isolates organisations, uploads files, and sends reminders", async () => {
+  it("verifies tokens, isolates organisations, patches tasks, uploads files, and sends reminders", async () => {
     const fake = new FakeCustd({ audience: "starter-api" });
     const client = CustdClient.fromEnvironment(
       {
@@ -23,11 +29,14 @@ describe("Node starter server with FakeCustd", () => {
     );
 
     const server = createServer(createTaskHandler(client, new MemoryTaskStore()));
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
     const { port } = server.address() as AddressInfo;
     const base = `http://127.0.0.1:${port}`;
 
     try {
+      const health = (await (await fetch(`${base}/healthz`)).json()) as { ok: boolean; storage: string };
+      expect(health).toEqual({ ok: true, storage: "memory" });
+
       const adminA = fake.mintToken({
         subject: "user-alpha",
         organisationId: "org-alpha",
@@ -47,21 +56,48 @@ describe("Node starter server with FakeCustd", () => {
         body: JSON.stringify({ title: "Audit permissions" }),
       });
       expect(createRes.status).toBe(201);
-      const task = (await createRes.json()) as Task;
+      const { task } = (await createRes.json()) as { task: Task };
+      expect(task.organisationId).toBe("org-alpha");
+
+      const patchRes = await fetch(`${base}/api/tasks/${task.id}`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${adminA}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ completed: true, title: "Audit permissions thoroughly" }),
+      });
+      expect(patchRes.status).toBe(200);
+      const patched = ((await patchRes.json()) as { task: Task }).task;
+      expect(patched.completed).toBe(true);
+      expect(patched.title).toBe("Audit permissions thoroughly");
+
+      const crossPatch = await fetch(`${base}/api/tasks/${task.id}`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${memberB}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ completed: false }),
+      });
+      expect(crossPatch.status).toBe(404);
 
       const uploadRes = await fetch(`${base}/api/tasks/${task.id}/attachment`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${adminA}`, "Content-Type": "text/plain", "X-Filename": "notes.txt" },
-        body: "review notes",
+        headers: { Authorization: `Bearer ${adminA}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filename: "notes.txt",
+          contentType: "text/plain",
+          contentBase64: Buffer.from("review notes").toString("base64"),
+        }),
       });
       expect(uploadRes.status).toBe(200);
+      const attached = ((await uploadRes.json()) as { task: Task }).task;
+      expect(attached.attachmentFilename).toBe("notes.txt");
+      expect(attached.attachmentFileId).toBeTruthy();
 
-      const notifyRes = await fetch(`${base}/api/tasks/${task.id}/notify`, {
+      const remindRes = await fetch(`${base}/api/tasks/${task.id}/remind`, {
         method: "POST",
         headers: { Authorization: `Bearer ${adminA}`, "Content-Type": "application/json" },
         body: JSON.stringify({ recipientEmail: "ops@alpha.test" }),
       });
-      expect(notifyRes.status).toBe(202);
+      expect(remindRes.status).toBe(200);
+      const reminded = (await remindRes.json()) as { notificationId: string };
+      expect(reminded.notificationId).toBeTruthy();
       expect(fake.sentNotifications).toHaveLength(1);
 
       const listB = await fetch(`${base}/api/tasks`, { headers: { Authorization: `Bearer ${memberB}` } });
@@ -74,7 +110,45 @@ describe("Node starter server with FakeCustd", () => {
       });
       expect(denied.status).toBe(403);
     } finally {
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+    }
+  });
+
+  const testDbUrl = process.env.TEST_DATABASE_URL?.trim();
+  it.skipIf(!testDbUrl)("persists tasks in PostgreSQL with organisation isolation", async () => {
+    const pool = new pg.Pool({ connectionString: testDbUrl });
+    const migration = await readFile(resolve(here, "../../../migrations/001_tasks.sql"), "utf8");
+    await pool.query(migration);
+    await pool.end();
+
+    const store = await PostgresTaskStore.connect(testDbUrl!);
+    const taskId = `task-pg-node-${Date.now()}`;
+    try {
+      const now = new Date().toISOString();
+      const created = await store.create({
+        id: taskId,
+        organisationId: "org-pg-node-a",
+        title: "Persist from Node",
+        completed: false,
+        createdBy: "user-node",
+        createdAt: now,
+        updatedAt: now,
+      });
+      expect(created.id).toBe(taskId);
+
+      const updated = await store.update("org-pg-node-a", taskId, { completed: true, title: "Updated from Node" });
+      expect(updated?.completed).toBe(true);
+      expect(updated?.title).toBe("Updated from Node");
+
+      expect(await store.get("org-pg-node-b", taskId)).toBeNull();
+      expect(await store.update("org-pg-node-b", taskId, { completed: false })).toBeNull();
+
+      const attached = await store.setAttachment("org-pg-node-a", taskId, "file-node-1", "spec.txt");
+      expect(attached?.attachmentFileId).toBe("file-node-1");
+      expect(attached?.attachmentFilename).toBe("spec.txt");
+    } finally {
+      await store.delete("org-pg-node-a", taskId);
+      await store.close();
     }
   });
 });

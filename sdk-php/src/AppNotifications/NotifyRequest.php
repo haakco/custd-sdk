@@ -15,6 +15,7 @@ final readonly class NotifyRequest
      * @param array<string, mixed>|null $metadata
      * @param list<string>|null $preferredChannels
      * @param array<string, mixed>|null $variables
+     * @param array<string, string>|null $channelTemplateKeys
      */
     public function __construct(
         public string $body,
@@ -31,6 +32,7 @@ final readonly class NotifyRequest
         public ?string $templateKey = null,
         public ?bool $urgent = null,
         public ?array $variables = null,
+        public ?array $channelTemplateKeys = null,
     ) {
     }
 
@@ -70,6 +72,9 @@ final readonly class NotifyRequest
         }
         if ($this->variables !== null) {
             $body['variables'] = (object) $this->variables;
+        }
+        if ($this->channelTemplateKeys !== null) {
+            $body['channelTemplateKeys'] = (object) $this->channelTemplateKeys;
         }
 
         return $body;

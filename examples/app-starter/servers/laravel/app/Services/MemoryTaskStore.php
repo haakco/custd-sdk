@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+/**
+ * In-memory TaskStore for fast offline unit and HTTP feature tests.
+ */
+final class MemoryTaskStore implements TaskStore
+{
+    /** @var array<string, TaskRecord> */
+    private array $tasks = [];
+
+    public function storageDriver(): string
+    {
+        return 'memory';
+    }
+
+    public function listForOrganisation(string $organisationId): array
+    {
+        $scoped = array_values(array_filter(
+            $this->tasks,
+            static fn (TaskRecord $task): bool => $task->organisationId === $organisationId,
+        ));
+        usort($scoped, static fn (TaskRecord $a, TaskRecord $b): int => strcmp($b->createdAt, $a->createdAt));
+
+        return $scoped;
+    }
+
+    public function get(string $organisationId, string $taskId): ?TaskRecord
+    {
+        $task = $this->tasks[$taskId] ?? null;
+
+        return ($task !== null && $task->organisationId === $organisationId) ? $task : null;
+    }
+
+    public function create(TaskRecord $task): TaskRecord
+    {
+        $this->tasks[$task->id] = $task;
+
+        return $task;
+    }
+
+    public function toggleComplete(string $organisationId, string $taskId, string $updatedAt): ?TaskRecord
+    {
+        $existing = $this->get($organisationId, $taskId);
+        if ($existing === null) {
+            return null;
+        }
+
+        $updated = new TaskRecord(
+            id: $existing->id,
+            organisationId: $existing->organisationId,
+            title: $existing->title,
+            completed: !$existing->completed,
+            createdBy: $existing->createdBy,
+            createdAt: $existing->createdAt,
+            updatedAt: $updatedAt,
+            attachmentFileId: $existing->attachmentFileId,
+            attachmentFilename: $existing->attachmentFilename,
+        );
+        $this->tasks[$taskId] = $updated;
+
+        return $updated;
+    }
+
+    public function update(
+        string $organisationId,
+        string $taskId,
+        ?string $title,
+        ?bool $completed,
+        string $updatedAt,
+    ): ?TaskRecord {
+        $existing = $this->get($organisationId, $taskId);
+        if ($existing === null) {
+            return null;
+        }
+
+        $updated = new TaskRecord(
+            id: $existing->id,
+            organisationId: $existing->organisationId,
+            title: $title ?? $existing->title,
+            completed: $completed ?? $existing->completed,
+            createdBy: $existing->createdBy,
+            createdAt: $existing->createdAt,
+            updatedAt: $updatedAt,
+            attachmentFileId: $existing->attachmentFileId,
+            attachmentFilename: $existing->attachmentFilename,
+        );
+        $this->tasks[$taskId] = $updated;
+
+        return $updated;
+    }
+
+    public function setAttachment(
+        string $organisationId,
+        string $taskId,
+        string $fileId,
+        string $filename,
+        string $updatedAt,
+    ): ?TaskRecord {
+        $existing = $this->get($organisationId, $taskId);
+        if ($existing === null) {
+            return null;
+        }
+
+        $updated = new TaskRecord(
+            id: $existing->id,
+            organisationId: $existing->organisationId,
+            title: $existing->title,
+            completed: $existing->completed,
+            createdBy: $existing->createdBy,
+            createdAt: $existing->createdAt,
+            updatedAt: $updatedAt,
+            attachmentFileId: $fileId,
+            attachmentFilename: $filename,
+        );
+        $this->tasks[$taskId] = $updated;
+
+        return $updated;
+    }
+
+    public function delete(string $organisationId, string $taskId): bool
+    {
+        if ($this->get($organisationId, $taskId) === null) {
+            return false;
+        }
+        unset($this->tasks[$taskId]);
+
+        return true;
+    }
+}

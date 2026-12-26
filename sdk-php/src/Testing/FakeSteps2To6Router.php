@@ -429,26 +429,7 @@ final class FakeSteps2To6Router
         $now = gmdate('Y-m-d\TH:i:s\Z');
 
         if ($method === 'POST' && preg_match('#^/v1/notifications/environments/([^/]+)/notify$#', $path, $m) === 1) {
-            $envId = rawurldecode($m[1]);
-            $nid = $this->nextId('01950000-0000-7000-8900');
-            $sub = is_string($payload['recipientSubject'] ?? null) ? $payload['recipientSubject'] : '';
-            $this->inboxBySub[$sub][] = [
-                'id' => $nid,
-                'environmentId' => $envId,
-                'recipientSubject' => $sub,
-                'eventKey' => is_string($payload['eventKey'] ?? null) ? $payload['eventKey'] : '',
-                'title' => is_string($payload['title'] ?? null) ? $payload['title'] : '',
-                'body' => is_string($payload['body'] ?? null) ? $payload['body'] : '',
-                'urgent' => (bool) ($payload['urgent'] ?? false),
-                'createdAt' => $now,
-            ];
-
-            return self::json(200, [
-                'status' => 'delivered',
-                'chosenChannel' => 'in_app',
-                'notificationId' => $nid,
-                'attempts' => [['channel' => 'in_app', 'outcome' => 'delivered']],
-            ]);
+            return self::json(200, $this->routeNotify(rawurldecode($m[1]), $payload, $now));
         }
         if ($method === 'GET' && preg_match('#^/v1/notifications/environments/([^/]+)/inbox/([^/]+)$#', $path, $m) === 1) {
             $sub = rawurldecode($m[2]);
@@ -508,6 +489,12 @@ final class FakeSteps2To6Router
                     'channelPrefs' => $ch === [] ? (object) [] : $ch,
                     'updatedAt' => $now,
                 ];
+                if (is_string($payload['quietHoursStart'] ?? null) && trim($payload['quietHoursStart']) !== '') {
+                    $prefs['quietHoursStart'] = trim($payload['quietHoursStart']);
+                }
+                if (is_string($payload['quietHoursEnd'] ?? null) && trim($payload['quietHoursEnd']) !== '') {
+                    $prefs['quietHoursEnd'] = trim($payload['quietHoursEnd']);
+                }
                 $this->prefsBySub[$sub] = $prefs;
 
                 return self::json(200, $prefs);
@@ -945,5 +932,327 @@ final class FakeSteps2To6Router
             'body' => json_encode(['status' => 404, 'code' => 'not_found', 'detail' => $detail], JSON_THROW_ON_ERROR),
             'headers' => ['content-type' => 'application/problem+json'],
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private function routeNotify(string $envId, array $payload, string $now): array
+    {
+        $channels = self::resolveCandidateChannels($payload['preferredChannels'] ?? null);
+        $sub = is_string($payload['recipientSubject'] ?? null) ? $payload['recipientSubject'] : '';
+        $prefs = $this->prefsBySub[$sub] ?? null;
+        $urgent = (bool) ($payload['urgent'] ?? false);
+        $quiet = self::quietHoursWindow($prefs);
+        if ($quiet['active'] && !$urgent && self::hasExternalChannel($channels)) {
+            return $this->deferNotifyForQuietHours($envId, $payload, $prefs, $channels, $now, $quiet['delayedUntil']);
+        }
+
+        return $this->dispatchNotifyImmediate($envId, $payload, $prefs, $channels, $now);
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @param array<string, mixed>|null $prefs
+     * @param list<string> $channels
+     * @return array<string, mixed>
+     */
+    private function deferNotifyForQuietHours(
+        string $envId,
+        array $payload,
+        ?array $prefs,
+        array $channels,
+        string $now,
+        string $delayedUntil,
+    ): array {
+        $attempts = [];
+        $chosenChannel = '';
+        $notificationId = '';
+        $externalScheduled = false;
+        $inAppDelivered = false;
+
+        foreach ($channels as $ch) {
+            if (!self::channelEnabled($prefs, $ch)) {
+                $attempts[] = ['channel' => $ch, 'outcome' => 'skipped', 'reason' => 'disabled_by_preference'];
+                continue;
+            }
+            if ($ch === 'in_app') {
+                $itemId = $this->insertInApp($envId, $payload, $now);
+                $inAppDelivered = true;
+                $notificationId = $itemId;
+                if ($chosenChannel === '') {
+                    $chosenChannel = 'in_app';
+                }
+                $attempts[] = ['channel' => 'in_app', 'outcome' => 'delivered', 'deliveryId' => $itemId];
+                continue;
+            }
+            if ($ch === 'email' || $ch === 'sms') {
+                if ($externalScheduled) {
+                    continue;
+                }
+                $reason = self::externalPrereqFailure($payload, $ch);
+                if ($reason !== '') {
+                    $attempts[] = ['channel' => $ch, 'outcome' => 'skipped', 'reason' => $reason];
+                    continue;
+                }
+                $deliveryId = $this->nextId('01950000-0000-7000-8900');
+                $externalScheduled = true;
+                if ($chosenChannel === '') {
+                    $chosenChannel = $ch;
+                }
+                if ($notificationId === '') {
+                    $notificationId = $deliveryId;
+                }
+                $attempts[] = [
+                    'channel' => $ch,
+                    'outcome' => 'deferred_quiet_hours',
+                    'reason' => 'quiet_hours',
+                    'deliveryId' => $deliveryId,
+                ];
+                continue;
+            }
+            $attempts[] = ['channel' => $ch, 'outcome' => 'skipped', 'reason' => 'unsupported_channel'];
+        }
+
+        if ($externalScheduled) {
+            return [
+                'status' => 'deferred_quiet_hours',
+                'chosenChannel' => $chosenChannel,
+                'notificationId' => $notificationId,
+                'delayedUntil' => $delayedUntil,
+                'attempts' => $attempts,
+            ];
+        }
+        if ($inAppDelivered) {
+            return [
+                'status' => 'delivered',
+                'chosenChannel' => 'in_app',
+                'notificationId' => $notificationId,
+                'attempts' => $attempts,
+            ];
+        }
+
+        return [
+            'status' => 'failed',
+            'chosenChannel' => '',
+            'notificationId' => '',
+            'attempts' => $attempts,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @param array<string, mixed>|null $prefs
+     * @param list<string> $channels
+     * @return array<string, mixed>
+     */
+    private function dispatchNotifyImmediate(
+        string $envId,
+        array $payload,
+        ?array $prefs,
+        array $channels,
+        string $now,
+    ): array {
+        $attempts = [];
+        foreach ($channels as $ch) {
+            if (!self::channelEnabled($prefs, $ch)) {
+                $attempts[] = ['channel' => $ch, 'outcome' => 'skipped', 'reason' => 'disabled_by_preference'];
+                continue;
+            }
+            if ($ch === 'in_app') {
+                $itemId = $this->insertInApp($envId, $payload, $now);
+                $attempts[] = ['channel' => 'in_app', 'outcome' => 'delivered', 'deliveryId' => $itemId];
+
+                return [
+                    'status' => 'delivered',
+                    'chosenChannel' => 'in_app',
+                    'notificationId' => $itemId,
+                    'attempts' => $attempts,
+                ];
+            }
+            if ($ch === 'email' || $ch === 'sms') {
+                $reason = self::externalPrereqFailure($payload, $ch);
+                if ($reason !== '') {
+                    $attempts[] = ['channel' => $ch, 'outcome' => 'skipped', 'reason' => $reason];
+                    continue;
+                }
+                $deliveryId = $this->nextId('01950000-0000-7000-8900');
+                $attempts[] = ['channel' => $ch, 'outcome' => 'queued', 'deliveryId' => $deliveryId];
+
+                return [
+                    'status' => 'queued',
+                    'chosenChannel' => $ch,
+                    'notificationId' => $deliveryId,
+                    'attempts' => $attempts,
+                ];
+            }
+            $attempts[] = ['channel' => $ch, 'outcome' => 'skipped', 'reason' => 'unsupported_channel'];
+        }
+
+        return [
+            'status' => 'failed',
+            'chosenChannel' => '',
+            'notificationId' => '',
+            'attempts' => $attempts,
+        ];
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function insertInApp(string $envId, array $payload, string $now): string
+    {
+        $nid = $this->nextId('01950000-0000-7000-8900');
+        $sub = is_string($payload['recipientSubject'] ?? null) ? $payload['recipientSubject'] : '';
+        $this->inboxBySub[$sub][] = [
+            'id' => $nid,
+            'environmentId' => $envId,
+            'recipientSubject' => $sub,
+            'eventKey' => is_string($payload['eventKey'] ?? null) ? $payload['eventKey'] : '',
+            'title' => is_string($payload['title'] ?? null) ? $payload['title'] : '',
+            'body' => is_string($payload['body'] ?? null) ? $payload['body'] : '',
+            'urgent' => (bool) ($payload['urgent'] ?? false),
+            'createdAt' => $now,
+        ];
+
+        return $nid;
+    }
+
+    /** @return list<string> */
+    private static function resolveCandidateChannels(mixed $preferred): array
+    {
+        $out = [];
+        if (is_array($preferred)) {
+            foreach ($preferred as $raw) {
+                $ch = is_string($raw) ? trim($raw) : '';
+                if ($ch !== '' && !in_array($ch, $out, true)) {
+                    $out[] = $ch;
+                }
+            }
+        }
+
+        return $out !== [] ? $out : ['in_app', 'email', 'sms'];
+    }
+
+    /** @param list<string> $channels */
+    private static function hasExternalChannel(array $channels): bool
+    {
+        return in_array('email', $channels, true) || in_array('sms', $channels, true);
+    }
+
+    /** @param array<string, mixed>|null $prefs */
+    private static function channelEnabled(?array $prefs, string $ch): bool
+    {
+        if ($prefs === null) {
+            return $ch !== 'push';
+        }
+        $channelPrefs = $prefs['channelPrefs'] ?? null;
+        if (is_array($channelPrefs) && array_key_exists($ch, $channelPrefs)) {
+            return (bool) $channelPrefs[$ch];
+        }
+
+        return $ch !== 'push';
+    }
+
+    /** @param array<string, mixed> $payload */
+    private static function externalPrereqFailure(array $payload, string $ch): string
+    {
+        $templateKey = is_string($payload['templateKey'] ?? null) ? trim($payload['templateKey']) : '';
+        $body = is_string($payload['body'] ?? null) ? trim($payload['body']) : '';
+        if ($ch === 'email') {
+            $email = is_string($payload['recipientEmail'] ?? null) ? trim($payload['recipientEmail']) : '';
+            if ($email === '') {
+                return 'missing_recipient_email';
+            }
+            if ($templateKey === '' && $body === '') {
+                return 'missing_template';
+            }
+
+            return '';
+        }
+        if ($ch === 'sms') {
+            $phone = is_string($payload['recipientPhone'] ?? null) ? trim($payload['recipientPhone']) : '';
+            if ($phone === '') {
+                return 'missing_recipient_phone';
+            }
+            if ($templateKey === '' && $body === '') {
+                return 'missing_template';
+            }
+
+            return '';
+        }
+
+        return 'unsupported_channel';
+    }
+
+    /** @return array{hour:int, minute:int}|null */
+    private static function parseClock(string $raw): ?array
+    {
+        $trimmed = trim($raw);
+        if (preg_match('/^(\d{2}):(\d{2})$/', $trimmed, $m) !== 1) {
+            return null;
+        }
+        $hour = (int) $m[1];
+        $minute = (int) $m[2];
+        if ($hour < 0 || $hour > 23 || $minute < 0 || $minute > 59) {
+            return null;
+        }
+
+        return ['hour' => $hour, 'minute' => $minute];
+    }
+
+    /**
+     * @param array<string, mixed>|null $prefs
+     * @return array{active:bool, delayedUntil:string}
+     */
+    private static function quietHoursWindow(?array $prefs): array
+    {
+        if ($prefs === null || !((bool) ($prefs['quietHoursEnabled'] ?? false))) {
+            return ['active' => false, 'delayedUntil' => ''];
+        }
+        $startRaw = is_string($prefs['quietHoursStart'] ?? null) ? trim($prefs['quietHoursStart']) : '';
+        $endRaw = is_string($prefs['quietHoursEnd'] ?? null) ? trim($prefs['quietHoursEnd']) : '';
+        $nowUtc = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        if ($startRaw === '' || $endRaw === '') {
+            return ['active' => true, 'delayedUntil' => $nowUtc->modify('+8 hours')->format('Y-m-d\TH:i:s\Z')];
+        }
+        $start = self::parseClock($startRaw);
+        $end = self::parseClock($endRaw);
+        if ($start === null || $end === null) {
+            return ['active' => false, 'delayedUntil' => ''];
+        }
+        $startMins = $start['hour'] * 60 + $start['minute'];
+        $endMins = $end['hour'] * 60 + $end['minute'];
+        if ($startMins === $endMins) {
+            return ['active' => false, 'delayedUntil' => ''];
+        }
+        $tzName = is_string($prefs['timezone'] ?? null) && trim($prefs['timezone']) !== '' ? trim($prefs['timezone']) : 'UTC';
+        try {
+            $tz = new \DateTimeZone($tzName);
+        } catch (\Exception) {
+            $tz = new \DateTimeZone('UTC');
+        }
+        $localNow = $nowUtc->setTimezone($tz);
+        $nowMins = ((int) $localNow->format('G')) * 60 + (int) $localNow->format('i');
+        if ($startMins < $endMins) {
+            if ($nowMins >= $startMins && $nowMins < $endMins) {
+                $endDt = $localNow->setTime($end['hour'], $end['minute'], 0)->setTimezone(new \DateTimeZone('UTC'));
+
+                return ['active' => true, 'delayedUntil' => $endDt->format('Y-m-d\TH:i:s\Z')];
+            }
+
+            return ['active' => false, 'delayedUntil' => ''];
+        }
+        if ($nowMins >= $startMins) {
+            $endDt = $localNow->modify('+1 day')->setTime($end['hour'], $end['minute'], 0)->setTimezone(new \DateTimeZone('UTC'));
+
+            return ['active' => true, 'delayedUntil' => $endDt->format('Y-m-d\TH:i:s\Z')];
+        }
+        if ($nowMins < $endMins) {
+            $endDt = $localNow->setTime($end['hour'], $end['minute'], 0)->setTimezone(new \DateTimeZone('UTC'));
+
+            return ['active' => true, 'delayedUntil' => $endDt->format('Y-m-d\TH:i:s\Z')];
+        }
+
+        return ['active' => false, 'delayedUntil' => ''];
     }
 }

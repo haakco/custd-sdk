@@ -396,6 +396,7 @@ class NotifyRequest(TypedDict):
     title: str
     body: str
     actionUrl: NotRequired[str]
+    channelTemplateKeys: NotRequired[dict[str, str]]
     metadata: NotRequired[dict[str, Any]]
     organisationId: NotRequired[str]
     preferredChannels: NotRequired[list[str]]

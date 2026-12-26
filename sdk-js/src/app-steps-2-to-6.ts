@@ -130,11 +130,17 @@ export class AppTeamsClient {
     );
   }
 
-  removeMember(organisationId: string, membershipId: string, options?: RequestOptions): Promise<void> {
+  removeMember(
+    organisationId: string,
+    membershipId: string,
+    actorSubject?: string,
+    options?: RequestOptions,
+  ): Promise<void> {
     return this.authProjects.removeEnvironmentOrgMember(
       requireEnv(this.environmentId, "teams.removeMember"),
       organisationId,
       membershipId,
+      actorSubject,
       options,
     );
   }
@@ -255,15 +261,18 @@ export class AppEntitlementsClient {
   }
 
   /**
-   * Cached fail-open entitlement check honoring `cacheTtlSeconds`.
-   * If Custd is slow or unreachable, returns stale cached decision or fails open
-   * (`allowed: true, reason: "fail_open_unavailable"`) so paying customers are never locked out.
+   * Cached entitlement check honoring `cacheTtlSeconds`.
+   * On non-429 4xx HTTP errors (for example 401/403 revoked keys), never serves cache and throws immediately.
+   * On transient availability failures (network errors, timeouts, HTTP 429 or 5xx), returns a previously
+   * cached decision with `reason: "stale_cache_unavailable"` if one exists, or fails closed by throwing on a
+   * cold cache miss.
    */
   async checkCached(
     organisationId: string,
     body: EntitlementCheckRequest,
     options?: RequestOptions,
   ): Promise<EntitlementCheckResponse> {
+    requireEnv(this.environmentId, "entitlements.check");
     const key = [
       this.environmentId,
       organisationId,
@@ -283,21 +292,19 @@ export class AppEntitlementsClient {
         this.cache.set(key, { response, expiresAtMs: now + response.cacheTtlSeconds * 1000 });
       }
       return response;
-    } catch {
-      if (cached) {
-        return cached.response;
+    } catch (error) {
+      if (!isTransientEntitlementError(error)) {
+        this.cache.delete(key);
+        throw error;
       }
-      return {
-        allowed: true,
-        reason: "fail_open_unavailable",
-        planKey: "",
-        status: "unknown",
-        cacheTtlSeconds: 0,
-      };
+      if (cached) {
+        return { ...cached.response, reason: "stale_cache_unavailable" };
+      }
+      throw error;
     }
   }
 
-  /** Fail-open cached boolean check for a single feature key. */
+  /** Cached boolean check for a single feature key using `checkCached`. */
   async may(organisationId: string, feature: string, options?: RequestOptions): Promise<boolean> {
     const decision = await this.checkCached(organisationId, { feature }, options);
     return decision.allowed;
@@ -306,6 +313,22 @@ export class AppEntitlementsClient {
   clearCache(): void {
     this.cache.clear();
   }
+}
+
+function extractHttpStatus(error: unknown): number | null {
+  if (typeof error !== "object" || error === null) return null;
+  const record = error as { status?: unknown; problem?: { status?: unknown } };
+  if (typeof record.status === "number") return record.status;
+  if (typeof record.problem?.status === "number") return record.problem.status;
+  return null;
+}
+
+function isTransientEntitlementError(error: unknown): boolean {
+  const status = extractHttpStatus(error);
+  if (status !== null) {
+    return status === 429 || status >= 500;
+  }
+  return true;
 }
 
 export class AppFeatureFlagsClient {

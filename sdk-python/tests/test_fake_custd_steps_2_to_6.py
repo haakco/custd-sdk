@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import json
 import pathlib
 import sys
 import unittest
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 from custd import CustdClient
+from custd.errors import RequestError
 from custd.testing import FakeCustd
 
 
@@ -133,19 +136,267 @@ class TestFakeCustdSteps2To6(unittest.TestCase):
         pdf = client.app.pdf.render({"templateKey": "invoice"})
         self.assertGreater(pdf["byteSize"], 0)
 
-    def test_entitlements_fail_open_when_custd_unreachable(self) -> None:
-        def failing_transport(*_args: Any, **_kwargs: Any) -> Any:
-            raise ConnectionError("network down")
+    def test_entitlements_401_and_403_never_serve_cache(self) -> None:
+        for status in (401, 403):
+            phase = ["allow"]
+            clock = [1000.0]
 
-        client = CustdClient(
-            base_url="https://api.custd.test",
-            token="fake-token",
-            admin_transport=failing_transport,
-            environment_id="env-1",
+            def transport(*_args: Any, _status: int = status, _phase: list[str] = phase, **_kwargs: Any) -> Any:
+                if _phase[0] == "allow":
+                    return {
+                        "status": 200,
+                        "body": json.dumps(
+                            {
+                                "allowed": True,
+                                "reason": "allowed",
+                                "planKey": "pro",
+                                "status": "active",
+                                "cacheTtlSeconds": 60,
+                            }
+                        ),
+                        "headers": {"content-type": "application/json"},
+                    }
+                return {
+                    "status": _status,
+                    "body": json.dumps({"title": "auth failed", "status": _status}),
+                    "headers": {"content-type": "application/problem+json"},
+                }
+
+            client = CustdClient(
+                base_url="https://api.custd.test",
+                token="fake-token",
+                admin_transport=transport,
+                environment_id="env-1",
+            )
+            def _now(_clock: list[float] = clock) -> float:
+                return _clock[0]
+
+            client.app.entitlements._now = _now
+
+            first = client.app.entitlements.check_cached("org-1", {"feature": "sso"})
+            self.assertTrue(first["allowed"])
+
+            clock[0] += 61.0
+            phase[0] = "denied"
+
+            with self.assertRaises(RequestError) as ctx:
+                client.app.entitlements.check_cached("org-1", {"feature": "sso"})
+            self.assertEqual(ctx.exception.status, status)
+            with self.assertRaises(RequestError) as may_ctx:
+                client.app.entitlements.may("org-1", "sso")
+            self.assertEqual(may_ctx.exception.status, status)
+
+    def test_entitlements_warm_cache_serves_stale_on_503_and_network_error(self) -> None:
+        for mode in ("503", "network"):
+            phase = ["allow"]
+            clock = [1000.0]
+
+            def transport(*_args: Any, _mode: str = mode, _phase: list[str] = phase, **_kwargs: Any) -> Any:
+                if _phase[0] == "allow":
+                    return {
+                        "status": 200,
+                        "body": json.dumps(
+                            {
+                                "allowed": True,
+                                "reason": "allowed",
+                                "planKey": "pro",
+                                "status": "active",
+                                "cacheTtlSeconds": 60,
+                            }
+                        ),
+                        "headers": {"content-type": "application/json"},
+                    }
+                if _mode == "503":
+                    return {
+                        "status": 503,
+                        "body": json.dumps({"title": "unavailable", "status": 503}),
+                        "headers": {"content-type": "application/problem+json"},
+                    }
+                raise ConnectionError("network down")
+
+            client = CustdClient(
+                base_url="https://api.custd.test",
+                token="fake-token",
+                admin_transport=transport,
+                environment_id="env-1",
+            )
+            def _now(_clock: list[float] = clock) -> float:
+                return _clock[0]
+
+            client.app.entitlements._now = _now
+
+            first = client.app.entitlements.check_cached("org-1", {"feature": "sso"})
+            self.assertTrue(first["allowed"])
+
+            clock[0] += 61.0
+            phase[0] = "outage"
+
+            stale = client.app.entitlements.check_cached("org-1", {"feature": "sso"})
+            self.assertTrue(stale["allowed"])
+            self.assertEqual(stale["reason"], "stale_cache_unavailable")
+            self.assertTrue(client.app.entitlements.may("org-1", "sso"))
+
+    def test_entitlements_cold_cache_fails_closed_on_503_and_network_error(self) -> None:
+        for mode in ("503", "network"):
+
+            def failing_transport(*_args: Any, _mode: str = mode, **_kwargs: Any) -> Any:
+                if _mode == "503":
+                    return {
+                        "status": 503,
+                        "body": json.dumps({"title": "unavailable", "status": 503}),
+                        "headers": {"content-type": "application/problem+json"},
+                    }
+                raise ConnectionError("network down")
+
+            client = CustdClient(
+                base_url="https://api.custd.test",
+                token="fake-token",
+                admin_transport=failing_transport,
+                environment_id="env-1",
+            )
+            with self.assertRaises((RequestError, ConnectionError)):
+                client.app.entitlements.check_cached("org-1", {"feature": "sso"})
+            with self.assertRaises((RequestError, ConnectionError)):
+                client.app.entitlements.may("org-1", "sso")
+
+    def test_fake_custd_notify_realistic_routing_and_quiet_hours(self) -> None:
+        fake = FakeCustd()
+        client = fake.client()
+
+        # Email missing recipientEmail skips and falls through to SMS, returning queued.
+        sms_fallback = client.app.inbox.notify(
+            {
+                "sourceKey": "src-sms-1",
+                "recipientSubject": "patient-1",
+                "eventKey": "appointment.reminder",
+                "title": "Reminder",
+                "body": "Appointment tomorrow",
+                "recipientPhone": "+27820001111",
+                "preferredChannels": ["email", "sms"],
+            }
         )
-        decision = client.app.entitlements.check_cached("org-1", {"feature": "sso"})
-        self.assertTrue(decision["allowed"])
-        self.assertEqual(decision["reason"], "fail_open_unavailable")
+        self.assertEqual(sms_fallback["status"], "queued")
+        self.assertEqual(sms_fallback.get("chosenChannel"), "sms")
+        self.assertTrue(sms_fallback.get("notificationId"))
+        self.assertEqual(
+            sms_fallback["attempts"],
+            [
+                {"channel": "email", "outcome": "skipped", "reason": "missing_recipient_email"},
+                {"channel": "sms", "outcome": "queued", "deliveryId": sms_fallback["notificationId"]},
+            ],
+        )
+
+        # Email succeeds with status="queued".
+        email_queued = client.app.inbox.notify(
+            {
+                "sourceKey": "src-email-1",
+                "recipientSubject": "patient-2",
+                "eventKey": "appointment.reminder",
+                "title": "Reminder",
+                "body": "Appointment tomorrow",
+                "recipientEmail": "patient@example.com",
+                "preferredChannels": ["email"],
+            }
+        )
+        self.assertEqual(email_queued["status"], "queued")
+        self.assertEqual(email_queued.get("chosenChannel"), "email")
+        self.assertTrue(email_queued.get("notificationId"))
+        self.assertEqual(
+            email_queued["attempts"],
+            [{"channel": "email", "outcome": "queued", "deliveryId": email_queued["notificationId"]}],
+        )
+
+        # Missing templateKey and body skips all channels and returns failed with empty chosenChannel/notificationId.
+        failed = client.app.inbox.notify(
+            {
+                "sourceKey": "src-fail-1",
+                "recipientSubject": "patient-3",
+                "eventKey": "appointment.reminder",
+                "title": "Reminder",
+                "body": "",
+                "recipientEmail": "patient@example.com",
+                "recipientPhone": "+27820001111",
+                "preferredChannels": ["email", "sms"],
+            }
+        )
+        self.assertEqual(failed["status"], "failed")
+        self.assertEqual(failed.get("chosenChannel"), "")
+        self.assertEqual(failed.get("notificationId"), "")
+        self.assertEqual(
+            failed["attempts"],
+            [
+                {"channel": "email", "outcome": "skipped", "reason": "missing_template"},
+                {"channel": "sms", "outcome": "skipped", "reason": "missing_template"},
+            ],
+        )
+
+        # in_app delivers immediately with deliveryId == notificationId.
+        in_app = client.app.inbox.notify(
+            {
+                "sourceKey": "src-inapp-1",
+                "recipientSubject": "patient-4",
+                "eventKey": "welcome",
+                "title": "Welcome",
+                "body": "Hello",
+                "preferredChannels": ["in_app"],
+            }
+        )
+        self.assertEqual(in_app["status"], "delivered")
+        self.assertEqual(in_app.get("chosenChannel"), "in_app")
+        self.assertTrue(in_app.get("notificationId"))
+        self.assertEqual(
+            in_app["attempts"],
+            [{"channel": "in_app", "outcome": "delivered", "deliveryId": in_app["notificationId"]}],
+        )
+
+        # Quiet hours (non-urgent) schedules at most one external channel (never both email and sms).
+        now_utc = datetime.now(UTC)
+        qh_start = (now_utc - timedelta(hours=1)).strftime("%H:%M")
+        qh_end = (now_utc + timedelta(hours=2)).strftime("%H:%M")
+        client.app.inbox.update_preferences(
+            "patient-quiet",
+            {
+                "quietHoursEnabled": True,
+                "quietHoursStart": qh_start,
+                "quietHoursEnd": qh_end,
+                "timezone": "UTC",
+            },
+        )
+        quiet_res = client.app.inbox.notify(
+            {
+                "sourceKey": "src-quiet-1",
+                "recipientSubject": "patient-quiet",
+                "eventKey": "appointment.reminder",
+                "title": "Reminder",
+                "body": "See you soon",
+                "recipientEmail": "quiet@example.com",
+                "recipientPhone": "+27820002222",
+                "preferredChannels": ["email", "sms"],
+            }
+        )
+        self.assertEqual(quiet_res["status"], "deferred_quiet_hours")
+        self.assertTrue(quiet_res.get("delayedUntil"))
+        self.assertEqual(quiet_res.get("chosenChannel"), "email")
+        deferred = [a for a in quiet_res["attempts"] if a["outcome"] == "deferred_quiet_hours"]
+        self.assertEqual(len(deferred), 1)
+        self.assertEqual(deferred[0]["channel"], "email")
+
+        # Urgent bypasses quiet hours and immediately queues email.
+        urgent_res = client.app.inbox.notify(
+            {
+                "sourceKey": "src-quiet-urgent",
+                "recipientSubject": "patient-quiet",
+                "eventKey": "security.alert",
+                "title": "Urgent",
+                "body": "Act now",
+                "recipientEmail": "quiet@example.com",
+                "recipientPhone": "+27820002222",
+                "urgent": True,
+                "preferredChannels": ["email", "sms"],
+            }
+        )
+        self.assertEqual(urgent_res["status"], "queued")
+        self.assertEqual(urgent_res.get("chosenChannel"), "email")
 
 
 if __name__ == "__main__":

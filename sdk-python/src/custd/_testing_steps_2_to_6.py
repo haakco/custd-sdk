@@ -10,6 +10,7 @@ import re
 import urllib.parse
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .transport import TransportResult
 
@@ -357,28 +358,7 @@ class FakeSteps2To6Router:
         if m := re.fullmatch(r"/v1/notifications/environments/([^/]+)/notify", path):
             if method == "POST":
                 env_id = urllib.parse.unquote(m.group(1))
-                nid = self._next_id("01950000-0000-7000-8900")
-                sub = str(body.get("recipientSubject") or "")
-                item = {
-                    "id": nid,
-                    "environmentId": env_id,
-                    "recipientSubject": sub,
-                    "eventKey": str(body.get("eventKey") or ""),
-                    "title": str(body.get("title") or ""),
-                    "body": str(body.get("body") or ""),
-                    "urgent": bool(body.get("urgent", False)),
-                    "createdAt": now_iso,
-                }
-                self.inbox_by_sub.setdefault(sub, []).append(item)
-                return _json_response(
-                    200,
-                    {
-                        "status": "delivered",
-                        "chosenChannel": "in_app",
-                        "notificationId": nid,
-                        "attempts": [{"channel": "in_app", "outcome": "delivered"}],
-                    },
-                )
+                return _json_response(200, self._route_notify(env_id, body))
         if m := re.fullmatch(r"/v1/notifications/environments/([^/]+)/inbox/([^/]+)", path):
             if method == "GET":
                 sub = urllib.parse.unquote(m.group(2))
@@ -426,6 +406,10 @@ class FakeSteps2To6Router:
                     "channelPrefs": dict(body.get("channelPrefs") or {}),
                     "updatedAt": now_iso,
                 }
+                if body.get("quietHoursStart"):
+                    prefs["quietHoursStart"] = str(body["quietHoursStart"])
+                if body.get("quietHoursEnd"):
+                    prefs["quietHoursEnd"] = str(body["quietHoursEnd"])
                 self.prefs_by_sub[sub] = prefs
                 return _json_response(200, prefs)
         if m := re.fullmatch(r"/v1/notifications/environments/([^/]+)/jobs", path):
@@ -702,3 +686,235 @@ class FakeSteps2To6Router:
                     writer.writerow(vals)
                 return {"status": 200, "body": buf.getvalue(), "headers": {"content-type": "text/csv; charset=utf-8"}}
         return None
+
+    def _route_notify(self, env_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        now = datetime.now(UTC)
+        channels = _resolve_candidate_channels(body.get("preferredChannels"))
+        sub = str(body.get("recipientSubject") or "")
+        prefs = self.prefs_by_sub.get(sub)
+        urgent = bool(body.get("urgent", False))
+        in_quiet, quiet_end = _quiet_hours_window(prefs, now)
+        if in_quiet and not urgent and _has_external_channel(channels):
+            return self._defer_notify_quiet_hours(env_id, body, prefs, channels, now, quiet_end)
+        return self._dispatch_notify_immediate(env_id, body, prefs, channels, now)
+
+    def _defer_notify_quiet_hours(
+        self,
+        env_id: str,
+        body: dict[str, Any],
+        prefs: dict[str, Any] | None,
+        channels: list[str],
+        now: datetime,
+        quiet_end: str,
+    ) -> dict[str, Any]:
+        attempts: list[dict[str, Any]] = []
+        chosen_channel = ""
+        notification_id = ""
+        external_scheduled = False
+        in_app_delivered = False
+
+        for ch in channels:
+            if not _channel_enabled(prefs, ch):
+                attempts.append({"channel": ch, "outcome": "skipped", "reason": "disabled_by_preference"})
+                continue
+            if ch == "in_app":
+                item_id = self._insert_in_app(env_id, body, now)
+                in_app_delivered = True
+                notification_id = item_id
+                if not chosen_channel:
+                    chosen_channel = "in_app"
+                attempts.append({"channel": "in_app", "outcome": "delivered", "deliveryId": item_id})
+                continue
+            if ch in ("email", "sms"):
+                if external_scheduled:
+                    continue
+                reason = _external_prereq_failure(body, ch)
+                if reason:
+                    attempts.append({"channel": ch, "outcome": "skipped", "reason": reason})
+                    continue
+                delivery_id = self._next_id("01950000-0000-7000-8900")
+                external_scheduled = True
+                if not chosen_channel:
+                    chosen_channel = ch
+                if not notification_id:
+                    notification_id = delivery_id
+                attempts.append(
+                    {
+                        "channel": ch,
+                        "outcome": "deferred_quiet_hours",
+                        "reason": "quiet_hours",
+                        "deliveryId": delivery_id,
+                    }
+                )
+                continue
+            attempts.append({"channel": ch, "outcome": "skipped", "reason": "unsupported_channel"})
+
+        if external_scheduled:
+            return {
+                "status": "deferred_quiet_hours",
+                "chosenChannel": chosen_channel,
+                "notificationId": notification_id,
+                "delayedUntil": quiet_end,
+                "attempts": attempts,
+            }
+        if in_app_delivered:
+            return {
+                "status": "delivered",
+                "chosenChannel": "in_app",
+                "notificationId": notification_id,
+                "attempts": attempts,
+            }
+        return {
+            "status": "failed",
+            "chosenChannel": "",
+            "notificationId": "",
+            "attempts": attempts,
+        }
+
+    def _dispatch_notify_immediate(
+        self,
+        env_id: str,
+        body: dict[str, Any],
+        prefs: dict[str, Any] | None,
+        channels: list[str],
+        now: datetime,
+    ) -> dict[str, Any]:
+        attempts: list[dict[str, Any]] = []
+        for ch in channels:
+            if not _channel_enabled(prefs, ch):
+                attempts.append({"channel": ch, "outcome": "skipped", "reason": "disabled_by_preference"})
+                continue
+            if ch == "in_app":
+                item_id = self._insert_in_app(env_id, body, now)
+                attempts.append({"channel": "in_app", "outcome": "delivered", "deliveryId": item_id})
+                return {
+                    "status": "delivered",
+                    "chosenChannel": "in_app",
+                    "notificationId": item_id,
+                    "attempts": attempts,
+                }
+            if ch in ("email", "sms"):
+                reason = _external_prereq_failure(body, ch)
+                if reason:
+                    attempts.append({"channel": ch, "outcome": "skipped", "reason": reason})
+                    continue
+                delivery_id = self._next_id("01950000-0000-7000-8900")
+                attempts.append({"channel": ch, "outcome": "queued", "deliveryId": delivery_id})
+                return {
+                    "status": "queued",
+                    "chosenChannel": ch,
+                    "notificationId": delivery_id,
+                    "attempts": attempts,
+                }
+            attempts.append({"channel": ch, "outcome": "skipped", "reason": "unsupported_channel"})
+        return {
+            "status": "failed",
+            "chosenChannel": "",
+            "notificationId": "",
+            "attempts": attempts,
+        }
+
+    def _insert_in_app(self, env_id: str, body: dict[str, Any], now: datetime) -> str:
+        nid = self._next_id("01950000-0000-7000-8900")
+        sub = str(body.get("recipientSubject") or "")
+        item = {
+            "id": nid,
+            "environmentId": env_id,
+            "recipientSubject": sub,
+            "eventKey": str(body.get("eventKey") or ""),
+            "title": str(body.get("title") or ""),
+            "body": str(body.get("body") or ""),
+            "urgent": bool(body.get("urgent", False)),
+            "createdAt": _iso_utc(now),
+        }
+        self.inbox_by_sub.setdefault(sub, []).append(item)
+        return nid
+
+
+def _resolve_candidate_channels(preferred: object) -> list[str]:
+    out: list[str] = []
+    if isinstance(preferred, list):
+        for raw in preferred:
+            ch = str(raw).strip()
+            if ch and ch not in out:
+                out.append(ch)
+    return out if out else ["in_app", "email", "sms"]
+
+
+def _has_external_channel(channels: list[str]) -> bool:
+    return "email" in channels or "sms" in channels
+
+
+def _channel_enabled(prefs: dict[str, Any] | None, ch: str) -> bool:
+    if not prefs:
+        return ch != "push"
+    channel_prefs = prefs.get("channelPrefs")
+    if not isinstance(channel_prefs, dict) or ch not in channel_prefs:
+        return ch != "push"
+    return bool(channel_prefs[ch])
+
+
+def _external_prereq_failure(body: dict[str, Any], ch: str) -> str:
+    if ch == "email":
+        if not str(body.get("recipientEmail") or "").strip():
+            return "missing_recipient_email"
+        if not str(body.get("templateKey") or "").strip() and not str(body.get("body") or "").strip():
+            return "missing_template"
+        return ""
+    if ch == "sms":
+        if not str(body.get("recipientPhone") or "").strip():
+            return "missing_recipient_phone"
+        if not str(body.get("templateKey") or "").strip() and not str(body.get("body") or "").strip():
+            return "missing_template"
+        return ""
+    return "unsupported_channel"
+
+
+def _parse_clock(raw: str) -> tuple[int, int] | None:
+    trimmed = raw.strip()
+    if len(trimmed) != 5 or trimmed[2] != ":":
+        return None
+    try:
+        hour, minute = int(trimmed[:2]), int(trimmed[3:])
+    except ValueError:
+        return None
+    if not (0 <= hour <= 23 and 0 <= minute <= 59):
+        return None
+    return hour, minute
+
+
+def _quiet_hours_window(prefs: dict[str, Any] | None, now: datetime) -> tuple[bool, str]:
+    if not prefs or not bool(prefs.get("quietHoursEnabled", False)):
+        return False, ""
+    start_raw = str(prefs.get("quietHoursStart") or "").strip()
+    end_raw = str(prefs.get("quietHoursEnd") or "").strip()
+    if not start_raw or not end_raw:
+        return True, _iso_utc(now + timedelta(hours=8))
+    start_parsed = _parse_clock(start_raw)
+    end_parsed = _parse_clock(end_raw)
+    if start_parsed is None or end_parsed is None:
+        return False, ""
+    sh, sm = start_parsed
+    eh, em = end_parsed
+    start_mins, end_mins = sh * 60 + sm, eh * 60 + em
+    if start_mins == end_mins:
+        return False, ""
+    tz_name = str(prefs.get("timezone") or "").strip() or "UTC"
+    try:
+        tz: ZoneInfo | Any = ZoneInfo(tz_name)
+    except ZoneInfoNotFoundError:
+        tz = UTC
+    local_now = now.astimezone(tz)
+    now_mins = local_now.hour * 60 + local_now.minute
+    if start_mins < end_mins:
+        if start_mins <= now_mins < end_mins:
+            end_dt = local_now.replace(hour=eh, minute=em, second=0, microsecond=0)
+            return True, _iso_utc(end_dt)
+        return False, ""
+    if now_mins >= start_mins:
+        end_dt = (local_now + timedelta(days=1)).replace(hour=eh, minute=em, second=0, microsecond=0)
+        return True, _iso_utc(end_dt)
+    if now_mins < end_mins:
+        end_dt = local_now.replace(hour=eh, minute=em, second=0, microsecond=0)
+        return True, _iso_utc(end_dt)
+    return False, ""

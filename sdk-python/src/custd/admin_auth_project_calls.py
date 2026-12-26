@@ -1840,10 +1840,12 @@ class OrgInvitationCreateRequest(TypedDict):
 
     # Email address to invite.
     email: str
-    # Calling end-user permissions.
+    # Optional permissions narrowing DB authority.
     actorPermissions: NotRequired[list[str]]
-    # Calling end-user role for escalation checks.
+    # Optional end-user role to narrow DB authority.
     actorRole: NotRequired[str]
+    # Acting end-user subject (required for machine calls).
+    actorSubject: NotRequired[str]
     # 300 to 2592000.
     expiresInSeconds: NotRequired[int]
     # Primary role slug to grant.
@@ -1893,10 +1895,12 @@ class OrgMemberRolesResponse(TypedDict):
 class OrgMemberRolesUpdateRequest(TypedDict):
     """Org member roles update request."""
 
-    # Calling end-user permissions.
+    # Optional permissions narrowing DB authority.
     actorPermissions: NotRequired[list[str]]
-    # Calling end-user role for escalation checks.
+    # Optional end-user role to narrow DB authority.
     actorRole: NotRequired[str]
+    # Acting end-user subject (required for machine calls).
+    actorSubject: NotRequired[str]
     # Primary role to assign.
     role: NotRequired[str]
     # Role slugs to assign to the member.
@@ -3389,18 +3393,26 @@ class AuthProjectCalls:
         )
 
     def remove_environment_org_member(
-        self, environment_id: str, organisation_id: str, membership_id: str, options: AdminRequestOptions | None = None
+        self,
+        environment_id: str,
+        organisation_id: str,
+        membership_id: str,
+        options: AdminRequestOptions | None = None,
+        *,
+        actor_subject: str | None = None,
     ) -> None:
         """Remove a member from an organisation.
 
         ``environment_id``: Project environment UUID.
         ``organisation_id``: Organisation UUID within the environment.
         ``membership_id``: Membership UUID to remove.
+        ``actor_subject``: Acting end-user subject (required for machine calls). At most 512 characters.
         """
         send(
             self._api,
             "DELETE",
             f"/api/v1/admin/environments/{segment(environment_id)}/organisations/{segment(organisation_id)}/members/{segment(membership_id)}",
+            query={"actorSubject": actor_subject},
             options=options,
         )
 
