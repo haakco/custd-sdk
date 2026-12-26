@@ -8,6 +8,7 @@ const appHostingDeclarationResponseLists = [
     "declaration.server.runCommand",
     "declaration.server.buildCommand",
     "declaration.server.env",
+    "declaration.server.installCommand",
     "declaration.server.routes",
     "declaration.server.schedules",
     "declaration.server.schedules[].command",
