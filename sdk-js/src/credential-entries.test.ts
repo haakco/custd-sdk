@@ -150,7 +150,8 @@ describe("CredentialEntries", () => {
 
   it("reads single and split credentials written by go-keyring on macOS", async () => {
     const wrapBase64 = (value: string) => `go-keyring-base64:${Buffer.from(value).toString("base64")}`;
-    const wrapHex = (value: string) => `go-keyring-encoded:${Buffer.from(value).toString("hex")}`;
+    const wrapHex = (value: string) =>
+      `go-keyring-encoded:${Array.from(new TextEncoder().encode(value), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
     const small = '{"accessToken":"at-go","refreshToken":"rt-go","expiresAt":1766780000}';
     store.values.set(ACCOUNT, wrapBase64(small));
     expect(entries(store).load()).toBe(small);
