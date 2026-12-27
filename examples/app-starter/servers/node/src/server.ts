@@ -298,22 +298,54 @@ function isAdmin(principal: ApplicationPrincipal): boolean {
   return principal.role === "administrator" || principal.roles.includes("administrator");
 }
 
+const MAX_BODY_BYTES = 1024 * 1024;
+
+class RequestError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(code);
+  }
+}
+
 function writeJson(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { "content-type": "application/json" });
   res.end(JSON.stringify(body));
 }
 
-async function readBody(req: IncomingMessage): Promise<Buffer> {
+async function readBody(req: IncomingMessage, maxBytes = MAX_BODY_BYTES): Promise<Buffer> {
   const chunks: Buffer[] = [];
-  for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  let total = 0;
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += buf.length;
+    if (total > maxBytes) {
+      req.resume();
+      throw new RequestError(413, "payload_too_large");
+    }
+    chunks.push(buf);
+  }
   return Buffer.concat(chunks);
 }
 
-function parseJsonBody<T>(raw: Buffer): { ok: true; value: T } | { ok: false } {
+function parseJsonBody<T extends Record<string, unknown>>(raw: Buffer): { ok: true; value: T } | { ok: false } {
   try {
-    return { ok: true, value: JSON.parse(raw.toString("utf8") || "{}") as T };
+    const parsed: unknown = JSON.parse(raw.toString("utf8") || "{}");
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return { ok: false };
+    }
+    return { ok: true, value: parsed as T };
   } catch {
     return { ok: false };
+  }
+}
+
+function decodePathParam(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    throw new RequestError(400, "invalid_path_encoding");
   }
 }
 
@@ -416,13 +448,13 @@ export function createTaskHandler(client: CustdClient, store: TaskStore) {
 
       const complete = url.pathname.match(/^\/api\/tasks\/([^/]+)\/complete$/);
       if (complete && method === "POST") {
-        const updated = await store.toggleComplete(principal.organisationId, decodeURIComponent(complete[1]));
+        const updated = await store.toggleComplete(principal.organisationId, decodePathParam(complete[1]));
         return updated ? writeJson(res, 200, { task: updated }) : writeJson(res, 404, { error: "not_found" });
       }
 
       const attachment = url.pathname.match(/^\/api\/tasks\/([^/]+)\/attachment$/);
       if (attachment && method === "POST") {
-        const taskId = decodeURIComponent(attachment[1]);
+        const taskId = decodePathParam(attachment[1]);
         const existing = await store.get(principal.organisationId, taskId);
         if (!existing) return writeJson(res, 404, { error: "not_found" });
         const parsed = parseAttachment(req, await readBody(req));
@@ -442,7 +474,7 @@ export function createTaskHandler(client: CustdClient, store: TaskStore) {
       }
 
       if (attachment && method === "GET") {
-        const existing = await store.get(principal.organisationId, decodeURIComponent(attachment[1]));
+        const existing = await store.get(principal.organisationId, decodePathParam(attachment[1]));
         if (!existing?.attachmentFileId) return writeJson(res, 404, { error: "not_found" });
         const grant = await client.app.files.createDownloadGrant(principal.organisationId, existing.attachmentFileId, {
           disposition: "attachment",
@@ -453,7 +485,7 @@ export function createTaskHandler(client: CustdClient, store: TaskStore) {
 
       const remind = url.pathname.match(/^\/api\/tasks\/([^/]+)\/remind$/);
       if (remind && method === "POST") {
-        const existing = await store.get(principal.organisationId, decodeURIComponent(remind[1]));
+        const existing = await store.get(principal.organisationId, decodePathParam(remind[1]));
         if (!existing) return writeJson(res, 404, { error: "not_found" });
         const parsed = parseJsonBody<{ recipientEmail?: string }>(await readBody(req));
         const recipient = parsed.ok ? String(parsed.value.recipientEmail ?? "").trim() : "";
@@ -465,7 +497,7 @@ export function createTaskHandler(client: CustdClient, store: TaskStore) {
       const notify = url.pathname.match(/^\/api\/tasks\/([^/]+)\/notify$/);
       if (notify && method === "POST") {
         if (!isAdmin(principal)) return writeJson(res, 403, { error: "administrator_required" });
-        const existing = await store.get(principal.organisationId, decodeURIComponent(notify[1]));
+        const existing = await store.get(principal.organisationId, decodePathParam(notify[1]));
         if (!existing) return writeJson(res, 404, { error: "not_found" });
         const parsed = parseJsonBody<{ recipientEmail?: string }>(await readBody(req));
         const recipient = parsed.ok ? String(parsed.value.recipientEmail ?? "").trim() : "";
@@ -479,6 +511,7 @@ export function createTaskHandler(client: CustdClient, store: TaskStore) {
 
       const single = url.pathname.match(/^\/api\/tasks\/([^/]+)$/);
       if (single && method === "PATCH") {
+        const taskId = decodePathParam(single[1]);
         const parsed = parseJsonBody<{ title?: unknown; completed?: unknown }>(await readBody(req));
         if (!parsed.ok) return writeJson(res, 400, { error: "invalid_json" });
         const patch: TaskPatch = {};
@@ -493,13 +526,13 @@ export function createTaskHandler(client: CustdClient, store: TaskStore) {
           }
           patch.completed = parsed.value.completed;
         }
-        const updated = await store.update(principal.organisationId, decodeURIComponent(single[1]), patch);
+        const updated = await store.update(principal.organisationId, taskId, patch);
         return updated ? writeJson(res, 200, { task: updated }) : writeJson(res, 404, { error: "not_found" });
       }
 
       if (single && method === "DELETE") {
         if (!isAdmin(principal)) return writeJson(res, 403, { error: "administrator_required" });
-        const deleted = await store.delete(principal.organisationId, decodeURIComponent(single[1]));
+        const deleted = await store.delete(principal.organisationId, decodePathParam(single[1]));
         if (!deleted) return writeJson(res, 404, { error: "not_found" });
         res.writeHead(204);
         res.end();
@@ -507,9 +540,13 @@ export function createTaskHandler(client: CustdClient, store: TaskStore) {
       }
 
       writeJson(res, 404, { error: "not_found" });
-    } catch {
+    } catch (err) {
       if (!res.headersSent) {
-        writeJson(res, 500, { error: "internal_error" });
+        if (err instanceof RequestError) {
+          writeJson(res, err.status, { error: err.code });
+        } else {
+          writeJson(res, 500, { error: "internal_error" });
+        }
       }
     }
   };

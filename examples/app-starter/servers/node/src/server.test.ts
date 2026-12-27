@@ -149,6 +149,82 @@ describe("Node starter server with FakeCustd", () => {
     }
   });
 
+  it("rejects oversize bodies (413), non-object JSON (400), and malformed path encoding (400)", async () => {
+    const fake = new FakeCustd({ audience: "starter-api" });
+    const server = createServer(createTaskHandler(clientOf(fake), new MemoryTaskStore()));
+    await new Promise<void>((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
+    const { port } = server.address() as AddressInfo;
+    const base = `http://127.0.0.1:${port}`;
+    const adminToken = fake.mintToken({
+      subject: "user-alpha",
+      organisationId: "org-alpha",
+      role: "administrator",
+      roles: ["administrator"],
+    });
+    const headers = { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" };
+
+    try {
+      const createRes = await fetch(`${base}/api/tasks`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ title: "Seed task" }),
+      });
+      expect(createRes.status).toBe(201);
+      const { task } = (await createRes.json()) as { task: Task };
+
+      // Oversize body (> 1 MiB) returns 413.
+      const hugePayload = JSON.stringify({ title: "x".repeat(1024 * 1024 + 64) });
+      const oversizeCreate = await fetch(`${base}/api/tasks`, {
+        method: "POST",
+        headers,
+        body: hugePayload,
+      });
+      expect(oversizeCreate.status).toBe(413);
+
+      const oversizePatch = await fetch(`${base}/api/tasks/${task.id}`, {
+        method: "PATCH",
+        headers,
+        body: hugePayload,
+      });
+      expect(oversizePatch.status).toBe(413);
+
+      // Non-object JSON bodies return 400 (never 500 or 200).
+      for (const badJson of ["null", "123", '"hello"', "true", "[1,2]"]) {
+        const postRes = await fetch(`${base}/api/tasks`, { method: "POST", headers, body: badJson });
+        expect(postRes.status).toBe(400);
+
+        const patchRes = await fetch(`${base}/api/tasks/${task.id}`, { method: "PATCH", headers, body: badJson });
+        expect(patchRes.status).toBe(400);
+
+        const remindRes = await fetch(`${base}/api/tasks/${task.id}/remind`, {
+          method: "POST",
+          headers,
+          body: badJson,
+        });
+        expect(remindRes.status).toBe(400);
+      }
+
+      // Malformed % sequences in path params return 400 (never 500).
+      const badComplete = await fetch(`${base}/api/tasks/%E0%A4%A/complete`, { method: "POST", headers });
+      expect(badComplete.status).toBe(400);
+
+      const badPatch = await fetch(`${base}/api/tasks/%ZZ`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ completed: true }),
+      });
+      expect(badPatch.status).toBe(400);
+
+      const badDelete = await fetch(`${base}/api/tasks/%ZZ`, { method: "DELETE", headers });
+      expect(badDelete.status).toBe(400);
+
+      const badAttachment = await fetch(`${base}/api/tasks/%ZZ/attachment`, { method: "GET", headers });
+      expect(badAttachment.status).toBe(400);
+    } finally {
+      await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+    }
+  });
+
   const testDbUrl = process.env.TEST_DATABASE_URL?.trim();
   it.skipIf(!testDbUrl)("persists tasks in PostgreSQL with organisation isolation", async () => {
     const pool = new pg.Pool({ connectionString: testDbUrl });
