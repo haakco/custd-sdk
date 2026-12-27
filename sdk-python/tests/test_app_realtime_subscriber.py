@@ -27,6 +27,7 @@ from custd.app_realtime_subscriber import (
     AppRealtimeErrorEvent,
     AppRealtimeSubscriber,
     WebSocketHandshakeError,
+    _build_handshake_request,
     _WebSocketConnection,
     app_realtime_url,
 )
@@ -663,6 +664,14 @@ class AppRealtimeSubscriberTests(unittest.TestCase):
                 _WebSocketConnection.connect(server.url, timeout=2.0)
         finally:
             server.close()
+
+    def test_handshake_request_rejects_crlf_in_origin_or_headers(self) -> None:
+        with self.assertRaises(ValueError):
+            _build_handshake_request("/ws", "example.com", "key", "https://ok\r\nInjected: 1", None)
+        with self.assertRaises(ValueError):
+            _build_handshake_request("/ws", "example.com", "key", None, {"X-Bad\r\nKey": "val"})
+        with self.assertRaises(ValueError):
+            _build_handshake_request("/ws", "example.com", "key", None, {"X-Key": "val\nInjected: 1"})
 
 
 if __name__ == "__main__":
