@@ -200,6 +200,62 @@ final class NativeSignInReliabilityTest extends TestCase
         }
     }
 
+    public function testAccessTokenFailsBeforeRefreshingWhenTokenFileIsReadOnly(): void
+    {
+        $dir = dirname($this->path);
+        mkdir($dir, 0700);
+        $store = new FileNativeTokenStore($this->path);
+        $store->save(self::ACCOUNT, new NativeStoredTokens('expired', 'refresh-single-use', 100.0));
+        chmod($this->path, 0400);
+        try {
+            $httpCalls = 0;
+            $entry = $this->session($store, static function () use (&$httpCalls): void {
+                $httpCalls += 1;
+            });
+
+            try {
+                $entry->accessToken();
+                self::fail('refresh should have refused when the token file is read-only');
+            } catch (\RuntimeException $error) {
+                self::assertStringContainsString('cannot write the token store', $error->getMessage());
+            }
+
+            self::assertSame(0, $httpCalls);
+            self::assertSame('refresh-single-use', $store->load(self::ACCOUNT)?->refreshToken);
+        } finally {
+            chmod($this->path, 0600);
+        }
+    }
+
+    public function testAccessTokenFailsBeforeRefreshingOnReadOnlySingleFileMountInReadOnlyDir(): void
+    {
+        $dir = dirname($this->path);
+        mkdir($dir, 0700);
+        $store = new FileNativeTokenStore($this->path);
+        $store->save(self::ACCOUNT, new NativeStoredTokens('expired', 'refresh-single-use', 100.0));
+        chmod($this->path, 0400);
+        chmod($dir, 0500);
+        try {
+            $httpCalls = 0;
+            $entry = $this->session($store, static function () use (&$httpCalls): void {
+                $httpCalls += 1;
+            });
+
+            try {
+                $entry->accessToken();
+                self::fail('refresh should have refused on a read-only single-file mount in a read-only dir');
+            } catch (\RuntimeException $error) {
+                self::assertStringContainsString('cannot write the token store', $error->getMessage());
+            }
+
+            self::assertSame(0, $httpCalls);
+            self::assertSame('refresh-single-use', $store->load(self::ACCOUNT)?->refreshToken);
+        } finally {
+            chmod($dir, 0700);
+            chmod($this->path, 0600);
+        }
+    }
+
     /** @return array{resource, array<int, resource>} */
     private function startChild(string $code): array
     {

@@ -12,7 +12,8 @@ var __classPrivateFieldSet = (this && this.__classPrivateFieldSet) || function (
 var _MemoryNativeTokenStore_entries, _KeychainNativeTokenStore_instances, _KeychainNativeTokenStore_service, _KeychainNativeTokenStore_entries, _NativeSignIn_instances, _NativeSignIn_native, _NativeSignIn_store, _NativeSignIn_fetch, _NativeSignIn_now, _NativeSignIn_scopes, _NativeSignIn_timeoutMs, _NativeSignIn_locked, _NativeSignIn_account, _NativeSignIn_expiring, _NativeSignIn_refreshLatest, _NativeSignIn_refresh, _NativeSignIn_probeAccount, _NativeSignIn_wasRefreshedElsewhere, _NativeSignIn_storeToken, _NativeSignIn_probeStore, _NativeSignIn_signInBrowser, _NativeSignIn_getJson, _NativeSignIn_postForm;
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
-import { CredentialEntries } from "./credential-entries.js";
+import process from "node:process";
+import { CredentialEntries, windowsCredentialTarget, withLegacyEntryFallback } from "./credential-entries.js";
 import { credentialLockPath, lockCredential } from "./credential-lock.js";
 /** Tokens in process memory. Explicit opt-in only, for tests and embeddings that own storage. */
 export class MemoryNativeTokenStore {
@@ -58,6 +59,9 @@ export class KeychainNativeTokenStore {
 }
 _KeychainNativeTokenStore_service = new WeakMap(), _KeychainNativeTokenStore_instances = new WeakSet(), _KeychainNativeTokenStore_entries = async function _KeychainNativeTokenStore_entries(account) {
     const { Entry } = await import("@napi-rs/keyring");
+    if (process.platform === "win32") {
+        return new CredentialEntries((name) => withLegacyEntryFallback(Entry.withTarget(windowsCredentialTarget(__classPrivateFieldGet(this, _KeychainNativeTokenStore_service, "f"), name), __classPrivateFieldGet(this, _KeychainNativeTokenStore_service, "f"), name), new Entry(__classPrivateFieldGet(this, _KeychainNativeTokenStore_service, "f"), name)), account);
+    }
     return new CredentialEntries((name) => new Entry(__classPrivateFieldGet(this, _KeychainNativeTokenStore_service, "f"), name), account);
 };
 /** The format every Custd SDK shares; expiresAt is in whole Unix seconds. */

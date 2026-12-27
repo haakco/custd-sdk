@@ -33,6 +33,28 @@ const LEGACY_SLOTS = ["a", "b"];
 const LOAD_ATTEMPTS = 3;
 const GO_KEYRING_BASE64_PREFIX = "go-keyring-base64:";
 const GO_KEYRING_HEX_PREFIX = "go-keyring-encoded:";
+/**
+ * Canonical Windows Credential Manager target name shared by every Custd SDK.
+ * Matches `github.com/zalando/go-keyring`, which always uses `${service}:${account}`.
+ */
+export function windowsCredentialTarget(service, account) {
+    return `${service}:${account}`;
+}
+/**
+ * Wraps canonical and legacy credential entries so reads fall back to `legacy`, writes always
+ * target `canonical`, and deletes remove both entries when present.
+ */
+export function withLegacyEntryFallback(canonical, legacy) {
+    return {
+        getPassword: () => canonical.getPassword() ?? legacy.getPassword(),
+        setPassword: (password) => canonical.setPassword(password),
+        deletePassword: () => {
+            const removedCanonical = canonical.getPassword() !== null ? canonical.deletePassword() : false;
+            const removedLegacy = legacy.getPassword() !== null ? legacy.deletePassword() : false;
+            return removedCanonical || removedLegacy;
+        },
+    };
+}
 /** The entries that hold one account's credential. */
 export class CredentialEntries {
     constructor(open, account) {

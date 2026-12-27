@@ -205,6 +205,25 @@ fn part_account(account: &str, slot: &str, index: usize) -> String {
     format!("{account}#{slot}#{index}")
 }
 
+/// Canonical Windows Credential Manager target name shared by every Custd SDK.
+/// Matches `github.com/zalando/go-keyring`, which always uses `{service}:{account}`.
+#[cfg(any(target_os = "windows", test))]
+pub(super) fn windows_credential_target(service: &str, account: &str) -> String {
+    format!("{service}:{account}")
+}
+
+/// Reads the canonical entry first and falls back to the legacy entry when absent.
+#[cfg(any(target_os = "windows", test))]
+pub(super) fn get_with_legacy_fallback(
+    canonical: impl FnOnce() -> keyring::Result<Option<String>>,
+    legacy: impl FnOnce() -> keyring::Result<Option<String>>,
+) -> keyring::Result<Option<String>> {
+    match canonical()? {
+        Some(value) => Ok(Some(value)),
+        None => legacy(),
+    }
+}
+
 fn checksum(encoded: &str) -> String {
     digest(&SHA256, encoded.as_bytes())
         .as_ref()
@@ -461,5 +480,51 @@ mod tests {
             load(&wrapped, ACCOUNT).unwrap().as_deref(),
             Some(payload.as_str())
         );
+    }
+
+    #[test]
+    fn windows_credential_target_matches_contract_and_falls_back_to_legacy() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../contract-fixtures/native-credential.json"
+        ))
+        .unwrap();
+        let target = &fixture["windowsTarget"];
+        assert_eq!(
+            windows_credential_target(
+                target["service"].as_str().unwrap(),
+                target["account"].as_str().unwrap(),
+            ),
+            target["target"].as_str().unwrap()
+        );
+
+        let calls = RefCell::new(Vec::new());
+        let got = get_with_legacy_fallback(
+            || {
+                calls.borrow_mut().push("canonical");
+                Ok(None)
+            },
+            || {
+                calls.borrow_mut().push("legacy");
+                Ok(Some("legacy-value".to_owned()))
+            },
+        )
+        .unwrap();
+        assert_eq!(got.as_deref(), Some("legacy-value"));
+        assert_eq!(*calls.borrow(), vec!["canonical", "legacy"]);
+
+        let calls = RefCell::new(Vec::new());
+        let got = get_with_legacy_fallback(
+            || {
+                calls.borrow_mut().push("canonical");
+                Ok(Some("canonical-value".to_owned()))
+            },
+            || {
+                calls.borrow_mut().push("legacy");
+                Ok(Some("legacy-value".to_owned()))
+            },
+        )
+        .unwrap();
+        assert_eq!(got.as_deref(), Some("canonical-value"));
+        assert_eq!(*calls.borrow(), vec!["canonical"]);
     }
 }

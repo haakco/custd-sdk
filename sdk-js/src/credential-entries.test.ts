@@ -1,10 +1,17 @@
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import process from "node:process";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CredentialEntries } from "./credential-entries.js";
+import { CredentialEntries, windowsCredentialTarget, withLegacyEntryFallback } from "./credential-entries.js";
 import { KeychainNativeTokenStore } from "./native-sign-in.js";
 
 const ACCOUNT = "client";
+const WINDOWS_TARGET_FIXTURE = (
+  JSON.parse(readFileSync(new URL("../../contract-fixtures/native-credential.json", import.meta.url), "utf8")) as {
+    windowsTarget: { service: string; account: string; target: string };
+  }
+).windowsTarget;
 
 /** A credential store with the Windows size limit for UTF-16 entries that can stop at one write. */
 class LimitedStore {
@@ -57,13 +64,19 @@ function saveAsV3203(store: LimitedStore, credential: string): void {
   for (let index = count - 1; index >= 0; index -= 1) store.open(`${ACCOUNT}#${replaced}#${index}`).deletePassword();
 }
 
-const keyring = vi.hoisted(() => ({ open: (_account: string): unknown => undefined }));
-vi.mock("@napi-rs/keyring", () => ({
-  // A constructor may return another object, so each Entry is one of the fake store's.
-  Entry: function Entry(_service: string, account: string) {
-    return keyring.open(account);
-  },
+const keyring = vi.hoisted(() => ({
+  open: (_account: string): unknown => undefined,
+  openWithTarget: (_target: string, _service: string, _account: string): unknown => undefined,
 }));
+vi.mock("@napi-rs/keyring", () => {
+  // A constructor may return another object, so each Entry is one of the fake store's.
+  function Entry(_service: string, account: string) {
+    return keyring.open(account);
+  }
+  Entry.withTarget = (target: string, service: string, account: string) =>
+    keyring.openWithTarget(target, service, account);
+  return { Entry };
+});
 
 const large = (letter: string) => letter.repeat(5000);
 
@@ -166,5 +179,57 @@ describe("CredentialEntries", () => {
       store.values.set(key, wrapBase64(value));
     }
     expect(entries(store).load()).toBe(payload);
+  });
+
+  it("uses the canonical Windows target name with legacy read fallback and delete", async () => {
+    const { service, account, target } = WINDOWS_TARGET_FIXTURE;
+    expect(windowsCredentialTarget(service, account)).toBe(target);
+
+    const byTarget = new Map<string, string>();
+    const makeEntry = (key: string) => ({
+      getPassword: () => byTarget.get(key) ?? null,
+      setPassword: (password: string) => {
+        byTarget.set(key, password);
+      },
+      deletePassword: () => byTarget.delete(key),
+    });
+
+    const legacyKey = `${account}.${service}`;
+    const wrapped = withLegacyEntryFallback(makeEntry(target), makeEntry(legacyKey));
+    byTarget.set(legacyKey, "legacy");
+    expect(wrapped.getPassword()).toBe("legacy");
+    wrapped.setPassword("canonical");
+    expect(byTarget.get(target)).toBe("canonical");
+    expect(wrapped.getPassword()).toBe("canonical");
+    expect(wrapped.deletePassword()).toBe(true);
+    expect(byTarget.size).toBe(0);
+
+    const originalPlatform = Object.getOwnPropertyDescriptor(process, "platform");
+    Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+    try {
+      keyring.open = (name: string) => makeEntry(`${name}.${service}`);
+      keyring.openWithTarget = (targetName: string) => makeEntry(targetName);
+      const keychain = new KeychainNativeTokenStore(service);
+      const legacyPayload = JSON.stringify({ accessToken: "at-old", refreshToken: "rt-old", expiresAt: 100 });
+      byTarget.set(legacyKey, legacyPayload);
+      expect(await keychain.load(account)).toEqual({
+        accessToken: "at-old",
+        refreshToken: "rt-old",
+        expiresAtMs: 100_000,
+      });
+
+      const fresh = { accessToken: "at-new", refreshToken: "rt-new", expiresAtMs: 200_000 };
+      await keychain.save(account, fresh);
+      expect(byTarget.has(target)).toBe(true);
+      expect(JSON.parse(byTarget.get(target) ?? "")).toEqual({
+        accessToken: "at-new",
+        refreshToken: "rt-new",
+        expiresAt: 200,
+      });
+      await keychain.clear(account);
+      expect(byTarget.size).toBe(0);
+    } finally {
+      if (originalPlatform) Object.defineProperty(process, "platform", originalPlatform);
+    }
   });
 });

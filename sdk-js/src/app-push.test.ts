@@ -799,4 +799,129 @@ describe("AppPushChannel", () => {
     expect(pushed).toHaveBeenLastCalledWith(false);
     stop();
   });
+
+  it("paces rapid channel churn within the 64/minute budget without dropping healthy channels", async () => {
+    const channel = createChannel();
+    const getGrant = vi.fn(async () => makeGrant(`v1.g-${getGrant.mock.calls.length}`, 300_000));
+    const healthyChanged = vi.fn();
+    const healthyPushed = vi.fn();
+    const stopHealthy = channel.watchChannel(
+      { channel: "nav.healthy", getGrant },
+      { changed: healthyChanged, pushed: healthyPushed },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    const socket = sockets[0] as FakeWebSocket;
+    socket.open();
+    socket.receive({ type: "ready", mode: "app", heartbeatSeconds: 25, maxSubscriptions: 32 });
+    await vi.advanceTimersByTimeAsync(0);
+    const healthySub = socket.sent.find((f) => f.type === "subscribe" && f.channel === "nav.healthy") as Record<
+      string,
+      unknown
+    >;
+    socket.receive({
+      type: "subscribed",
+      subscription: healthySub.subscription,
+      channel: "nav.healthy",
+      revision: 1,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(healthyPushed).toHaveBeenLastCalledWith(true);
+
+    // Simulate rapid page navigation: 79 more short-lived watches within 30 seconds (80 total > 64/min).
+    const churnPushed: ReturnType<typeof vi.fn>[] = [];
+    let lastStop = () => {};
+    for (let i = 1; i <= 79; i += 1) {
+      const pushed = vi.fn();
+      churnPushed.push(pushed);
+      const stop = channel.watchChannel({ channel: `page.${i}`, getGrant }, { changed: () => {}, pushed });
+      await vi.advanceTimersByTimeAsync(200);
+      if (i < 79) stop();
+      else lastStop = stop;
+    }
+
+    // Must never exceed the server's 64 subscribe/renew frames per 60 seconds.
+    expect(subscribed(socket).length).toBeLessThanOrEqual(64);
+    // Healthy channel stayed live the whole time on the same socket.
+    expect(sockets).toHaveLength(1);
+    expect(healthyPushed).toHaveBeenLastCalledWith(true);
+    socket.receive({
+      type: "channel.changed",
+      subscription: healthySub.subscription,
+      channel: "nav.healthy",
+      revision: 2,
+    });
+    expect(healthyChanged).toHaveBeenLastCalledWith({ reason: "pushed", revision: 2 });
+
+    // The latest watched page is waiting on timer polling until the 60s window opens.
+    expect(churnPushed[78]).toHaveBeenLastCalledWith(false);
+    await vi.advanceTimersByTimeAsync(60_000);
+    const page79Sub = socket.sent.find((f) => f.type === "subscribe" && f.channel === "page.79");
+    expect(page79Sub).toBeDefined();
+
+    lastStop();
+    stopHealthy();
+  });
+
+  it("backs off on rate_limited without tearing down healthy active channels or discarding grants", async () => {
+    let grantCalls = 0;
+    const grants = new Map<string, ReturnType<typeof vi.fn>>();
+    const grantFor = (name: string) => {
+      const fn = vi.fn(async () => {
+        grantCalls += 1;
+        return makeGrant(`v1.${name}-${grantCalls}`, 300_000);
+      });
+      grants.set(name, fn);
+      return fn;
+    };
+
+    const channel = createChannel();
+    const healthyChanged = vi.fn();
+    const healthyPushed = vi.fn();
+    const limitedPushed = vi.fn();
+    const stopHealthy = channel.watchChannel(
+      { channel: "run.healthy", getGrant: grantFor("healthy") },
+      { changed: healthyChanged, pushed: healthyPushed },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    const socket = sockets[0] as FakeWebSocket;
+    const healthySub = await handshake(socket, 1);
+    expect(healthyPushed).toHaveBeenLastCalledWith(true);
+
+    const stopLimited = channel.watchChannel(
+      { channel: "run.limited", getGrant: grantFor("limited") },
+      { changed: () => {}, pushed: limitedPushed },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    const limitedSub = socket.sent.find((f) => f.type === "subscribe" && f.channel === "run.limited") as Record<
+      string,
+      unknown
+    >;
+    expect(limitedSub).toBeDefined();
+    expect(grants.get("limited")).toHaveBeenCalledTimes(1);
+
+    // Server refuses only run.limited with rate_limited.
+    socket.receive({ type: "refused", subscription: limitedSub.subscription, code: "rate_limited" });
+    expect(limitedPushed).toHaveBeenLastCalledWith(false);
+    // Healthy channel and socket remain untouched.
+    expect(sockets).toHaveLength(1);
+    expect(socket.readyState).toBe(1);
+    expect(healthyPushed).toHaveBeenLastCalledWith(true);
+    socket.receive({
+      type: "channel.changed",
+      subscription: healthySub.subscription,
+      channel: "run.healthy",
+      revision: 2,
+    });
+    expect(healthyChanged).toHaveBeenLastCalledWith({ reason: "pushed", revision: 2 });
+
+    // Does not spin immediately; backs off for 1000ms and reuses the cached grant.
+    await vi.advanceTimersByTimeAsync(999);
+    expect(subscribed(socket).filter((c) => c === "run.limited")).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(subscribed(socket).filter((c) => c === "run.limited")).toHaveLength(2);
+    expect(grants.get("limited")).toHaveBeenCalledTimes(1);
+
+    stopLimited();
+    stopHealthy();
+  });
 });

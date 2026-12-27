@@ -95,8 +95,9 @@ final class NativeSignIn
      */
     public function signIn(callable $announce): string
     {
+        $this->assertFileStoreWritable();
         $accessToken = $this->locked(function (): ?string {
-            $this->probeStore();
+            $this->assertStoreWritable();
             $stored = $this->store->load($this->account());
             if ($stored === null || $stored->refreshToken === '') {
                 return null;
@@ -119,7 +120,8 @@ final class NativeSignIn
      */
     public function signInDevice(callable $announce): string
     {
-        $this->locked($this->probeStore(...));
+        $this->assertFileStoreWritable();
+        $this->locked($this->assertStoreWritable(...));
         $endpoint = $this->registration->deviceEndpoint;
         if ($endpoint === '') {
             $metadata = $this->getJson(rtrim($this->registration->issuer, '/') . '/.well-known/openid-configuration');
@@ -177,14 +179,21 @@ final class NativeSignIn
         if ($stored !== null && !$this->expiring($stored)) {
             return $stored->accessToken;
         }
+        if ($stored !== null && $stored->refreshToken !== '') {
+            $this->assertFileStoreWritable();
+        }
         $accessToken = $stored === null ? null : $this->locked(function (): ?string {
             // Another session may have refreshed or signed out while this one waited.
             $stored = $this->store->load($this->account());
             if ($stored === null || !$this->expiring($stored)) {
                 return $stored?->accessToken;
             }
+            if ($stored->refreshToken === '') {
+                return null;
+            }
+            $this->assertStoreWritable();
 
-            return $stored->refreshToken === '' ? null : $this->refreshOrRecover($stored);
+            return $this->refreshOrRecover($stored);
         });
 
         return $accessToken ?? throw new \RuntimeException('custd: not signed in: call signIn first');
@@ -315,6 +324,23 @@ final class NativeSignIn
         $this->store->save($this->account(), $stored);
 
         return $stored->accessToken;
+    }
+
+    private function assertFileStoreWritable(): void
+    {
+        if ($this->store instanceof FileNativeTokenStore) {
+            $this->store->assertWritable();
+        }
+    }
+
+    private function assertStoreWritable(): void
+    {
+        if ($this->store instanceof FileNativeTokenStore) {
+            $this->store->assertWritable();
+
+            return;
+        }
+        $this->probeStore();
     }
 
     private function probeStore(): void
