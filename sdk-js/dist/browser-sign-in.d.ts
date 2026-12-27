@@ -103,6 +103,7 @@ export declare const SIGN_IN_ERROR_CODES: {
     readonly tokenRequestFailed: "token_request_failed";
     readonly invalidTokenResponse: "invalid_token_response";
     readonly noRefreshToken: "no_refresh_token";
+    readonly sessionChanged: "session_changed";
 };
 export type SignInErrorCode = (typeof SIGN_IN_ERROR_CODES)[keyof typeof SIGN_IN_ERROR_CODES];
 export declare class SignInError extends Error {

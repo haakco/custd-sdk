@@ -550,4 +550,142 @@ describe("BrowserSignIn cross-tab sync", () => {
     expect(seen).toEqual(["at-a", "at-b", "signed_out"]);
     vi.unstubAllGlobals();
   });
+
+  function fakeIdToken(claims: Record<string, unknown>): string {
+    const enc = (value: Record<string, unknown>) =>
+      btoa(JSON.stringify(value)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    return `${enc({ alg: "RS256" })}.${enc(claims)}.sig`;
+  }
+
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((r) => {
+      resolve = r;
+    });
+    return { promise, resolve };
+  }
+
+  it("refuses a refresh result when another tab switched accounts mid-flight", async () => {
+    const shared = memoryStorage();
+    const pending = deferred<Response>();
+    const fetchImpl = vi.fn().mockImplementation(() => pending.promise);
+    const aliceToken = fakeIdToken({ iss: ISSUER, sub: "alice", sid: "sid-alice" });
+    const bobToken = fakeIdToken({ iss: ISSUER, sub: "bob", sid: "sid-bob" });
+    const sessionKey = "custd:sign-in:app-client:session";
+    const alice = {
+      accessToken: "at-alice-1",
+      tokenType: "Bearer",
+      expiresAtMs: 1_010_000,
+      refreshToken: "rt-alice",
+      idToken: aliceToken,
+      scopes: ["openid"],
+    };
+    const bob = {
+      accessToken: "at-bob-1",
+      tokenType: "Bearer",
+      expiresAtMs: 2_000_000,
+      refreshToken: "rt-bob",
+      idToken: bobToken,
+      scopes: ["openid"],
+    };
+    shared.setItem(sessionKey, JSON.stringify(alice));
+    const tabB = new BrowserSignIn({
+      issuer: ISSUER,
+      authorizationEndpoint: "https://auth.example.com/oauth2/auth",
+      tokenEndpoint: "https://auth.example.com/oauth2/token",
+      clientId: "app-client",
+      redirectUri: REDIRECT_URI,
+      storage: shared,
+      fetch: fetchImpl,
+      now: () => 1_000_000,
+    });
+
+    const refreshPromise = tabB.refreshSession();
+    shared.setItem(sessionKey, JSON.stringify(bob));
+    pending.resolve(tokenResponse({ access_token: "at-alice-2", token_type: "Bearer", expires_in: 3600 }));
+
+    await expect(refreshPromise).rejects.toMatchObject({ code: SIGN_IN_ERROR_CODES.sessionChanged });
+    expect(JSON.parse(shared.getItem(sessionKey) ?? "null")).toEqual(bob);
+    expect(tabB.getState()).toEqual({ status: SIGN_IN_STATUSES.signedIn, session: bob });
+  });
+
+  it("refuses a refresh result when another tab signed out mid-flight", async () => {
+    const shared = memoryStorage();
+    const pending = deferred<Response>();
+    const fetchImpl = vi.fn().mockImplementation(() => pending.promise);
+    const sessionKey = "custd:sign-in:app-client:session";
+    const alice = {
+      accessToken: "at-alice-1",
+      tokenType: "Bearer",
+      expiresAtMs: 1_010_000,
+      refreshToken: "rt-alice",
+      idToken: fakeIdToken({ iss: ISSUER, sub: "alice", sid: "sid-alice" }),
+      scopes: ["openid"],
+    };
+    shared.setItem(sessionKey, JSON.stringify(alice));
+    const tabB = new BrowserSignIn({
+      issuer: ISSUER,
+      authorizationEndpoint: "https://auth.example.com/oauth2/auth",
+      tokenEndpoint: "https://auth.example.com/oauth2/token",
+      clientId: "app-client",
+      redirectUri: REDIRECT_URI,
+      storage: shared,
+      fetch: fetchImpl,
+      now: () => 1_000_000,
+    });
+
+    const refreshPromise = tabB.refreshSession();
+    shared.removeItem(sessionKey);
+    pending.resolve(tokenResponse({ access_token: "at-alice-2", token_type: "Bearer", expires_in: 3600 }));
+
+    await expect(refreshPromise).rejects.toMatchObject({ code: SIGN_IN_ERROR_CODES.sessionChanged });
+    expect(shared.getItem(sessionKey)).toBeNull();
+    expect(tabB.getState()).toEqual({ status: SIGN_IN_STATUSES.signedOut });
+  });
+
+  it("does not return another account's session on invalid_grant after a cross-tab switch", async () => {
+    const shared = memoryStorage();
+    const pending = deferred<Response>();
+    const fetchImpl = vi.fn().mockImplementation(() => pending.promise);
+    const sessionKey = "custd:sign-in:app-client:session";
+    const alice = {
+      accessToken: "at-alice-1",
+      tokenType: "Bearer",
+      expiresAtMs: 1_010_000,
+      refreshToken: "rt-alice",
+      idToken: fakeIdToken({ iss: ISSUER, sub: "alice", sid: "sid-alice" }),
+      scopes: ["openid"],
+    };
+    const bob = {
+      accessToken: "at-bob-1",
+      tokenType: "Bearer",
+      expiresAtMs: 2_000_000,
+      refreshToken: "rt-bob",
+      idToken: fakeIdToken({ iss: ISSUER, sub: "bob", sid: "sid-bob" }),
+      scopes: ["openid"],
+    };
+    shared.setItem(sessionKey, JSON.stringify(alice));
+    const tabB = new BrowserSignIn({
+      issuer: ISSUER,
+      authorizationEndpoint: "https://auth.example.com/oauth2/auth",
+      tokenEndpoint: "https://auth.example.com/oauth2/token",
+      clientId: "app-client",
+      redirectUri: REDIRECT_URI,
+      storage: shared,
+      fetch: fetchImpl,
+      now: () => 1_000_000,
+    });
+
+    const refreshPromise = tabB.refreshSession();
+    shared.setItem(sessionKey, JSON.stringify(bob));
+    pending.resolve(tokenResponse({ error: "invalid_grant" }, 400));
+
+    await expect(refreshPromise).rejects.toMatchObject({
+      code: SIGN_IN_ERROR_CODES.tokenRequestFailed,
+      oauthError: "invalid_grant",
+      status: 400,
+    });
+    expect(JSON.parse(shared.getItem(sessionKey) ?? "null")).toEqual(bob);
+    expect(tabB.getState()).toEqual({ status: SIGN_IN_STATUSES.signedIn, session: bob });
+  });
 });

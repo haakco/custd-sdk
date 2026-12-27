@@ -1209,15 +1209,23 @@ def _build_handshake_request(
         "Sec-WebSocket-Version: 13",
     ]
     if origin is not None:
+        _reject_header_crlf("origin", origin)
         lines.append(f"Origin: {origin}")
     if headers is not None:
         reserved = {"host", "upgrade", "connection", "sec-websocket-key", "sec-websocket-version", "origin"}
         for key, value in headers.items():
+            _reject_header_crlf("header name", key)
+            _reject_header_crlf("header value", value)
             if key.lower() not in reserved:
                 lines.append(f"{key}: {value}")
     lines.append("")
     lines.append("")
     return "\r\n".join(lines).encode("latin-1")
+
+
+def _reject_header_crlf(label: str, value: str) -> None:
+    if "\r" in value or "\n" in value:
+        raise ValueError(f"WebSocket handshake {label} must not contain CR or LF characters")
 
 
 def _read_http_headers(sock: socket.socket) -> tuple[bytes, bytes]:

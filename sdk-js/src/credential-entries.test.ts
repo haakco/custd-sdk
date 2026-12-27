@@ -181,6 +181,12 @@ describe("CredentialEntries", () => {
     expect(entries(store).load()).toBe(payload);
   });
 
+  it("falls back to raw string when go-keyring-encoded hex contains invalid UTF-8", () => {
+    const raw = "go-keyring-encoded:fffe";
+    store.values.set(ACCOUNT, raw);
+    expect(entries(store).load()).toBe(raw);
+  });
+
   it("uses the canonical Windows target name with legacy read fallback and delete", async () => {
     const { service, account, target } = WINDOWS_TARGET_FIXTURE;
     expect(windowsCredentialTarget(service, account)).toBe(target);
