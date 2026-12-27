@@ -20,6 +20,7 @@ import base64
 import contextlib
 import hashlib
 import json
+import sys
 from dataclasses import asdict, dataclass
 from typing import Any, Protocol
 
@@ -28,6 +29,8 @@ _SLOTS = ("c", "d")
 _LEGACY_SLOTS = ("a", "b")
 # Covers a load that meets another process replacing the credential.
 _LOAD_ATTEMPTS = 3
+_GO_KEYRING_BASE64_PREFIX = "go-keyring-base64:"
+_GO_KEYRING_HEX_PREFIX = "go-keyring-encoded:"
 
 
 class _Keyring(Protocol):
@@ -43,6 +46,14 @@ class _Manifest:
     slot: str
     parts: int
     sha256: str
+
+
+def windows_credential_target(service: str, account: str) -> str:
+    """Return the canonical Windows Credential Manager target name shared by every Custd SDK.
+
+    Matches ``github.com/zalando/go-keyring``, which always uses ``{service}:{account}``.
+    """
+    return f"{service}:{account}"
 
 
 class CredentialEntries:
@@ -124,20 +135,48 @@ class CredentialEntries:
     def _part(self, slot: str, index: int) -> str:
         return f"{self._account}#{slot}#{index}"
 
+    def _target(self, account: str) -> tuple[str, str]:
+        if sys.platform == "win32":
+            return (windows_credential_target(self._service, account), account)
+        return (self._service, account)
+
     def _get(self, account: str) -> str | None:
-        return self._keyring.get_password(self._service, account)
+        service, username = self._target(account)
+        raw = self._keyring.get_password(service, username)
+        if raw is None and sys.platform == "win32":
+            raw = self._keyring.get_password(self._service, account)
+        return None if raw is None else _unwrap_go_keyring_value(raw)
 
     def _set(self, account: str, value: str) -> None:
-        self._keyring.set_password(self._service, account, value)
+        service, username = self._target(account)
+        self._keyring.set_password(service, username, value)
 
     def _remove(self, account: str) -> None:
         # Deleting a missing entry is an error in most backends.
-        if self._get(account) is not None:
+        service, username = self._target(account)
+        if self._keyring.get_password(service, username) is not None:
+            self._keyring.delete_password(service, username)
+        if sys.platform == "win32" and self._keyring.get_password(self._service, account) is not None:
             self._keyring.delete_password(self._service, account)
 
 
 def _checksum(encoded: str) -> str:
     return hashlib.sha256(encoded.encode()).hexdigest()
+
+
+def _unwrap_go_keyring_value(raw: str) -> str:
+    """Unwrap values written by github.com/zalando/go-keyring on macOS."""
+    if raw.startswith(_GO_KEYRING_BASE64_PREFIX):
+        try:
+            return base64.b64decode(raw[len(_GO_KEYRING_BASE64_PREFIX) :]).decode()
+        except (ValueError, UnicodeDecodeError):
+            return raw
+    if raw.startswith(_GO_KEYRING_HEX_PREFIX):
+        try:
+            return bytes.fromhex(raw[len(_GO_KEYRING_HEX_PREFIX) :]).decode()
+        except (ValueError, UnicodeDecodeError):
+            return raw
+    return raw
 
 
 def _parse_manifest(stored: str) -> _Manifest | None:

@@ -74,17 +74,41 @@ AppHostingPackageSize = Literal["1x", "2x", "3x"]
 # Transport protocol (tcp).
 AppHostingPrivateAccessCreateConnectorTargetRequestProtocol = Literal["tcp"]
 
-# Target type: database, website, or app.
-AppHostingPrivateAccessCreateTargetRequestKind = Literal["database", "website", "app"]
+# Grant scope: target (default) or environment.
+AppHostingPrivateAccessCreateGrantRequestScope = Literal["target", "environment"]
+
+# Access scope: target (default) or environment.
+AppHostingPrivateAccessCreateRequestBodyScope = Literal["target", "environment"]
+
+# Target type: database, website, app, or service.
+AppHostingPrivateAccessCreateTargetRequestKind = Literal["database", "website", "app", "service"]
 
 # Transport protocol.
 AppHostingPrivateAccessCreateTargetRequestProtocol = Literal["tcp", "udp"]
 
+# App hosting private access grant scope.
+AppHostingPrivateAccessGrantScope = Literal["target", "environment"]
+
+# App hosting private access request scope.
+AppHostingPrivateAccessRequestScope = Literal["target", "environment"]
+
+# App hosting private access request status.
+AppHostingPrivateAccessRequestStatus = Literal["pending", "approved", "denied", "cancelled", "lapsed"]
+
 # App hosting private access target kind.
-AppHostingPrivateAccessTargetKind = Literal["database", "website", "app"]
+AppHostingPrivateAccessTargetKind = Literal["database", "website", "app", "service"]
+
+# Target access mode: standing or request_only.
+AppHostingPrivateAccessTargetModeRequestAccessMode = Literal["standing", "request_only"]
+
+# App hosting private access target mode result access mode.
+AppHostingPrivateAccessTargetModeResultAccessMode = Literal["standing", "request_only"]
 
 # App hosting private access target protocol.
 AppHostingPrivateAccessTargetProtocol = Literal["tcp", "udp"]
+
+# When GitHub pushes deploy the server; manual waits for an explicit deploy call.
+AppHostingServerDeployTrigger = Literal["push", "manual"]
 
 # App hosting server runtime.
 AppHostingServerRuntime = Literal["dotnet", "go", "laravel", "node", "python", "ruby", "rust"]
@@ -107,6 +131,12 @@ AppHostingStatusReasonCode = Literal[
 
 # App hosting status state.
 AppHostingStatusState = Literal["provisioning", "applying", "ready", "failed", "removing", "removed"]
+
+# Export format: csv or json.
+ExportAppHostingPrivateAccessHistoryFormat = Literal["csv", "json"]
+
+# Optional request status filter.
+ListAppHostingPrivateAccessRequestsStatus = Literal["pending", "approved", "denied", "cancelled", "lapsed"]
 
 
 class AppHostingBackupSource(TypedDict):
@@ -352,6 +382,8 @@ class AppHostingServer(TypedDict):
     # The command that builds the server in the source root, such as ["go", "build", "-o", "bin/server", "."];
     # a compiled runtime's build must write the executable runCommand names. 1 to 32 items.
     buildCommand: NotRequired[list[str]]
+    # When GitHub pushes deploy the server; manual waits for an explicit deploy call.
+    deployTrigger: NotRequired[AppHostingServerDeployTrigger]
     # Public values; DATABASE_URL, S3_* and CUSTD_* are reserved.
     env: NotRequired[list[AppHostingEnvVar]]
     # Extra two-copy NVMe storage added on top of the package's included storage, in whole GiB (rounded up to
@@ -733,6 +765,15 @@ class AppHostingOrgDatabaseRetireRequest(TypedDict):
     retainDays: NotRequired[int]
 
 
+class AppHostingPrivateAccessApproveRequestBody(TypedDict):
+    """App hosting private access approve request body."""
+
+    # Optional shorter duration in minutes.
+    approvedDurationMinutes: NotRequired[int]
+    # Optional note recorded with the approval.
+    decisionNote: NotRequired[str]
+
+
 class AppHostingPrivateAccessBulkRevoke(TypedDict):
     """App hosting private access bulk revoke."""
 
@@ -814,15 +855,32 @@ class AppHostingPrivateAccessCreateGrantRequest(TypedDict):
     """App hosting private access create grant request."""
 
     deviceUuid: str
-    targetUuid: str
     # Optional RFC 3339 expiry timestamp.
     expiresAt: NotRequired[str]
+    # Grant scope: target (default) or environment.
+    scope: NotRequired[AppHostingPrivateAccessCreateGrantRequestScope]
+    # Target UUID when scope is target; omitted for environment.
+    targetUuid: NotRequired[str]
+
+
+class AppHostingPrivateAccessCreateRequestBody(TypedDict):
+    """App hosting private access create request body."""
+
+    deviceUuid: str
+    # Requested access duration in minutes.
+    requestedDurationMinutes: int
+    # Reason for requesting temporary access.
+    reason: str
+    # Access scope: target (default) or environment.
+    scope: NotRequired[AppHostingPrivateAccessCreateRequestBodyScope]
+    # Target UUID when scope is target.
+    targetUuid: NotRequired[str]
 
 
 class AppHostingPrivateAccessCreateTargetRequest(TypedDict):
     """App hosting private access create target request."""
 
-    # Target type: database, website, or app.
+    # Target type: database, website, app, or service.
     kind: AppHostingPrivateAccessCreateTargetRequestKind
     # Access mode for the target.
     accessMode: NotRequired[str]
@@ -832,12 +890,60 @@ class AppHostingPrivateAccessCreateTargetRequest(TypedDict):
     hostname: NotRequired[str]
     # Target TCP or UDP port.
     port: NotRequired[int]
-    # Named workload port when kind is app.
+    # Named workload port when kind is app or service.
     portName: NotRequired[str]
     # Transport protocol.
     protocol: NotRequired[AppHostingPrivateAccessCreateTargetRequestProtocol]
-    # Workload UUID when kind is app; defaults to the app server.
+    # Workload UUID for app or service; defaults to app server.
     workloadUuid: NotRequired[str]
+
+
+class AppHostingPrivateAccessGrant(TypedDict):
+    """App hosting private access grant."""
+
+    uuid: str
+    environmentUuid: str
+    deviceUuid: str
+    scope: AppHostingPrivateAccessGrantScope
+    expiresAt: str | None
+    remainingSeconds: int | None
+    createdAt: str
+    revokedAt: str | None
+    targetUuid: str | None
+    targetIp: str | None
+    targetPort: int | None
+    targetProtocol: str | None
+
+
+class AppHostingPrivateAccessRequest(TypedDict):
+    """App hosting private access request."""
+
+    uuid: str
+    environmentUuid: str
+    deviceUuid: str
+    scope: AppHostingPrivateAccessRequestScope
+    targetUuid: str | None
+    status: AppHostingPrivateAccessRequestStatus
+    requestedDurationMinutes: int
+    reason: str
+    createdAt: str
+    approvedDurationMinutes: int | None
+    decisionNote: str | None
+    externalRequesterId: str | None
+    externalRequesterLabel: str | None
+    externalDeciderId: str | None
+    externalDeciderLabel: str | None
+    grantUuid: str | None
+    expiresAt: str | None
+    decidedAt: str | None
+
+
+class AppHostingPrivateAccessCurrentAccess(TypedDict):
+    """App hosting private access current access."""
+
+    generatedAt: str
+    activeGrants: list[AppHostingPrivateAccessGrant]
+    pendingRequests: list[AppHostingPrivateAccessRequest]
 
 
 class AppHostingPrivateAccessDatabaseConnection(TypedDict):
@@ -862,6 +968,13 @@ class AppHostingPrivateAccessDatabaseOption(TypedDict):
     name: str
     engine: str
     configurationKey: NotRequired[str]
+
+
+class AppHostingPrivateAccessDecisionNoteBody(TypedDict):
+    """App hosting private access decision note body."""
+
+    # Optional note recorded with the decision.
+    decisionNote: NotRequired[str]
 
 
 class AppHostingPrivateAccessDevice(TypedDict):
@@ -894,25 +1007,35 @@ class AppHostingPrivateAccessEnrollDeviceRequest(TypedDict):
     publicKey: str
 
 
-class AppHostingPrivateAccessGrant(TypedDict):
-    """App hosting private access grant."""
-
-    uuid: str
-    environmentUuid: str
-    deviceUuid: str
-    targetUuid: str
-    targetIp: str
-    targetPort: int
-    targetProtocol: str
-    expiresAt: str | None
-    createdAt: str
-    revokedAt: str | None
-
-
 class AppHostingPrivateAccessGrantList(TypedDict):
     """App hosting private access grant list."""
 
     grants: list[AppHostingPrivateAccessGrant]
+
+
+class AppHostingPrivateAccessHistoryItem(TypedDict):
+    """App hosting private access history item."""
+
+    id: str
+    eventType: str
+    outcome: str
+    occurredAt: str
+    actorLabel: str | None
+    deviceUuid: str | None
+    targetUuid: str | None
+    grantUuid: str | None
+    summary: str
+    denyReason: str | None
+
+
+class AppHostingPrivateAccessHistory(TypedDict):
+    """App hosting private access history."""
+
+    items: list[AppHostingPrivateAccessHistoryItem]
+    eventsQueued: int | None
+    eventsSent: int | None
+    eventsDropped: int | None
+    eventsLastError: str | None
 
 
 class AppHostingPrivateAccessTarget(TypedDict):
@@ -931,23 +1054,22 @@ class AppHostingPrivateAccessTarget(TypedDict):
     protocol: AppHostingPrivateAccessTargetProtocol
     port: int
     accessMode: str
+    dnsName: str | None
+    dnsAliases: list[str]
 
 
 class AppHostingPrivateAccessOverview(TypedDict):
     """App hosting private access overview."""
 
     databases: list[AppHostingPrivateAccessDatabaseOption]
-    devices: list[AppHostingPrivateAccessDevice]
-    targets: list[AppHostingPrivateAccessTarget]
-    grants: list[AppHostingPrivateAccessGrant]
-    connectors: list[AppHostingPrivateAccessConnector]
-    connectorTargets: list[AppHostingPrivateAccessConnectorTarget]
     environmentUuid: str
     environmentName: str
     endpointHostname: str | None
     listenPort: int
     mtu: int
     gatewayPublicKey: str
+    dnsServerIp: str
+    dnsDomain: str
     desiredGeneration: int
     appliedGeneration: int
     synced: bool
@@ -957,7 +1079,24 @@ class AppHostingPrivateAccessOverview(TypedDict):
     targetCount: int
     grantCount: int
     connectorCount: int
+    pendingRequestCount: int
+    eventsQueued: int | None
+    eventsSent: int | None
+    eventsDropped: int | None
+    eventsLastError: str | None
+    devices: list[AppHostingPrivateAccessDevice]
+    targets: list[AppHostingPrivateAccessTarget]
+    grants: list[AppHostingPrivateAccessGrant]
+    requests: list[AppHostingPrivateAccessRequest]
+    connectors: list[AppHostingPrivateAccessConnector]
+    connectorTargets: list[AppHostingPrivateAccessConnectorTarget]
     defaultWorkloadUuid: NotRequired[str]
+
+
+class AppHostingPrivateAccessRequestList(TypedDict):
+    """App hosting private access request list."""
+
+    requests: list[AppHostingPrivateAccessRequest]
 
 
 class AppHostingPrivateAccessRevokeOwnerRequest(TypedDict):
@@ -971,6 +1110,26 @@ class AppHostingPrivateAccessTargetList(TypedDict):
     """App hosting private access target list."""
 
     targets: list[AppHostingPrivateAccessTarget]
+
+
+class AppHostingPrivateAccessTargetModeRequest(TypedDict):
+    """App hosting private access target mode request."""
+
+    # Target access mode: standing or request_only.
+    accessMode: AppHostingPrivateAccessTargetModeRequestAccessMode
+    # When true, previews affected grants without modifying them.
+    dryRun: bool
+
+
+class AppHostingPrivateAccessTargetModeResult(TypedDict):
+    """App hosting private access target mode result."""
+
+    targetUuid: str
+    accessMode: AppHostingPrivateAccessTargetModeResultAccessMode
+    dryRun: bool
+    affectedStandingGrants: int
+    affectedEnvironmentGrants: int
+    revokedGrantCount: int
 
 
 class AppHostingRemovalReceipt(TypedDict):
@@ -1446,6 +1605,19 @@ class AppHostingClient:
             f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/connectors/{segment(connector_uuid)}",
         )
 
+    def get_app_hosting_private_access_current_access(
+        self, env: AppHostingEnvironment
+    ) -> AppHostingPrivateAccessCurrentAccess:
+        """Read current private access."""
+        return decode(
+            AppHostingPrivateAccessCurrentAccess,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/current-access",
+            ),
+        )
+
     def enroll_app_hosting_private_access_device(
         self, env: AppHostingEnvironment, request: AppHostingPrivateAccessEnrollDeviceRequest
     ) -> AppHostingPrivateAccessDevice:
@@ -1543,6 +1715,54 @@ class AppHostingClient:
             f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/grants/{segment(grant_uuid)}",
         )
 
+    def get_app_hosting_private_access_history(
+        self,
+        env: AppHostingEnvironment,
+        *,
+        since: str | None = None,
+        until: str | None = None,
+        limit: int | None = None,
+    ) -> AppHostingPrivateAccessHistory:
+        """Read private access history.
+
+        ``since``: Optional inclusive RFC 3339 lower bound.
+        ``until``: Optional inclusive RFC 3339 upper bound.
+        ``limit``: Optional maximum number of entries to return.
+        """
+        return decode(
+            AppHostingPrivateAccessHistory,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/history",
+                query={"since": since, "until": until, "limit": limit},
+            ),
+        )
+
+    def export_app_hosting_private_access_history(
+        self,
+        env: AppHostingEnvironment,
+        *,
+        format: ExportAppHostingPrivateAccessHistoryFormat | None = None,
+        since: str | None = None,
+        until: str | None = None,
+    ) -> AppHostingPrivateAccessHistory:
+        """Export private access history.
+
+        ``format``: Export format: csv or json. Default csv.
+        ``since``: Optional inclusive RFC 3339 lower bound.
+        ``until``: Optional inclusive RFC 3339 upper bound.
+        """
+        return decode(
+            AppHostingPrivateAccessHistory,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/history/export",
+                query={"format": format, "since": since, "until": until},
+            ),
+        )
+
     def reconcile_app_hosting_private_access(self, env: AppHostingEnvironment) -> AppHostingPrivateAccessOverview:
         """Reconcile private access."""
         return decode(
@@ -1551,6 +1771,88 @@ class AppHostingClient:
                 self._api,
                 "POST",
                 f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/reconcile",
+            ),
+        )
+
+    def create_app_hosting_private_access_request(
+        self, env: AppHostingEnvironment, request: AppHostingPrivateAccessCreateRequestBody
+    ) -> AppHostingPrivateAccessRequest:
+        """Request temporary private access."""
+        return decode(
+            AppHostingPrivateAccessRequest,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/requests",
+                body=request,
+            ),
+        )
+
+    def list_app_hosting_private_access_requests(
+        self, env: AppHostingEnvironment, *, status: ListAppHostingPrivateAccessRequestsStatus | None = None
+    ) -> AppHostingPrivateAccessRequestList:
+        """List private access requests.
+
+        ``status``: Optional request status filter.
+        """
+        return decode(
+            AppHostingPrivateAccessRequestList,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/requests",
+                query={"status": status},
+            ),
+        )
+
+    def approve_app_hosting_private_access_request(
+        self, env: AppHostingEnvironment, request_uuid: str, request: AppHostingPrivateAccessApproveRequestBody
+    ) -> AppHostingPrivateAccessRequest:
+        """Approve private access request.
+
+        ``request_uuid``: Access request UUID.
+        """
+        return decode(
+            AppHostingPrivateAccessRequest,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/requests/{segment(request_uuid)}/approve",
+                body=request,
+            ),
+        )
+
+    def cancel_app_hosting_private_access_request(
+        self, env: AppHostingEnvironment, request_uuid: str, request: AppHostingPrivateAccessDecisionNoteBody
+    ) -> AppHostingPrivateAccessRequest:
+        """Cancel private access request.
+
+        ``request_uuid``: Access request UUID.
+        """
+        return decode(
+            AppHostingPrivateAccessRequest,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/requests/{segment(request_uuid)}/cancel",
+                body=request,
+            ),
+        )
+
+    def deny_app_hosting_private_access_request(
+        self, env: AppHostingEnvironment, request_uuid: str, request: AppHostingPrivateAccessDecisionNoteBody
+    ) -> AppHostingPrivateAccessRequest:
+        """Deny private access request.
+
+        ``request_uuid``: Access request UUID.
+        """
+        return decode(
+            AppHostingPrivateAccessRequest,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/requests/{segment(request_uuid)}/deny",
+                body=request,
             ),
         )
 
@@ -1576,6 +1878,23 @@ class AppHostingClient:
                 self._api,
                 "GET",
                 f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/targets",
+            ),
+        )
+
+    def update_app_hosting_private_access_target_mode(
+        self, env: AppHostingEnvironment, target_uuid: str, request: AppHostingPrivateAccessTargetModeRequest
+    ) -> AppHostingPrivateAccessTargetModeResult:
+        """Update private access target mode.
+
+        ``target_uuid``: Target UUID.
+        """
+        return decode(
+            AppHostingPrivateAccessTargetModeResult,
+            send(
+                self._api,
+                "PATCH",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/targets/{segment(target_uuid)}",
+                body=request,
             ),
         )
 

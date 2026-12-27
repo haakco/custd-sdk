@@ -51,6 +51,10 @@ export type SignInStartOptions = {
     returnTo?: string;
     /** Reopen hosted account settings, linking back to `returnTo`, once sign-in completes. */
     openAccountSettings?: boolean;
+    /** Hint the organisation to switch straight to when the session is active. */
+    organisationId?: string;
+    /** Ask the authorization server to re-prompt for sign-in or account selection. */
+    prompt?: "login" | "select_account";
 };
 export type SignInStart = {
     authorizationUrl: string;
@@ -99,6 +103,7 @@ export declare const SIGN_IN_ERROR_CODES: {
     readonly tokenRequestFailed: "token_request_failed";
     readonly invalidTokenResponse: "invalid_token_response";
     readonly noRefreshToken: "no_refresh_token";
+    readonly sessionChanged: "session_changed";
 };
 export type SignInErrorCode = (typeof SIGN_IN_ERROR_CODES)[keyof typeof SIGN_IN_ERROR_CODES];
 export declare class SignInError extends Error {
@@ -128,10 +133,15 @@ export declare class BrowserSignIn {
     private state;
     private completion;
     private refresh;
+    private listeningToStorage;
+    private readonly onStorageEvent;
     constructor(config: BrowserSignInConfig);
     /** Current state for UI bindings; replaced (never mutated) on each change. */
     getState(): SignInState;
     subscribe(listener: () => void): () => void;
+    private ensureStorageListener;
+    private removeStorageListener;
+    private syncFromStorage;
     /** Stored session, or null. It may be expired; use `restore` to refresh it. */
     currentSession(): SignInSession | null;
     /** Creates and stores PKCE state, and returns the authorize URL. */

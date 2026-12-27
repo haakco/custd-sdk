@@ -529,6 +529,14 @@ export type AppHostingPoolBudget = {
   storageLimitMib: number;
 };
 
+/** App hosting private access approve request body. */
+export type AppHostingPrivateAccessApproveRequestBody = {
+  /** Optional shorter duration in minutes. */
+  approvedDurationMinutes?: number;
+  /** Optional note recorded with the approval. */
+  decisionNote?: string;
+};
+
 /** App hosting private access bulk revoke. */
 export type AppHostingPrivateAccessBulkRevoke = {
   environmentUuid: string;
@@ -605,14 +613,36 @@ export type AppHostingPrivateAccessCreateConnectorTargetRequestProtocol = "tcp";
 /** App hosting private access create grant request. */
 export type AppHostingPrivateAccessCreateGrantRequest = {
   deviceUuid: string;
-  targetUuid: string;
   /** Optional RFC 3339 expiry timestamp. */
   expiresAt?: string;
+  /** Grant scope: target (default) or environment. */
+  scope?: AppHostingPrivateAccessCreateGrantRequestScope;
+  /** Target UUID when scope is target; omitted for environment. */
+  targetUuid?: string;
 };
+
+/** Grant scope: target (default) or environment. */
+export type AppHostingPrivateAccessCreateGrantRequestScope = "target" | "environment";
+
+/** App hosting private access create request body. */
+export type AppHostingPrivateAccessCreateRequestBody = {
+  deviceUuid: string;
+  /** Requested access duration in minutes. */
+  requestedDurationMinutes: number;
+  /** Reason for requesting temporary access. */
+  reason: string;
+  /** Access scope: target (default) or environment. */
+  scope?: AppHostingPrivateAccessCreateRequestBodyScope;
+  /** Target UUID when scope is target. */
+  targetUuid?: string;
+};
+
+/** Access scope: target (default) or environment. */
+export type AppHostingPrivateAccessCreateRequestBodyScope = "target" | "environment";
 
 /** App hosting private access create target request. */
 export type AppHostingPrivateAccessCreateTargetRequest = {
-  /** Target type: database, website, or app. */
+  /** Target type: database, website, app, or service. */
   kind: AppHostingPrivateAccessCreateTargetRequestKind;
   /** Access mode for the target. */
   accessMode?: string;
@@ -622,19 +652,26 @@ export type AppHostingPrivateAccessCreateTargetRequest = {
   hostname?: string;
   /** Target TCP or UDP port. */
   port?: number;
-  /** Named workload port when kind is app. */
+  /** Named workload port when kind is app or service. */
   portName?: string;
   /** Transport protocol. */
   protocol?: AppHostingPrivateAccessCreateTargetRequestProtocol;
-  /** Workload UUID when kind is app; defaults to the app server. */
+  /** Workload UUID for app or service; defaults to app server. */
   workloadUuid?: string;
 };
 
-/** Target type: database, website, or app. */
-export type AppHostingPrivateAccessCreateTargetRequestKind = "database" | "website" | "app";
+/** Target type: database, website, app, or service. */
+export type AppHostingPrivateAccessCreateTargetRequestKind = "database" | "website" | "app" | "service";
 
 /** Transport protocol. */
 export type AppHostingPrivateAccessCreateTargetRequestProtocol = "tcp" | "udp";
+
+/** App hosting private access current access. */
+export type AppHostingPrivateAccessCurrentAccess = {
+  generatedAt: string;
+  activeGrants: AppHostingPrivateAccessGrant[];
+  pendingRequests: AppHostingPrivateAccessRequest[];
+};
 
 /** App hosting private access database connection. */
 export type AppHostingPrivateAccessDatabaseConnection = {
@@ -656,6 +693,12 @@ export type AppHostingPrivateAccessDatabaseOption = {
   name: string;
   engine: string;
   configurationKey?: string;
+};
+
+/** App hosting private access decision note body. */
+export type AppHostingPrivateAccessDecisionNoteBody = {
+  /** Optional note recorded with the decision. */
+  decisionNote?: string;
 };
 
 /** App hosting private access device. */
@@ -690,13 +733,15 @@ export type AppHostingPrivateAccessGrant = {
   uuid: string;
   environmentUuid: string;
   deviceUuid: string;
-  targetUuid: string;
-  targetIp: string;
-  targetPort: number;
-  targetProtocol: string;
+  scope: AppHostingPrivateAccessGrantScope;
   expiresAt: string | null;
+  remainingSeconds: number | null;
   createdAt: string;
   revokedAt: string | null;
+  targetUuid: string | null;
+  targetIp: string | null;
+  targetPort: number | null;
+  targetProtocol: string | null;
 };
 
 /** App hosting private access grant list. */
@@ -704,20 +749,43 @@ export type AppHostingPrivateAccessGrantList = {
   grants: AppHostingPrivateAccessGrant[];
 };
 
+/** App hosting private access grant scope. */
+export type AppHostingPrivateAccessGrantScope = "target" | "environment";
+
+/** App hosting private access history. */
+export type AppHostingPrivateAccessHistory = {
+  items: AppHostingPrivateAccessHistoryItem[];
+  eventsQueued: number | null;
+  eventsSent: number | null;
+  eventsDropped: number | null;
+  eventsLastError: string | null;
+};
+
+/** App hosting private access history item. */
+export type AppHostingPrivateAccessHistoryItem = {
+  id: string;
+  eventType: string;
+  outcome: string;
+  occurredAt: string;
+  actorLabel: string | null;
+  deviceUuid: string | null;
+  targetUuid: string | null;
+  grantUuid: string | null;
+  summary: string;
+  denyReason: string | null;
+};
+
 /** App hosting private access overview. */
 export type AppHostingPrivateAccessOverview = {
   databases: AppHostingPrivateAccessDatabaseOption[];
-  devices: AppHostingPrivateAccessDevice[];
-  targets: AppHostingPrivateAccessTarget[];
-  grants: AppHostingPrivateAccessGrant[];
-  connectors: AppHostingPrivateAccessConnector[];
-  connectorTargets: AppHostingPrivateAccessConnectorTarget[];
   environmentUuid: string;
   environmentName: string;
   endpointHostname: string | null;
   listenPort: number;
   mtu: number;
   gatewayPublicKey: string;
+  dnsServerIp: string;
+  dnsDomain: string;
   desiredGeneration: number;
   appliedGeneration: number;
   synced: boolean;
@@ -727,8 +795,52 @@ export type AppHostingPrivateAccessOverview = {
   targetCount: number;
   grantCount: number;
   connectorCount: number;
+  pendingRequestCount: number;
+  eventsQueued: number | null;
+  eventsSent: number | null;
+  eventsDropped: number | null;
+  eventsLastError: string | null;
+  devices: AppHostingPrivateAccessDevice[];
+  targets: AppHostingPrivateAccessTarget[];
+  grants: AppHostingPrivateAccessGrant[];
+  requests: AppHostingPrivateAccessRequest[];
+  connectors: AppHostingPrivateAccessConnector[];
+  connectorTargets: AppHostingPrivateAccessConnectorTarget[];
   defaultWorkloadUuid?: string;
 };
+
+/** App hosting private access request. */
+export type AppHostingPrivateAccessRequest = {
+  uuid: string;
+  environmentUuid: string;
+  deviceUuid: string;
+  scope: AppHostingPrivateAccessRequestScope;
+  targetUuid: string | null;
+  status: AppHostingPrivateAccessRequestStatus;
+  requestedDurationMinutes: number;
+  reason: string;
+  createdAt: string;
+  approvedDurationMinutes: number | null;
+  decisionNote: string | null;
+  externalRequesterId: string | null;
+  externalRequesterLabel: string | null;
+  externalDeciderId: string | null;
+  externalDeciderLabel: string | null;
+  grantUuid: string | null;
+  expiresAt: string | null;
+  decidedAt: string | null;
+};
+
+/** App hosting private access request list. */
+export type AppHostingPrivateAccessRequestList = {
+  requests: AppHostingPrivateAccessRequest[];
+};
+
+/** App hosting private access request scope. */
+export type AppHostingPrivateAccessRequestScope = "target" | "environment";
+
+/** App hosting private access request status. */
+export type AppHostingPrivateAccessRequestStatus = "pending" | "approved" | "denied" | "cancelled" | "lapsed";
 
 /** App hosting private access revoke owner request. */
 export type AppHostingPrivateAccessRevokeOwnerRequest = {
@@ -751,15 +863,41 @@ export type AppHostingPrivateAccessTarget = {
   protocol: AppHostingPrivateAccessTargetProtocol;
   port: number;
   accessMode: string;
+  dnsName: string | null;
+  dnsAliases: string[];
 };
 
 /** App hosting private access target kind. */
-export type AppHostingPrivateAccessTargetKind = "database" | "website" | "app";
+export type AppHostingPrivateAccessTargetKind = "database" | "website" | "app" | "service";
 
 /** App hosting private access target list. */
 export type AppHostingPrivateAccessTargetList = {
   targets: AppHostingPrivateAccessTarget[];
 };
+
+/** App hosting private access target mode request. */
+export type AppHostingPrivateAccessTargetModeRequest = {
+  /** Target access mode: standing or request_only. */
+  accessMode: AppHostingPrivateAccessTargetModeRequestAccessMode;
+  /** When true, previews affected grants without modifying them. */
+  dryRun: boolean;
+};
+
+/** Target access mode: standing or request_only. */
+export type AppHostingPrivateAccessTargetModeRequestAccessMode = "standing" | "request_only";
+
+/** App hosting private access target mode result. */
+export type AppHostingPrivateAccessTargetModeResult = {
+  targetUuid: string;
+  accessMode: AppHostingPrivateAccessTargetModeResultAccessMode;
+  dryRun: boolean;
+  affectedStandingGrants: number;
+  affectedEnvironmentGrants: number;
+  revokedGrantCount: number;
+};
+
+/** App hosting private access target mode result access mode. */
+export type AppHostingPrivateAccessTargetModeResultAccessMode = "standing" | "request_only";
 
 /** App hosting private access target protocol. */
 export type AppHostingPrivateAccessTargetProtocol = "tcp" | "udp";
@@ -878,6 +1016,8 @@ export type AppHostingServer = {
    * a compiled runtime's build must write the executable runCommand names. 1 to 32 items.
    */
   buildCommand?: string[];
+  /** When GitHub pushes deploy the server; manual waits for an explicit deploy call. */
+  deployTrigger?: AppHostingServerDeployTrigger;
   /** Public values; DATABASE_URL, S3_* and CUSTD_* are reserved. */
   env?: AppHostingEnvVar[];
   /**
@@ -928,6 +1068,9 @@ export type AppHostingServer = {
    */
   systemPackages?: string[];
 };
+
+/** When GitHub pushes deploy the server; manual waits for an explicit deploy call. */
+export type AppHostingServerDeployTrigger = "push" | "manual";
 
 /** App hosting server resources. */
 export type AppHostingServerResources = {
@@ -981,6 +1124,9 @@ export type AppHostingStorageVolume = {
   sizeMib: number;
 };
 
+/** Optional request status filter. */
+export type ListAppHostingPrivateAccessRequestsStatus = "pending" | "approved" | "denied" | "cancelled" | "lapsed";
+
 /** The company and app environment a hosting call acts on. */
 export type AppHostingEnvironment = {
   /** The company that owns the project environment. */
@@ -997,6 +1143,24 @@ export type AppHostingLogHistoryQuery = {
   end?: string;
   /** Maximum entries, at most 200. Defaults to Hosting's 100 when zero. */
   limit?: number;
+};
+
+/** What `getAppHostingPrivateAccessHistory` asks for. */
+export type GetAppHostingPrivateAccessHistoryQuery = {
+  /** Optional inclusive RFC 3339 lower bound. */
+  since?: string;
+  /** Optional inclusive RFC 3339 upper bound. */
+  until?: string;
+  /** Optional maximum number of entries to return. */
+  limit?: number;
+};
+
+/** What `exportAppHostingPrivateAccessHistory` asks for. */
+export type ExportAppHostingPrivateAccessHistoryQuery = {
+  /** Optional inclusive RFC 3339 lower bound. */
+  since?: string;
+  /** Optional inclusive RFC 3339 upper bound. */
+  until?: string;
 };
 
 /** What `listAppHostingBucketVersions` asks for. */
@@ -1039,15 +1203,21 @@ const appHostingPrivateAccessOverviewLists = [
   "databases",
   "devices",
   "targets",
+  "targets[].dnsAliases",
   "grants",
+  "requests",
   "connectors",
   "connectorTargets",
 ];
 const appHostingPrivateAccessConnectorTargetListLists = ["connectorTargets"];
 const appHostingPrivateAccessConnectorListLists = ["connectors"];
+const appHostingPrivateAccessCurrentAccessLists = ["activeGrants", "pendingRequests"];
 const appHostingPrivateAccessDeviceListLists = ["devices"];
 const appHostingPrivateAccessGrantListLists = ["grants"];
-const appHostingPrivateAccessTargetListLists = ["targets"];
+const appHostingPrivateAccessHistoryLists = ["items"];
+const appHostingPrivateAccessRequestListLists = ["requests"];
+const appHostingPrivateAccessTargetLists = ["dnsAliases"];
+const appHostingPrivateAccessTargetListLists = ["targets", "targets[].dnsAliases"];
 const appHostingResourceStatusLists = ["databases", "databases[].extensions", "buckets"];
 const appHostingScheduleJobsLists = ["jobs", "runs"];
 const resourceUsageReportLists = ["total.history", "parts", "parts[].history", "events"];
@@ -1516,6 +1686,25 @@ export class AppHostingClient {
     );
   }
 
+  /** Read current private access. */
+  async getAppHostingPrivateAccessCurrentAccess(
+    env: AppHostingEnvironment,
+    options?: RequestOptions,
+  ): Promise<AppHostingPrivateAccessCurrentAccess> {
+    return fillLists(
+      await this.request<AppHostingPrivateAccessCurrentAccess>(
+        "GET",
+        apiPath(
+          "/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/current-access",
+          { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid },
+        ),
+        undefined,
+        options,
+      ),
+      appHostingPrivateAccessCurrentAccessLists,
+    );
+  }
+
   /** Enroll a private access device. */
   async enrollAppHostingPrivateAccessDevice(
     env: AppHostingEnvironment,
@@ -1650,6 +1839,48 @@ export class AppHostingClient {
     );
   }
 
+  /** Read private access history. */
+  async getAppHostingPrivateAccessHistory(
+    env: AppHostingEnvironment,
+    query: GetAppHostingPrivateAccessHistoryQuery = {},
+    options?: RequestOptions,
+  ): Promise<AppHostingPrivateAccessHistory> {
+    return fillLists(
+      await this.request<AppHostingPrivateAccessHistory>(
+        "GET",
+        apiPath(
+          "/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/history",
+          { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid },
+          query,
+        ),
+        undefined,
+        options,
+      ),
+      appHostingPrivateAccessHistoryLists,
+    );
+  }
+
+  /** Export private access history. */
+  async exportAppHostingPrivateAccessHistory(
+    env: AppHostingEnvironment,
+    query: ExportAppHostingPrivateAccessHistoryQuery = {},
+    options?: RequestOptions,
+  ): Promise<AppHostingPrivateAccessHistory> {
+    return fillLists(
+      await this.request<AppHostingPrivateAccessHistory>(
+        "GET",
+        apiPath(
+          "/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/history/export",
+          { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid },
+          { ...query, format: "json" },
+        ),
+        undefined,
+        options,
+      ),
+      appHostingPrivateAccessHistoryLists,
+    );
+  }
+
   /** Reconcile private access. */
   async reconcileAppHostingPrivateAccess(
     env: AppHostingEnvironment,
@@ -1669,20 +1900,127 @@ export class AppHostingClient {
     );
   }
 
+  /** Request temporary private access. */
+  async createAppHostingPrivateAccessRequest(
+    env: AppHostingEnvironment,
+    body: AppHostingPrivateAccessCreateRequestBody,
+    options?: RequestOptions,
+  ): Promise<AppHostingPrivateAccessRequest> {
+    return this.request<AppHostingPrivateAccessRequest>(
+      "POST",
+      apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests", {
+        companySlug: env.companySlug,
+        projectEnvironmentUuid: env.projectEnvironmentUuid,
+      }),
+      body,
+      options,
+    );
+  }
+
+  /**
+   * List private access requests.
+   * @param status Optional request status filter.
+   */
+  async listAppHostingPrivateAccessRequests(
+    env: AppHostingEnvironment,
+    status?: ListAppHostingPrivateAccessRequestsStatus,
+    options?: RequestOptions,
+  ): Promise<AppHostingPrivateAccessRequestList> {
+    return fillLists(
+      await this.request<AppHostingPrivateAccessRequestList>(
+        "GET",
+        apiPath(
+          "/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests",
+          { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid },
+          { status },
+        ),
+        undefined,
+        options,
+      ),
+      appHostingPrivateAccessRequestListLists,
+    );
+  }
+
+  /**
+   * Approve private access request.
+   * @param requestUuid Access request UUID.
+   */
+  async approveAppHostingPrivateAccessRequest(
+    env: AppHostingEnvironment,
+    requestUuid: string,
+    body: AppHostingPrivateAccessApproveRequestBody,
+    options?: RequestOptions,
+  ): Promise<AppHostingPrivateAccessRequest> {
+    return this.request<AppHostingPrivateAccessRequest>(
+      "POST",
+      apiPath(
+        "/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests/{requestUuid}/approve",
+        { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid, requestUuid },
+      ),
+      body,
+      options,
+    );
+  }
+
+  /**
+   * Cancel private access request.
+   * @param requestUuid Access request UUID.
+   */
+  async cancelAppHostingPrivateAccessRequest(
+    env: AppHostingEnvironment,
+    requestUuid: string,
+    body: AppHostingPrivateAccessDecisionNoteBody,
+    options?: RequestOptions,
+  ): Promise<AppHostingPrivateAccessRequest> {
+    return this.request<AppHostingPrivateAccessRequest>(
+      "POST",
+      apiPath(
+        "/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests/{requestUuid}/cancel",
+        { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid, requestUuid },
+      ),
+      body,
+      options,
+    );
+  }
+
+  /**
+   * Deny private access request.
+   * @param requestUuid Access request UUID.
+   */
+  async denyAppHostingPrivateAccessRequest(
+    env: AppHostingEnvironment,
+    requestUuid: string,
+    body: AppHostingPrivateAccessDecisionNoteBody,
+    options?: RequestOptions,
+  ): Promise<AppHostingPrivateAccessRequest> {
+    return this.request<AppHostingPrivateAccessRequest>(
+      "POST",
+      apiPath(
+        "/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests/{requestUuid}/deny",
+        { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid, requestUuid },
+      ),
+      body,
+      options,
+    );
+  }
+
   /** Expose a private access target. */
   async createAppHostingPrivateAccessTarget(
     env: AppHostingEnvironment,
     body: AppHostingPrivateAccessCreateTargetRequest,
     options?: RequestOptions,
   ): Promise<AppHostingPrivateAccessTarget> {
-    return this.request<AppHostingPrivateAccessTarget>(
-      "POST",
-      apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets", {
-        companySlug: env.companySlug,
-        projectEnvironmentUuid: env.projectEnvironmentUuid,
-      }),
-      body,
-      options,
+    return fillLists(
+      await this.request<AppHostingPrivateAccessTarget>(
+        "POST",
+        apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets", {
+          companySlug: env.companySlug,
+          projectEnvironmentUuid: env.projectEnvironmentUuid,
+        }),
+        body,
+        options,
+      ),
+      appHostingPrivateAccessTargetLists,
     );
   }
 
@@ -1702,6 +2040,27 @@ export class AppHostingClient {
         options,
       ),
       appHostingPrivateAccessTargetListLists,
+    );
+  }
+
+  /**
+   * Update private access target mode.
+   * @param targetUuid Target UUID.
+   */
+  async updateAppHostingPrivateAccessTargetMode(
+    env: AppHostingEnvironment,
+    targetUuid: string,
+    body: AppHostingPrivateAccessTargetModeRequest,
+    options?: RequestOptions,
+  ): Promise<AppHostingPrivateAccessTargetModeResult> {
+    return this.request<AppHostingPrivateAccessTargetModeResult>(
+      "PATCH",
+      apiPath(
+        "/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets/{targetUuid}",
+        { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid, targetUuid },
+      ),
+      body,
+      options,
     );
   }
 

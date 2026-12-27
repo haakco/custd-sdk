@@ -47,9 +47,20 @@ export declare class AppPushChannel {
     private retryTimer;
     private stableTimer;
     private readyTimer;
+    private heartbeatMs;
+    private idleTimer;
+    private pongTimer;
+    private listeningNetwork;
     private maxSubscriptions;
+    private attemptTimestamps;
+    private rateLimitedUntil;
+    private rateLimitRetries;
+    private paceTimer;
+    private paceFireAt;
     private connectingGrant;
     private nextName;
+    private readonly onOffline;
+    private readonly onOnline;
     constructor(url: string, createSocket: AppWebSocketFactory, random?: () => number);
     /**
      * Starts pushing changes for one app realtime channel using a short-lived grant; the returned
@@ -63,13 +74,23 @@ export declare class AppPushChannel {
     private disconnect;
     private receive;
     private receiveChannelFrame;
-    /** Subscribes waiting channels while the connection has places; the rest keep polling. */
+    /** Subscribes waiting channels while the connection has places and budget; the rest keep polling. */
     private fillPlaces;
     private subscribeChannel;
     private renewChannel;
     private ensureGrant;
     private scheduleRenew;
     private scheduleExpiredGrantRetry;
+    private scheduleRenewDelay;
+    /** Backs off on rate_limited without closing the socket, dropping active channels, or discarding grants. */
+    private handleRateLimited;
+    private subscribeBudget;
+    private nextAttemptDelayMs;
+    private consumeAttemptDelayMs;
+    private pruneAttemptTimestamps;
+    private schedulePaceRetry;
+    private clearPaceTimer;
+    private resetRateLimitState;
     private scheduleRenewRetry;
     /** Gives the channel's place to a waiting one and asks for it again, with a new grant, later. */
     private scheduleGrantRetry;
@@ -88,6 +109,10 @@ export declare class AppPushChannel {
     private startStableTimer;
     private clearStableTimer;
     private clearReadyTimer;
+    private armIdlePing;
+    private clearHeartbeatTimers;
+    private ensureNetworkListeners;
+    private removeNetworkListeners;
     private boundedBackoffDelay;
     private jitteredDelay;
     private detachSocketHandlers;

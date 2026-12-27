@@ -16,6 +16,7 @@ final readonly class AppHostingPrivateAccessTarget
     /**
      * @param AppHostingPrivateAccessTargetKind::* $kind
      * @param AppHostingPrivateAccessTargetProtocol::* $protocol
+     * @param list<string> $dnsAliases
      */
     public function __construct(
         public string $accessMode,
@@ -31,6 +32,8 @@ final readonly class AppHostingPrivateAccessTarget
         public string $targetIp,
         public string $uuid,
         public ?string $workloadUuid,
+        public array $dnsAliases,
+        public ?string $dnsName,
     ) {
     }
 
@@ -50,6 +53,8 @@ final readonly class AppHostingPrivateAccessTarget
             Fields::string($payload, 'targetIp'),
             Fields::string($payload, 'uuid'),
             Fields::optionalString($payload, 'workloadUuid'),
+            Fields::strings($payload, 'dnsAliases'),
+            Fields::optionalString($payload, 'dnsName'),
         );
     }
 }

@@ -9,7 +9,7 @@ var __classPrivateFieldGet = (this && this.__classPrivateFieldGet) || function (
     if (typeof state === "function" ? receiver !== state || !f : !state.has(receiver)) throw new TypeError("Cannot read private member from an object whose class did not declare it");
     return kind === "m" ? f : kind === "a" ? f.call(receiver) : f ? f.value : state.get(receiver);
 };
-var _CredentialEntries_instances, _CredentialEntries_open, _CredentialEntries_account, _CredentialEntries_join, _CredentialEntries_writeParts, _CredentialEntries_removeReplaced, _CredentialEntries_clearSlot, _CredentialEntries_remove, _CredentialEntries_part;
+var _CredentialEntries_instances, _CredentialEntries_open, _CredentialEntries_account, _CredentialEntries_join, _CredentialEntries_get, _CredentialEntries_writeParts, _CredentialEntries_removeReplaced, _CredentialEntries_clearSlot, _CredentialEntries_remove, _CredentialEntries_part;
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 // One sign-in credential kept in a credential store whose entries have a size limit.
@@ -31,6 +31,30 @@ const SLOTS = ["c", "d"];
 const LEGACY_SLOTS = ["a", "b"];
 /** Covers a load that meets another process replacing the credential. */
 const LOAD_ATTEMPTS = 3;
+const GO_KEYRING_BASE64_PREFIX = "go-keyring-base64:";
+const GO_KEYRING_HEX_PREFIX = "go-keyring-encoded:";
+/**
+ * Canonical Windows Credential Manager target name shared by every Custd SDK.
+ * Matches `github.com/zalando/go-keyring`, which always uses `${service}:${account}`.
+ */
+export function windowsCredentialTarget(service, account) {
+    return `${service}:${account}`;
+}
+/**
+ * Wraps canonical and legacy credential entries so reads fall back to `legacy`, writes always
+ * target `canonical`, and deletes remove both entries when present.
+ */
+export function withLegacyEntryFallback(canonical, legacy) {
+    return {
+        getPassword: () => canonical.getPassword() ?? legacy.getPassword(),
+        setPassword: (password) => canonical.setPassword(password),
+        deletePassword: () => {
+            const removedCanonical = canonical.getPassword() !== null ? canonical.deletePassword() : false;
+            const removedLegacy = legacy.getPassword() !== null ? legacy.deletePassword() : false;
+            return removedCanonical || removedLegacy;
+        },
+    };
+}
 /** The entries that hold one account's credential. */
 export class CredentialEntries {
     constructor(open, account) {
@@ -46,8 +70,8 @@ export class CredentialEntries {
      */
     load() {
         for (let attempt = 0; attempt < LOAD_ATTEMPTS; attempt += 1) {
-            const stored = __classPrivateFieldGet(this, _CredentialEntries_open, "f").call(this, __classPrivateFieldGet(this, _CredentialEntries_account, "f")).getPassword();
-            if (stored === null)
+            const stored = __classPrivateFieldGet(this, _CredentialEntries_instances, "m", _CredentialEntries_get).call(this, __classPrivateFieldGet(this, _CredentialEntries_account, "f"));
+            if (stored === undefined)
                 return undefined;
             const manifest = parseManifest(stored);
             if (!manifest)
@@ -64,7 +88,7 @@ export class CredentialEntries {
             __classPrivateFieldGet(this, _CredentialEntries_instances, "m", _CredentialEntries_removeReplaced).call(this, SLOTS);
             return;
         }
-        const current = parseManifest(__classPrivateFieldGet(this, _CredentialEntries_open, "f").call(this, __classPrivateFieldGet(this, _CredentialEntries_account, "f")).getPassword() ?? "");
+        const current = parseManifest(__classPrivateFieldGet(this, _CredentialEntries_instances, "m", _CredentialEntries_get).call(this, __classPrivateFieldGet(this, _CredentialEntries_account, "f")) ?? "");
         const [slot, replaced] = current?.slot === SLOTS[0] ? [SLOTS[1], SLOTS[0]] : SLOTS;
         const manifest = __classPrivateFieldGet(this, _CredentialEntries_instances, "m", _CredentialEntries_writeParts).call(this, slot, credential);
         __classPrivateFieldGet(this, _CredentialEntries_open, "f").call(this, __classPrivateFieldGet(this, _CredentialEntries_account, "f")).setPassword(JSON.stringify(manifest));
@@ -80,11 +104,14 @@ export class CredentialEntries {
 _CredentialEntries_open = new WeakMap(), _CredentialEntries_account = new WeakMap(), _CredentialEntries_instances = new WeakSet(), _CredentialEntries_join = function _CredentialEntries_join(manifest) {
     let encoded = "";
     for (let index = 0; index < manifest.parts; index += 1) {
-        encoded += __classPrivateFieldGet(this, _CredentialEntries_instances, "m", _CredentialEntries_part).call(this, manifest.slot, index).getPassword() ?? "";
+        encoded += __classPrivateFieldGet(this, _CredentialEntries_instances, "m", _CredentialEntries_get).call(this, `${__classPrivateFieldGet(this, _CredentialEntries_account, "f")}#${manifest.slot}#${index}`) ?? "";
     }
     if (checksum(encoded) !== manifest.sha256)
         return undefined;
     return Buffer.from(encoded, "base64").toString();
+}, _CredentialEntries_get = function _CredentialEntries_get(account) {
+    const raw = __classPrivateFieldGet(this, _CredentialEntries_open, "f").call(this, account).getPassword();
+    return raw === null ? undefined : unwrapGoKeyringValue(raw);
 }, _CredentialEntries_writeParts = function _CredentialEntries_writeParts(slot, credential) {
     const encoded = Buffer.from(credential).toString("base64");
     const parts = Math.ceil(encoded.length / MAX_ENTRY_LENGTH);
@@ -117,6 +144,32 @@ _CredentialEntries_open = new WeakMap(), _CredentialEntries_account = new WeakMa
 };
 function checksum(encoded) {
     return createHash("sha256").update(encoded).digest("hex");
+}
+/** Unwraps values written by `github.com/zalando/go-keyring` on macOS. */
+function unwrapGoKeyringValue(raw) {
+    if (raw.startsWith(GO_KEYRING_BASE64_PREFIX)) {
+        const encoded = raw.slice(GO_KEYRING_BASE64_PREFIX.length);
+        return Buffer.from(encoded, "base64").toString("utf8");
+    }
+    if (raw.startsWith(GO_KEYRING_HEX_PREFIX)) {
+        const decoded = decodeHexUtf8(raw.slice(GO_KEYRING_HEX_PREFIX.length));
+        return decoded ?? raw;
+    }
+    return raw;
+}
+function decodeHexUtf8(hex) {
+    if (hex.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(hex))
+        return undefined;
+    const bytes = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < hex.length; i += 2) {
+        bytes[i / 2] = Number.parseInt(hex.slice(i, i + 2), 16);
+    }
+    try {
+        return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    }
+    catch {
+        return undefined;
+    }
 }
 function parseManifest(stored) {
     try {

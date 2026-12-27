@@ -301,6 +301,7 @@ export const appHostingRows: RowArea = {
       call: (c) =>
         c.custd.appHosting.createAppHostingPrivateAccessGrant(env, {
           deviceUuid: "dev-1",
+          scope: "target",
           targetUuid: "tgt-1",
           expiresAt: "2026-12-31T23:59:59Z",
         }),
@@ -351,6 +352,84 @@ export const appHostingRows: RowArea = {
       id: `app-delivery DELETE ${root}/private-access/connector-targets/{connectorTargetUuid}`,
       params: { ...params, connectorTargetUuid: "ctgt-1" },
       call: (c) => c.custd.appHosting.deleteAppHostingPrivateAccessConnectorTarget(env, "ctgt-1"),
+    },
+    {
+      id: `app-delivery PATCH ${root}/private-access/targets/{targetUuid}`,
+      params: { ...params, targetUuid: "tgt-1" },
+      call: (c) =>
+        c.custd.appHosting.updateAppHostingPrivateAccessTargetMode(env, "tgt-1", {
+          accessMode: "request_only",
+          dryRun: true,
+        }),
+    },
+    {
+      id: `app-delivery GET ${root}/private-access/requests`,
+      params,
+      query: { status: "pending" },
+      call: (c) => c.custd.appHosting.listAppHostingPrivateAccessRequests(env, "pending"),
+    },
+    {
+      id: `app-delivery POST ${root}/private-access/requests`,
+      params,
+      call: (c) =>
+        c.custd.appHosting.createAppHostingPrivateAccessRequest(env, {
+          deviceUuid: "dev-1",
+          requestedDurationMinutes: 60,
+          reason: "Investigate prod incident",
+          scope: "target",
+          targetUuid: "tgt-1",
+        }),
+    },
+    {
+      id: `app-delivery POST ${root}/private-access/requests/{requestUuid}/approve`,
+      params: { ...params, requestUuid: "req-1" },
+      call: (c) =>
+        c.custd.appHosting.approveAppHostingPrivateAccessRequest(env, "req-1", {
+          approvedDurationMinutes: 30,
+          decisionNote: "Approved for incident triage",
+        }),
+    },
+    {
+      id: `app-delivery POST ${root}/private-access/requests/{requestUuid}/deny`,
+      params: { ...params, requestUuid: "req-1" },
+      call: (c) =>
+        c.custd.appHosting.denyAppHostingPrivateAccessRequest(env, "req-1", {
+          decisionNote: "Use staging instead",
+        }),
+    },
+    {
+      id: `app-delivery POST ${root}/private-access/requests/{requestUuid}/cancel`,
+      params: { ...params, requestUuid: "req-1" },
+      call: (c) =>
+        c.custd.appHosting.cancelAppHostingPrivateAccessRequest(env, "req-1", {
+          decisionNote: "No longer needed",
+        }),
+    },
+    {
+      id: `app-delivery GET ${root}/private-access/current-access`,
+      params,
+      call: (c) => c.custd.appHosting.getAppHostingPrivateAccessCurrentAccess(env),
+    },
+    {
+      id: `app-delivery GET ${root}/private-access/history`,
+      params,
+      query: { since: "2026-12-01T00:00:00Z", until: "2026-12-31T23:59:59Z", limit: "50" },
+      call: (c) =>
+        c.custd.appHosting.getAppHostingPrivateAccessHistory(env, {
+          since: "2026-12-01T00:00:00Z",
+          until: "2026-12-31T23:59:59Z",
+          limit: 50,
+        }),
+    },
+    {
+      id: `app-delivery GET ${root}/private-access/history/export`,
+      params,
+      query: { format: "json", since: "2026-12-01T00:00:00Z", until: "2026-12-31T23:59:59Z" },
+      call: (c) =>
+        c.custd.appHosting.exportAppHostingPrivateAccessHistory(env, {
+          since: "2026-12-01T00:00:00Z",
+          until: "2026-12-31T23:59:59Z",
+        }),
     },
   ],
   decoded: [],

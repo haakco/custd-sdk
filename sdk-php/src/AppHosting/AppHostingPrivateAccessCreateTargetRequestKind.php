@@ -7,7 +7,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\AppHosting;
 
 /**
- * Target type: database, website, or app.
+ * Target type: database, website, app, or service.
  * A value Custd adds later still decodes as a plain string.
  */
 final class AppHostingPrivateAccessCreateTargetRequestKind
@@ -15,4 +15,5 @@ final class AppHostingPrivateAccessCreateTargetRequestKind
     public const DATABASE = 'database';
     public const WEBSITE = 'website';
     public const APP = 'app';
+    public const SERVICE = 'service';
 }

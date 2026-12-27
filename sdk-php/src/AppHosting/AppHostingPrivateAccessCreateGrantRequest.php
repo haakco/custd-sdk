@@ -12,12 +12,16 @@ namespace HaakCo\Custd\AppHosting;
 final readonly class AppHostingPrivateAccessCreateGrantRequest
 {
     /**
+     * @param string|null $targetUuid Target UUID when scope is target; omitted for environment.
      * @param string|null $expiresAt Optional RFC 3339 expiry timestamp.
+     * @param AppHostingPrivateAccessCreateGrantRequestScope::*|null $scope Grant scope: target (default) or
+     *     environment.
      */
     public function __construct(
         public string $deviceUuid,
-        public string $targetUuid,
+        public ?string $targetUuid = null,
         public ?string $expiresAt = null,
+        public ?string $scope = null,
     ) {
     }
 
@@ -26,10 +30,15 @@ final readonly class AppHostingPrivateAccessCreateGrantRequest
     {
         $body = [
             'deviceUuid' => $this->deviceUuid,
-            'targetUuid' => $this->targetUuid,
         ];
+        if ($this->targetUuid !== null) {
+            $body['targetUuid'] = $this->targetUuid;
+        }
         if ($this->expiresAt !== null) {
             $body['expiresAt'] = $this->expiresAt;
+        }
+        if ($this->scope !== null) {
+            $body['scope'] = $this->scope;
         }
 
         return $body;

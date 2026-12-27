@@ -29,15 +29,21 @@ const appHostingPrivateAccessOverviewLists = [
     "databases",
     "devices",
     "targets",
+    "targets[].dnsAliases",
     "grants",
+    "requests",
     "connectors",
     "connectorTargets",
 ];
 const appHostingPrivateAccessConnectorTargetListLists = ["connectorTargets"];
 const appHostingPrivateAccessConnectorListLists = ["connectors"];
+const appHostingPrivateAccessCurrentAccessLists = ["activeGrants", "pendingRequests"];
 const appHostingPrivateAccessDeviceListLists = ["devices"];
 const appHostingPrivateAccessGrantListLists = ["grants"];
-const appHostingPrivateAccessTargetListLists = ["targets"];
+const appHostingPrivateAccessHistoryLists = ["items"];
+const appHostingPrivateAccessRequestListLists = ["requests"];
+const appHostingPrivateAccessTargetLists = ["dnsAliases"];
+const appHostingPrivateAccessTargetListLists = ["targets", "targets[].dnsAliases"];
 const appHostingResourceStatusLists = ["databases", "databases[].extensions", "buckets"];
 const appHostingScheduleJobsLists = ["jobs", "runs"];
 const resourceUsageReportLists = ["total.history", "parts", "parts[].history", "events"];
@@ -226,6 +232,10 @@ export class AppHostingClient {
     async deleteAppHostingPrivateAccessConnector(env, connectorUuid, options) {
         return this.request("DELETE", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connectors/{connectorUuid}", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid, connectorUuid }), undefined, options);
     }
+    /** Read current private access. */
+    async getAppHostingPrivateAccessCurrentAccess(env, options) {
+        return fillLists(await this.request("GET", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/current-access", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid }), undefined, options), appHostingPrivateAccessCurrentAccessLists);
+    }
     /** Enroll a private access device. */
     async enrollAppHostingPrivateAccessDevice(env, body, options) {
         return this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices", {
@@ -272,6 +282,14 @@ export class AppHostingClient {
     async deleteAppHostingPrivateAccessGrant(env, grantUuid, options) {
         return this.request("DELETE", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/grants/{grantUuid}", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid, grantUuid }), undefined, options);
     }
+    /** Read private access history. */
+    async getAppHostingPrivateAccessHistory(env, query = {}, options) {
+        return fillLists(await this.request("GET", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/history", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid }, query), undefined, options), appHostingPrivateAccessHistoryLists);
+    }
+    /** Export private access history. */
+    async exportAppHostingPrivateAccessHistory(env, query = {}, options) {
+        return fillLists(await this.request("GET", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/history/export", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid }, { ...query, format: "json" }), undefined, options), appHostingPrivateAccessHistoryLists);
+    }
     /** Reconcile private access. */
     async reconcileAppHostingPrivateAccess(env, options) {
         return fillLists(await this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/reconcile", {
@@ -279,12 +297,47 @@ export class AppHostingClient {
             projectEnvironmentUuid: env.projectEnvironmentUuid,
         }), undefined, options), appHostingPrivateAccessOverviewLists);
     }
-    /** Expose a private access target. */
-    async createAppHostingPrivateAccessTarget(env, body, options) {
-        return this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets", {
+    /** Request temporary private access. */
+    async createAppHostingPrivateAccessRequest(env, body, options) {
+        return this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests", {
             companySlug: env.companySlug,
             projectEnvironmentUuid: env.projectEnvironmentUuid,
         }), body, options);
+    }
+    /**
+     * List private access requests.
+     * @param status Optional request status filter.
+     */
+    async listAppHostingPrivateAccessRequests(env, status, options) {
+        return fillLists(await this.request("GET", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid }, { status }), undefined, options), appHostingPrivateAccessRequestListLists);
+    }
+    /**
+     * Approve private access request.
+     * @param requestUuid Access request UUID.
+     */
+    async approveAppHostingPrivateAccessRequest(env, requestUuid, body, options) {
+        return this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests/{requestUuid}/approve", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid, requestUuid }), body, options);
+    }
+    /**
+     * Cancel private access request.
+     * @param requestUuid Access request UUID.
+     */
+    async cancelAppHostingPrivateAccessRequest(env, requestUuid, body, options) {
+        return this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests/{requestUuid}/cancel", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid, requestUuid }), body, options);
+    }
+    /**
+     * Deny private access request.
+     * @param requestUuid Access request UUID.
+     */
+    async denyAppHostingPrivateAccessRequest(env, requestUuid, body, options) {
+        return this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests/{requestUuid}/deny", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid, requestUuid }), body, options);
+    }
+    /** Expose a private access target. */
+    async createAppHostingPrivateAccessTarget(env, body, options) {
+        return fillLists(await this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets", {
+            companySlug: env.companySlug,
+            projectEnvironmentUuid: env.projectEnvironmentUuid,
+        }), body, options), appHostingPrivateAccessTargetLists);
     }
     /** List private access targets. */
     async listAppHostingPrivateAccessTargets(env, options) {
@@ -292,6 +345,13 @@ export class AppHostingClient {
             companySlug: env.companySlug,
             projectEnvironmentUuid: env.projectEnvironmentUuid,
         }), undefined, options), appHostingPrivateAccessTargetListLists);
+    }
+    /**
+     * Update private access target mode.
+     * @param targetUuid Target UUID.
+     */
+    async updateAppHostingPrivateAccessTargetMode(env, targetUuid, body, options) {
+        return this.request("PATCH", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets/{targetUuid}", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid, targetUuid }), body, options);
     }
     /**
      * Remove a private access target.

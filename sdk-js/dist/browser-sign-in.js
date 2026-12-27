@@ -15,6 +15,7 @@ export const SIGN_IN_ERROR_CODES = {
     tokenRequestFailed: "token_request_failed",
     invalidTokenResponse: "invalid_token_response",
     noRefreshToken: "no_refresh_token",
+    sessionChanged: "session_changed",
 };
 export class SignInError extends Error {
     /** @param oauthError OAuth `error` value from the authorization server, when it sent one. */
@@ -74,6 +75,12 @@ export class BrowserSignIn {
         this.listeners = new Set();
         this.completion = null;
         this.refresh = null;
+        this.listeningToStorage = false;
+        this.onStorageEvent = (event) => {
+            if (event.key !== null && event.key !== this.storageKey("session"))
+                return;
+            this.syncFromStorage();
+        };
         validateEndpoints(config);
         const { storage, fetch: fetchImpl, now, navigate, openAccountSettings, ...endpoints } = config;
         this.config = endpoints;
@@ -90,7 +97,38 @@ export class BrowserSignIn {
     }
     subscribe(listener) {
         this.listeners.add(listener);
-        return () => this.listeners.delete(listener);
+        this.ensureStorageListener();
+        return () => {
+            this.listeners.delete(listener);
+            if (this.listeners.size === 0)
+                this.removeStorageListener();
+        };
+    }
+    ensureStorageListener() {
+        if (this.listeningToStorage || typeof window === "undefined")
+            return;
+        if (!isSharedLocalStorage(this.storage))
+            return;
+        window.addEventListener("storage", this.onStorageEvent);
+        this.listeningToStorage = true;
+    }
+    removeStorageListener() {
+        if (!this.listeningToStorage || typeof window === "undefined")
+            return;
+        window.removeEventListener("storage", this.onStorageEvent);
+        this.listeningToStorage = false;
+    }
+    syncFromStorage() {
+        const next = this.currentSession();
+        if (!next) {
+            if (this.state.status !== SIGN_IN_STATUSES.signedOut) {
+                this.setState({ status: SIGN_IN_STATUSES.signedOut });
+            }
+            return;
+        }
+        if (this.state.status === SIGN_IN_STATUSES.signedIn && sameSession(this.state.session, next))
+            return;
+        this.setState({ status: SIGN_IN_STATUSES.signedIn, session: next });
     }
     /** Stored session, or null. It may be expired; use `restore` to refresh it. */
     currentSession() {
@@ -117,6 +155,11 @@ export class BrowserSignIn {
         url.searchParams.set("code_challenge_method", "S256");
         if (this.config.audience)
             url.searchParams.set("audience", this.config.audience);
+        const organisationId = options.organisationId?.trim();
+        if (organisationId)
+            url.searchParams.set("organisation_id", organisationId);
+        if (options.prompt)
+            url.searchParams.set("prompt", options.prompt);
         return { authorizationUrl: url.toString() };
     }
     /** Starts sign-in and sends the browser to the authorization endpoint. */
@@ -262,18 +305,33 @@ export class BrowserSignIn {
             throw new SignInError(SIGN_IN_ERROR_CODES.noRefreshToken, "session has no refresh token");
         }
         try {
-            const session = await this.requestTokens({ grant_type: "refresh_token", refresh_token: refreshToken, client_id: this.config.clientId }, refreshToken);
+            const session = await this.requestTokens({ grant_type: "refresh_token", refresh_token: refreshToken, client_id: this.config.clientId }, refreshToken, initial.idToken);
+            const latest = this.currentSession();
+            if (!latest) {
+                this.setState({ status: SIGN_IN_STATUSES.signedOut });
+                throw new SignInError(SIGN_IN_ERROR_CODES.sessionChanged, "session ended during refresh");
+            }
+            if (!sameAccountSession(initial, latest)) {
+                this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
+                throw new SignInError(SIGN_IN_ERROR_CODES.sessionChanged, "session account changed during refresh");
+            }
             this.saveSession(session);
             return session;
         }
         catch (error) {
             if (isInvalidGrantSignInError(error)) {
                 const latest = this.currentSession();
-                if (latest && this.wasRefreshedElsewhere(initial, latest)) {
+                if (latest && sameAccountSession(initial, latest) && this.wasRefreshedElsewhere(initial, latest)) {
                     this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
                     return latest;
                 }
-                if (latest?.refreshToken === refreshToken) {
+                if (!latest) {
+                    this.setState({ status: SIGN_IN_STATUSES.signedOut });
+                }
+                else if (!sameAccountSession(initial, latest)) {
+                    this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
+                }
+                else if (latest.refreshToken === refreshToken) {
                     this.clearSession();
                 }
             }
@@ -287,7 +345,7 @@ export class BrowserSignIn {
             return true;
         return latest.accessToken !== attempted.accessToken && latest.expiresAtMs - EXPIRY_SKEW_MS > this.now();
     }
-    async requestTokens(form, previousRefreshToken) {
+    async requestTokens(form, previousRefreshToken, previousIdToken) {
         const response = await this.fetchImpl(this.config.tokenEndpoint, {
             method: "POST",
             headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
@@ -298,9 +356,9 @@ export class BrowserSignIn {
             const oauthError = typeof body.error === "string" ? body.error : undefined;
             throw new SignInError(SIGN_IN_ERROR_CODES.tokenRequestFailed, `token endpoint returned ${response.status}${oauthError ? ` (${oauthError})` : ""}`, oauthError, response.status);
         }
-        return this.sessionFromTokenResponse(body, previousRefreshToken);
+        return this.sessionFromTokenResponse(body, previousRefreshToken, previousIdToken);
     }
-    sessionFromTokenResponse(body, previousRefreshToken) {
+    sessionFromTokenResponse(body, previousRefreshToken, previousIdToken) {
         if (typeof body.access_token !== "string" ||
             typeof body.token_type !== "string" ||
             typeof body.expires_in !== "number") {
@@ -315,7 +373,7 @@ export class BrowserSignIn {
         const refreshToken = typeof body.refresh_token === "string" ? body.refresh_token : previousRefreshToken;
         if (refreshToken)
             session.refreshToken = refreshToken;
-        const idToken = sessionIdToken(body.id_token, this.currentSession()?.idToken);
+        const idToken = sessionIdToken(body.id_token, previousIdToken);
         if (idToken)
             session.idToken = idToken;
         return session;
@@ -429,6 +487,20 @@ function isSession(value) {
         typeof record.expiresAtMs === "number" &&
         Array.isArray(record.scopes));
 }
+function isSharedLocalStorage(storage) {
+    try {
+        return typeof localStorage !== "undefined" && storage === localStorage;
+    }
+    catch {
+        return false;
+    }
+}
+function sameSession(a, b) {
+    return (a.accessToken === b.accessToken &&
+        a.refreshToken === b.refreshToken &&
+        a.idToken === b.idToken &&
+        a.expiresAtMs === b.expiresAtMs);
+}
 function toSignInError(error) {
     if (error instanceof SignInError)
         return error;
@@ -466,14 +538,37 @@ function sessionIdToken(issued, previous) {
     return issued;
 }
 function idTokenHasSessionId(token) {
+    const claims = decodeIdTokenClaims(token);
+    return claims !== null && typeof claims.sid === "string";
+}
+function sameAccountSession(a, b) {
+    if (a.idToken === undefined && b.idToken === undefined)
+        return true;
+    if (a.idToken === undefined || b.idToken === undefined)
+        return false;
+    const aClaims = decodeIdTokenClaims(a.idToken);
+    const bClaims = decodeIdTokenClaims(b.idToken);
+    if (aClaims !== null &&
+        bClaims !== null &&
+        typeof aClaims.sub === "string" &&
+        aClaims.sub !== "" &&
+        typeof bClaims.sub === "string" &&
+        bClaims.sub !== "") {
+        return aClaims.sub === bClaims.sub && aClaims.iss === bClaims.iss;
+    }
+    return a.idToken === b.idToken;
+}
+function decodeIdTokenClaims(token) {
     const payload = token.split(".")[1];
     if (!payload)
-        return false;
+        return null;
     try {
-        const claims = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
-        return typeof claims === "object" && claims !== null && typeof claims.sid === "string";
+        const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+        const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+        const claims = JSON.parse(atob(padded));
+        return typeof claims === "object" && claims !== null ? claims : null;
     }
     catch {
-        return false;
+        return null;
     }
 }

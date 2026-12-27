@@ -345,6 +345,18 @@ trait ClientOperations
     }
 
     /**
+     * Read current private access.
+     */
+    public function getAppHostingPrivateAccessCurrentAccess(
+        Environment $environment,
+    ): AppHostingPrivateAccessCurrentAccess {
+        return AppHostingPrivateAccessCurrentAccess::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/current-access',
+        ));
+    }
+
+    /**
      * Enroll a private access device.
      */
     public function enrollAppHostingPrivateAccessDevice(
@@ -442,6 +454,44 @@ trait ClientOperations
     }
 
     /**
+     * Read private access history.
+     *
+     * @param string|null $since Optional inclusive RFC 3339 lower bound.
+     * @param string|null $until Optional inclusive RFC 3339 upper bound.
+     * @param int|null $limit Optional maximum number of entries to return.
+     */
+    public function getAppHostingPrivateAccessHistory(
+        Environment $environment,
+        ?string $since = null,
+        ?string $until = null,
+        ?int $limit = null,
+    ): AppHostingPrivateAccessHistory {
+        return AppHostingPrivateAccessHistory::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/history',
+            ['since' => $since, 'until' => $until, 'limit' => $limit],
+        ));
+    }
+
+    /**
+     * Export private access history.
+     *
+     * @param string|null $since Optional inclusive RFC 3339 lower bound.
+     * @param string|null $until Optional inclusive RFC 3339 upper bound.
+     */
+    public function exportAppHostingPrivateAccessHistory(
+        Environment $environment,
+        ?string $since = null,
+        ?string $until = null,
+    ): AppHostingPrivateAccessHistory {
+        return AppHostingPrivateAccessHistory::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/history/export',
+            ['since' => $since, 'until' => $until, 'format' => 'json'],
+        ));
+    }
+
+    /**
      * Reconcile private access.
      */
     public function reconcileAppHostingPrivateAccess(Environment $environment): AppHostingPrivateAccessOverview
@@ -449,6 +499,87 @@ trait ClientOperations
         return AppHostingPrivateAccessOverview::fromPayload($this->http->object(
             'POST',
             '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/reconcile',
+        ));
+    }
+
+    /**
+     * Request temporary private access.
+     */
+    public function createAppHostingPrivateAccessRequest(
+        Environment $environment,
+        AppHostingPrivateAccessCreateRequestBody $request,
+    ): AppHostingPrivateAccessRequest {
+        return AppHostingPrivateAccessRequest::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/requests',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * List private access requests.
+     *
+     * @param ListAppHostingPrivateAccessRequestsStatus::*|null $status Optional request status filter.
+     */
+    public function listAppHostingPrivateAccessRequests(
+        Environment $environment,
+        ?string $status = null,
+    ): AppHostingPrivateAccessRequestList {
+        return AppHostingPrivateAccessRequestList::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/requests',
+            ['status' => $status],
+        ));
+    }
+
+    /**
+     * Approve private access request.
+     *
+     * @param string $requestUuid Access request UUID.
+     */
+    public function approveAppHostingPrivateAccessRequest(
+        Environment $environment,
+        string $requestUuid,
+        AppHostingPrivateAccessApproveRequestBody $request = new AppHostingPrivateAccessApproveRequestBody(),
+    ): AppHostingPrivateAccessRequest {
+        return AppHostingPrivateAccessRequest::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/requests/' . Path::segment($requestUuid) . '/approve',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Cancel private access request.
+     *
+     * @param string $requestUuid Access request UUID.
+     */
+    public function cancelAppHostingPrivateAccessRequest(
+        Environment $environment,
+        string $requestUuid,
+        AppHostingPrivateAccessDecisionNoteBody $request = new AppHostingPrivateAccessDecisionNoteBody(),
+    ): AppHostingPrivateAccessRequest {
+        return AppHostingPrivateAccessRequest::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/requests/' . Path::segment($requestUuid) . '/cancel',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Deny private access request.
+     *
+     * @param string $requestUuid Access request UUID.
+     */
+    public function denyAppHostingPrivateAccessRequest(
+        Environment $environment,
+        string $requestUuid,
+        AppHostingPrivateAccessDecisionNoteBody $request = new AppHostingPrivateAccessDecisionNoteBody(),
+    ): AppHostingPrivateAccessRequest {
+        return AppHostingPrivateAccessRequest::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/requests/' . Path::segment($requestUuid) . '/deny',
+            body: $request->serialise(),
         ));
     }
 
@@ -474,6 +605,23 @@ trait ClientOperations
         return AppHostingPrivateAccessTargetList::fromPayload($this->http->object(
             'GET',
             '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/targets',
+        ));
+    }
+
+    /**
+     * Update private access target mode.
+     *
+     * @param string $targetUuid Target UUID.
+     */
+    public function updateAppHostingPrivateAccessTargetMode(
+        Environment $environment,
+        string $targetUuid,
+        AppHostingPrivateAccessTargetModeRequest $request,
+    ): AppHostingPrivateAccessTargetModeResult {
+        return AppHostingPrivateAccessTargetModeResult::fromPayload($this->http->object(
+            'PATCH',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/targets/' . Path::segment($targetUuid),
+            body: $request->serialise(),
         ));
     }
 

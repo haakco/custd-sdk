@@ -11,20 +11,26 @@ use custd_sdk::{
     AppHostingGitHubRepositorySelection, AppHostingLogHistory, AppHostingLogHistoryQuery,
     AppHostingLogs, AppHostingOrgDatabase, AppHostingOrgDatabaseList,
     AppHostingOrgDatabaseRestoreRequest, AppHostingOrgDatabaseRetireRequest,
-    AppHostingPrivateAccessBulkRevoke, AppHostingPrivateAccessConnector,
-    AppHostingPrivateAccessConnectorList, AppHostingPrivateAccessConnectorTarget,
-    AppHostingPrivateAccessConnectorTargetList, AppHostingPrivateAccessCreateConnectorRequest,
+    AppHostingPrivateAccessApproveRequestBody, AppHostingPrivateAccessBulkRevoke,
+    AppHostingPrivateAccessConnector, AppHostingPrivateAccessConnectorList,
+    AppHostingPrivateAccessConnectorTarget, AppHostingPrivateAccessConnectorTargetList,
+    AppHostingPrivateAccessCreateConnectorRequest,
     AppHostingPrivateAccessCreateConnectorTargetRequest,
     AppHostingPrivateAccessCreateConnectorTargetRequestProtocol,
-    AppHostingPrivateAccessCreateGrantRequest, AppHostingPrivateAccessCreateTargetRequest,
-    AppHostingPrivateAccessCreateTargetRequestKind,
-    AppHostingPrivateAccessCreateTargetRequestProtocol, AppHostingPrivateAccessDevice,
+    AppHostingPrivateAccessCreateGrantRequest, AppHostingPrivateAccessCreateGrantRequestScope,
+    AppHostingPrivateAccessCreateRequestBody, AppHostingPrivateAccessCreateRequestBodyScope,
+    AppHostingPrivateAccessCreateTargetRequest, AppHostingPrivateAccessCreateTargetRequestKind,
+    AppHostingPrivateAccessCreateTargetRequestProtocol, AppHostingPrivateAccessCurrentAccess,
+    AppHostingPrivateAccessDecisionNoteBody, AppHostingPrivateAccessDevice,
     AppHostingPrivateAccessDeviceList, AppHostingPrivateAccessEnrollDeviceRequest,
-    AppHostingPrivateAccessGrant, AppHostingPrivateAccessGrantList,
-    AppHostingPrivateAccessOverview, AppHostingPrivateAccessRevokeOwnerRequest,
-    AppHostingPrivateAccessTarget, AppHostingPrivateAccessTargetList, AppHostingResourceStatus,
-    AppHostingScheduleJobs, AppHostingScheduleRunAccepted, AppHostingScheduleRunLog,
-    AppHostingScopedDatabaseRestore, AppHostingSelectedRepository, AppHostingStatus,
+    AppHostingPrivateAccessGrant, AppHostingPrivateAccessGrantList, AppHostingPrivateAccessHistory,
+    AppHostingPrivateAccessOverview, AppHostingPrivateAccessRequest,
+    AppHostingPrivateAccessRequestList, AppHostingPrivateAccessRevokeOwnerRequest,
+    AppHostingPrivateAccessTarget, AppHostingPrivateAccessTargetList,
+    AppHostingPrivateAccessTargetModeRequest, AppHostingPrivateAccessTargetModeRequestAccessMode,
+    AppHostingPrivateAccessTargetModeResult, AppHostingResourceStatus, AppHostingScheduleJobs,
+    AppHostingScheduleRunAccepted, AppHostingScheduleRunLog, AppHostingScopedDatabaseRestore,
+    AppHostingSelectedRepository, AppHostingStatus, ListAppHostingPrivateAccessRequestsStatus,
     ResourceUsageLive, ResourceUsageRange, ResourceUsageReport, ResourceUsageSpeed,
 };
 
@@ -592,7 +598,8 @@ fn domain_rows() -> Vec<Row> {
                     &env(),
                     &AppHostingPrivateAccessCreateGrantRequest {
                         device_uuid: "dev-1".into(),
-                        target_uuid: "tgt-1".into(),
+                        scope: Some(AppHostingPrivateAccessCreateGrantRequestScope::Target),
+                        target_uuid: Some("tgt-1".into()),
                         expires_at: Some("2026-12-31T23:59:59Z".into()),
                     },
                 ))
@@ -679,6 +686,129 @@ fn domain_rows() -> Vec<Row> {
                         .delete_app_hosting_private_access_connector_target(&env(), "ctgt-1"),
                 )
             },
+        ),
+        row(
+            "app-delivery PATCH /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets/{targetUuid}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/targets/tgt-1",
+            |c| {
+                drop(c.custd.update_app_hosting_private_access_target_mode(
+                    &env(),
+                    "tgt-1",
+                    &AppHostingPrivateAccessTargetModeRequest {
+                        access_mode:
+                            AppHostingPrivateAccessTargetModeRequestAccessMode::RequestOnly,
+                        dry_run: true,
+                    },
+                ))
+            },
+            round_trip::<AppHostingPrivateAccessTargetModeResult>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/requests?status=pending",
+            |c| {
+                drop(c.custd.list_app_hosting_private_access_requests(
+                    &env(),
+                    Some(ListAppHostingPrivateAccessRequestsStatus::Pending),
+                ))
+            },
+            round_trip::<AppHostingPrivateAccessRequestList>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/requests",
+            |c| {
+                drop(c.custd.create_app_hosting_private_access_request(
+                    &env(),
+                    &AppHostingPrivateAccessCreateRequestBody {
+                        device_uuid: "dev-1".into(),
+                        requested_duration_minutes: 60,
+                        reason: "Investigate prod incident".into(),
+                        scope: Some(AppHostingPrivateAccessCreateRequestBodyScope::Target),
+                        target_uuid: Some("tgt-1".into()),
+                    },
+                ))
+            },
+            round_trip::<AppHostingPrivateAccessRequest>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests/{requestUuid}/approve",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/requests/req-1/approve",
+            |c| {
+                drop(c.custd.approve_app_hosting_private_access_request(
+                    &env(),
+                    "req-1",
+                    &AppHostingPrivateAccessApproveRequestBody {
+                        approved_duration_minutes: Some(30),
+                        decision_note: Some("Approved for incident triage".into()),
+                    },
+                ))
+            },
+            round_trip::<AppHostingPrivateAccessRequest>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests/{requestUuid}/deny",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/requests/req-1/deny",
+            |c| {
+                drop(c.custd.deny_app_hosting_private_access_request(
+                    &env(),
+                    "req-1",
+                    &AppHostingPrivateAccessDecisionNoteBody {
+                        decision_note: Some("Use staging instead".into()),
+                    },
+                ))
+            },
+            round_trip::<AppHostingPrivateAccessRequest>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests/{requestUuid}/cancel",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/requests/req-1/cancel",
+            |c| {
+                drop(c.custd.cancel_app_hosting_private_access_request(
+                    &env(),
+                    "req-1",
+                    &AppHostingPrivateAccessDecisionNoteBody {
+                        decision_note: Some("No longer needed".into()),
+                    },
+                ))
+            },
+            round_trip::<AppHostingPrivateAccessRequest>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/current-access",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/current-access",
+            |c| {
+                drop(
+                    c.custd
+                        .get_app_hosting_private_access_current_access(&env()),
+                )
+            },
+            round_trip::<AppHostingPrivateAccessCurrentAccess>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/history",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/history?since=2026-12-01T00%3A00%3A00Z&until=2026-12-31T23%3A59%3A59Z&limit=50",
+            |c| {
+                drop(c.custd.get_app_hosting_private_access_history(
+                    &env(),
+                    Some("2026-12-01T00:00:00Z"),
+                    Some("2026-12-31T23:59:59Z"),
+                    Some(50),
+                ))
+            },
+            round_trip::<AppHostingPrivateAccessHistory>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/history/export",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/history/export?format=json&since=2026-12-01T00%3A00%3A00Z&until=2026-12-31T23%3A59%3A59Z",
+            |c| {
+                drop(c.custd.export_app_hosting_private_access_history(
+                    &env(),
+                    Some("2026-12-01T00:00:00Z"),
+                    Some("2026-12-31T23:59:59Z"),
+                ))
+            },
+            round_trip::<AppHostingPrivateAccessHistory>,
         ),
     ]
 }

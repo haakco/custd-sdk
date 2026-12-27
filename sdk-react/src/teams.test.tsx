@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+import type { BrowserSignIn } from "@haakco/custd-sdk";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CustdSessionProvider } from "./session.js";
 import { type CustdOrganisationMembership, CustdOrgSwitcher, CustdTeamManager, type CustdTeamMember } from "./teams.js";
 
 afterEach(() => {
@@ -61,6 +63,28 @@ describe("CustdOrgSwitcher", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Active organisation" }).textContent).toContain("Beta Clinic"),
     );
+  });
+
+  it("passes organisationId to session.signIn when switching without onSwitch", async () => {
+    const signIn = vi.fn(async () => undefined);
+    const state = { status: "signed_out" as const };
+    const client = {
+      restore: vi.fn(async () => ({ state })),
+      subscribe: vi.fn(() => () => undefined),
+      getState: vi.fn(() => state),
+      signIn,
+      signOut: vi.fn(() => ({})),
+    } as unknown as BrowserSignIn;
+
+    render(
+      <CustdSessionProvider client={client}>
+        <CustdOrgSwitcher organisations={SAMPLE_ORGS} currentOrganisationId="org-alpha" />
+      </CustdSessionProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Active organisation" }));
+    fireEvent.click(screen.getByRole("option", { name: /Beta Clinic/i }));
+    await waitFor(() => expect(signIn).toHaveBeenCalledWith({ organisationId: "org-beta" }));
   });
 });
 

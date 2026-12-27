@@ -22,6 +22,7 @@
         "buildCommand": [
           "example"
         ],
+        "deployTrigger": "push",
         "env": [
           {
             "name": "example",

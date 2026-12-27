@@ -4,6 +4,16 @@ export type CredentialEntry = {
     setPassword(password: string): void;
     deletePassword(): boolean;
 };
+/**
+ * Canonical Windows Credential Manager target name shared by every Custd SDK.
+ * Matches `github.com/zalando/go-keyring`, which always uses `${service}:${account}`.
+ */
+export declare function windowsCredentialTarget(service: string, account: string): string;
+/**
+ * Wraps canonical and legacy credential entries so reads fall back to `legacy`, writes always
+ * target `canonical`, and deletes remove both entries when present.
+ */
+export declare function withLegacyEntryFallback(canonical: CredentialEntry, legacy: CredentialEntry): CredentialEntry;
 /** The entries that hold one account's credential. */
 export declare class CredentialEntries {
     #private;

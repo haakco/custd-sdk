@@ -28,11 +28,13 @@ final class NativeSignInReliabilityTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (glob(dirname($this->path) . '/*') ?: [] as $file) {
-            unlink($file);
-        }
-        if (is_dir(dirname($this->path))) {
-            rmdir(dirname($this->path));
+        $dir = dirname($this->path);
+        if (is_dir($dir)) {
+            chmod($dir, 0700);
+            foreach (glob($dir . '/*') ?: [] as $file) {
+                unlink($file);
+            }
+            rmdir($dir);
         }
     }
 
@@ -176,6 +178,81 @@ final class NativeSignInReliabilityTest extends TestCase
             $stored = json_decode((string) file_get_contents($this->path), true)[self::ACCOUNT];
             self::assertSame(1766780000, $stored['expiresAt']);
             self::assertSame($want->refreshToken !== '', array_key_exists('refreshToken', $stored));
+        }
+    }
+
+    public function testSaveAndClearWorkOnAFileInAReadOnlyDirectory(): void
+    {
+        $dir = dirname($this->path);
+        mkdir($dir, 0700);
+        file_put_contents($this->path, '{}');
+        chmod($this->path, 0600);
+        chmod($dir, 0500);
+        try {
+            $store = new FileNativeTokenStore($this->path);
+            $tokens = new NativeStoredTokens('at-docker', 'rt-docker', 4600.0);
+            $store->save(self::ACCOUNT, $tokens);
+            self::assertEquals($tokens, $store->load(self::ACCOUNT));
+            $store->clear(self::ACCOUNT);
+            self::assertNull($store->load(self::ACCOUNT));
+        } finally {
+            chmod($dir, 0700);
+        }
+    }
+
+    public function testAccessTokenFailsBeforeRefreshingWhenTokenFileIsReadOnly(): void
+    {
+        $dir = dirname($this->path);
+        mkdir($dir, 0700);
+        $store = new FileNativeTokenStore($this->path);
+        $store->save(self::ACCOUNT, new NativeStoredTokens('expired', 'refresh-single-use', 100.0));
+        chmod($this->path, 0400);
+        try {
+            $httpCalls = 0;
+            $entry = $this->session($store, static function () use (&$httpCalls): void {
+                $httpCalls += 1;
+            });
+
+            try {
+                $entry->accessToken();
+                self::fail('refresh should have refused when the token file is read-only');
+            } catch (\RuntimeException $error) {
+                self::assertStringContainsString('cannot write the token store', $error->getMessage());
+            }
+
+            self::assertSame(0, $httpCalls);
+            self::assertSame('refresh-single-use', $store->load(self::ACCOUNT)?->refreshToken);
+        } finally {
+            chmod($this->path, 0600);
+        }
+    }
+
+    public function testAccessTokenFailsBeforeRefreshingOnReadOnlySingleFileMountInReadOnlyDir(): void
+    {
+        $dir = dirname($this->path);
+        mkdir($dir, 0700);
+        $store = new FileNativeTokenStore($this->path);
+        $store->save(self::ACCOUNT, new NativeStoredTokens('expired', 'refresh-single-use', 100.0));
+        chmod($this->path, 0400);
+        chmod($dir, 0500);
+        try {
+            $httpCalls = 0;
+            $entry = $this->session($store, static function () use (&$httpCalls): void {
+                $httpCalls += 1;
+            });
+
+            try {
+                $entry->accessToken();
+                self::fail('refresh should have refused on a read-only single-file mount in a read-only dir');
+            } catch (\RuntimeException $error) {
+                self::assertStringContainsString('cannot write the token store', $error->getMessage());
+            }
+
+            self::assertSame(0, $httpCalls);
+            self::assertSame('refresh-single-use', $store->load(self::ACCOUNT)?->refreshToken);
+        } finally {
+            chmod($dir, 0700);
+            chmod($this->path, 0600);
         }
     }
 

@@ -21,6 +21,8 @@ const SLOTS = ["c", "d"] as const;
 const LEGACY_SLOTS = ["a", "b"] as const;
 /** Covers a load that meets another process replacing the credential. */
 const LOAD_ATTEMPTS = 3;
+const GO_KEYRING_BASE64_PREFIX = "go-keyring-base64:";
+const GO_KEYRING_HEX_PREFIX = "go-keyring-encoded:";
 
 /** One entry of the credential store, as `@napi-rs/keyring` offers it. */
 export type CredentialEntry = {
@@ -30,6 +32,30 @@ export type CredentialEntry = {
 };
 
 type Manifest = { slot: string; parts: number; sha256: string };
+
+/**
+ * Canonical Windows Credential Manager target name shared by every Custd SDK.
+ * Matches `github.com/zalando/go-keyring`, which always uses `${service}:${account}`.
+ */
+export function windowsCredentialTarget(service: string, account: string): string {
+  return `${service}:${account}`;
+}
+
+/**
+ * Wraps canonical and legacy credential entries so reads fall back to `legacy`, writes always
+ * target `canonical`, and deletes remove both entries when present.
+ */
+export function withLegacyEntryFallback(canonical: CredentialEntry, legacy: CredentialEntry): CredentialEntry {
+  return {
+    getPassword: () => canonical.getPassword() ?? legacy.getPassword(),
+    setPassword: (password: string) => canonical.setPassword(password),
+    deletePassword: () => {
+      const removedCanonical = canonical.getPassword() !== null ? canonical.deletePassword() : false;
+      const removedLegacy = legacy.getPassword() !== null ? legacy.deletePassword() : false;
+      return removedCanonical || removedLegacy;
+    },
+  };
+}
 
 /** The entries that hold one account's credential. */
 export class CredentialEntries {
@@ -47,8 +73,8 @@ export class CredentialEntries {
    */
   load(): string | undefined {
     for (let attempt = 0; attempt < LOAD_ATTEMPTS; attempt += 1) {
-      const stored = this.#open(this.#account).getPassword();
-      if (stored === null) return undefined;
+      const stored = this.#get(this.#account);
+      if (stored === undefined) return undefined;
       const manifest = parseManifest(stored);
       if (!manifest) return stored;
       const credential = this.#join(manifest);
@@ -63,7 +89,7 @@ export class CredentialEntries {
       this.#removeReplaced(SLOTS);
       return;
     }
-    const current = parseManifest(this.#open(this.#account).getPassword() ?? "");
+    const current = parseManifest(this.#get(this.#account) ?? "");
     const [slot, replaced] = current?.slot === SLOTS[0] ? [SLOTS[1], SLOTS[0]] : SLOTS;
     const manifest = this.#writeParts(slot, credential);
     this.#open(this.#account).setPassword(JSON.stringify(manifest));
@@ -79,10 +105,15 @@ export class CredentialEntries {
   #join(manifest: Manifest): string | undefined {
     let encoded = "";
     for (let index = 0; index < manifest.parts; index += 1) {
-      encoded += this.#part(manifest.slot, index).getPassword() ?? "";
+      encoded += this.#get(`${this.#account}#${manifest.slot}#${index}`) ?? "";
     }
     if (checksum(encoded) !== manifest.sha256) return undefined;
     return Buffer.from(encoded, "base64").toString();
+  }
+
+  #get(account: string): string | undefined {
+    const raw = this.#open(account).getPassword();
+    return raw === null ? undefined : unwrapGoKeyringValue(raw);
   }
 
   #writeParts(slot: string, credential: string): Manifest {
@@ -131,6 +162,32 @@ export class CredentialEntries {
 
 function checksum(encoded: string): string {
   return createHash("sha256").update(encoded).digest("hex");
+}
+
+/** Unwraps values written by `github.com/zalando/go-keyring` on macOS. */
+function unwrapGoKeyringValue(raw: string): string {
+  if (raw.startsWith(GO_KEYRING_BASE64_PREFIX)) {
+    const encoded = raw.slice(GO_KEYRING_BASE64_PREFIX.length);
+    return Buffer.from(encoded, "base64").toString("utf8");
+  }
+  if (raw.startsWith(GO_KEYRING_HEX_PREFIX)) {
+    const decoded = decodeHexUtf8(raw.slice(GO_KEYRING_HEX_PREFIX.length));
+    return decoded ?? raw;
+  }
+  return raw;
+}
+
+function decodeHexUtf8(hex: string): string | undefined {
+  if (hex.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(hex)) return undefined;
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < hex.length; i += 2) {
+    bytes[i / 2] = Number.parseInt(hex.slice(i, i + 2), 16);
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return undefined;
+  }
 }
 
 function parseManifest(stored: string): Manifest | undefined {

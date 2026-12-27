@@ -340,6 +340,7 @@ operations:
   setAppHostingEnvironmentLimit: {method: setEnvironmentLimit}
   declareAppHosting: {method: declare}
   setAppHostingSecret: {method: setSecret, args: [env, name, body.value, options]}
+  exportAppHostingPrivateAccessHistory: {send: {format: json}}
   listAppHostingBucketVersions: {prepare: assertBucketVersionLimit, query: AppHostingBucketVersionQuery}
   listAppHostingDatabaseExports: {method: databaseExports}
   getAppHostingFleetMigration: {method: getAppHostingOrgDatabaseFleetMigration}

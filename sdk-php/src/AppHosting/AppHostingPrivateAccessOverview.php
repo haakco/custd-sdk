@@ -20,6 +20,7 @@ final readonly class AppHostingPrivateAccessOverview
      * @param list<AppHostingPrivateAccessDevice> $devices
      * @param list<AppHostingPrivateAccessGrant> $grants
      * @param list<AppHostingPrivateAccessTarget> $targets
+     * @param list<AppHostingPrivateAccessRequest> $requests
      */
     public function __construct(
         public ?string $appliedAt,
@@ -43,6 +44,14 @@ final readonly class AppHostingPrivateAccessOverview
         public bool $synced,
         public int $targetCount,
         public array $targets,
+        public string $dnsDomain,
+        public string $dnsServerIp,
+        public ?int $eventsDropped,
+        public ?string $eventsLastError,
+        public ?int $eventsQueued,
+        public ?int $eventsSent,
+        public int $pendingRequestCount,
+        public array $requests,
         public ?string $defaultWorkloadUuid = null,
     ) {
     }
@@ -71,6 +80,14 @@ final readonly class AppHostingPrivateAccessOverview
             Fields::boolean($payload, 'synced'),
             Fields::integer($payload, 'targetCount'),
             array_map(AppHostingPrivateAccessTarget::fromPayload(...), Fields::objects($payload, 'targets')),
+            Fields::string($payload, 'dnsDomain'),
+            Fields::string($payload, 'dnsServerIp'),
+            Fields::optionalInteger($payload, 'eventsDropped'),
+            Fields::optionalString($payload, 'eventsLastError'),
+            Fields::optionalInteger($payload, 'eventsQueued'),
+            Fields::optionalInteger($payload, 'eventsSent'),
+            Fields::integer($payload, 'pendingRequestCount'),
+            array_map(AppHostingPrivateAccessRequest::fromPayload(...), Fields::objects($payload, 'requests')),
             Fields::optionalString($payload, 'defaultWorkloadUuid'),
         );
     }

@@ -440,6 +440,18 @@ pub struct AppHostingPoolBudget {
     pub storage_limit_mib: i64,
 }
 
+/// App hosting private access approve request body.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessApproveRequestBody {
+    /// Optional shorter duration in minutes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved_duration_minutes: Option<i64>,
+    /// Optional note recorded with the approval.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision_note: Option<String>,
+}
+
 /// App hosting private access bulk revoke.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -551,17 +563,77 @@ impl AppHostingPrivateAccessCreateConnectorTargetRequestProtocol {
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingPrivateAccessCreateGrantRequest {
     pub device_uuid: String,
-    pub target_uuid: String,
     /// Optional RFC 3339 expiry timestamp.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires_at: Option<String>,
+    /// Grant scope: target (default) or environment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<AppHostingPrivateAccessCreateGrantRequestScope>,
+    /// Target UUID when scope is target; omitted for environment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_uuid: Option<String>,
+}
+
+/// Grant scope: target (default) or environment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingPrivateAccessCreateGrantRequestScope {
+    #[serde(rename = "target")]
+    Target,
+    #[serde(rename = "environment")]
+    Environment,
+}
+
+impl AppHostingPrivateAccessCreateGrantRequestScope {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Target => "target",
+            Self::Environment => "environment",
+        }
+    }
+}
+
+/// App hosting private access create request body.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessCreateRequestBody {
+    pub device_uuid: String,
+    /// Requested access duration in minutes.
+    pub requested_duration_minutes: i64,
+    /// Reason for requesting temporary access.
+    pub reason: String,
+    /// Access scope: target (default) or environment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<AppHostingPrivateAccessCreateRequestBodyScope>,
+    /// Target UUID when scope is target.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_uuid: Option<String>,
+}
+
+/// Access scope: target (default) or environment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingPrivateAccessCreateRequestBodyScope {
+    #[serde(rename = "target")]
+    Target,
+    #[serde(rename = "environment")]
+    Environment,
+}
+
+impl AppHostingPrivateAccessCreateRequestBodyScope {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Target => "target",
+            Self::Environment => "environment",
+        }
+    }
 }
 
 /// App hosting private access create target request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingPrivateAccessCreateTargetRequest {
-    /// Target type: database, website, or app.
+    /// Target type: database, website, app, or service.
     pub kind: AppHostingPrivateAccessCreateTargetRequestKind,
     /// Access mode for the target.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -575,18 +647,18 @@ pub struct AppHostingPrivateAccessCreateTargetRequest {
     /// Target TCP or UDP port.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub port: Option<i64>,
-    /// Named workload port when kind is app.
+    /// Named workload port when kind is app or service.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub port_name: Option<String>,
     /// Transport protocol.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub protocol: Option<AppHostingPrivateAccessCreateTargetRequestProtocol>,
-    /// Workload UUID when kind is app; defaults to the app server.
+    /// Workload UUID for app or service; defaults to app server.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workload_uuid: Option<String>,
 }
 
-/// Target type: database, website, or app.
+/// Target type: database, website, app, or service.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AppHostingPrivateAccessCreateTargetRequestKind {
     #[serde(rename = "database")]
@@ -595,6 +667,8 @@ pub enum AppHostingPrivateAccessCreateTargetRequestKind {
     Website,
     #[serde(rename = "app")]
     App,
+    #[serde(rename = "service")]
+    Service,
 }
 
 impl AppHostingPrivateAccessCreateTargetRequestKind {
@@ -604,6 +678,7 @@ impl AppHostingPrivateAccessCreateTargetRequestKind {
             Self::Database => "database",
             Self::Website => "website",
             Self::App => "app",
+            Self::Service => "service",
         }
     }
 }
@@ -625,6 +700,17 @@ impl AppHostingPrivateAccessCreateTargetRequestProtocol {
             Self::Udp => "udp",
         }
     }
+}
+
+/// App hosting private access current access.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessCurrentAccess {
+    pub generated_at: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub active_grants: Vec<AppHostingPrivateAccessGrant>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub pending_requests: Vec<AppHostingPrivateAccessRequest>,
 }
 
 /// App hosting private access database connection.
@@ -654,6 +740,15 @@ pub struct AppHostingPrivateAccessDatabaseOption {
     pub engine: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub configuration_key: Option<String>,
+}
+
+/// App hosting private access decision note body.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessDecisionNoteBody {
+    /// Optional note recorded with the decision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision_note: Option<String>,
 }
 
 /// App hosting private access device.
@@ -693,21 +788,28 @@ pub struct AppHostingPrivateAccessEnrollDeviceRequest {
 }
 
 /// App hosting private access grant.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingPrivateAccessGrant {
     pub uuid: String,
     pub environment_uuid: String,
     pub device_uuid: String,
-    pub target_uuid: String,
-    pub target_ip: String,
-    pub target_port: i64,
-    pub target_protocol: String,
+    pub scope: AppHostingPrivateAccessGrantScope,
     #[serde(default)]
     pub expires_at: Option<String>,
+    #[serde(default)]
+    pub remaining_seconds: Option<i64>,
     pub created_at: String,
     #[serde(default)]
     pub revoked_at: Option<String>,
+    #[serde(default)]
+    pub target_uuid: Option<String>,
+    #[serde(default)]
+    pub target_ip: Option<String>,
+    #[serde(default)]
+    pub target_port: Option<i64>,
+    #[serde(default)]
+    pub target_protocol: Option<String>,
 }
 
 /// App hosting private access grant list.
@@ -717,22 +819,68 @@ pub struct AppHostingPrivateAccessGrantList {
     pub grants: Vec<AppHostingPrivateAccessGrant>,
 }
 
+/// App hosting private access grant scope.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingPrivateAccessGrantScope {
+    #[serde(rename = "target")]
+    Target,
+    #[serde(rename = "environment")]
+    Environment,
+}
+
+impl AppHostingPrivateAccessGrantScope {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Target => "target",
+            Self::Environment => "environment",
+        }
+    }
+}
+
+/// App hosting private access history.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessHistory {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub items: Vec<AppHostingPrivateAccessHistoryItem>,
+    #[serde(default)]
+    pub events_queued: Option<i64>,
+    #[serde(default)]
+    pub events_sent: Option<i64>,
+    #[serde(default)]
+    pub events_dropped: Option<i64>,
+    #[serde(default)]
+    pub events_last_error: Option<String>,
+}
+
+/// App hosting private access history item.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessHistoryItem {
+    pub id: String,
+    pub event_type: String,
+    pub outcome: String,
+    pub occurred_at: String,
+    #[serde(default)]
+    pub actor_label: Option<String>,
+    #[serde(default)]
+    pub device_uuid: Option<String>,
+    #[serde(default)]
+    pub target_uuid: Option<String>,
+    #[serde(default)]
+    pub grant_uuid: Option<String>,
+    pub summary: String,
+    #[serde(default)]
+    pub deny_reason: Option<String>,
+}
+
 /// App hosting private access overview.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingPrivateAccessOverview {
     #[serde(default, deserialize_with = "null_as_empty")]
     pub databases: Vec<AppHostingPrivateAccessDatabaseOption>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub devices: Vec<AppHostingPrivateAccessDevice>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub targets: Vec<AppHostingPrivateAccessTarget>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub grants: Vec<AppHostingPrivateAccessGrant>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub connectors: Vec<AppHostingPrivateAccessConnector>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub connector_targets: Vec<AppHostingPrivateAccessConnectorTarget>,
     pub environment_uuid: String,
     pub environment_name: String,
     #[serde(default)]
@@ -740,6 +888,8 @@ pub struct AppHostingPrivateAccessOverview {
     pub listen_port: i64,
     pub mtu: i64,
     pub gateway_public_key: String,
+    pub dns_server_ip: String,
+    pub dns_domain: String,
     pub desired_generation: i64,
     pub applied_generation: i64,
     pub synced: bool,
@@ -751,8 +901,117 @@ pub struct AppHostingPrivateAccessOverview {
     pub target_count: i64,
     pub grant_count: i64,
     pub connector_count: i64,
+    pub pending_request_count: i64,
+    #[serde(default)]
+    pub events_queued: Option<i64>,
+    #[serde(default)]
+    pub events_sent: Option<i64>,
+    #[serde(default)]
+    pub events_dropped: Option<i64>,
+    #[serde(default)]
+    pub events_last_error: Option<String>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub devices: Vec<AppHostingPrivateAccessDevice>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub targets: Vec<AppHostingPrivateAccessTarget>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub grants: Vec<AppHostingPrivateAccessGrant>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub requests: Vec<AppHostingPrivateAccessRequest>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub connectors: Vec<AppHostingPrivateAccessConnector>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub connector_targets: Vec<AppHostingPrivateAccessConnectorTarget>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_workload_uuid: Option<String>,
+}
+
+/// App hosting private access request.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessRequest {
+    pub uuid: String,
+    pub environment_uuid: String,
+    pub device_uuid: String,
+    pub scope: AppHostingPrivateAccessRequestScope,
+    #[serde(default)]
+    pub target_uuid: Option<String>,
+    pub status: AppHostingPrivateAccessRequestStatus,
+    pub requested_duration_minutes: i64,
+    pub reason: String,
+    pub created_at: String,
+    #[serde(default)]
+    pub approved_duration_minutes: Option<i64>,
+    #[serde(default)]
+    pub decision_note: Option<String>,
+    #[serde(default)]
+    pub external_requester_id: Option<String>,
+    #[serde(default)]
+    pub external_requester_label: Option<String>,
+    #[serde(default)]
+    pub external_decider_id: Option<String>,
+    #[serde(default)]
+    pub external_decider_label: Option<String>,
+    #[serde(default)]
+    pub grant_uuid: Option<String>,
+    #[serde(default)]
+    pub expires_at: Option<String>,
+    #[serde(default)]
+    pub decided_at: Option<String>,
+}
+
+/// App hosting private access request list.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AppHostingPrivateAccessRequestList {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub requests: Vec<AppHostingPrivateAccessRequest>,
+}
+
+/// App hosting private access request scope.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingPrivateAccessRequestScope {
+    #[serde(rename = "target")]
+    Target,
+    #[serde(rename = "environment")]
+    Environment,
+}
+
+impl AppHostingPrivateAccessRequestScope {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Target => "target",
+            Self::Environment => "environment",
+        }
+    }
+}
+
+/// App hosting private access request status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingPrivateAccessRequestStatus {
+    #[serde(rename = "pending")]
+    Pending,
+    #[serde(rename = "approved")]
+    Approved,
+    #[serde(rename = "denied")]
+    Denied,
+    #[serde(rename = "cancelled")]
+    Cancelled,
+    #[serde(rename = "lapsed")]
+    Lapsed,
+}
+
+impl AppHostingPrivateAccessRequestStatus {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Approved => "approved",
+            Self::Denied => "denied",
+            Self::Cancelled => "cancelled",
+            Self::Lapsed => "lapsed",
+        }
+    }
 }
 
 /// App hosting private access revoke owner request.
@@ -785,6 +1044,10 @@ pub struct AppHostingPrivateAccessTarget {
     pub protocol: AppHostingPrivateAccessTargetProtocol,
     pub port: i64,
     pub access_mode: String,
+    #[serde(default)]
+    pub dns_name: Option<String>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub dns_aliases: Vec<String>,
 }
 
 /// App hosting private access target kind.
@@ -796,6 +1059,8 @@ pub enum AppHostingPrivateAccessTargetKind {
     Website,
     #[serde(rename = "app")]
     App,
+    #[serde(rename = "service")]
+    Service,
 }
 
 impl AppHostingPrivateAccessTargetKind {
@@ -805,6 +1070,7 @@ impl AppHostingPrivateAccessTargetKind {
             Self::Database => "database",
             Self::Website => "website",
             Self::App => "app",
+            Self::Service => "service",
         }
     }
 }
@@ -814,6 +1080,66 @@ impl AppHostingPrivateAccessTargetKind {
 pub struct AppHostingPrivateAccessTargetList {
     #[serde(default, deserialize_with = "null_as_empty")]
     pub targets: Vec<AppHostingPrivateAccessTarget>,
+}
+
+/// App hosting private access target mode request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessTargetModeRequest {
+    /// Target access mode: standing or request_only.
+    pub access_mode: AppHostingPrivateAccessTargetModeRequestAccessMode,
+    /// When true, previews affected grants without modifying them.
+    pub dry_run: bool,
+}
+
+/// Target access mode: standing or request_only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingPrivateAccessTargetModeRequestAccessMode {
+    #[serde(rename = "standing")]
+    Standing,
+    #[serde(rename = "request_only")]
+    RequestOnly,
+}
+
+impl AppHostingPrivateAccessTargetModeRequestAccessMode {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Standing => "standing",
+            Self::RequestOnly => "request_only",
+        }
+    }
+}
+
+/// App hosting private access target mode result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessTargetModeResult {
+    pub target_uuid: String,
+    pub access_mode: AppHostingPrivateAccessTargetModeResultAccessMode,
+    pub dry_run: bool,
+    pub affected_standing_grants: i64,
+    pub affected_environment_grants: i64,
+    pub revoked_grant_count: i64,
+}
+
+/// App hosting private access target mode result access mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingPrivateAccessTargetModeResultAccessMode {
+    #[serde(rename = "standing")]
+    Standing,
+    #[serde(rename = "request_only")]
+    RequestOnly,
+}
+
+impl AppHostingPrivateAccessTargetModeResultAccessMode {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Standing => "standing",
+            Self::RequestOnly => "request_only",
+        }
+    }
 }
 
 /// App hosting private access target protocol.
@@ -1016,6 +1342,9 @@ pub struct AppHostingServer {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub build_command: Vec<String>,
+    /// When GitHub pushes deploy the server; manual waits for an explicit deploy call.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deploy_trigger: Option<AppHostingServerDeployTrigger>,
     /// Public values; DATABASE_URL, S3_* and CUSTD_* are reserved.
     #[serde(
         default,
@@ -1098,6 +1427,25 @@ pub struct AppHostingServer {
     pub system_packages: Vec<String>,
 }
 
+/// When GitHub pushes deploy the server; manual waits for an explicit deploy call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingServerDeployTrigger {
+    #[serde(rename = "push")]
+    Push,
+    #[serde(rename = "manual")]
+    Manual,
+}
+
+impl AppHostingServerDeployTrigger {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Push => "push",
+            Self::Manual => "manual",
+        }
+    }
+}
+
 /// App hosting server resources.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1144,6 +1492,53 @@ pub struct AppHostingStorageVolume {
     pub mount_path: String,
     /// 1 to 1048576.
     pub size_mib: i64,
+}
+
+/// Export format: csv or json.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ExportAppHostingPrivateAccessHistoryFormat {
+    #[serde(rename = "csv")]
+    Csv,
+    #[serde(rename = "json")]
+    Json,
+}
+
+impl ExportAppHostingPrivateAccessHistoryFormat {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Csv => "csv",
+            Self::Json => "json",
+        }
+    }
+}
+
+/// Optional request status filter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ListAppHostingPrivateAccessRequestsStatus {
+    #[serde(rename = "pending")]
+    Pending,
+    #[serde(rename = "approved")]
+    Approved,
+    #[serde(rename = "denied")]
+    Denied,
+    #[serde(rename = "cancelled")]
+    Cancelled,
+    #[serde(rename = "lapsed")]
+    Lapsed,
+}
+
+impl ListAppHostingPrivateAccessRequestsStatus {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Approved => "approved",
+            Self::Denied => "denied",
+            Self::Cancelled => "cancelled",
+            Self::Lapsed => "lapsed",
+        }
+    }
 }
 
 /// What to read: read the app's retained output for a time range.
@@ -1519,6 +1914,19 @@ impl CustdClient {
             .map(|_: IgnoredAny| ())
     }
 
+    /// Read current private access.
+    pub fn get_app_hosting_private_access_current_access(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingPrivateAccessCurrentAccess> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/current-access",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
     /// Enroll a private access device.
     pub fn enroll_app_hosting_private_access_device(
         &self,
@@ -1623,6 +2031,53 @@ impl CustdClient {
             .map(|_: IgnoredAny| ())
     }
 
+    /// Read private access history.
+    pub fn get_app_hosting_private_access_history(
+        &self,
+        env: &AppHostingEnvironment,
+        since: Option<&str>,
+        until: Option<&str>,
+        limit: Option<i64>,
+    ) -> Result<AppHostingPrivateAccessHistory> {
+        let path = api_path(
+            format!(
+                "/api/v1/app-hosting/companies/{}/environments/{}/private-access/history",
+                path_value(&env.company_slug)?,
+                path_value(&env.project_environment_uuid)?
+            ),
+            &[
+                ("since", since.map(str::to_owned)),
+                ("until", until.map(str::to_owned)),
+                ("limit", limit.map(|v| v.to_string())),
+            ],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Export private access history.
+    pub fn export_app_hosting_private_access_history(
+        &self,
+        env: &AppHostingEnvironment,
+        since: Option<&str>,
+        until: Option<&str>,
+    ) -> Result<AppHostingPrivateAccessHistory> {
+        let path = api_path(
+            format!(
+                "/api/v1/app-hosting/companies/{}/environments/{}/private-access/history/export",
+                path_value(&env.company_slug)?,
+                path_value(&env.project_environment_uuid)?
+            ),
+            &[
+                ("format", Some("json".to_owned())),
+                ("since", since.map(str::to_owned)),
+                ("until", until.map(str::to_owned)),
+            ],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
     /// Reconcile private access.
     pub fn reconcile_app_hosting_private_access(
         &self,
@@ -1634,6 +2089,86 @@ impl CustdClient {
             path_value(&env.project_environment_uuid)?
         );
         self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// Request temporary private access.
+    pub fn create_app_hosting_private_access_request(
+        &self,
+        env: &AppHostingEnvironment,
+        request: &AppHostingPrivateAccessCreateRequestBody,
+    ) -> Result<AppHostingPrivateAccessRequest> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/requests",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// List private access requests.
+    pub fn list_app_hosting_private_access_requests(
+        &self,
+        env: &AppHostingEnvironment,
+        status: Option<ListAppHostingPrivateAccessRequestsStatus>,
+    ) -> Result<AppHostingPrivateAccessRequestList> {
+        let path = api_path(
+            format!(
+                "/api/v1/app-hosting/companies/{}/environments/{}/private-access/requests",
+                path_value(&env.company_slug)?,
+                path_value(&env.project_environment_uuid)?
+            ),
+            &[("status", status.map(|v| v.as_str().to_owned()))],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Approve private access request.
+    pub fn approve_app_hosting_private_access_request(
+        &self,
+        env: &AppHostingEnvironment,
+        request_uuid: &str,
+        request: &AppHostingPrivateAccessApproveRequestBody,
+    ) -> Result<AppHostingPrivateAccessRequest> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/requests/{}/approve",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(request_uuid)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Cancel private access request.
+    pub fn cancel_app_hosting_private_access_request(
+        &self,
+        env: &AppHostingEnvironment,
+        request_uuid: &str,
+        request: &AppHostingPrivateAccessDecisionNoteBody,
+    ) -> Result<AppHostingPrivateAccessRequest> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/requests/{}/cancel",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(request_uuid)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Deny private access request.
+    pub fn deny_app_hosting_private_access_request(
+        &self,
+        env: &AppHostingEnvironment,
+        request_uuid: &str,
+        request: &AppHostingPrivateAccessDecisionNoteBody,
+    ) -> Result<AppHostingPrivateAccessRequest> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/requests/{}/deny",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(request_uuid)?
+        );
+        self.call(Method::Post, &path, Some(request))
     }
 
     /// Expose a private access target.
@@ -1661,6 +2196,22 @@ impl CustdClient {
             path_value(&env.project_environment_uuid)?
         );
         self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Update private access target mode.
+    pub fn update_app_hosting_private_access_target_mode(
+        &self,
+        env: &AppHostingEnvironment,
+        target_uuid: &str,
+        request: &AppHostingPrivateAccessTargetModeRequest,
+    ) -> Result<AppHostingPrivateAccessTargetModeResult> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/targets/{}",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(target_uuid)?
+        );
+        self.call(Method::Patch, &path, Some(request))
     }
 
     /// Remove a private access target.

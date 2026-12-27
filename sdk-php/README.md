@@ -776,3 +776,21 @@ only omitted/empty, `auto`, or `duckdb`.
 
 SDKs never log signed URLs, raw personal data, export bytes, or
 subject identifiers outside opaque IDs.
+
+## Local development tunneling (`custdctl apps dev`)
+
+Webhook and durable job URLs that target `localhost` are tunneled over the open `custdctl apps dev` WebSocket, so no
+public URL is needed locally. The request path comes from your declared `localhost` URL and the port comes from
+`apps dev`. If multiple developers share a dev environment, the last-connected developer wins.
+
+Verify the raw request body with `CustdSignature::verify` before parsing JSON:
+
+```php
+use HaakCo\Custd\CustdSignature;
+
+$ok = CustdSignature::verify(
+    $secret,
+    $request->header(CustdSignature::JOB_HEADER), // or CustdSignature::WEBHOOK_HEADER
+    $rawBody,
+);
+```

@@ -2,9 +2,9 @@
   "source": {
     "apiReviewedAt": "2026-12-26",
     "sha256": {
-      "admin-api.openapi.yaml": "c0e7de19d299e5a80f028b7bd487c0cec506c2e6ffe3e85d2c6ba1a632cb6d58",
+      "admin-api.openapi.yaml": "294dd6ebb8868c6dc35b931713c0a9ee8da2e81344d7366b054b393960fec3a1",
       "analytics-api.openapi.yaml": "9555ec462c1f509710e4595553dcf9067f862bfcf4a8b3fcf4006f92769b9882",
-      "api-operations.json": "1e8d067e161f2356f61bb2ddbf1a0d0086ef6283e9ff53c44e2e172b8a09b2ca",
+      "api-operations.json": "7454d7ce6633a9ff99a6fc332999f149e2ad23a2dff041259eda0cb12cd90c14",
       "billing.openapi.yaml": "11291625e74c27be4979f01a5d14a212812009bb25e9e3a71e4b84809de421f8",
       "files-api.openapi.yaml": "b29dd7560f47126712058f8e92d921db3ed2867f62249f4a292634c6a0f71590",
       "ingest-api.openapi.yaml": "6840dd56690e2d313805518204a30c7bd48b486ff7efe9cd76da0eab5f6ee5a9",
@@ -11600,6 +11600,14 @@
       "reason": "infrastructure, debug or private internal transport"
     },
     {
+      "id": "admin-api POST /internal/private-access/events",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/internal/private-access/events",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
       "id": "admin-api POST /internal/service-access/audit-events",
       "service": "admin-api",
       "method": "POST",
@@ -14775,6 +14783,15 @@
       "example": "examples/listAppHostingPrivateAccessConnectors.json"
     },
     {
+      "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/current-access",
+      "service": "app-delivery",
+      "method": "GET",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/current-access",
+      "sdk": "required",
+      "operationId": "getAppHostingPrivateAccessCurrentAccess",
+      "example": "examples/getAppHostingPrivateAccessCurrentAccess.json"
+    },
+    {
       "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices",
       "service": "app-delivery",
       "method": "GET",
@@ -14797,6 +14814,67 @@
       "sdk": "required",
       "operationId": "listAppHostingPrivateAccessGrants",
       "example": "examples/listAppHostingPrivateAccessGrants.json"
+    },
+    {
+      "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/history",
+      "service": "app-delivery",
+      "method": "GET",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/history",
+      "sdk": "required",
+      "operationId": "getAppHostingPrivateAccessHistory",
+      "query": [
+        {
+          "name": "since",
+          "required": false
+        },
+        {
+          "name": "until",
+          "required": false
+        },
+        {
+          "name": "limit",
+          "required": false
+        }
+      ],
+      "example": "examples/getAppHostingPrivateAccessHistory.json"
+    },
+    {
+      "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/history/export",
+      "service": "app-delivery",
+      "method": "GET",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/history/export",
+      "sdk": "required",
+      "operationId": "exportAppHostingPrivateAccessHistory",
+      "query": [
+        {
+          "name": "format",
+          "required": false
+        },
+        {
+          "name": "since",
+          "required": false
+        },
+        {
+          "name": "until",
+          "required": false
+        }
+      ],
+      "example": "examples/exportAppHostingPrivateAccessHistory.json"
+    },
+    {
+      "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests",
+      "service": "app-delivery",
+      "method": "GET",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests",
+      "sdk": "required",
+      "operationId": "listAppHostingPrivateAccessRequests",
+      "query": [
+        {
+          "name": "status",
+          "required": false
+        }
+      ],
+      "example": "examples/listAppHostingPrivateAccessRequests.json"
     },
     {
       "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets",
@@ -14904,6 +14982,25 @@
       "path": "/metrics",
       "sdk": "excluded",
       "reason": "infrastructure, debug or private internal transport"
+    },
+    {
+      "id": "app-delivery PATCH /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets/{targetUuid}",
+      "service": "app-delivery",
+      "method": "PATCH",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets/{targetUuid}",
+      "sdk": "required",
+      "operationId": "updateAppHostingPrivateAccessTargetMode",
+      "body": [
+        {
+          "name": "accessMode",
+          "required": true
+        },
+        {
+          "name": "dryRun",
+          "required": true
+        }
+      ],
+      "example": "examples/updateAppHostingPrivateAccessTargetMode.json"
     },
     {
       "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/bucket/restore",
@@ -15259,8 +15356,12 @@
           "required": false
         },
         {
+          "name": "scope",
+          "required": false
+        },
+        {
           "name": "targetUuid",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/createAppHostingPrivateAccessGrant.json"
@@ -15273,6 +15374,86 @@
       "sdk": "required",
       "operationId": "reconcileAppHostingPrivateAccess",
       "example": "examples/reconcileAppHostingPrivateAccess.json"
+    },
+    {
+      "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests",
+      "service": "app-delivery",
+      "method": "POST",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests",
+      "sdk": "required",
+      "operationId": "createAppHostingPrivateAccessRequest",
+      "body": [
+        {
+          "name": "deviceUuid",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "required": true
+        },
+        {
+          "name": "requestedDurationMinutes",
+          "required": true
+        },
+        {
+          "name": "scope",
+          "required": false
+        },
+        {
+          "name": "targetUuid",
+          "required": false
+        }
+      ],
+      "example": "examples/createAppHostingPrivateAccessRequest.json"
+    },
+    {
+      "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests/{requestUuid}/approve",
+      "service": "app-delivery",
+      "method": "POST",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests/{requestUuid}/approve",
+      "sdk": "required",
+      "operationId": "approveAppHostingPrivateAccessRequest",
+      "body": [
+        {
+          "name": "approvedDurationMinutes",
+          "required": false
+        },
+        {
+          "name": "decisionNote",
+          "required": false
+        }
+      ],
+      "example": "examples/approveAppHostingPrivateAccessRequest.json"
+    },
+    {
+      "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests/{requestUuid}/cancel",
+      "service": "app-delivery",
+      "method": "POST",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests/{requestUuid}/cancel",
+      "sdk": "required",
+      "operationId": "cancelAppHostingPrivateAccessRequest",
+      "body": [
+        {
+          "name": "decisionNote",
+          "required": false
+        }
+      ],
+      "example": "examples/cancelAppHostingPrivateAccessRequest.json"
+    },
+    {
+      "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests/{requestUuid}/deny",
+      "service": "app-delivery",
+      "method": "POST",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/requests/{requestUuid}/deny",
+      "sdk": "required",
+      "operationId": "denyAppHostingPrivateAccessRequest",
+      "body": [
+        {
+          "name": "decisionNote",
+          "required": false
+        }
+      ],
+      "example": "examples/denyAppHostingPrivateAccessRequest.json"
     },
     {
       "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets",
@@ -15379,6 +15560,14 @@
       "service": "app-delivery",
       "method": "POST",
       "path": "/internal/app-hosting/error-write-key",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
+      "id": "app-delivery POST /internal/app-hosting/private-access/revoke-owner",
+      "service": "app-delivery",
+      "method": "POST",
+      "path": "/internal/app-hosting/private-access/revoke-owner",
       "sdk": "excluded",
       "reason": "infrastructure, debug or private internal transport"
     },
