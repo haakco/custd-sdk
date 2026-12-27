@@ -65,6 +65,10 @@ export type SignInStartOptions = {
   returnTo?: string;
   /** Reopen hosted account settings, linking back to `returnTo`, once sign-in completes. */
   openAccountSettings?: boolean;
+  /** Hint the organisation to switch straight to when the session is active. */
+  organisationId?: string;
+  /** Ask the authorization server to re-prompt for sign-in or account selection. */
+  prompt?: "login" | "select_account";
 };
 
 export type SignInStart = {
@@ -256,6 +260,9 @@ export class BrowserSignIn {
     url.searchParams.set("code_challenge", await createSignInCodeChallenge(pending.codeVerifier));
     url.searchParams.set("code_challenge_method", "S256");
     if (this.config.audience) url.searchParams.set("audience", this.config.audience);
+    const organisationId = options.organisationId?.trim();
+    if (organisationId) url.searchParams.set("organisation_id", organisationId);
+    if (options.prompt) url.searchParams.set("prompt", options.prompt);
     return { authorizationUrl: url.toString() };
   }
 

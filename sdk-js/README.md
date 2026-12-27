@@ -964,3 +964,21 @@ The callback owns authenticated relay delivery and its session/concurrency bound
 the installer does not create a queue, retry, persist, or modify native globals.
 Caught React errors still belong in the application's error boundary. Native OS
 crash capture is not provided by this JavaScript handler.
+
+## Local development tunneling (`custdctl apps dev`)
+
+Webhook and durable job URLs that target `localhost` are tunneled over the open `custdctl apps dev` WebSocket, so no
+public URL is needed locally. The request path comes from your declared `localhost` URL and the port comes from
+`apps dev`. If multiple developers share a dev environment, the last-connected developer wins.
+
+Verify the raw request body with `verifyCustdSignature` before parsing JSON:
+
+```ts
+import { CUSTD_JOB_SIGNATURE_HEADER, verifyCustdSignature } from "@haakco/custd-sdk";
+
+const ok = verifyCustdSignature({
+  secret,
+  header: req.headers[CUSTD_JOB_SIGNATURE_HEADER.toLowerCase()], // or CUSTD_WEBHOOK_SIGNATURE_HEADER
+  body: rawBody,
+});
+```

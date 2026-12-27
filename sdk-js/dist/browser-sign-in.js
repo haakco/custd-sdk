@@ -117,6 +117,11 @@ export class BrowserSignIn {
         url.searchParams.set("code_challenge_method", "S256");
         if (this.config.audience)
             url.searchParams.set("audience", this.config.audience);
+        const organisationId = options.organisationId?.trim();
+        if (organisationId)
+            url.searchParams.set("organisation_id", organisationId);
+        if (options.prompt)
+            url.searchParams.set("prompt", options.prompt);
         return { authorizationUrl: url.toString() };
     }
     /** Starts sign-in and sends the browser to the authorization endpoint. */

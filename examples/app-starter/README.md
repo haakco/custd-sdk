@@ -45,7 +45,7 @@ and a ready-to-use `custd.yaml` deployment declaration.
 | `servers/rust/` | Rust server using `CustdClient::from_environment()` and `custd_sdk::testing::FakeCustd`. |
 | `migrations/001_tasks.sql` | Shared PostgreSQL schema scoped by `organisation_id`. |
 | `custd.yaml` | Custd hosting declaration (runtime, routes, database + `migrationCommand`, schedules). |
-| `.github/workflows/deploy.yml` | CI workflow that publishes the web build. The server deploys itself from the push to its connected repository. |
+| `.github/workflows/deploy.yml` | CI workflow that publishes `./web/dist` after initial setup. Custd automatically deploys the server on each push to `main`. |
 | `e2e/` | Real Playwright E2E suite (`tasks.spec.ts`) + local `FakeCustd` reverse-proxy harness (`run-e2e.mjs`) with zero `page.route` mocks. |
 
 ## Quick start
@@ -68,6 +68,8 @@ DATABASE_URL="postgres://postgres@127.0.0.1:5432/custd_starter" \
 # Or run against a live custdctl apps dev session
 STARTER_E2E_MODE=live STARTER_BASE_URL=http://127.0.0.1:4300 npx playwright test
 
-# 5. Deploy to Custd
+# 5. Deploy to Custd (run once initially to register and connect server hosting to GitHub;
+# after that, .github/workflows/deploy.yml publishes ./web/dist while Custd automatically
+# deploys the server on each push to main)
 custdctl apps deploy --config custd.yaml
 ```

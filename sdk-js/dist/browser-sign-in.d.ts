@@ -51,6 +51,10 @@ export type SignInStartOptions = {
     returnTo?: string;
     /** Reopen hosted account settings, linking back to `returnTo`, once sign-in completes. */
     openAccountSettings?: boolean;
+    /** Hint the organisation to switch straight to when the session is active. */
+    organisationId?: string;
+    /** Ask the authorization server to re-prompt for sign-in or account selection. */
+    prompt?: "login" | "select_account";
 };
 export type SignInStart = {
     authorizationUrl: string;

@@ -45,5 +45,7 @@ jobs:
             --audience "custd" \
             --scope "apps.releases.write"
           ./custdctl auth token --profile ci --client-secret-env CUSTD_DEPLOY_CLIENT_SECRET
-          # Only the web build is published here: the server deploys itself from this same push.
+          # First-time setup: run `custdctl apps deploy` once locally to register the app and
+          # connect server hosting to GitHub. After that, this workflow publishes `./web/dist`
+          # while Custd automatically deploys the server on each push to `main`.
           ./custdctl apps deploy ./web/dist --profile ci --app "$CUSTD_APP_NAME"

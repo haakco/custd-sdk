@@ -816,6 +816,13 @@ environment: read it with `signingSecret` on the app's jobs client and replace i
 | PHP | `CustdSignature::verify($secret, $header, $body)` |
 | Rust | `verify_custd_signature(secret, header, body)` |
 
+### Local development tunneling (`custdctl apps dev`)
+
+Webhook and durable job URLs that target `localhost` are tunneled over the open `custdctl apps dev` WebSocket, so you do
+not need a public URL during local development. The request path comes from your declared `localhost` URL and the port
+comes from `apps dev`. When two developers share a dev environment, the last-connected developer wins. Verify the raw
+request body with the language helper above before parsing JSON.
+
 ## Audit Admin Readers
 
 Go, TypeScript, Python, and PHP expose the canonical admin audit readers:

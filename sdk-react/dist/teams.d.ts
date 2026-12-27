@@ -61,8 +61,8 @@ export type CustdOrgSwitcherProps = {
     /** The organisation of the person's token. Omit to use the one the endpoint reports. */
     currentOrganisationId?: string;
     /**
-     * Defaults to a new sign-in through `CustdSessionProvider`. A sign-in is for one organisation, so the person
-     * chooses the organisation on Custd's page and comes back with a session for it.
+     * Defaults to a new sign-in through `CustdSessionProvider`, passing `organisationId` as a hint so Custd can switch
+     * straight to that organisation when the session is active.
      */
     onSwitch?: (organisationId: string) => void | Promise<void>;
     label?: string;
