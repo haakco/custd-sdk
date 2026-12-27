@@ -599,7 +599,7 @@ export { DOMAIN_CHECK_UNAVAILABLE_CODE, DOMAIN_PROTECTED_CODE, PROTECTED_DOMAIN_
 export * from "./app-account.js";
 export { MAX_IDEMPOTENCY_LOOKUP_KEYS } from "./app-files-checks.js";
 export { APP_HOSTING_PROBLEM_CODES, type AppHostingProblemCode, } from "./app-hosting-checks.js";
-export { type CaptureExceptionRequest, type CaptureMessageRequest, createErrorCaptureClientFromEnv, createErrorCaptureConfigFromEnv, createErrorCaptureEvent, ErrorCaptureClient, type ErrorCaptureConfig, type ErrorCaptureEnvOptions, type ErrorCaptureEvent, type ErrorCaptureEventConfig, type ErrorCaptureResult, type ErrorFrame, hashUserKey, installBrowserErrorCapture, installNativeErrorCapture, installNativeUnhandledRejectionCapture, type NativeErrorHandler, type NativeErrorSource, type NativeRejectionTracker, } from "./error-capture.js";
+export { BROWSER_CAPTURE_MECHANISMS, type BrowserCaptureMechanism, type CaptureExceptionRequest, type CaptureMessageRequest, createErrorCaptureClientFromEnv, createErrorCaptureConfigFromEnv, createErrorCaptureEvent, ErrorCaptureClient, type ErrorCaptureConfig, type ErrorCaptureEnvOptions, type ErrorCaptureEvent, type ErrorCaptureEventConfig, type ErrorCaptureResult, type ErrorFrame, hashUserKey, installBrowserErrorCapture, installNativeErrorCapture, installNativeUnhandledRejectionCapture, type NativeErrorHandler, type NativeErrorSource, type NativeRejectionTracker, } from "./error-capture.js";
 export * from "./generated.js";
 export * from "./ingest-operations.js";
 export * from "./measurement.js";

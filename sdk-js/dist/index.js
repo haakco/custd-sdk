@@ -1383,7 +1383,7 @@ export { DOMAIN_CHECK_UNAVAILABLE_CODE, DOMAIN_PROTECTED_CODE, PROTECTED_DOMAIN_
 export * from "./app-account.js";
 export { MAX_IDEMPOTENCY_LOOKUP_KEYS } from "./app-files-checks.js";
 export { APP_HOSTING_PROBLEM_CODES, } from "./app-hosting-checks.js";
-export { createErrorCaptureClientFromEnv, createErrorCaptureConfigFromEnv, createErrorCaptureEvent, ErrorCaptureClient, hashUserKey, installBrowserErrorCapture, installNativeErrorCapture, installNativeUnhandledRejectionCapture, } from "./error-capture.js";
+export { BROWSER_CAPTURE_MECHANISMS, createErrorCaptureClientFromEnv, createErrorCaptureConfigFromEnv, createErrorCaptureEvent, ErrorCaptureClient, hashUserKey, installBrowserErrorCapture, installNativeErrorCapture, installNativeUnhandledRejectionCapture, } from "./error-capture.js";
 export * from "./generated.js";
 export * from "./ingest-operations.js";
 export * from "./measurement.js";

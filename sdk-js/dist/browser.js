@@ -8,7 +8,7 @@ export * from "./app-models.js";
 export { APP_REALTIME_PATH, AppPushChannel, appRealtimeUrl, globalWebSocketFactory, } from "./app-push.js";
 export * from "./application-identity-claims.js";
 export * from "./browser-tracker.js";
-export { ErrorCaptureClient, installBrowserErrorCapture, } from "./error-capture.js";
+export { BROWSER_CAPTURE_MECHANISMS, ErrorCaptureClient, installBrowserErrorCapture, } from "./error-capture.js";
 export { APP_EVENT_OUTCOMES, HOSTED_APP_CAPABILITIES, HOSTED_APP_DISCOVERY_PATH, HOSTED_APP_ERROR_CODES, HOSTED_APP_STATUSES, HostedAppError, startHostedApp, } from "./hosted-app.js";
 export { APP_MODEL_BOUND_STATES, APP_MODEL_RUN_TRIGGERS, } from "./measurement-uncertainty-model-runs.js";
 export { resourceUsageDelayMs, resourceUsageIntervalMs } from "./resource-usage.js";

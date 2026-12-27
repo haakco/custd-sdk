@@ -91,7 +91,10 @@ var re = [
 function ie(e) {
 	return re.includes(e);
 }
-new Uint32Array([
+new Set(Object.values({
+	windowError: "auto.browser.global_handlers.onerror",
+	unhandledRejection: "auto.browser.global_handlers.onunhandledrejection"
+})), new Uint32Array([
 	0x428a2f98,
 	0x71374491,
 	0xb5c0fbcf,
