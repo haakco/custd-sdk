@@ -43,6 +43,8 @@ final readonly class AppHostingPrivateAccessOverview
         public bool $synced,
         public int $targetCount,
         public array $targets,
+        public string $dnsDomain,
+        public string $dnsServerIp,
         public ?string $defaultWorkloadUuid = null,
     ) {
     }
@@ -71,6 +73,8 @@ final readonly class AppHostingPrivateAccessOverview
             Fields::boolean($payload, 'synced'),
             Fields::integer($payload, 'targetCount'),
             array_map(AppHostingPrivateAccessTarget::fromPayload(...), Fields::objects($payload, 'targets')),
+            Fields::string($payload, 'dnsDomain'),
+            Fields::string($payload, 'dnsServerIp'),
             Fields::optionalString($payload, 'defaultWorkloadUuid'),
         );
     }

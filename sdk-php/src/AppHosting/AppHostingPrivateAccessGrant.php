@@ -13,17 +13,21 @@ use HaakCo\Custd\Fields;
  */
 final readonly class AppHostingPrivateAccessGrant
 {
+    /**
+     * @param AppHostingPrivateAccessGrantScope::* $scope
+     */
     public function __construct(
         public string $createdAt,
         public string $deviceUuid,
         public string $environmentUuid,
         public ?string $expiresAt,
         public ?string $revokedAt,
-        public string $targetIp,
-        public int $targetPort,
-        public string $targetProtocol,
-        public string $targetUuid,
+        public ?string $targetIp,
+        public ?int $targetPort,
+        public ?string $targetProtocol,
+        public ?string $targetUuid,
         public string $uuid,
+        public string $scope,
     ) {
     }
 
@@ -35,11 +39,12 @@ final readonly class AppHostingPrivateAccessGrant
             Fields::string($payload, 'environmentUuid'),
             Fields::optionalString($payload, 'expiresAt'),
             Fields::optionalString($payload, 'revokedAt'),
-            Fields::string($payload, 'targetIp'),
-            Fields::integer($payload, 'targetPort'),
-            Fields::string($payload, 'targetProtocol'),
-            Fields::string($payload, 'targetUuid'),
+            Fields::optionalString($payload, 'targetIp'),
+            Fields::optionalInteger($payload, 'targetPort'),
+            Fields::optionalString($payload, 'targetProtocol'),
+            Fields::optionalString($payload, 'targetUuid'),
             Fields::string($payload, 'uuid'),
+            Fields::string($payload, 'scope'),
         );
     }
 }

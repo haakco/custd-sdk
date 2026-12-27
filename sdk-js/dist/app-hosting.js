@@ -29,6 +29,7 @@ const appHostingPrivateAccessOverviewLists = [
     "databases",
     "devices",
     "targets",
+    "targets[].dnsAliases",
     "grants",
     "connectors",
     "connectorTargets",
@@ -37,7 +38,8 @@ const appHostingPrivateAccessConnectorTargetListLists = ["connectorTargets"];
 const appHostingPrivateAccessConnectorListLists = ["connectors"];
 const appHostingPrivateAccessDeviceListLists = ["devices"];
 const appHostingPrivateAccessGrantListLists = ["grants"];
-const appHostingPrivateAccessTargetListLists = ["targets"];
+const appHostingPrivateAccessTargetLists = ["dnsAliases"];
+const appHostingPrivateAccessTargetListLists = ["targets", "targets[].dnsAliases"];
 const appHostingResourceStatusLists = ["databases", "databases[].extensions", "buckets"];
 const appHostingScheduleJobsLists = ["jobs", "runs"];
 const resourceUsageReportLists = ["total.history", "parts", "parts[].history", "events"];
@@ -281,10 +283,10 @@ export class AppHostingClient {
     }
     /** Expose a private access target. */
     async createAppHostingPrivateAccessTarget(env, body, options) {
-        return this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets", {
+        return fillLists(await this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets", {
             companySlug: env.companySlug,
             projectEnvironmentUuid: env.projectEnvironmentUuid,
-        }), body, options);
+        }), body, options), appHostingPrivateAccessTargetLists);
     }
     /** List private access targets. */
     async listAppHostingPrivateAccessTargets(env, options) {

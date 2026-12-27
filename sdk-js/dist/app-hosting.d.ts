@@ -473,12 +473,12 @@ export type AppHostingPrivateAccessConnectorTarget = {
     connectorUuid: string;
     workloadUuid: string;
     label: string;
+    createdAt: string;
     targetIp: string;
     listenPort: number;
     remoteHost: string;
     remotePort: number;
     protocol: string;
-    createdAt: string;
 };
 /** App hosting private access connector target list. */
 export type AppHostingPrivateAccessConnectorTargetList = {
@@ -510,13 +510,18 @@ export type AppHostingPrivateAccessCreateConnectorTargetRequestProtocol = "tcp";
 /** App hosting private access create grant request. */
 export type AppHostingPrivateAccessCreateGrantRequest = {
     deviceUuid: string;
-    targetUuid: string;
     /** Optional RFC 3339 expiry timestamp. */
     expiresAt?: string;
+    /** Grant scope: target (default) or environment. */
+    scope?: AppHostingPrivateAccessCreateGrantRequestScope;
+    /** Target UUID when scope is target; omitted for environment. */
+    targetUuid?: string;
 };
+/** Grant scope: target (default) or environment. */
+export type AppHostingPrivateAccessCreateGrantRequestScope = "target" | "environment";
 /** App hosting private access create target request. */
 export type AppHostingPrivateAccessCreateTargetRequest = {
-    /** Target type: database, website, or app. */
+    /** Target type: database, website, app, or service. */
     kind: AppHostingPrivateAccessCreateTargetRequestKind;
     /** Access mode for the target. */
     accessMode?: string;
@@ -526,15 +531,15 @@ export type AppHostingPrivateAccessCreateTargetRequest = {
     hostname?: string;
     /** Target TCP or UDP port. */
     port?: number;
-    /** Named workload port when kind is app. */
+    /** Named workload port when kind is app or service. */
     portName?: string;
     /** Transport protocol. */
     protocol?: AppHostingPrivateAccessCreateTargetRequestProtocol;
-    /** Workload UUID when kind is app; defaults to the app server. */
+    /** Workload UUID for app or service; defaults to app server. */
     workloadUuid?: string;
 };
-/** Target type: database, website, or app. */
-export type AppHostingPrivateAccessCreateTargetRequestKind = "database" | "website" | "app";
+/** Target type: database, website, app, or service. */
+export type AppHostingPrivateAccessCreateTargetRequestKind = "database" | "website" | "app" | "service";
 /** Transport protocol. */
 export type AppHostingPrivateAccessCreateTargetRequestProtocol = "tcp" | "udp";
 /** App hosting private access database connection. */
@@ -586,26 +591,37 @@ export type AppHostingPrivateAccessGrant = {
     uuid: string;
     environmentUuid: string;
     deviceUuid: string;
-    targetUuid: string;
-    targetIp: string;
-    targetPort: number;
-    targetProtocol: string;
+    scope: AppHostingPrivateAccessGrantScope;
     expiresAt: string | null;
     createdAt: string;
     revokedAt: string | null;
+    targetUuid: string | null;
+    targetIp: string | null;
+    targetPort: number | null;
+    targetProtocol: string | null;
 };
 /** App hosting private access grant list. */
 export type AppHostingPrivateAccessGrantList = {
     grants: AppHostingPrivateAccessGrant[];
 };
+/** App hosting private access grant scope. */
+export type AppHostingPrivateAccessGrantScope = "target" | "environment";
 /** App hosting private access overview. */
 export type AppHostingPrivateAccessOverview = {
+    databases: AppHostingPrivateAccessDatabaseOption[];
+    devices: AppHostingPrivateAccessDevice[];
+    targets: AppHostingPrivateAccessTarget[];
+    grants: AppHostingPrivateAccessGrant[];
+    connectors: AppHostingPrivateAccessConnector[];
+    connectorTargets: AppHostingPrivateAccessConnectorTarget[];
     environmentUuid: string;
     environmentName: string;
     endpointHostname: string | null;
     listenPort: number;
     mtu: number;
     gatewayPublicKey: string;
+    dnsServerIp: string;
+    dnsDomain: string;
     desiredGeneration: number;
     appliedGeneration: number;
     synced: boolean;
@@ -615,12 +631,6 @@ export type AppHostingPrivateAccessOverview = {
     targetCount: number;
     grantCount: number;
     connectorCount: number;
-    databases: AppHostingPrivateAccessDatabaseOption[];
-    devices: AppHostingPrivateAccessDevice[];
-    targets: AppHostingPrivateAccessTarget[];
-    grants: AppHostingPrivateAccessGrant[];
-    connectors: AppHostingPrivateAccessConnector[];
-    connectorTargets: AppHostingPrivateAccessConnectorTarget[];
     defaultWorkloadUuid?: string;
 };
 /** App hosting private access revoke owner request. */
@@ -632,20 +642,22 @@ export type AppHostingPrivateAccessRevokeOwnerRequest = {
 export type AppHostingPrivateAccessTarget = {
     uuid: string;
     environmentUuid: string;
-    kind: AppHostingPrivateAccessTargetKind;
-    targetIp: string;
-    protocol: AppHostingPrivateAccessTargetProtocol;
-    port: number;
-    accessMode: string;
     databaseUuid: string | null;
     workloadUuid: string | null;
     hostname: string | null;
     portName: string | null;
     databaseConnection: AppHostingPrivateAccessDatabaseConnection | null;
     createdAt: string;
+    kind: AppHostingPrivateAccessTargetKind;
+    targetIp: string;
+    protocol: AppHostingPrivateAccessTargetProtocol;
+    port: number;
+    accessMode: string;
+    dnsName: string | null;
+    dnsAliases: string[];
 };
 /** App hosting private access target kind. */
-export type AppHostingPrivateAccessTargetKind = "database" | "website" | "app";
+export type AppHostingPrivateAccessTargetKind = "database" | "website" | "app" | "service";
 /** App hosting private access target list. */
 export type AppHostingPrivateAccessTargetList = {
     targets: AppHostingPrivateAccessTarget[];

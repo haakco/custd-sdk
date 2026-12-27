@@ -485,12 +485,12 @@ pub struct AppHostingPrivateAccessConnectorTarget {
     pub connector_uuid: String,
     pub workload_uuid: String,
     pub label: String,
+    pub created_at: String,
     pub target_ip: String,
     pub listen_port: i64,
     pub remote_host: String,
     pub remote_port: i64,
     pub protocol: String,
-    pub created_at: String,
 }
 
 /// App hosting private access connector target list.
@@ -551,17 +551,41 @@ impl AppHostingPrivateAccessCreateConnectorTargetRequestProtocol {
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingPrivateAccessCreateGrantRequest {
     pub device_uuid: String,
-    pub target_uuid: String,
     /// Optional RFC 3339 expiry timestamp.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires_at: Option<String>,
+    /// Grant scope: target (default) or environment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<AppHostingPrivateAccessCreateGrantRequestScope>,
+    /// Target UUID when scope is target; omitted for environment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_uuid: Option<String>,
+}
+
+/// Grant scope: target (default) or environment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingPrivateAccessCreateGrantRequestScope {
+    #[serde(rename = "target")]
+    Target,
+    #[serde(rename = "environment")]
+    Environment,
+}
+
+impl AppHostingPrivateAccessCreateGrantRequestScope {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Target => "target",
+            Self::Environment => "environment",
+        }
+    }
 }
 
 /// App hosting private access create target request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingPrivateAccessCreateTargetRequest {
-    /// Target type: database, website, or app.
+    /// Target type: database, website, app, or service.
     pub kind: AppHostingPrivateAccessCreateTargetRequestKind,
     /// Access mode for the target.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -575,18 +599,18 @@ pub struct AppHostingPrivateAccessCreateTargetRequest {
     /// Target TCP or UDP port.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub port: Option<i64>,
-    /// Named workload port when kind is app.
+    /// Named workload port when kind is app or service.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub port_name: Option<String>,
     /// Transport protocol.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub protocol: Option<AppHostingPrivateAccessCreateTargetRequestProtocol>,
-    /// Workload UUID when kind is app; defaults to the app server.
+    /// Workload UUID for app or service; defaults to app server.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workload_uuid: Option<String>,
 }
 
-/// Target type: database, website, or app.
+/// Target type: database, website, app, or service.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AppHostingPrivateAccessCreateTargetRequestKind {
     #[serde(rename = "database")]
@@ -595,6 +619,8 @@ pub enum AppHostingPrivateAccessCreateTargetRequestKind {
     Website,
     #[serde(rename = "app")]
     App,
+    #[serde(rename = "service")]
+    Service,
 }
 
 impl AppHostingPrivateAccessCreateTargetRequestKind {
@@ -604,6 +630,7 @@ impl AppHostingPrivateAccessCreateTargetRequestKind {
             Self::Database => "database",
             Self::Website => "website",
             Self::App => "app",
+            Self::Service => "service",
         }
     }
 }
@@ -693,21 +720,26 @@ pub struct AppHostingPrivateAccessEnrollDeviceRequest {
 }
 
 /// App hosting private access grant.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingPrivateAccessGrant {
     pub uuid: String,
     pub environment_uuid: String,
     pub device_uuid: String,
-    pub target_uuid: String,
-    pub target_ip: String,
-    pub target_port: i64,
-    pub target_protocol: String,
+    pub scope: AppHostingPrivateAccessGrantScope,
     #[serde(default)]
     pub expires_at: Option<String>,
     pub created_at: String,
     #[serde(default)]
     pub revoked_at: Option<String>,
+    #[serde(default)]
+    pub target_uuid: Option<String>,
+    #[serde(default)]
+    pub target_ip: Option<String>,
+    #[serde(default)]
+    pub target_port: Option<i64>,
+    #[serde(default)]
+    pub target_protocol: Option<String>,
 }
 
 /// App hosting private access grant list.
@@ -717,28 +749,29 @@ pub struct AppHostingPrivateAccessGrantList {
     pub grants: Vec<AppHostingPrivateAccessGrant>,
 }
 
+/// App hosting private access grant scope.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingPrivateAccessGrantScope {
+    #[serde(rename = "target")]
+    Target,
+    #[serde(rename = "environment")]
+    Environment,
+}
+
+impl AppHostingPrivateAccessGrantScope {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Target => "target",
+            Self::Environment => "environment",
+        }
+    }
+}
+
 /// App hosting private access overview.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingPrivateAccessOverview {
-    pub environment_uuid: String,
-    pub environment_name: String,
-    #[serde(default)]
-    pub endpoint_hostname: Option<String>,
-    pub listen_port: i64,
-    pub mtu: i64,
-    pub gateway_public_key: String,
-    pub desired_generation: i64,
-    pub applied_generation: i64,
-    pub synced: bool,
-    #[serde(default)]
-    pub applied_at: Option<String>,
-    #[serde(default)]
-    pub last_error: Option<String>,
-    pub device_count: i64,
-    pub target_count: i64,
-    pub grant_count: i64,
-    pub connector_count: i64,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub databases: Vec<AppHostingPrivateAccessDatabaseOption>,
     #[serde(default, deserialize_with = "null_as_empty")]
@@ -751,6 +784,26 @@ pub struct AppHostingPrivateAccessOverview {
     pub connectors: Vec<AppHostingPrivateAccessConnector>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub connector_targets: Vec<AppHostingPrivateAccessConnectorTarget>,
+    pub environment_uuid: String,
+    pub environment_name: String,
+    #[serde(default)]
+    pub endpoint_hostname: Option<String>,
+    pub listen_port: i64,
+    pub mtu: i64,
+    pub gateway_public_key: String,
+    pub dns_server_ip: String,
+    pub dns_domain: String,
+    pub desired_generation: i64,
+    pub applied_generation: i64,
+    pub synced: bool,
+    #[serde(default)]
+    pub applied_at: Option<String>,
+    #[serde(default)]
+    pub last_error: Option<String>,
+    pub device_count: i64,
+    pub target_count: i64,
+    pub grant_count: i64,
+    pub connector_count: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_workload_uuid: Option<String>,
 }
@@ -769,11 +822,6 @@ pub struct AppHostingPrivateAccessRevokeOwnerRequest {
 pub struct AppHostingPrivateAccessTarget {
     pub uuid: String,
     pub environment_uuid: String,
-    pub kind: AppHostingPrivateAccessTargetKind,
-    pub target_ip: String,
-    pub protocol: AppHostingPrivateAccessTargetProtocol,
-    pub port: i64,
-    pub access_mode: String,
     #[serde(default)]
     pub database_uuid: Option<String>,
     #[serde(default)]
@@ -785,6 +833,15 @@ pub struct AppHostingPrivateAccessTarget {
     #[serde(default)]
     pub database_connection: Option<AppHostingPrivateAccessDatabaseConnection>,
     pub created_at: String,
+    pub kind: AppHostingPrivateAccessTargetKind,
+    pub target_ip: String,
+    pub protocol: AppHostingPrivateAccessTargetProtocol,
+    pub port: i64,
+    pub access_mode: String,
+    #[serde(default)]
+    pub dns_name: Option<String>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub dns_aliases: Vec<String>,
 }
 
 /// App hosting private access target kind.
@@ -796,6 +853,8 @@ pub enum AppHostingPrivateAccessTargetKind {
     Website,
     #[serde(rename = "app")]
     App,
+    #[serde(rename = "service")]
+    Service,
 }
 
 impl AppHostingPrivateAccessTargetKind {
@@ -805,6 +864,7 @@ impl AppHostingPrivateAccessTargetKind {
             Self::Database => "database",
             Self::Website => "website",
             Self::App => "app",
+            Self::Service => "service",
         }
     }
 }

@@ -16,8 +16,8 @@ use custd_sdk::{
     AppHostingPrivateAccessConnectorTargetList, AppHostingPrivateAccessCreateConnectorRequest,
     AppHostingPrivateAccessCreateConnectorTargetRequest,
     AppHostingPrivateAccessCreateConnectorTargetRequestProtocol,
-    AppHostingPrivateAccessCreateGrantRequest, AppHostingPrivateAccessCreateTargetRequest,
-    AppHostingPrivateAccessCreateTargetRequestKind,
+    AppHostingPrivateAccessCreateGrantRequest, AppHostingPrivateAccessCreateGrantRequestScope,
+    AppHostingPrivateAccessCreateTargetRequest, AppHostingPrivateAccessCreateTargetRequestKind,
     AppHostingPrivateAccessCreateTargetRequestProtocol, AppHostingPrivateAccessDevice,
     AppHostingPrivateAccessDeviceList, AppHostingPrivateAccessEnrollDeviceRequest,
     AppHostingPrivateAccessGrant, AppHostingPrivateAccessGrantList,
@@ -592,7 +592,8 @@ fn domain_rows() -> Vec<Row> {
                     &env(),
                     &AppHostingPrivateAccessCreateGrantRequest {
                         device_uuid: "dev-1".into(),
-                        target_uuid: "tgt-1".into(),
+                        scope: Some(AppHostingPrivateAccessCreateGrantRequestScope::Target),
+                        target_uuid: Some("tgt-1".into()),
                         expires_at: Some("2026-12-31T23:59:59Z".into()),
                     },
                 ))

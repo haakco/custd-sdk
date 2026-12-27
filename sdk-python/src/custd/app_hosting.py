@@ -74,14 +74,20 @@ AppHostingPackageSize = Literal["1x", "2x", "3x"]
 # Transport protocol (tcp).
 AppHostingPrivateAccessCreateConnectorTargetRequestProtocol = Literal["tcp"]
 
-# Target type: database, website, or app.
-AppHostingPrivateAccessCreateTargetRequestKind = Literal["database", "website", "app"]
+# Grant scope: target (default) or environment.
+AppHostingPrivateAccessCreateGrantRequestScope = Literal["target", "environment"]
+
+# Target type: database, website, app, or service.
+AppHostingPrivateAccessCreateTargetRequestKind = Literal["database", "website", "app", "service"]
 
 # Transport protocol.
 AppHostingPrivateAccessCreateTargetRequestProtocol = Literal["tcp", "udp"]
 
+# App hosting private access grant scope.
+AppHostingPrivateAccessGrantScope = Literal["target", "environment"]
+
 # App hosting private access target kind.
-AppHostingPrivateAccessTargetKind = Literal["database", "website", "app"]
+AppHostingPrivateAccessTargetKind = Literal["database", "website", "app", "service"]
 
 # App hosting private access target protocol.
 AppHostingPrivateAccessTargetProtocol = Literal["tcp", "udp"]
@@ -771,12 +777,12 @@ class AppHostingPrivateAccessConnectorTarget(TypedDict):
     connectorUuid: str
     workloadUuid: str
     label: str
+    createdAt: str
     targetIp: str
     listenPort: int
     remoteHost: str
     remotePort: int
     protocol: str
-    createdAt: str
 
 
 class AppHostingPrivateAccessConnectorTargetList(TypedDict):
@@ -814,15 +820,18 @@ class AppHostingPrivateAccessCreateGrantRequest(TypedDict):
     """App hosting private access create grant request."""
 
     deviceUuid: str
-    targetUuid: str
     # Optional RFC 3339 expiry timestamp.
     expiresAt: NotRequired[str]
+    # Grant scope: target (default) or environment.
+    scope: NotRequired[AppHostingPrivateAccessCreateGrantRequestScope]
+    # Target UUID when scope is target; omitted for environment.
+    targetUuid: NotRequired[str]
 
 
 class AppHostingPrivateAccessCreateTargetRequest(TypedDict):
     """App hosting private access create target request."""
 
-    # Target type: database, website, or app.
+    # Target type: database, website, app, or service.
     kind: AppHostingPrivateAccessCreateTargetRequestKind
     # Access mode for the target.
     accessMode: NotRequired[str]
@@ -832,11 +841,11 @@ class AppHostingPrivateAccessCreateTargetRequest(TypedDict):
     hostname: NotRequired[str]
     # Target TCP or UDP port.
     port: NotRequired[int]
-    # Named workload port when kind is app.
+    # Named workload port when kind is app or service.
     portName: NotRequired[str]
     # Transport protocol.
     protocol: NotRequired[AppHostingPrivateAccessCreateTargetRequestProtocol]
-    # Workload UUID when kind is app; defaults to the app server.
+    # Workload UUID for app or service; defaults to app server.
     workloadUuid: NotRequired[str]
 
 
@@ -900,13 +909,14 @@ class AppHostingPrivateAccessGrant(TypedDict):
     uuid: str
     environmentUuid: str
     deviceUuid: str
-    targetUuid: str
-    targetIp: str
-    targetPort: int
-    targetProtocol: str
+    scope: AppHostingPrivateAccessGrantScope
     expiresAt: str | None
     createdAt: str
     revokedAt: str | None
+    targetUuid: str | None
+    targetIp: str | None
+    targetPort: int | None
+    targetProtocol: str | None
 
 
 class AppHostingPrivateAccessGrantList(TypedDict):
@@ -920,28 +930,38 @@ class AppHostingPrivateAccessTarget(TypedDict):
 
     uuid: str
     environmentUuid: str
-    kind: AppHostingPrivateAccessTargetKind
-    targetIp: str
-    protocol: AppHostingPrivateAccessTargetProtocol
-    port: int
-    accessMode: str
     databaseUuid: str | None
     workloadUuid: str | None
     hostname: str | None
     portName: str | None
     databaseConnection: AppHostingPrivateAccessDatabaseConnection | None
     createdAt: str
+    kind: AppHostingPrivateAccessTargetKind
+    targetIp: str
+    protocol: AppHostingPrivateAccessTargetProtocol
+    port: int
+    accessMode: str
+    dnsName: str | None
+    dnsAliases: list[str]
 
 
 class AppHostingPrivateAccessOverview(TypedDict):
     """App hosting private access overview."""
 
+    databases: list[AppHostingPrivateAccessDatabaseOption]
+    devices: list[AppHostingPrivateAccessDevice]
+    targets: list[AppHostingPrivateAccessTarget]
+    grants: list[AppHostingPrivateAccessGrant]
+    connectors: list[AppHostingPrivateAccessConnector]
+    connectorTargets: list[AppHostingPrivateAccessConnectorTarget]
     environmentUuid: str
     environmentName: str
     endpointHostname: str | None
     listenPort: int
     mtu: int
     gatewayPublicKey: str
+    dnsServerIp: str
+    dnsDomain: str
     desiredGeneration: int
     appliedGeneration: int
     synced: bool
@@ -951,12 +971,6 @@ class AppHostingPrivateAccessOverview(TypedDict):
     targetCount: int
     grantCount: int
     connectorCount: int
-    databases: list[AppHostingPrivateAccessDatabaseOption]
-    devices: list[AppHostingPrivateAccessDevice]
-    targets: list[AppHostingPrivateAccessTarget]
-    grants: list[AppHostingPrivateAccessGrant]
-    connectors: list[AppHostingPrivateAccessConnector]
-    connectorTargets: list[AppHostingPrivateAccessConnectorTarget]
     defaultWorkloadUuid: NotRequired[str]
 
 
