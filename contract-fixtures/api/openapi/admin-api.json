@@ -33323,6 +33323,61 @@
         }
       }
     },
+    "/api/v1/site-domains/{domainUuid}/campaign-links/batch": {
+      "post": {
+        "operationId": "createSiteCampaignLinksBatch",
+        "summary": "Create or return tagged UTM links for one page across multiple sources",
+        "parameters": [
+          {
+            "description": "Tenant override for system administrators.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for system administrators.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Site domain UUID.",
+            "in": "path",
+            "name": "domainUuid",
+            "required": true,
+            "schema": {
+              "description": "Site domain UUID.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteCampaignLinkBatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteCampaignLinkBatchResult"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/site-domains/{domainUuid}/campaign-links/{linkUuid}/archive": {
       "post": {
         "operationId": "archiveSiteCampaignLink",
@@ -75323,6 +75378,97 @@
         ],
         "type": "object"
       },
+      "SiteCampaignLinkBatchItem": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "description": "Optional utm_content override.",
+            "type": "string"
+          },
+          "medium": {
+            "description": "Optional utm_medium override; defaults to batch medium or conventional medium for source.",
+            "type": "string"
+          },
+          "source": {
+            "description": "utm_source, such as linkedin, x or newsletter.",
+            "type": "string"
+          },
+          "term": {
+            "description": "Optional utm_term override.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "type": "object"
+      },
+      "SiteCampaignLinkBatchRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "campaign": {
+            "description": "utm_campaign shared by every link in the batch.",
+            "type": "string"
+          },
+          "medium": {
+            "description": "Optional default utm_medium for items that omit medium.",
+            "type": "string"
+          },
+          "sources": {
+            "description": "1 to 20 sources to tag for this page and campaign.",
+            "items": {
+              "$ref": "#/components/schemas/SiteCampaignLinkBatchItem"
+            },
+            "type": "array"
+          },
+          "url": {
+            "description": "The page the links open, on the domain's host.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "campaign",
+          "sources"
+        ],
+        "type": "object"
+      },
+      "SiteCampaignLinkBatchResult": {
+        "additionalProperties": false,
+        "properties": {
+          "campaign": {
+            "type": "string"
+          },
+          "createdCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "existingCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/SiteCampaignLink"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "campaign",
+          "createdCount",
+          "existingCount",
+          "links"
+        ],
+        "type": "object"
+      },
       "SiteCampaignLinkList": {
         "additionalProperties": false,
         "properties": {
@@ -75486,6 +75632,74 @@
         "required": [
           "firstDate",
           "lastDate"
+        ],
+        "type": "object"
+      },
+      "SiteClusterBrief": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "description": "Human-readable phrase shared by keywords in the cluster.",
+            "type": "string"
+          },
+          "pageTypeSource": {
+            "enum": [
+              "deepseek_search",
+              "competitor_pages",
+              "unavailable"
+            ],
+            "type": "string"
+          },
+          "questions": {
+            "description": "Questions people ask in this cluster.",
+            "items": {
+              "$ref": "#/components/schemas/SiteClusterQuestion"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "rankingPageTypes": {
+            "description": "Page formats observed ranking for this cluster.",
+            "items": {
+              "$ref": "#/components/schemas/SiteRankingPageType"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "sampleQuery": {
+            "description": "Representative query used for market sampling.",
+            "type": "string"
+          },
+          "sampledAt": {
+            "description": "When DeepSeek sampling last observed this cluster.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SiteClusterQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "search_query",
+              "bing_related",
+              "deepseek_search"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "source"
         ],
         "type": "object"
       },
@@ -77540,6 +77754,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "brief": {
+            "$ref": "#/components/schemas/SiteClusterBrief",
+            "description": "Article brief: phrase label, questions, and ranking formats."
+          },
           "clicks": {
             "format": "int64",
             "type": "integer"
@@ -77593,18 +77811,22 @@
           },
           "demand": {
             "$ref": "#/components/schemas/SiteKeywordDemandSet",
-            "description": "Bing keyword research for the list, apart from the Site's own numbers."
+            "description": "Bing keyword research for the list, apart from own numbers."
           },
           "metricsDays": {
             "format": "int64",
             "type": "integer"
           },
           "metricsSource": {
-            "description": "Where the numbers come from: the Site's own search imports.",
+            "description": "Where numbers come from: site_search or publishing_domain.",
             "type": "string"
           },
           "name": {
             "type": "string"
+          },
+          "publishing": {
+            "$ref": "#/components/schemas/SiteKeywordPublishing",
+            "description": "Publishing domain and tracked ranks following the list."
           },
           "siteUuid": {
             "type": "string"
@@ -77731,6 +77953,12 @@
           "name": {
             "type": "string"
           },
+          "publishingDomain": {
+            "type": "string"
+          },
+          "publishingDomainUuid": {
+            "type": "string"
+          },
           "related": {
             "$ref": "#/components/schemas/SiteRelatedKeywords"
           },
@@ -77762,11 +77990,15 @@
             "type": "array"
           },
           "marketSampleEnabled": {
-            "description": "Allow DeepSeek sampling of the public seed topic.",
+            "description": "Allow DeepSeek sampling of the public seed and top clusters.",
             "type": "boolean"
           },
           "name": {
             "description": "The list's name, unique within the Site.",
+            "type": "string"
+          },
+          "publishingDomain": {
+            "description": "Optional host where list articles publish.",
             "type": "string"
           },
           "seedTerm": {
@@ -77802,6 +78034,27 @@
         ],
         "type": "object"
       },
+      "SiteKeywordPublishing": {
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "domainUuid": {
+            "type": "string"
+          },
+          "trackedRanks": {
+            "items": {
+              "$ref": "#/components/schemas/SiteKeywordTrackedRank"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "SiteKeywordStriking": {
         "additionalProperties": false,
         "properties": {
@@ -77826,6 +78079,47 @@
           "clicks",
           "impressions",
           "position"
+        ],
+        "type": "object"
+      },
+      "SiteKeywordTrackedRank": {
+        "additionalProperties": false,
+        "properties": {
+          "clicks": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "domainUuid": {
+            "type": "string"
+          },
+          "impressions": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "keyword": {
+            "type": "string"
+          },
+          "observedDay": {
+            "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "position": {
+            "format": "double",
+            "type": "number"
+          },
+          "rankingUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "keyword",
+          "domain",
+          "domainUuid"
         ],
         "type": "object"
       },
@@ -79797,6 +80091,49 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "SiteRankingPageType": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "examples": {
+            "description": "Up to two representative ranking URLs.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "pageType": {
+            "enum": [
+              "guide",
+              "comparison",
+              "pricing",
+              "docs",
+              "qa",
+              "tool",
+              "product",
+              "article"
+            ],
+            "type": "string"
+          },
+          "share": {
+            "description": "Percentage of sampled ranking pages matching this format (0 to 100).",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "pageType",
+          "count",
+          "share"
+        ],
         "type": "object"
       },
       "SiteRankings": {

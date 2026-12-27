@@ -1,14 +1,14 @@
 {
   "source": {
-    "apiReviewedAt": "2026-12-26",
+    "apiReviewedAt": "2026-12-27",
     "sha256": {
-      "admin-api.openapi.yaml": "a88f3b87291c9e5277da9a3c2aa3e920fabc368cd3aa4a661cb3cf6bed291e62",
+      "admin-api.openapi.yaml": "e2921de868bb500722143705482fff0d5d8b97b5f3e367627766e044cf51680b",
       "analytics-api.openapi.yaml": "9555ec462c1f509710e4595553dcf9067f862bfcf4a8b3fcf4006f92769b9882",
-      "api-operations.json": "3733db99c286d47f7411b21da003314d9a048aa6f4f83d655d98b73a0a46dae5",
+      "api-operations.json": "e8506da6feab2cfbf3861970ee06756912a8d0db4c2cce10ca38be729407c61d",
       "billing.openapi.yaml": "11291625e74c27be4979f01a5d14a212812009bb25e9e3a71e4b84809de421f8",
       "files-api.openapi.yaml": "b29dd7560f47126712058f8e92d921db3ed2867f62249f4a292634c6a0f71590",
       "ingest-api.openapi.yaml": "6840dd56690e2d313805518204a30c7bd48b486ff7efe9cd76da0eab5f6ee5a9",
-      "notification-api.openapi.yaml": "6a8a9f23104076a67a792e0838125b982103a393df10cbc2e820681137fc0979",
+      "notification-api.openapi.yaml": "1f29a414ab52466fab8075f6fa6b6dc120c2d59e30b39c8b97b782fc579b212a",
       "processing-api.openapi.yaml": "86ef5a5be50b132d860de6d8592b9fe5fd0c70e3d894b84695b1f9a52abaa87a",
       "project-secrets.openapi.yaml": "a3d54c8a454788b50cacff0687c4a98ae47b956f2df7fdd7114da2dd76000af6",
       "schema-registry.openapi.yaml": "eb7f1e2cd3ffcca497321ef2f0e1828a61e438bd699be60d0821b0a068e5c20c",
@@ -10561,6 +10561,39 @@
       "example": "examples/createSiteCampaignLink.json"
     },
     {
+      "id": "admin-api POST /api/v1/site-domains/{domainUuid}/campaign-links/batch",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/site-domains/{domainUuid}/campaign-links/batch",
+      "sdk": "required",
+      "operationId": "createSiteCampaignLinksBatch",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "body": [
+        {
+          "name": "campaign",
+          "required": true
+        },
+        {
+          "name": "medium",
+          "required": false
+        },
+        {
+          "name": "sources",
+          "required": true
+        },
+        {
+          "name": "url",
+          "required": true
+        }
+      ],
+      "example": "examples/createSiteCampaignLinksBatch.json"
+    },
+    {
       "id": "admin-api POST /api/v1/site-domains/{domainUuid}/campaign-links/{linkUuid}/archive",
       "service": "admin-api",
       "method": "POST",
@@ -12834,6 +12867,10 @@
         {
           "name": "name",
           "required": true
+        },
+        {
+          "name": "publishingDomain",
+          "required": false
         },
         {
           "name": "seedTerm",

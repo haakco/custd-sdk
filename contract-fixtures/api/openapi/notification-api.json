@@ -3100,8 +3100,17 @@
       "SigningSecretResponse": {
         "additionalProperties": false,
         "properties": {
+          "previousSigningSecret": {
+            "description": "Previous secret during grace window.",
+            "type": "string"
+          },
+          "previousSigningSecretExpiresAt": {
+            "description": "UTC expiry of previous secret.",
+            "format": "date-time",
+            "type": "string"
+          },
           "signingSecret": {
-            "description": "Verify X-Custd-Job-Signature with this secret. Keep it on your server.",
+            "description": "Primary secret for X-Custd-Job-Signature.",
             "type": "string"
           }
         },
