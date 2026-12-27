@@ -161,6 +161,23 @@ class KeyringNativeTokenStoreTest(unittest.TestCase):
         with mock.patch.dict(sys.modules, {"keyring": keyring}), self.assertRaises(StoppedError):
             KeyringNativeTokenStore("custd-sdk-test").clear(ACCOUNT)
 
+    def test_reads_go_keyring_macos_wrapped_single_and_split_entries(self) -> None:
+        import base64
+
+        small = '{"accessToken":"at-go","refreshToken":"rt-go","expiresAt":1766780000}'
+        b64_wrapped = "go-keyring-base64:" + base64.b64encode(small.encode()).decode()
+        hex_wrapped = "go-keyring-encoded:" + small.encode().hex()
+        self.assertEqual(entries(LimitedKeyring({ACCOUNT: b64_wrapped})).load(), small)
+        self.assertEqual(entries(LimitedKeyring({ACCOUNT: hex_wrapped})).load(), small)
+
+        payload = json.dumps({"accessToken": "g" * 4000, "refreshToken": "rt-go", "expiresAt": 1766780000})
+        raw = LimitedKeyring()
+        entries(raw).save(payload)
+        wrapped = LimitedKeyring(
+            {k: "go-keyring-base64:" + base64.b64encode(v.encode()).decode() for k, v in raw.values.items()}
+        )
+        self.assertEqual(entries(wrapped).load(), payload)
+
 
 if __name__ == "__main__":
     unittest.main()

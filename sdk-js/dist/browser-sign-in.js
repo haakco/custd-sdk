@@ -74,6 +74,12 @@ export class BrowserSignIn {
         this.listeners = new Set();
         this.completion = null;
         this.refresh = null;
+        this.listeningToStorage = false;
+        this.onStorageEvent = (event) => {
+            if (event.key !== null && event.key !== this.storageKey("session"))
+                return;
+            this.syncFromStorage();
+        };
         validateEndpoints(config);
         const { storage, fetch: fetchImpl, now, navigate, openAccountSettings, ...endpoints } = config;
         this.config = endpoints;
@@ -90,7 +96,38 @@ export class BrowserSignIn {
     }
     subscribe(listener) {
         this.listeners.add(listener);
-        return () => this.listeners.delete(listener);
+        this.ensureStorageListener();
+        return () => {
+            this.listeners.delete(listener);
+            if (this.listeners.size === 0)
+                this.removeStorageListener();
+        };
+    }
+    ensureStorageListener() {
+        if (this.listeningToStorage || typeof window === "undefined")
+            return;
+        if (!isSharedLocalStorage(this.storage))
+            return;
+        window.addEventListener("storage", this.onStorageEvent);
+        this.listeningToStorage = true;
+    }
+    removeStorageListener() {
+        if (!this.listeningToStorage || typeof window === "undefined")
+            return;
+        window.removeEventListener("storage", this.onStorageEvent);
+        this.listeningToStorage = false;
+    }
+    syncFromStorage() {
+        const next = this.currentSession();
+        if (!next) {
+            if (this.state.status !== SIGN_IN_STATUSES.signedOut) {
+                this.setState({ status: SIGN_IN_STATUSES.signedOut });
+            }
+            return;
+        }
+        if (this.state.status === SIGN_IN_STATUSES.signedIn && sameSession(this.state.session, next))
+            return;
+        this.setState({ status: SIGN_IN_STATUSES.signedIn, session: next });
     }
     /** Stored session, or null. It may be expired; use `restore` to refresh it. */
     currentSession() {
@@ -428,6 +465,20 @@ function isSession(value) {
         typeof record.tokenType === "string" &&
         typeof record.expiresAtMs === "number" &&
         Array.isArray(record.scopes));
+}
+function isSharedLocalStorage(storage) {
+    try {
+        return typeof localStorage !== "undefined" && storage === localStorage;
+    }
+    catch {
+        return false;
+    }
+}
+function sameSession(a, b) {
+    return (a.accessToken === b.accessToken &&
+        a.refreshToken === b.refreshToken &&
+        a.idToken === b.idToken &&
+        a.expiresAtMs === b.expiresAtMs);
 }
 function toSignInError(error) {
     if (error instanceof SignInError)

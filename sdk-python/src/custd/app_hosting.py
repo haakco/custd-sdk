@@ -349,6 +349,8 @@ class AppHostingServer(TypedDict):
     port: int
     # Left out, the repository's default branch.
     branch: NotRequired[str]
+    # When GitHub pushes deploy the server; manual waits for an explicit deploy call.
+    deployTrigger: NotRequired[Literal["push", "manual"]]
     # The command that builds the server in the source root, such as ["go", "build", "-o", "bin/server", "."];
     # a compiled runtime's build must write the executable runCommand names. 1 to 32 items.
     buildCommand: NotRequired[list[str]]

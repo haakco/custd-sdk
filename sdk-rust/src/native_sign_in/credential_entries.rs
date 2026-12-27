@@ -23,6 +23,39 @@ const SLOTS: [&str; 2] = ["c", "d"];
 const LEGACY_SLOTS: [&str; 2] = ["a", "b"];
 /// Covers a load that meets another process replacing the credential.
 const LOAD_ATTEMPTS: usize = 3;
+const GO_KEYRING_BASE64_PREFIX: &str = "go-keyring-base64:";
+const GO_KEYRING_HEX_PREFIX: &str = "go-keyring-encoded:";
+
+/// Unwraps values written by `github.com/zalando/go-keyring` on macOS.
+fn unwrap_go_keyring_value(raw: String) -> String {
+    if let Some(encoded) = raw.strip_prefix(GO_KEYRING_BASE64_PREFIX) {
+        if let Some(text) = STANDARD
+            .decode(encoded)
+            .ok()
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+        {
+            return text;
+        }
+        return raw;
+    }
+    if let Some(encoded) = raw.strip_prefix(GO_KEYRING_HEX_PREFIX) {
+        if let Some(text) = decode_hex(encoded).and_then(|bytes| String::from_utf8(bytes).ok()) {
+            return text;
+        }
+        return raw;
+    }
+    raw
+}
+
+fn decode_hex(encoded: &str) -> Option<Vec<u8>> {
+    if !encoded.len().is_multiple_of(2) {
+        return None;
+    }
+    (0..encoded.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&encoded[i..i + 2], 16).ok())
+        .collect()
+}
 
 /// The entries of one credential store service. `get` answers `None` for a missing entry, and
 /// removing a missing entry succeeds.
@@ -46,7 +79,7 @@ pub(super) fn load(
     account: &str,
 ) -> keyring::Result<Option<String>> {
     for _ in 0..LOAD_ATTEMPTS {
-        let Some(stored) = entries.get(account)? else {
+        let Some(stored) = entries.get(account)?.map(unwrap_go_keyring_value) else {
             return Ok(None);
         };
         let Some(manifest) = parse_manifest(&stored) else {
@@ -72,6 +105,7 @@ pub(super) fn save(
     }
     let current = entries
         .get(account)?
+        .map(unwrap_go_keyring_value)
         .and_then(|stored| parse_manifest(&stored));
     let [first, second] = SLOTS;
     let (slot, replaced) = match current {
@@ -104,7 +138,10 @@ fn join_parts(
 ) -> keyring::Result<Option<String>> {
     let mut encoded = String::new();
     for index in 0..manifest.parts {
-        let Some(part) = entries.get(&part_account(account, &manifest.slot, index))? else {
+        let Some(part) = entries
+            .get(&part_account(account, &manifest.slot, index))?
+            .map(unwrap_go_keyring_value)
+        else {
             return Ok(None);
         };
         encoded.push_str(&part);
@@ -383,5 +420,36 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn reads_go_keyring_macos_wrapped_single_and_split_entries() {
+        let small = r#"{"accessToken":"at-go","refreshToken":"rt-go","expiresAt":1766780000}"#;
+        let single_b64 = LimitedEntries::default();
+        single_b64
+            .values
+            .borrow_mut()
+            .insert(ACCOUNT.to_owned(), format!("go-keyring-base64:{}", STANDARD.encode(small)));
+        assert_eq!(load(&single_b64, ACCOUNT).unwrap().as_deref(), Some(small));
+
+        let single_hex = LimitedEntries::default();
+        let hex: String = small.as_bytes().iter().map(|b| format!("{b:02x}")).collect();
+        single_hex
+            .values
+            .borrow_mut()
+            .insert(ACCOUNT.to_owned(), format!("go-keyring-encoded:{hex}"));
+        assert_eq!(load(&single_hex, ACCOUNT).unwrap().as_deref(), Some(small));
+
+        let payload = format!(r#"{{"accessToken":"{}","refreshToken":"rt-go","expiresAt":1766780000}}"#, "g".repeat(4000));
+        let raw = LimitedEntries::default();
+        save(&raw, ACCOUNT, &payload).unwrap();
+        let wrapped = LimitedEntries::default();
+        for (k, v) in raw.values.borrow().iter() {
+            wrapped
+                .values
+                .borrow_mut()
+                .insert(k.clone(), format!("go-keyring-base64:{}", STANDARD.encode(v)));
+        }
+        assert_eq!(load(&wrapped, ACCOUNT).unwrap().as_deref(), Some(payload.as_str()));
     }
 }

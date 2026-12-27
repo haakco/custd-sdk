@@ -128,10 +128,15 @@ export declare class BrowserSignIn {
     private state;
     private completion;
     private refresh;
+    private listeningToStorage;
+    private readonly onStorageEvent;
     constructor(config: BrowserSignInConfig);
     /** Current state for UI bindings; replaced (never mutated) on each change. */
     getState(): SignInState;
     subscribe(listener: () => void): () => void;
+    private ensureStorageListener;
+    private removeStorageListener;
+    private syncFromStorage;
     /** Stored session, or null. It may be expired; use `restore` to refresh it. */
     currentSession(): SignInSession | null;
     /** Creates and stores PKCE state, and returns the authorize URL. */

@@ -35,6 +35,12 @@ describe("watchChannel and grant-backed AppPushChannel", () => {
 
   const webSocketFactory = (url: string) => {
     const socket = new FakeWebSocket(url);
+    const baseSend = socket.send.bind(socket);
+    socket.send = (data: string) => {
+      baseSend(data);
+      const parsed = JSON.parse(data) as { type?: unknown };
+      if (parsed.type === "ping" && socket.readyState === 1) socket.receive({ type: "pong" });
+    };
     sockets.push(socket);
     return socket;
   };
@@ -146,7 +152,8 @@ describe("watchChannel and grant-backed AppPushChannel", () => {
     await vi.advanceTimersByTimeAsync(80_000);
     handle.stop();
 
-    expect(socket.sent).toEqual([
+    const lifecycle = socket.sent.filter((frame) => frame.type !== "ping");
+    expect(lifecycle).toEqual([
       { type: "hello", mode: "app", grant: "v1.wire-1" },
       { type: "subscribe", subscription: "c1", channel: "run.99", grant: "v1.wire-1" },
       { type: "renew", grant: "v1.wire-2" },
@@ -155,10 +162,10 @@ describe("watchChannel and grant-backed AppPushChannel", () => {
     for (const frame of socket.sent) {
       expect("siteKey" in frame).toBe(false);
     }
-    expect(Object.keys(socket.sent[0] ?? {}).sort()).toEqual(["grant", "mode", "type"]);
-    expect(Object.keys(socket.sent[1] ?? {}).sort()).toEqual(["channel", "grant", "subscription", "type"]);
-    expect(Object.keys(socket.sent[2] ?? {}).sort()).toEqual(["grant", "type"]);
-    expect(Object.keys(socket.sent[3] ?? {}).sort()).toEqual(["subscription", "type"]);
+    expect(Object.keys(lifecycle[0] ?? {}).sort()).toEqual(["grant", "mode", "type"]);
+    expect(Object.keys(lifecycle[1] ?? {}).sort()).toEqual(["channel", "grant", "subscription", "type"]);
+    expect(Object.keys(lifecycle[2] ?? {}).sort()).toEqual(["grant", "type"]);
+    expect(Object.keys(lifecycle[3] ?? {}).sort()).toEqual(["subscription", "type"]);
   });
 
   it("falls back to polling while the socket is down and resubscribes with jittered backoff after reconnect", async () => {

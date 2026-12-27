@@ -1007,6 +1007,9 @@ pub struct AppHostingServer {
     /// Left out, the repository's default branch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
+    /// When GitHub pushes deploy the server; manual waits for an explicit deploy call.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deploy_trigger: Option<String>,
     /// The command that builds the server in the source root, such as ["go", "build", "-o",
     /// "bin/server", "."]; a compiled runtime's build must write the executable runCommand names.
     /// 1 to 32 items.

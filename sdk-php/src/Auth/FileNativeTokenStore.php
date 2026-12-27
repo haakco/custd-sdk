@@ -74,38 +74,96 @@ final class FileNativeTokenStore implements NativeTokenStore, NativeTokenLocker
      */
     private function mutate(callable $change): void
     {
-        $release = $this->lockFile($this->path . '.lock', 60.0);
+        $inPlace = $this->canWriteInPlaceOnly();
+        $release = $inPlace
+            ? $this->lockExistingFile($this->targetPath(), 60.0)
+            : $this->lockFile($this->path . '.lock', 60.0);
         try {
             if (is_file($this->path) && !is_readable($this->path)) {
                 throw new \RuntimeException('custd: cannot read the token store ' . $this->path);
             }
-            $this->replace(json_encode($change($this->read()), JSON_THROW_ON_ERROR));
+            $contents = json_encode($change($this->read()), JSON_THROW_ON_ERROR);
+            if ($inPlace) {
+                $this->writeInPlace($this->targetPath(), $contents);
+                return;
+            }
+            $this->replace($contents);
         } finally {
             $release();
         }
     }
 
-    /** Write a new file beside the old one, then put it in its place. */
+    private function targetPath(): string
+    {
+        return is_link($this->path) ? (realpath($this->path) ?: $this->path) : $this->path;
+    }
+
+    private function canWriteInPlaceOnly(): bool
+    {
+        $target = $this->targetPath();
+        return is_file($target) && is_writable($target) && !is_writable(dirname($target));
+    }
+
+    /** Write a new file beside the old one, then put it in its place; fall back in-place for single-file mounts. */
     private function replace(string $contents): void
     {
-        $target = is_link($this->path) ? (realpath($this->path) ?: $this->path) : $this->path;
+        $target = $this->targetPath();
         $temporary = $target . '.tmp';
         if (is_file($temporary)) {
             // Left by a process that died while it held the lock.
             unlink($temporary);
         }
-        $handle = fopen($temporary, 'xe');
+        $handle = @fopen($temporary, 'xe');
         if ($handle === false) {
+            if (is_file($target) && is_writable($target)) {
+                $this->writeInPlace($target, $contents);
+                return;
+            }
             throw new \RuntimeException('custd: cannot write the token store ' . $target);
         }
         $written = chmod($temporary, 0600)
             && fwrite($handle, $contents) === strlen($contents)
             && fflush($handle)
             && fsync($handle);
-        if (!fclose($handle) || !$written || !rename($temporary, $target)) {
-            unlink($temporary);
+        if (!fclose($handle) || !$written) {
+            @unlink($temporary);
             throw new \RuntimeException('custd: cannot write the token store ' . $target);
         }
+        if (!@rename($temporary, $target)) {
+            @unlink($temporary);
+            if (is_file($target) && is_writable($target)) {
+                $this->writeInPlace($target, $contents);
+                return;
+            }
+            throw new \RuntimeException('custd: cannot write the token store ' . $target);
+        }
+    }
+
+    /** Fallback for single-file bind mounts where rename cannot replace the mount point or its directory is read-only. */
+    private function writeInPlace(string $target, string $contents): void
+    {
+        $handle = fopen($target, 'cb');
+        if ($handle === false) {
+            throw new \RuntimeException('custd: cannot write the token store ' . $target);
+        }
+        $written = rewind($handle)
+            && ftruncate($handle, 0)
+            && fwrite($handle, $contents) === strlen($contents)
+            && fflush($handle)
+            && fsync($handle);
+        if (!fclose($handle) || !$written) {
+            throw new \RuntimeException('custd: cannot write the token store ' . $target);
+        }
+    }
+
+    /** @return \Closure(): void */
+    private function lockExistingFile(string $path, float $waitSeconds): \Closure
+    {
+        $handle = fopen($path, 'cb');
+        if ($handle === false) {
+            throw new \RuntimeException('custd: cannot lock the token store ' . $path);
+        }
+        return $this->acquireFlock($handle, $path, $waitSeconds);
     }
 
     /** @return \Closure(): void */
@@ -119,6 +177,15 @@ final class FileNativeTokenStore implements NativeTokenStore, NativeTokenLocker
         if ($handle === false) {
             throw new \RuntimeException('custd: cannot open the token store lock ' . $path);
         }
+        return $this->acquireFlock($handle, $path, $waitSeconds);
+    }
+
+    /**
+     * @param resource $handle
+     * @return \Closure(): void
+     */
+    private function acquireFlock($handle, string $path, float $waitSeconds): \Closure
+    {
         $deadline = microtime(true) + $waitSeconds;
         while (!flock($handle, LOCK_EX | LOCK_NB, $held)) {
             if ($held !== 1) {

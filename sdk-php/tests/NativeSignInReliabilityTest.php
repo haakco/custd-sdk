@@ -28,11 +28,13 @@ final class NativeSignInReliabilityTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (glob(dirname($this->path) . '/*') ?: [] as $file) {
-            unlink($file);
-        }
-        if (is_dir(dirname($this->path))) {
-            rmdir(dirname($this->path));
+        $dir = dirname($this->path);
+        if (is_dir($dir)) {
+            chmod($dir, 0700);
+            foreach (glob($dir . '/*') ?: [] as $file) {
+                unlink($file);
+            }
+            rmdir($dir);
         }
     }
 
@@ -176,6 +178,25 @@ final class NativeSignInReliabilityTest extends TestCase
             $stored = json_decode((string) file_get_contents($this->path), true)[self::ACCOUNT];
             self::assertSame(1766780000, $stored['expiresAt']);
             self::assertSame($want->refreshToken !== '', array_key_exists('refreshToken', $stored));
+        }
+    }
+
+    public function testSaveAndClearWorkOnAFileInAReadOnlyDirectory(): void
+    {
+        $dir = dirname($this->path);
+        mkdir($dir, 0700);
+        file_put_contents($this->path, '{}');
+        chmod($this->path, 0600);
+        chmod($dir, 0500);
+        try {
+            $store = new FileNativeTokenStore($this->path);
+            $tokens = new NativeStoredTokens('at-docker', 'rt-docker', 4600.0);
+            $store->save(self::ACCOUNT, $tokens);
+            self::assertEquals($tokens, $store->load(self::ACCOUNT));
+            $store->clear(self::ACCOUNT);
+            self::assertNull($store->load(self::ACCOUNT));
+        } finally {
+            chmod($dir, 0700);
         }
     }
 

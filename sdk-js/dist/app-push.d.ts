@@ -47,9 +47,15 @@ export declare class AppPushChannel {
     private retryTimer;
     private stableTimer;
     private readyTimer;
+    private heartbeatMs;
+    private idleTimer;
+    private pongTimer;
+    private listeningNetwork;
     private maxSubscriptions;
     private connectingGrant;
     private nextName;
+    private readonly onOffline;
+    private readonly onOnline;
     constructor(url: string, createSocket: AppWebSocketFactory, random?: () => number);
     /**
      * Starts pushing changes for one app realtime channel using a short-lived grant; the returned
@@ -88,6 +94,10 @@ export declare class AppPushChannel {
     private startStableTimer;
     private clearStableTimer;
     private clearReadyTimer;
+    private armIdlePing;
+    private clearHeartbeatTimers;
+    private ensureNetworkListeners;
+    private removeNetworkListeners;
     private boundedBackoffDelay;
     private jitteredDelay;
     private detachSocketHandlers;

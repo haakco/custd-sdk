@@ -209,6 +209,11 @@ export class BrowserSignIn {
   private state: SignInState;
   private completion: Promise<SignInCompletion> | null = null;
   private refresh: Promise<SignInSession> | null = null;
+  private listeningToStorage = false;
+  private readonly onStorageEvent = (event: StorageEvent): void => {
+    if (event.key !== null && event.key !== this.storageKey("session")) return;
+    this.syncFromStorage();
+  };
 
   constructor(config: BrowserSignInConfig) {
     validateEndpoints(config);
@@ -229,7 +234,36 @@ export class BrowserSignIn {
 
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    this.ensureStorageListener();
+    return () => {
+      this.listeners.delete(listener);
+      if (this.listeners.size === 0) this.removeStorageListener();
+    };
+  }
+
+  private ensureStorageListener(): void {
+    if (this.listeningToStorage || typeof window === "undefined") return;
+    if (!isSharedLocalStorage(this.storage)) return;
+    window.addEventListener("storage", this.onStorageEvent);
+    this.listeningToStorage = true;
+  }
+
+  private removeStorageListener(): void {
+    if (!this.listeningToStorage || typeof window === "undefined") return;
+    window.removeEventListener("storage", this.onStorageEvent);
+    this.listeningToStorage = false;
+  }
+
+  private syncFromStorage(): void {
+    const next = this.currentSession();
+    if (!next) {
+      if (this.state.status !== SIGN_IN_STATUSES.signedOut) {
+        this.setState({ status: SIGN_IN_STATUSES.signedOut });
+      }
+      return;
+    }
+    if (this.state.status === SIGN_IN_STATUSES.signedIn && sameSession(this.state.session, next)) return;
+    this.setState({ status: SIGN_IN_STATUSES.signedIn, session: next });
   }
 
   /** Stored session, or null. It may be expired; use `restore` to refresh it. */
@@ -597,6 +631,23 @@ function isSession(value: unknown): value is SignInSession {
     typeof record.tokenType === "string" &&
     typeof record.expiresAtMs === "number" &&
     Array.isArray(record.scopes)
+  );
+}
+
+function isSharedLocalStorage(storage: SignInStorage): boolean {
+  try {
+    return typeof localStorage !== "undefined" && storage === localStorage;
+  } catch {
+    return false;
+  }
+}
+
+function sameSession(a: SignInSession, b: SignInSession): boolean {
+  return (
+    a.accessToken === b.accessToken &&
+    a.refreshToken === b.refreshToken &&
+    a.idToken === b.idToken &&
+    a.expiresAtMs === b.expiresAtMs
   );
 }
 

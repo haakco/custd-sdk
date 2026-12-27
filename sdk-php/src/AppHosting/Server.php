@@ -47,6 +47,7 @@ final readonly class Server
      *     storage, in whole GiB (rounded up to 10 GiB steps, up to 1000 GiB). Add-only on a running
      *     environment. 0 to 1000.
      * @param string|null $branch Left out, the repository's default branch.
+     * @param string|null $deployTrigger When GitHub pushes deploy the server; manual waits for an explicit deploy call.
      * @param list<string>|null $installCommand The command that installs dependencies in the source root before
      *     the build, such as ["npx", "--yes", "pnpm@12.18.0", "install", "--frozen-lockfile"]; left out,
      *     Hosting runs the runtime's default install step. 1 to 32 items.
@@ -71,6 +72,7 @@ final readonly class Server
         public ?int $extraStorageGib = null,
         public ?string $branch = null,
         public ?array $installCommand = null,
+        public ?string $deployTrigger = null,
     ) {
     }
 
@@ -96,6 +98,7 @@ final readonly class Server
             Fields::optionalInteger($payload, 'extraStorageGib'),
             Fields::optionalString($payload, 'branch'),
             Fields::optionalStrings($payload, 'installCommand'),
+            Fields::optionalString($payload, 'deployTrigger'),
         );
     }
 
@@ -148,6 +151,9 @@ final readonly class Server
         }
         if ($this->installCommand !== null) {
             $body['installCommand'] = $this->installCommand;
+        }
+        if ($this->deployTrigger !== null) {
+            $body['deployTrigger'] = $this->deployTrigger;
         }
 
         return $body;

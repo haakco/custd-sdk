@@ -32,9 +32,27 @@ export class AppPushChannel {
         this.refusedRetries = 0;
         this.forceFreshHello = false;
         this.retries = 0;
+        this.heartbeatMs = 0;
+        this.listeningNetwork = false;
         this.maxSubscriptions = Number.POSITIVE_INFINITY;
         this.connectingGrant = false;
         this.nextName = 0;
+        this.onOffline = () => {
+            for (const entry of this.entries.values())
+                entry.events.pushed(false);
+            const socket = this.socket;
+            if (socket) {
+                this.closed(socket, CLOSE_TRY_AGAIN_LATER);
+                socket.close();
+            }
+        };
+        this.onOnline = () => {
+            if (this.entries.size === 0 || this.socket || this.ready)
+                return;
+            this.clearRetry();
+            this.retries = 0;
+            this.connect();
+        };
     }
     /**
      * Starts pushing changes for one app realtime channel using a short-lived grant; the returned
@@ -69,6 +87,7 @@ export class AppPushChannel {
             this.fillPlaces();
         else
             this.connect();
+        this.ensureNetworkListeners();
         return () => this.unwatch(entry);
     }
     unwatch(entry) {
@@ -156,11 +175,14 @@ export class AppPushChannel {
         this.clearRetry();
         this.clearStableTimer();
         this.clearReadyTimer();
+        this.clearHeartbeatTimers();
+        this.removeNetworkListeners();
         this.connectingGrant = false;
         const socket = this.socket;
         this.socket = undefined;
         this.helloEntry = undefined;
         this.ready = false;
+        this.heartbeatMs = 0;
         this.refused = false;
         this.refusedRetries = 0;
         this.forceFreshHello = false;
@@ -174,10 +196,20 @@ export class AppPushChannel {
         const frame = parseFrame(data);
         if (!frame)
             return;
+        if (this.ready && this.heartbeatMs > 0)
+            this.armIdlePing();
+        if (frame.type === "pong")
+            return;
         if (frame.type === "ready") {
             this.ready = true;
             this.forceFreshHello = false;
             this.clearReadyTimer();
+            this.heartbeatMs =
+                typeof frame.heartbeatSeconds === "number" && frame.heartbeatSeconds > 0
+                    ? frame.heartbeatSeconds * 1000
+                    : 0;
+            if (this.heartbeatMs > 0)
+                this.armIdlePing();
             this.maxSubscriptions =
                 typeof frame.maxSubscriptions === "number" && frame.maxSubscriptions > 0
                     ? frame.maxSubscriptions
@@ -278,6 +310,8 @@ export class AppPushChannel {
         if (!entry.active || !this.ready || this.socket !== socket)
             return;
         if (!grant) {
+            if (!entry.grant || grantRemainingMs(entry.grant) <= 0)
+                entry.events.pushed(false);
             // Keep polling/retrying grant fetch before expiry; if it expires, `grant_expired` also recovers.
             this.scheduleRenewRetry(entry);
             return;
@@ -383,6 +417,8 @@ export class AppPushChannel {
         this.ready = false;
         this.clearStableTimer();
         this.clearReadyTimer();
+        this.clearHeartbeatTimers();
+        this.heartbeatMs = 0;
         for (const entry of this.entries.values()) {
             this.clearChannelTimers(entry);
             entry.events.pushed(false);
@@ -446,6 +482,47 @@ export class AppPushChannel {
         if (this.readyTimer !== undefined)
             clearTimeout(this.readyTimer);
         this.readyTimer = undefined;
+    }
+    armIdlePing() {
+        this.clearHeartbeatTimers();
+        const socket = this.socket;
+        if (!socket || !this.ready || this.heartbeatMs <= 0)
+            return;
+        this.idleTimer = setTimeout(() => {
+            this.idleTimer = undefined;
+            if (this.socket !== socket || !this.ready)
+                return;
+            this.pongTimer = setTimeout(() => {
+                this.pongTimer = undefined;
+                if (this.socket !== socket)
+                    return;
+                this.closed(socket, CLOSE_TRY_AGAIN_LATER);
+                socket.close();
+            }, ANSWER_TIMEOUT_MS);
+            this.sendFrame({ type: "ping" });
+        }, this.heartbeatMs);
+    }
+    clearHeartbeatTimers() {
+        if (this.idleTimer !== undefined)
+            clearTimeout(this.idleTimer);
+        if (this.pongTimer !== undefined)
+            clearTimeout(this.pongTimer);
+        this.idleTimer = undefined;
+        this.pongTimer = undefined;
+    }
+    ensureNetworkListeners() {
+        if (this.listeningNetwork || typeof window === "undefined")
+            return;
+        window.addEventListener("offline", this.onOffline);
+        window.addEventListener("online", this.onOnline);
+        this.listeningNetwork = true;
+    }
+    removeNetworkListeners() {
+        if (!this.listeningNetwork || typeof window === "undefined")
+            return;
+        window.removeEventListener("offline", this.onOffline);
+        window.removeEventListener("online", this.onOnline);
+        this.listeningNetwork = false;
     }
     boundedBackoffDelay(attempt) {
         return Math.min(MIN_RETRY_MS * 2 ** Math.min(attempt, 30), MAX_RETRY_MS);

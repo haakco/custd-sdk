@@ -478,3 +478,59 @@ describe("BrowserSignIn account settings sign-in", () => {
     expect(result.returnTo).toBeUndefined();
   });
 });
+
+describe("BrowserSignIn cross-tab sync", () => {
+  it("updates subscribers on cross-tab sign-out and account switch, and detaches on unsubscribe", () => {
+    const fakeWindow = Object.assign(new EventTarget(), {
+      location: { href: "https://app.example.com/", pathname: "/", search: "", hash: "" },
+    });
+    const shared = memoryStorage();
+    vi.stubGlobal("window", fakeWindow);
+    vi.stubGlobal("localStorage", shared);
+    const makeConfig = (): BrowserSignInConfig => ({
+      issuer: ISSUER,
+      authorizationEndpoint: "https://auth.example.com/oauth2/auth",
+      tokenEndpoint: "https://auth.example.com/oauth2/token",
+      clientId: "app-client",
+      redirectUri: REDIRECT_URI,
+      storage: shared,
+      now: () => 1_000_000,
+    });
+    const sessionKey = "custd:sign-in:app-client:session";
+    const tab1 = new BrowserSignIn(makeConfig());
+    const tab2 = new BrowserSignIn(makeConfig());
+    const sessionA = { accessToken: "at-a", tokenType: "Bearer", expiresAtMs: 2_000_000, scopes: ["openid"] };
+    const sessionB = { accessToken: "at-b", tokenType: "Bearer", expiresAtMs: 3_000_000, scopes: ["openid"] };
+
+    const seen: string[] = [];
+    const unsubscribe = tab2.subscribe(() => {
+      const state = tab2.getState();
+      seen.push(state.status === SIGN_IN_STATUSES.signedIn ? state.session.accessToken : state.status);
+    });
+
+    const emitStorage = (key: string | null) => {
+      const event = new Event("storage") as Event & { key: string | null };
+      Object.defineProperty(event, "key", { value: key });
+      fakeWindow.dispatchEvent(event);
+    };
+
+    shared.setItem(sessionKey, JSON.stringify(sessionA));
+    emitStorage(sessionKey);
+    expect(tab2.getState()).toEqual({ status: SIGN_IN_STATUSES.signedIn, session: sessionA });
+
+    shared.setItem(sessionKey, JSON.stringify(sessionB));
+    emitStorage(sessionKey);
+    expect(tab2.getState()).toEqual({ status: SIGN_IN_STATUSES.signedIn, session: sessionB });
+
+    tab1.signOut();
+    emitStorage(sessionKey);
+    expect(tab2.getState()).toEqual({ status: SIGN_IN_STATUSES.signedOut });
+    expect(seen).toEqual(["at-a", "at-b", "signed_out"]);
+
+    unsubscribe();
+    shared.setItem(sessionKey, JSON.stringify(sessionA));
+    emitStorage(sessionKey);
+    expect(seen).toEqual(["at-a", "at-b", "signed_out"]);
+    vi.unstubAllGlobals();
+  });
+});
