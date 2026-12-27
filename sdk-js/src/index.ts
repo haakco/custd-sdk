@@ -2361,6 +2361,8 @@ export {
   type AppHostingProblemCode,
 } from "./app-hosting-checks.js";
 export {
+  BROWSER_CAPTURE_MECHANISMS,
+  type BrowserCaptureMechanism,
   type CaptureExceptionRequest,
   type CaptureMessageRequest,
   createErrorCaptureClientFromEnv,

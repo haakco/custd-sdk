@@ -61,6 +61,8 @@ export {
 export * from "./application-identity-claims.js";
 export * from "./browser-tracker.js";
 export {
+  BROWSER_CAPTURE_MECHANISMS,
+  type BrowserCaptureMechanism,
   type CaptureExceptionRequest,
   ErrorCaptureClient,
   type ErrorCaptureConfig,
