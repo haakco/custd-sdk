@@ -720,36 +720,76 @@ function sessionIdToken(issued: unknown, previous: string | undefined): string |
 }
 
 function idTokenHasSessionId(token: string): boolean {
-  const claims = decodeIdTokenClaims(token);
+  const claims = decodeJwtClaims(token);
   return claims !== null && typeof claims.sid === "string";
 }
 
+type SessionIdentity = {
+  sub: string;
+  iss?: string;
+  orgId?: string;
+  sid?: string;
+};
+
 function sameAccountSession(a: SignInSession, b: SignInSession): boolean {
-  if (a.idToken === undefined && b.idToken === undefined) return true;
-  if (a.idToken === undefined || b.idToken === undefined) return false;
-  const aClaims = decodeIdTokenClaims(a.idToken);
-  const bClaims = decodeIdTokenClaims(b.idToken);
-  if (
-    aClaims !== null &&
-    bClaims !== null &&
-    typeof aClaims.sub === "string" &&
-    aClaims.sub !== "" &&
-    typeof bClaims.sub === "string" &&
-    bClaims.sub !== ""
-  ) {
-    return aClaims.sub === bClaims.sub && aClaims.iss === bClaims.iss;
-  }
-  return a.idToken === b.idToken;
+  if (sameSession(a, b)) return true;
+  if ((a.idToken === undefined) !== (b.idToken === undefined)) return false;
+  const aId = extractSessionIdentity(a);
+  const bId = extractSessionIdentity(b);
+  if (aId === null || bId === null) return false;
+  return aId.sub === bId.sub && aId.iss === bId.iss && aId.orgId === bId.orgId && aId.sid === bId.sid;
 }
 
-function decodeIdTokenClaims(token: string): Record<string, unknown> | null {
-  const payload = token.split(".")[1];
-  if (!payload) return null;
+function extractSessionIdentity(session: SignInSession): SessionIdentity | null {
+  const idClaims = session.idToken ? decodeJwtClaims(session.idToken) : null;
+  const accessClaims = decodeJwtClaims(session.accessToken);
+  const sub = mergeClaim(claimString(idClaims, "sub"), claimString(accessClaims, "sub"));
+  if (!sub.ok || !sub.value) return null;
+  const iss = mergeClaim(claimString(idClaims, "iss"), claimString(accessClaims, "iss"));
+  if (!iss.ok) return null;
+  const orgId = mergeClaim(claimOrgId(idClaims), claimOrgId(accessClaims));
+  if (!orgId.ok) return null;
+  const sid = mergeClaim(claimString(idClaims, "sid"), claimString(accessClaims, "sid"));
+  if (!sid.ok) return null;
+  return { sub: sub.value, iss: iss.value, orgId: orgId.value, sid: sid.value };
+}
+
+function mergeClaim(
+  first: string | undefined,
+  second: string | undefined,
+): { ok: true; value: string | undefined } | { ok: false } {
+  if (first !== undefined && second !== undefined && first !== second) return { ok: false };
+  return { ok: true, value: first ?? second };
+}
+
+function claimString(claims: Record<string, unknown> | null, key: string): string | undefined {
+  if (!claims) return undefined;
+  const value = claims[key];
+  return typeof value === "string" && value !== "" ? value : undefined;
+}
+
+function claimOrgId(claims: Record<string, unknown> | null): string | undefined {
+  if (!claims) return undefined;
+  const top = claimString(claims, "organisation_id") ?? claimString(claims, "org_id");
+  if (top !== undefined) return top;
+  const ext = claims.ext;
+  if (typeof ext === "object" && ext !== null && !Array.isArray(ext)) {
+    const extRecord = ext as Record<string, unknown>;
+    return claimString(extRecord, "organisation_id") ?? claimString(extRecord, "org_id");
+  }
+  return undefined;
+}
+
+function decodeJwtClaims(token: string): Record<string, unknown> | null {
+  const parts = token.split(".");
+  if (parts.length !== 3 || !parts[1]) return null;
   try {
-    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
     const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
     const claims: unknown = JSON.parse(atob(padded));
-    return typeof claims === "object" && claims !== null ? (claims as Record<string, unknown>) : null;
+    return typeof claims === "object" && claims !== null && !Array.isArray(claims)
+      ? (claims as Record<string, unknown>)
+      : null;
   } catch {
     return null;
   }

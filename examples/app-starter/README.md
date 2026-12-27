@@ -71,5 +71,5 @@ STARTER_E2E_MODE=live STARTER_BASE_URL=http://127.0.0.1:4300 npx playwright test
 # 5. Deploy to Custd (run once initially to register and connect server hosting to GitHub;
 # after that, .github/workflows/deploy.yml publishes ./web/dist while Custd automatically
 # deploys the server on each push to main)
-custdctl apps deploy --config custd.yaml
+custdctl apps deploy
 ```
