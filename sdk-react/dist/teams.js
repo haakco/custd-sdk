@@ -76,7 +76,7 @@ export function CustdOrgSwitcher({ organisations: providedOrgs, loadOrganisation
             if (onSwitch)
                 await onSwitch(organisationId);
             else if (session)
-                await session.signIn();
+                await session.signIn({ organisationId });
             else
                 throw new Error("Sign in again to switch organisation.");
         }

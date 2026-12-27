@@ -174,3 +174,20 @@ just test-rust   # cargo fmt --check, clippy -D warnings, cargo test
 
 The crate version is the release version. `scripts/bump-version.sh` moves it, and
 `X-Custd-Sdk: rust/<version>` is derived from it at compile time.
+
+## Local development tunneling (`custdctl apps dev`)
+
+Webhook and durable job URLs that target `localhost` are tunneled over the open `custdctl apps dev` WebSocket, so no
+public URL is needed locally. The request path comes from your declared `localhost` URL and the port comes from
+`apps dev`. If multiple developers share a dev environment, the last-connected developer wins.
+
+Verify the raw request body with `verify_custd_signature` before parsing JSON:
+
+```rust
+use custd_sdk::{CUSTD_JOB_SIGNATURE_HEADER, verify_custd_signature};
+
+let header = headers
+    .get(CUSTD_JOB_SIGNATURE_HEADER) // or CUSTD_WEBHOOK_SIGNATURE_HEADER
+    .unwrap_or("");
+let ok = verify_custd_signature(&secret, header, &raw_body);
+```

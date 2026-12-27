@@ -95,6 +95,23 @@ describe("BrowserSignIn", () => {
     expect(withAudience.searchParams.get("audience")).toBe("app-web");
   });
 
+  it("sends organisation_id and prompt on the authorize request when provided", async () => {
+    const { signIn } = setup();
+    const blank = new URL((await signIn.startSignIn({ organisationId: "   " })).authorizationUrl);
+    expect(blank.searchParams.has("organisation_id")).toBe(false);
+    expect(blank.searchParams.has("prompt")).toBe(false);
+
+    const hinted = new URL(
+      (await signIn.startSignIn({ organisationId: "  org-beta  ", prompt: "select_account" })).authorizationUrl,
+    );
+    expect(hinted.searchParams.get("organisation_id")).toBe("org-beta");
+    expect(hinted.searchParams.get("prompt")).toBe("select_account");
+
+    const login = new URL((await signIn.startSignIn({ prompt: "login" })).authorizationUrl);
+    expect(login.searchParams.has("organisation_id")).toBe(false);
+    expect(login.searchParams.get("prompt")).toBe("login");
+  });
+
   it("refuses a callback whose state does not match and clears the pending sign-in", async () => {
     const fetchMock = vi.fn();
     const { signIn, storage } = setup(fetchMock);
