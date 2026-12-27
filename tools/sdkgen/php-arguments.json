@@ -315,7 +315,7 @@
     "name",
     "expiresAt",
     "scopes",
-    "createdBy"
+    "actorSubject"
   ],
   "Admin\\App\\CreatedKeyResponse": [
     "key",
@@ -532,7 +532,9 @@
     "permissions",
     "role",
     "roles",
-    "subject"
+    "subject",
+    "emailVerified",
+    "email"
   ],
   "Admin\\App\\OrgMemberListResponse": [
     "environmentId",
