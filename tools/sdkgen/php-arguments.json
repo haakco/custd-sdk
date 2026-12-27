@@ -9040,6 +9040,10 @@
     "oldestEventTimestamp",
     "newestEventTimestamp"
   ],
+  "AppHosting\\AppHostingPrivateAccessApproveRequestBody": [
+    "approvedDurationMinutes",
+    "decisionNote"
+  ],
   "AppHosting\\AppHostingPrivateAccessBulkRevoke": [
     "environmentUuid",
     "externalOwnerId",
@@ -9095,6 +9099,13 @@
     "expiresAt",
     "scope"
   ],
+  "AppHosting\\AppHostingPrivateAccessCreateRequestBody": [
+    "deviceUuid",
+    "reason",
+    "requestedDurationMinutes",
+    "scope",
+    "targetUuid"
+  ],
   "AppHosting\\AppHostingPrivateAccessCreateTargetRequest": [
     "kind",
     "accessMode",
@@ -9104,6 +9115,11 @@
     "portName",
     "protocol",
     "workloadUuid"
+  ],
+  "AppHosting\\AppHostingPrivateAccessCurrentAccess": [
+    "activeGrants",
+    "generatedAt",
+    "pendingRequests"
   ],
   "AppHosting\\AppHostingPrivateAccessDatabaseConnection": [
     "caFileName",
@@ -9122,6 +9138,9 @@
     "name",
     "uuid",
     "configurationKey"
+  ],
+  "AppHosting\\AppHostingPrivateAccessDecisionNoteBody": [
+    "decisionNote"
   ],
   "AppHosting\\AppHostingPrivateAccessDevice": [
     "createdAt",
@@ -9153,10 +9172,30 @@
     "targetProtocol",
     "targetUuid",
     "uuid",
-    "scope"
+    "scope",
+    "remainingSeconds"
   ],
   "AppHosting\\AppHostingPrivateAccessGrantList": [
     "grants"
+  ],
+  "AppHosting\\AppHostingPrivateAccessHistory": [
+    "eventsDropped",
+    "eventsLastError",
+    "eventsQueued",
+    "eventsSent",
+    "items"
+  ],
+  "AppHosting\\AppHostingPrivateAccessHistoryItem": [
+    "actorLabel",
+    "denyReason",
+    "deviceUuid",
+    "eventType",
+    "grantUuid",
+    "id",
+    "occurredAt",
+    "outcome",
+    "summary",
+    "targetUuid"
   ],
   "AppHosting\\AppHostingPrivateAccessOverview": [
     "appliedAt",
@@ -9182,7 +9221,36 @@
     "targets",
     "dnsDomain",
     "dnsServerIp",
+    "eventsDropped",
+    "eventsLastError",
+    "eventsQueued",
+    "eventsSent",
+    "pendingRequestCount",
+    "requests",
     "defaultWorkloadUuid"
+  ],
+  "AppHosting\\AppHostingPrivateAccessRequest": [
+    "approvedDurationMinutes",
+    "createdAt",
+    "decidedAt",
+    "decisionNote",
+    "deviceUuid",
+    "environmentUuid",
+    "expiresAt",
+    "externalDeciderId",
+    "externalDeciderLabel",
+    "externalRequesterId",
+    "externalRequesterLabel",
+    "grantUuid",
+    "reason",
+    "requestedDurationMinutes",
+    "scope",
+    "status",
+    "targetUuid",
+    "uuid"
+  ],
+  "AppHosting\\AppHostingPrivateAccessRequestList": [
+    "requests"
   ],
   "AppHosting\\AppHostingPrivateAccessRevokeOwnerRequest": [
     "externalOwnerId"
@@ -9206,6 +9274,18 @@
   ],
   "AppHosting\\AppHostingPrivateAccessTargetList": [
     "targets"
+  ],
+  "AppHosting\\AppHostingPrivateAccessTargetModeRequest": [
+    "accessMode",
+    "dryRun"
+  ],
+  "AppHosting\\AppHostingPrivateAccessTargetModeResult": [
+    "accessMode",
+    "affectedEnvironmentGrants",
+    "affectedStandingGrants",
+    "dryRun",
+    "revokedGrantCount",
+    "targetUuid"
   ],
   "AppHosting\\Bucket": [
     "packageGib",

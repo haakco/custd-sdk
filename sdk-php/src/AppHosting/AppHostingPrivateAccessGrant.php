@@ -28,6 +28,7 @@ final readonly class AppHostingPrivateAccessGrant
         public ?string $targetUuid,
         public string $uuid,
         public string $scope,
+        public ?int $remainingSeconds,
     ) {
     }
 
@@ -45,6 +46,7 @@ final readonly class AppHostingPrivateAccessGrant
             Fields::optionalString($payload, 'targetUuid'),
             Fields::string($payload, 'uuid'),
             Fields::string($payload, 'scope'),
+            Fields::optionalInteger($payload, 'remainingSeconds'),
         );
     }
 }

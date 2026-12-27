@@ -369,6 +369,15 @@ operations:
   listAppHostingPrivateAccessConnectorTargets: {args: [env]}
   createAppHostingPrivateAccessConnectorTarget: {args: [env, request=body]}
   deleteAppHostingPrivateAccessConnectorTarget: {args: [env, connector_target_uuid]}
+  updateAppHostingPrivateAccessTargetMode: {args: [env, target_uuid, request=body]}
+  listAppHostingPrivateAccessRequests: {args: [env, '*', status]}
+  createAppHostingPrivateAccessRequest: {args: [env, request=body]}
+  approveAppHostingPrivateAccessRequest: {args: [env, request_uuid, request=body]}
+  denyAppHostingPrivateAccessRequest: {args: [env, request_uuid, request=body]}
+  cancelAppHostingPrivateAccessRequest: {args: [env, request_uuid, request=body]}
+  getAppHostingPrivateAccessCurrentAccess: {args: [env]}
+  getAppHostingPrivateAccessHistory: {args: [env, '*', since, until, limit]}
+  exportAppHostingPrivateAccessHistory: {args: [env, '*', format, since, until]}
   restoreAppHostingBucketObject: {method: restore_bucket_object, args: [env, request=body], prepare: no_blank_text}
   listAppHostingBucketVersions: {method: list_bucket_versions, group: {argument: query, type: AppHostingBucketVersionQuery}, args: [env, query], prepare: positive_limit}
   listAppHostingDatabaseBackupSources: {method: database_backup_sources, args: [env]}

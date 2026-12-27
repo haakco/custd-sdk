@@ -86,6 +86,15 @@ final class AppHostingRows
             [sprintf(self::ROOT, 'GET', '/private-access/connector-targets'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->listAppHostingPrivateAccessConnectorTargets($env)],
             [sprintf(self::ROOT, 'POST', '/private-access/connector-targets'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->createAppHostingPrivateAccessConnectorTarget($env, new AH\AppHostingPrivateAccessCreateConnectorTargetRequest('conn-1', 'ERP DB', '10.0.1.10', 5432, 'tcp', 'wl-1'))],
             [sprintf(self::ROOT, 'DELETE', '/private-access/connector-targets/{connectorTargetUuid}'), 'DELETE', $values + ['connectorTargetUuid' => 'ctgt-1'], fn (CustdClient $c) => $c->appHosting()->deleteAppHostingPrivateAccessConnectorTarget($env, 'ctgt-1')],
+            [sprintf(self::ROOT, 'PATCH', '/private-access/targets/{targetUuid}'), 'PATCH', $values + ['targetUuid' => 'tgt-1'], fn (CustdClient $c) => $c->appHosting()->updateAppHostingPrivateAccessTargetMode($env, 'tgt-1', new AH\AppHostingPrivateAccessTargetModeRequest('request_only', true))],
+            [sprintf(self::ROOT, 'GET', '/private-access/requests'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->listAppHostingPrivateAccessRequests($env, 'pending')],
+            [sprintf(self::ROOT, 'POST', '/private-access/requests'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->createAppHostingPrivateAccessRequest($env, new AH\AppHostingPrivateAccessCreateRequestBody('dev-1', 'Investigate prod incident', 60, 'target', 'tgt-1'))],
+            [sprintf(self::ROOT, 'POST', '/private-access/requests/{requestUuid}/approve'), 'POST', $values + ['requestUuid' => 'req-1'], fn (CustdClient $c) => $c->appHosting()->approveAppHostingPrivateAccessRequest($env, 'req-1', new AH\AppHostingPrivateAccessApproveRequestBody(30, 'Approved for incident triage'))],
+            [sprintf(self::ROOT, 'POST', '/private-access/requests/{requestUuid}/deny'), 'POST', $values + ['requestUuid' => 'req-1'], fn (CustdClient $c) => $c->appHosting()->denyAppHostingPrivateAccessRequest($env, 'req-1', new AH\AppHostingPrivateAccessDecisionNoteBody('Use staging instead'))],
+            [sprintf(self::ROOT, 'POST', '/private-access/requests/{requestUuid}/cancel'), 'POST', $values + ['requestUuid' => 'req-1'], fn (CustdClient $c) => $c->appHosting()->cancelAppHostingPrivateAccessRequest($env, 'req-1', new AH\AppHostingPrivateAccessDecisionNoteBody('No longer needed'))],
+            [sprintf(self::ROOT, 'GET', '/private-access/current-access'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->getAppHostingPrivateAccessCurrentAccess($env)],
+            [sprintf(self::ROOT, 'GET', '/private-access/history'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->getAppHostingPrivateAccessHistory($env, '2026-12-01T00:00:00Z', '2026-12-31T23:59:59Z', 50)],
+            [sprintf(self::ROOT, 'GET', '/private-access/history/export'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->exportAppHostingPrivateAccessHistory($env, '2026-12-01T00:00:00Z', '2026-12-31T23:59:59Z')],
         ];
     }
 }
