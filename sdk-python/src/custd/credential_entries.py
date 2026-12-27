@@ -28,6 +28,8 @@ _SLOTS = ("c", "d")
 _LEGACY_SLOTS = ("a", "b")
 # Covers a load that meets another process replacing the credential.
 _LOAD_ATTEMPTS = 3
+_GO_KEYRING_BASE64_PREFIX = "go-keyring-base64:"
+_GO_KEYRING_HEX_PREFIX = "go-keyring-encoded:"
 
 
 class _Keyring(Protocol):
@@ -125,7 +127,8 @@ class CredentialEntries:
         return f"{self._account}#{slot}#{index}"
 
     def _get(self, account: str) -> str | None:
-        return self._keyring.get_password(self._service, account)
+        raw = self._keyring.get_password(self._service, account)
+        return None if raw is None else _unwrap_go_keyring_value(raw)
 
     def _set(self, account: str, value: str) -> None:
         self._keyring.set_password(self._service, account, value)
@@ -138,6 +141,21 @@ class CredentialEntries:
 
 def _checksum(encoded: str) -> str:
     return hashlib.sha256(encoded.encode()).hexdigest()
+
+
+def _unwrap_go_keyring_value(raw: str) -> str:
+    """Unwrap values written by github.com/zalando/go-keyring on macOS."""
+    if raw.startswith(_GO_KEYRING_BASE64_PREFIX):
+        try:
+            return base64.b64decode(raw[len(_GO_KEYRING_BASE64_PREFIX) :]).decode()
+        except (ValueError, UnicodeDecodeError):
+            return raw
+    if raw.startswith(_GO_KEYRING_HEX_PREFIX):
+        try:
+            return bytes.fromhex(raw[len(_GO_KEYRING_HEX_PREFIX) :]).decode()
+        except (ValueError, UnicodeDecodeError):
+            return raw
+    return raw
 
 
 def _parse_manifest(stored: str) -> _Manifest | None:

@@ -1067,6 +1067,9 @@ pub struct AppHostingServer {
     /// Left out, the repository's default branch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
+    /// When GitHub pushes deploy the server; manual waits for an explicit deploy call.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deploy_trigger: Option<AppHostingServerDeployTrigger>,
     /// The command that builds the server in the source root, such as ["go", "build", "-o",
     /// "bin/server", "."]; a compiled runtime's build must write the executable runCommand names.
     /// 1 to 32 items.
@@ -1156,6 +1159,25 @@ pub struct AppHostingServer {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub system_packages: Vec<String>,
+}
+
+/// When GitHub pushes deploy the server; manual waits for an explicit deploy call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingServerDeployTrigger {
+    #[serde(rename = "push")]
+    Push,
+    #[serde(rename = "manual")]
+    Manual,
+}
+
+impl AppHostingServerDeployTrigger {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Push => "push",
+            Self::Manual => "manual",
+        }
+    }
 }
 
 /// App hosting server resources.

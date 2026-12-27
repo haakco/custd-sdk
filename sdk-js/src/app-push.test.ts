@@ -23,11 +23,19 @@ describe("AppPushChannel", () => {
     vi.useRealTimers();
   });
 
-  function createChannel(random = () => 0.5) {
+  function createChannel(random = () => 0.5, autoPong = true) {
     return new AppPushChannel(
       "wss://api.custd.com/api/v1/realtime",
       (url) => {
         const socket = new FakeWebSocket(url);
+        if (autoPong) {
+          const baseSend = socket.send.bind(socket);
+          socket.send = (data: string) => {
+            baseSend(data);
+            const parsed = JSON.parse(data) as { type?: unknown };
+            if (parsed.type === "ping" && socket.readyState === 1) socket.receive({ type: "pong" });
+          };
+        }
         sockets.push(socket);
         return socket;
       },
@@ -705,5 +713,90 @@ describe("AppPushChannel", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(sockets).toHaveLength(2);
     stopAll();
+  });
+
+  it("detects a silent dead connection via heartbeat ping/pong and reconnects", async () => {
+    const channel = createChannel(() => 0.5, false);
+    const pushed = vi.fn();
+    const stop = channel.watchChannel(
+      { channel: "run.42", getGrant: async () => makeGrant("v1.ok", 120_000) },
+      { changed: () => {}, pushed },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    const first = sockets[0] as FakeWebSocket;
+    await handshake(first, 1);
+    expect(pushed).toHaveBeenLastCalledWith(true);
+
+    // After 25s of silence, sends ping; pong keeps the socket alive.
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(first.sent[first.sent.length - 1]).toEqual({ type: "ping" });
+    first.receive({ type: "pong" });
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(sockets).toHaveLength(1);
+    expect(pushed).toHaveBeenLastCalledWith(true);
+
+    // Next ping gets no reply -> drops pushed(false) and opens a fresh socket.
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(first.sent[first.sent.length - 1]).toEqual({ type: "ping" });
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(pushed).toHaveBeenLastCalledWith(false);
+    expect(first.readyState).toBe(3);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(sockets).toHaveLength(2);
+    stop();
+  });
+
+  it("drops live status on window offline and reconnects immediately on online", async () => {
+    const fakeWindow = new EventTarget();
+    vi.stubGlobal("window", fakeWindow);
+    try {
+      const channel = createChannel();
+      const pushed = vi.fn();
+      const stop = channel.watchChannel(
+        { channel: "run.42", getGrant: async () => makeGrant("v1.ok", 120_000) },
+        { changed: () => {}, pushed },
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      const first = sockets[0] as FakeWebSocket;
+      await handshake(first, 1);
+      expect(pushed).toHaveBeenLastCalledWith(true);
+
+      fakeWindow.dispatchEvent(new Event("offline"));
+      expect(pushed).toHaveBeenLastCalledWith(false);
+      expect(first.readyState).toBe(3);
+
+      fakeWindow.dispatchEvent(new Event("online"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sockets).toHaveLength(2);
+      stop();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("drops live status when grant renewal fails after the current grant expired", async () => {
+    let calls = 0;
+    const channel = createChannel();
+    const pushed = vi.fn();
+    const stop = channel.watchChannel(
+      {
+        channel: "run.42",
+        getGrant: async () => {
+          calls += 1;
+          if (calls === 1) return makeGrant("v1.short", 10_000);
+          throw new Error("network down");
+        },
+      },
+      { changed: () => {}, pushed },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    await handshake(sockets[0] as FakeWebSocket, 1);
+    expect(pushed).toHaveBeenLastCalledWith(true);
+
+    // Move past expiry so the renew failure happens with an expired grant.
+    vi.setSystemTime(Date.now() + 11_000);
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(pushed).toHaveBeenLastCalledWith(false);
+    stop();
   });
 });

@@ -147,4 +147,24 @@ describe("CredentialEntries", () => {
     expect(await keychain.load(ACCOUNT)).toBeUndefined();
     expect(store.values.size).toBe(0);
   });
+
+  it("reads single and split credentials written by go-keyring on macOS", async () => {
+    const wrapBase64 = (value: string) => `go-keyring-base64:${Buffer.from(value).toString("base64")}`;
+    const wrapHex = (value: string) =>
+      `go-keyring-encoded:${Array.from(new TextEncoder().encode(value), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+    const small = '{"accessToken":"at-go","refreshToken":"rt-go","expiresAt":1766780000}';
+    store.values.set(ACCOUNT, wrapBase64(small));
+    expect(entries(store).load()).toBe(small);
+
+    store.values.set(ACCOUNT, wrapHex(small));
+    expect(entries(store).load()).toBe(small);
+
+    const payload = JSON.stringify({ accessToken: "g".repeat(4000), refreshToken: "rt-go", expiresAt: 1766780000 });
+    const rawStore = new LimitedStore();
+    new CredentialEntries(rawStore.open, ACCOUNT).save(payload);
+    for (const [key, value] of rawStore.values.entries()) {
+      store.values.set(key, wrapBase64(value));
+    }
+    expect(entries(store).load()).toBe(payload);
+  });
 });

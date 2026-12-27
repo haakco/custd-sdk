@@ -989,6 +989,8 @@ type AppHostingServer struct {
 	Port       int64                     `json:"port"`
 	// Left out, the repository's default branch.
 	Branch string `json:"branch,omitempty"`
+	// When GitHub pushes deploy the server; manual waits for an explicit deploy call.
+	DeployTrigger AppHostingServerDeployTrigger `json:"deployTrigger,omitempty"`
 	// The command that builds the server in the source root, such as ["go", "build", "-o", "bin/server", "."]; a
 	// compiled runtime's build must write the executable runCommand names. 1 to 32 items.
 	BuildCommand []string `json:"buildCommand,omitzero"`
@@ -1035,6 +1037,15 @@ func (v AppHostingServer) MarshalJSON() ([]byte, error) {
 	}
 	return json.Marshal(plain(v))
 }
+
+// AppHostingServerDeployTrigger: When GitHub pushes deploy the server; manual waits for an explicit deploy
+// call.
+type AppHostingServerDeployTrigger string
+
+const (
+	AppHostingServerDeployTriggerPush   AppHostingServerDeployTrigger = "push"
+	AppHostingServerDeployTriggerManual AppHostingServerDeployTrigger = "manual"
+)
 
 type AppHostingServerResources struct {
 	CPURequestMillicores int64  `json:"cpuRequestMillicores"`

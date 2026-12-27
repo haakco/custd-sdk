@@ -90,9 +90,27 @@ export class AppPushChannel {
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private stableTimer: ReturnType<typeof setTimeout> | undefined;
   private readyTimer: ReturnType<typeof setTimeout> | undefined;
+  private heartbeatMs = 0;
+  private idleTimer: ReturnType<typeof setTimeout> | undefined;
+  private pongTimer: ReturnType<typeof setTimeout> | undefined;
+  private listeningNetwork = false;
   private maxSubscriptions = Number.POSITIVE_INFINITY;
   private connectingGrant = false;
   private nextName = 0;
+  private readonly onOffline = (): void => {
+    for (const entry of this.entries.values()) entry.events.pushed(false);
+    const socket = this.socket;
+    if (socket) {
+      this.closed(socket, CLOSE_TRY_AGAIN_LATER);
+      socket.close();
+    }
+  };
+  private readonly onOnline = (): void => {
+    if (this.entries.size === 0 || this.socket || this.ready) return;
+    this.clearRetry();
+    this.retries = 0;
+    this.connect();
+  };
 
   constructor(
     private readonly url: string,
@@ -130,6 +148,7 @@ export class AppPushChannel {
     }
     if (this.ready) this.fillPlaces();
     else this.connect();
+    this.ensureNetworkListeners();
     return () => this.unwatch(entry);
   }
 
@@ -209,11 +228,14 @@ export class AppPushChannel {
     this.clearRetry();
     this.clearStableTimer();
     this.clearReadyTimer();
+    this.clearHeartbeatTimers();
+    this.removeNetworkListeners();
     this.connectingGrant = false;
     const socket = this.socket;
     this.socket = undefined;
     this.helloEntry = undefined;
     this.ready = false;
+    this.heartbeatMs = 0;
     this.refused = false;
     this.refusedRetries = 0;
     this.forceFreshHello = false;
@@ -227,10 +249,15 @@ export class AppPushChannel {
   private receive(data: unknown): void {
     const frame = parseFrame(data);
     if (!frame) return;
+    if (this.ready && this.heartbeatMs > 0) this.armIdlePing();
+    if (frame.type === "pong") return;
     if (frame.type === "ready") {
       this.ready = true;
       this.forceFreshHello = false;
       this.clearReadyTimer();
+      this.heartbeatMs =
+        typeof frame.heartbeatSeconds === "number" && frame.heartbeatSeconds > 0 ? frame.heartbeatSeconds * 1000 : 0;
+      if (this.heartbeatMs > 0) this.armIdlePing();
       this.maxSubscriptions =
         typeof frame.maxSubscriptions === "number" && frame.maxSubscriptions > 0
           ? frame.maxSubscriptions
@@ -322,6 +349,7 @@ export class AppPushChannel {
     const grant = await this.ensureGrant(entry, true);
     if (!entry.active || !this.ready || this.socket !== socket) return;
     if (!grant) {
+      if (!entry.grant || grantRemainingMs(entry.grant) <= 0) entry.events.pushed(false);
       // Keep polling/retrying grant fetch before expiry; if it expires, `grant_expired` also recovers.
       this.scheduleRenewRetry(entry);
       return;
@@ -424,6 +452,8 @@ export class AppPushChannel {
     this.ready = false;
     this.clearStableTimer();
     this.clearReadyTimer();
+    this.clearHeartbeatTimers();
+    this.heartbeatMs = 0;
     for (const entry of this.entries.values()) {
       this.clearChannelTimers(entry);
       entry.events.pushed(false);
@@ -487,6 +517,44 @@ export class AppPushChannel {
   private clearReadyTimer(): void {
     if (this.readyTimer !== undefined) clearTimeout(this.readyTimer);
     this.readyTimer = undefined;
+  }
+
+  private armIdlePing(): void {
+    this.clearHeartbeatTimers();
+    const socket = this.socket;
+    if (!socket || !this.ready || this.heartbeatMs <= 0) return;
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = undefined;
+      if (this.socket !== socket || !this.ready) return;
+      this.pongTimer = setTimeout(() => {
+        this.pongTimer = undefined;
+        if (this.socket !== socket) return;
+        this.closed(socket, CLOSE_TRY_AGAIN_LATER);
+        socket.close();
+      }, ANSWER_TIMEOUT_MS);
+      this.sendFrame({ type: "ping" });
+    }, this.heartbeatMs);
+  }
+
+  private clearHeartbeatTimers(): void {
+    if (this.idleTimer !== undefined) clearTimeout(this.idleTimer);
+    if (this.pongTimer !== undefined) clearTimeout(this.pongTimer);
+    this.idleTimer = undefined;
+    this.pongTimer = undefined;
+  }
+
+  private ensureNetworkListeners(): void {
+    if (this.listeningNetwork || typeof window === "undefined") return;
+    window.addEventListener("offline", this.onOffline);
+    window.addEventListener("online", this.onOnline);
+    this.listeningNetwork = true;
+  }
+
+  private removeNetworkListeners(): void {
+    if (!this.listeningNetwork || typeof window === "undefined") return;
+    window.removeEventListener("offline", this.onOffline);
+    window.removeEventListener("online", this.onOnline);
+    this.listeningNetwork = false;
   }
 
   private boundedBackoffDelay(attempt: number): number {
@@ -567,6 +635,7 @@ type ServerFrame = {
   revision?: unknown;
   channel?: unknown;
   maxSubscriptions?: unknown;
+  heartbeatSeconds?: unknown;
 };
 
 /** Runs the work and rejects when it throws, fails or takes too long. */
