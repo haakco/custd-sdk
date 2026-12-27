@@ -426,30 +426,40 @@ mod tests {
     fn reads_go_keyring_macos_wrapped_single_and_split_entries() {
         let small = r#"{"accessToken":"at-go","refreshToken":"rt-go","expiresAt":1766780000}"#;
         let single_b64 = LimitedEntries::default();
-        single_b64
-            .values
-            .borrow_mut()
-            .insert(ACCOUNT.to_owned(), format!("go-keyring-base64:{}", STANDARD.encode(small)));
+        single_b64.values.borrow_mut().insert(
+            ACCOUNT.to_owned(),
+            format!("go-keyring-base64:{}", STANDARD.encode(small)),
+        );
         assert_eq!(load(&single_b64, ACCOUNT).unwrap().as_deref(), Some(small));
 
         let single_hex = LimitedEntries::default();
-        let hex: String = small.as_bytes().iter().map(|b| format!("{b:02x}")).collect();
+        let hex: String = small
+            .as_bytes()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
         single_hex
             .values
             .borrow_mut()
             .insert(ACCOUNT.to_owned(), format!("go-keyring-encoded:{hex}"));
         assert_eq!(load(&single_hex, ACCOUNT).unwrap().as_deref(), Some(small));
 
-        let payload = format!(r#"{{"accessToken":"{}","refreshToken":"rt-go","expiresAt":1766780000}}"#, "g".repeat(4000));
+        let payload = format!(
+            r#"{{"accessToken":"{}","refreshToken":"rt-go","expiresAt":1766780000}}"#,
+            "g".repeat(4000)
+        );
         let raw = LimitedEntries::default();
         save(&raw, ACCOUNT, &payload).unwrap();
         let wrapped = LimitedEntries::default();
         for (k, v) in raw.values.borrow().iter() {
-            wrapped
-                .values
-                .borrow_mut()
-                .insert(k.clone(), format!("go-keyring-base64:{}", STANDARD.encode(v)));
+            wrapped.values.borrow_mut().insert(
+                k.clone(),
+                format!("go-keyring-base64:{}", STANDARD.encode(v)),
+            );
         }
-        assert_eq!(load(&wrapped, ACCOUNT).unwrap().as_deref(), Some(payload.as_str()));
+        assert_eq!(
+            load(&wrapped, ACCOUNT).unwrap().as_deref(),
+            Some(payload.as_str())
+        );
     }
 }

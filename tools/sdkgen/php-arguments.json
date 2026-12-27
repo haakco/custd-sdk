@@ -9629,7 +9629,8 @@
     "routes",
     "extraStorageGib",
     "branch",
-    "installCommand"
+    "installCommand",
+    "deployTrigger"
   ],
   "AppHosting\\ServerResources": [
     "cpuRequestMillicores",

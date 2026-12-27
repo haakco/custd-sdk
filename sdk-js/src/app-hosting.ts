@@ -874,7 +874,7 @@ export type AppHostingServer = {
   /** Left out, the repository's default branch. */
   branch?: string;
   /** When GitHub pushes deploy the server; manual waits for an explicit deploy call. */
-  deployTrigger?: "push" | "manual";
+  deployTrigger?: AppHostingServerDeployTrigger;
   /**
    * The command that builds the server in the source root, such as ["go", "build", "-o", "bin/server", "."];
    * a compiled runtime's build must write the executable runCommand names. 1 to 32 items.
@@ -930,6 +930,9 @@ export type AppHostingServer = {
    */
   systemPackages?: string[];
 };
+
+/** When GitHub pushes deploy the server; manual waits for an explicit deploy call. */
+export type AppHostingServerDeployTrigger = "push" | "manual";
 
 /** App hosting server resources. */
 export type AppHostingServerResources = {

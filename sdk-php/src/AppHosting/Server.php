@@ -47,10 +47,11 @@ final readonly class Server
      *     storage, in whole GiB (rounded up to 10 GiB steps, up to 1000 GiB). Add-only on a running
      *     environment. 0 to 1000.
      * @param string|null $branch Left out, the repository's default branch.
-     * @param string|null $deployTrigger When GitHub pushes deploy the server; manual waits for an explicit deploy call.
      * @param list<string>|null $installCommand The command that installs dependencies in the source root before
      *     the build, such as ["npx", "--yes", "pnpm@12.18.0", "install", "--frozen-lockfile"]; left out,
      *     Hosting runs the runtime's default install step. 1 to 32 items.
+     * @param AppHostingServerDeployTrigger::*|null $deployTrigger When GitHub pushes deploy the server; manual
+     *     waits for an explicit deploy call.
      */
     public function __construct(
         public string $repositorySelectionUuid,

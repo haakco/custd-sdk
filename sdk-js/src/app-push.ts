@@ -256,9 +256,7 @@ export class AppPushChannel {
       this.forceFreshHello = false;
       this.clearReadyTimer();
       this.heartbeatMs =
-        typeof frame.heartbeatSeconds === "number" && frame.heartbeatSeconds > 0
-          ? frame.heartbeatSeconds * 1000
-          : 0;
+        typeof frame.heartbeatSeconds === "number" && frame.heartbeatSeconds > 0 ? frame.heartbeatSeconds * 1000 : 0;
       if (this.heartbeatMs > 0) this.armIdlePing();
       this.maxSubscriptions =
         typeof frame.maxSubscriptions === "number" && frame.maxSubscriptions > 0
