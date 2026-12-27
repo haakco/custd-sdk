@@ -23,7 +23,11 @@ jobs:
 
       - name: Build web assets
         run: |
-          pnpm -C web install --frozen-lockfile
+          if [ -f web/pnpm-lock.yaml ]; then
+            pnpm -C web install --frozen-lockfile
+          else
+            pnpm -C web install
+          fi
           pnpm -C web build
 
       - name: Install custdctl

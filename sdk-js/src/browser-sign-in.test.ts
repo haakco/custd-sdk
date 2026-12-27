@@ -354,11 +354,17 @@ describe("BrowserSignIn state", () => {
   });
 
   it("adopts and returns the newer stored session on invalid_grant when another tab already rotated it", async () => {
+    const aliceOrgAIdToken = (sid = "sid-alice") => {
+      const enc = (value: Record<string, unknown>) =>
+        btoa(JSON.stringify(value)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      return `${enc({ alg: "RS256" })}.${enc({ iss: ISSUER, sub: "alice", organisation_id: "org-a", sid })}.sig`;
+    };
     const expiredSession = {
       accessToken: "old",
       tokenType: "bearer",
       expiresAtMs: 1,
       refreshToken: "refresh-1",
+      idToken: aliceOrgAIdToken(),
       scopes: ["openid"],
     };
     const rotatedSession = {
@@ -366,6 +372,7 @@ describe("BrowserSignIn state", () => {
       tokenType: "bearer",
       expiresAtMs: 2_000_000,
       refreshToken: "refresh-2",
+      idToken: aliceOrgAIdToken(),
       scopes: ["openid"],
     };
     const fetchMock = vi.fn(async () => {
@@ -687,5 +694,222 @@ describe("BrowserSignIn cross-tab sync", () => {
     });
     expect(JSON.parse(shared.getItem(sessionKey) ?? "null")).toEqual(bob);
     expect(tabB.getState()).toEqual({ status: SIGN_IN_STATUSES.signedIn, session: bob });
+  });
+
+  it("refuses a refresh result when the same user switched organisations mid-flight", async () => {
+    const shared = memoryStorage();
+    const pending = deferred<Response>();
+    const fetchImpl = vi.fn().mockImplementation(() => pending.promise);
+    const sessionKey = "custd:sign-in:app-client:session";
+    const orgA = {
+      accessToken: fakeIdToken({ iss: ISSUER, sub: "alice", ext: { organisation_id: "org-a" } }),
+      tokenType: "Bearer",
+      expiresAtMs: 1_010_000,
+      refreshToken: "rt-org-a",
+      idToken: fakeIdToken({ iss: ISSUER, sub: "alice", org_id: "org-a", sid: "sid-1" }),
+      scopes: ["openid"],
+    };
+    const orgB = {
+      accessToken: fakeIdToken({ iss: ISSUER, sub: "alice", ext: { organisation_id: "org-b" } }),
+      tokenType: "Bearer",
+      expiresAtMs: 2_000_000,
+      refreshToken: "rt-org-b",
+      idToken: fakeIdToken({ iss: ISSUER, sub: "alice", org_id: "org-b", sid: "sid-1" }),
+      scopes: ["openid"],
+    };
+    shared.setItem(sessionKey, JSON.stringify(orgA));
+    const tabB = new BrowserSignIn({
+      issuer: ISSUER,
+      authorizationEndpoint: "https://auth.example.com/oauth2/auth",
+      tokenEndpoint: "https://auth.example.com/oauth2/token",
+      clientId: "app-client",
+      redirectUri: REDIRECT_URI,
+      storage: shared,
+      fetch: fetchImpl,
+      now: () => 1_000_000,
+    });
+
+    const refreshPromise = tabB.refreshSession();
+    shared.setItem(sessionKey, JSON.stringify(orgB));
+    pending.resolve(tokenResponse({ access_token: "at-org-a-stale", token_type: "Bearer", expires_in: 3600 }));
+
+    await expect(refreshPromise).rejects.toMatchObject({ code: SIGN_IN_ERROR_CODES.sessionChanged });
+    expect(JSON.parse(shared.getItem(sessionKey) ?? "null")).toEqual(orgB);
+    expect(tabB.getState()).toEqual({ status: SIGN_IN_STATUSES.signedIn, session: orgB });
+  });
+
+  it("detects cross-tab organisation switch via accessToken ext.organisation_id and sid even when idToken sub/iss match", async () => {
+    const shared = memoryStorage();
+    const sessionKey = "custd:sign-in:app-client:session";
+
+    // Case 1: organisation_id only in accessToken.ext
+    const pendingExt = deferred<Response>();
+    const orgAExt = {
+      accessToken: fakeIdToken({ iss: ISSUER, sub: "alice", ext: { organisation_id: "org-a" } }),
+      tokenType: "Bearer",
+      expiresAtMs: 1_010_000,
+      refreshToken: "rt-org-a",
+      idToken: fakeIdToken({ iss: ISSUER, sub: "alice" }),
+      scopes: ["openid"],
+    };
+    const orgBExt = {
+      accessToken: fakeIdToken({ iss: ISSUER, sub: "alice", ext: { organisation_id: "org-b" } }),
+      tokenType: "Bearer",
+      expiresAtMs: 2_000_000,
+      refreshToken: "rt-org-b",
+      idToken: fakeIdToken({ iss: ISSUER, sub: "alice" }),
+      scopes: ["openid"],
+    };
+    shared.setItem(sessionKey, JSON.stringify(orgAExt));
+    const tabExt = new BrowserSignIn({
+      issuer: ISSUER,
+      authorizationEndpoint: "https://auth.example.com/oauth2/auth",
+      tokenEndpoint: "https://auth.example.com/oauth2/token",
+      clientId: "app-client",
+      redirectUri: REDIRECT_URI,
+      storage: shared,
+      fetch: vi.fn().mockImplementation(() => pendingExt.promise),
+      now: () => 1_000_000,
+    });
+    const extPromise = tabExt.refreshSession();
+    shared.setItem(sessionKey, JSON.stringify(orgBExt));
+    pendingExt.resolve(tokenResponse({ access_token: "at-stale", token_type: "Bearer", expires_in: 3600 }));
+    await expect(extPromise).rejects.toMatchObject({ code: SIGN_IN_ERROR_CODES.sessionChanged });
+    expect(JSON.parse(shared.getItem(sessionKey) ?? "null")).toEqual(orgBExt);
+
+    // Case 2: sid changed on same user (e.g. re-sign-in / org switch)
+    const pendingSid = deferred<Response>();
+    const sessionSidA = {
+      accessToken: "at-1",
+      tokenType: "Bearer",
+      expiresAtMs: 1_010_000,
+      refreshToken: "rt-1",
+      idToken: fakeIdToken({ iss: ISSUER, sub: "alice", sid: "sid-a" }),
+      scopes: ["openid"],
+    };
+    const sessionSidB = {
+      accessToken: "at-2",
+      tokenType: "Bearer",
+      expiresAtMs: 2_000_000,
+      refreshToken: "rt-2",
+      idToken: fakeIdToken({ iss: ISSUER, sub: "alice", sid: "sid-b" }),
+      scopes: ["openid"],
+    };
+    shared.setItem(sessionKey, JSON.stringify(sessionSidA));
+    const tabSid = new BrowserSignIn({
+      issuer: ISSUER,
+      authorizationEndpoint: "https://auth.example.com/oauth2/auth",
+      tokenEndpoint: "https://auth.example.com/oauth2/token",
+      clientId: "app-client",
+      redirectUri: REDIRECT_URI,
+      storage: shared,
+      fetch: vi.fn().mockImplementation(() => pendingSid.promise),
+      now: () => 1_000_000,
+    });
+    const sidPromise = tabSid.refreshSession();
+    shared.setItem(sessionKey, JSON.stringify(sessionSidB));
+    pendingSid.resolve(tokenResponse({ error: "invalid_grant" }, 400));
+    await expect(sidPromise).rejects.toMatchObject({
+      code: SIGN_IN_ERROR_CODES.tokenRequestFailed,
+      oauthError: "invalid_grant",
+    });
+    expect(JSON.parse(shared.getItem(sessionKey) ?? "null")).toEqual(sessionSidB);
+  });
+
+  it("guards against cross-user and cross-org overwrites when idToken is absent using accessToken claims or fail-closed", async () => {
+    const shared = memoryStorage();
+    const sessionKey = "custd:sign-in:app-client:session";
+    const makeTab = (fetchImpl: BrowserSignInConfig["fetch"]) =>
+      new BrowserSignIn({
+        issuer: ISSUER,
+        authorizationEndpoint: "https://auth.example.com/oauth2/auth",
+        tokenEndpoint: "https://auth.example.com/oauth2/token",
+        clientId: "app-client",
+        redirectUri: REDIRECT_URI,
+        storage: shared,
+        fetch: fetchImpl,
+        now: () => 1_000_000,
+      });
+
+    // 1. No idToken, JWT accessToken switches org (alice org-a -> alice org-b): refuses overwrite.
+    const pendingOrg = deferred<Response>();
+    const noIdOrgA = {
+      accessToken: fakeIdToken({ iss: ISSUER, sub: "alice", ext: { organisation_id: "org-a" } }),
+      tokenType: "Bearer",
+      expiresAtMs: 1_010_000,
+      refreshToken: "rt-a",
+      scopes: ["offline_access"],
+    };
+    const noIdOrgB = {
+      accessToken: fakeIdToken({ iss: ISSUER, sub: "alice", ext: { organisation_id: "org-b" } }),
+      tokenType: "Bearer",
+      expiresAtMs: 2_000_000,
+      refreshToken: "rt-b",
+      scopes: ["offline_access"],
+    };
+    shared.setItem(sessionKey, JSON.stringify(noIdOrgA));
+    const tabOrg = makeTab(vi.fn().mockImplementation(() => pendingOrg.promise));
+    const orgPromise = tabOrg.refreshSession();
+    shared.setItem(sessionKey, JSON.stringify(noIdOrgB));
+    pendingOrg.resolve(tokenResponse({ access_token: "at-stale-org-a", token_type: "Bearer", expires_in: 3600 }));
+    await expect(orgPromise).rejects.toMatchObject({ code: SIGN_IN_ERROR_CODES.sessionChanged });
+    expect(JSON.parse(shared.getItem(sessionKey) ?? "null")).toEqual(noIdOrgB);
+
+    // 2. No idToken, JWT accessToken switches user (alice -> bob): refuses overwrite.
+    const pendingUser = deferred<Response>();
+    const noIdBob = {
+      accessToken: fakeIdToken({ iss: ISSUER, sub: "bob", ext: { organisation_id: "org-a" } }),
+      tokenType: "Bearer",
+      expiresAtMs: 2_000_000,
+      refreshToken: "rt-bob",
+      scopes: ["offline_access"],
+    };
+    shared.setItem(sessionKey, JSON.stringify(noIdOrgA));
+    const tabUser = makeTab(vi.fn().mockImplementation(() => pendingUser.promise));
+    const userPromise = tabUser.refreshSession();
+    shared.setItem(sessionKey, JSON.stringify(noIdBob));
+    pendingUser.resolve(tokenResponse({ access_token: "at-stale-alice", token_type: "Bearer", expires_in: 3600 }));
+    await expect(userPromise).rejects.toMatchObject({ code: SIGN_IN_ERROR_CODES.sessionChanged });
+    expect(JSON.parse(shared.getItem(sessionKey) ?? "null")).toEqual(noIdBob);
+
+    // 3. No idToken, JWT accessToken stays same user + same org: invalid_grant adopts rotated session.
+    const pendingRotated = deferred<Response>();
+    const noIdOrgARotated = {
+      accessToken: fakeIdToken({ iss: ISSUER, sub: "alice", ext: { organisation_id: "org-a" }, jti: "2" }),
+      tokenType: "Bearer",
+      expiresAtMs: 2_000_000,
+      refreshToken: "rt-a-2",
+      scopes: ["offline_access"],
+    };
+    shared.setItem(sessionKey, JSON.stringify(noIdOrgA));
+    const tabRotated = makeTab(vi.fn().mockImplementation(() => pendingRotated.promise));
+    const rotatedPromise = tabRotated.refreshSession();
+    shared.setItem(sessionKey, JSON.stringify(noIdOrgARotated));
+    pendingRotated.resolve(tokenResponse({ error: "invalid_grant" }, 400));
+    await expect(rotatedPromise).resolves.toEqual(noIdOrgARotated);
+
+    // 4. No idToken and opaque accessTokens (unidentifiable): fails closed when tokens changed.
+    const pendingOpaque = deferred<Response>();
+    const opaqueA = {
+      accessToken: "opaque-a",
+      tokenType: "Bearer",
+      expiresAtMs: 1_010_000,
+      refreshToken: "rt-opaque-a",
+      scopes: ["offline_access"],
+    };
+    const opaqueB = {
+      accessToken: "opaque-b",
+      tokenType: "Bearer",
+      expiresAtMs: 2_000_000,
+      refreshToken: "rt-opaque-b",
+      scopes: ["offline_access"],
+    };
+    shared.setItem(sessionKey, JSON.stringify(opaqueA));
+    const tabOpaque = makeTab(vi.fn().mockImplementation(() => pendingOpaque.promise));
+    const opaquePromise = tabOpaque.refreshSession();
+    shared.setItem(sessionKey, JSON.stringify(opaqueB));
+    pendingOpaque.resolve(tokenResponse({ access_token: "opaque-a-stale", token_type: "Bearer", expires_in: 3600 }));
+    await expect(opaquePromise).rejects.toMatchObject({ code: SIGN_IN_ERROR_CODES.sessionChanged });
+    expect(JSON.parse(shared.getItem(sessionKey) ?? "null")).toEqual(opaqueB);
   });
 });
