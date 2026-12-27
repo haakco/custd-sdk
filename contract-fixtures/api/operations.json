@@ -2,9 +2,9 @@
   "source": {
     "apiReviewedAt": "2026-12-26",
     "sha256": {
-      "admin-api.openapi.yaml": "294dd6ebb8868c6dc35b931713c0a9ee8da2e81344d7366b054b393960fec3a1",
+      "admin-api.openapi.yaml": "a88f3b87291c9e5277da9a3c2aa3e920fabc368cd3aa4a661cb3cf6bed291e62",
       "analytics-api.openapi.yaml": "9555ec462c1f509710e4595553dcf9067f862bfcf4a8b3fcf4006f92769b9882",
-      "api-operations.json": "7454d7ce6633a9ff99a6fc332999f149e2ad23a2dff041259eda0cb12cd90c14",
+      "api-operations.json": "3733db99c286d47f7411b21da003314d9a048aa6f4f83d655d98b73a0a46dae5",
       "billing.openapi.yaml": "11291625e74c27be4979f01a5d14a212812009bb25e9e3a71e4b84809de421f8",
       "files-api.openapi.yaml": "b29dd7560f47126712058f8e92d921db3ed2867f62249f4a292634c6a0f71590",
       "ingest-api.openapi.yaml": "6840dd56690e2d313805518204a30c7bd48b486ff7efe9cd76da0eab5f6ee5a9",
@@ -5019,6 +5019,14 @@
       "service": "admin-api",
       "method": "GET",
       "path": "/internal/error-issues/{issueUuid}",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
+      "id": "admin-api GET /internal/private-access/events",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/internal/private-access/events",
       "sdk": "excluded",
       "reason": "infrastructure, debug or private internal transport"
     },
@@ -14762,6 +14770,12 @@
       "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access",
       "sdk": "required",
       "operationId": "getAppHostingPrivateAccess",
+      "query": [
+        {
+          "name": "include_tls",
+          "required": false
+        }
+      ],
       "example": "examples/getAppHostingPrivateAccess.json"
     },
     {
@@ -14790,6 +14804,21 @@
       "sdk": "required",
       "operationId": "getAppHostingPrivateAccessCurrentAccess",
       "example": "examples/getAppHostingPrivateAccessCurrentAccess.json"
+    },
+    {
+      "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/current-access/export",
+      "service": "app-delivery",
+      "method": "GET",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/current-access/export",
+      "sdk": "required",
+      "operationId": "exportAppHostingPrivateAccessCurrentAccess",
+      "query": [
+        {
+          "name": "format",
+          "required": false
+        }
+      ],
+      "example": "examples/exportAppHostingPrivateAccessCurrentAccess.json"
     },
     {
       "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices",

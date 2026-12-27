@@ -346,9 +346,16 @@ describe("native error capture", () => {
         .fn<ErrorCaptureClient["captureException"]>()
         .mockResolvedValue({ outcome: "unavailable" });
       const close = installBrowserErrorCapture({ captureException });
+      const scriptError = Object.assign(new Event("error"), { error: null });
+      browser.dispatchEvent(scriptError);
+      expect(captureException).not.toHaveBeenCalled();
       const event = Object.assign(new Event("error"), { error: new Error("private") });
       browser.dispatchEvent(event);
-      expect(captureException).toHaveBeenCalledWith({ error: event.error, mode: "unhandled" });
+      expect(captureException).toHaveBeenCalledWith({
+        error: event.error,
+        mode: "unhandled",
+        mechanismType: "auto.browser.global_handlers.onerror",
+      });
       close();
       browser.dispatchEvent(event);
       expect(captureException).toHaveBeenCalledTimes(1);
@@ -369,6 +376,10 @@ describe("native error capture", () => {
       });
       browser.dispatchEvent(event);
       await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+      expect(sentEvent(send, 0).exception.values[0].mechanism).toEqual({
+        type: "auto.browser.global_handlers.onunhandledrejection",
+        handled: false,
+      });
       expect(event.defaultPrevented).toBe(false);
       close();
       browser.dispatchEvent(event);

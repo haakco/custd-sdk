@@ -52,9 +52,16 @@ export interface CaptureMessageRequest {
     breadcrumbs?: Array<Record<string, unknown>>;
     extra?: Record<string, unknown>;
 }
+export declare const BROWSER_CAPTURE_MECHANISMS: {
+    readonly windowError: "auto.browser.global_handlers.onerror";
+    readonly unhandledRejection: "auto.browser.global_handlers.onunhandledrejection";
+};
+export type BrowserCaptureMechanism = (typeof BROWSER_CAPTURE_MECHANISMS)[keyof typeof BROWSER_CAPTURE_MECHANISMS];
 export interface CaptureExceptionRequest {
     error: unknown;
     mode?: "handled" | "unhandled";
+    /** Known browser capture path; unrecognized values are ignored. */
+    mechanismType?: BrowserCaptureMechanism;
     /** Application-owned ULID; no user, account or request content. */
     correlationId?: string;
     /** Lowercase SHA-256 hex digest from hashUserKey(). Never pass raw IDs or emails. */

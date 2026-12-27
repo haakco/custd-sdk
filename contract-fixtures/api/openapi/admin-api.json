@@ -23749,6 +23749,20 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "Include database TLS CA material (default true); false for polling.",
+            "explode": false,
+            "in": "query",
+            "name": "include_tls",
+            "schema": {
+              "description": "Include database TLS CA material (default true); false for polling.",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -24112,6 +24126,80 @@
               }
             },
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/current-access/export": {
+      "get": {
+        "operationId": "exportAppHostingPrivateAccessCurrentAccess",
+        "summary": "Export current private access",
+        "parameters": [
+          {
+            "description": "The company that owns the project environment.",
+            "in": "path",
+            "name": "companySlug",
+            "required": true,
+            "schema": {
+              "description": "The company that owns the project environment.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The app's project environment.",
+            "in": "path",
+            "name": "projectEnvironmentUuid",
+            "required": true,
+            "schema": {
+              "description": "The app's project environment.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Export format: csv or json.",
+            "explode": false,
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "default": "csv",
+              "description": "Export format: csv or json.",
+              "enum": [
+                "csv",
+                "json"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppHostingPrivateAccessCurrentAccess"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "description": "Attachment filename for the exported current access snapshot.",
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -41896,11 +41984,19 @@
       "AppHostingPrivateAccessBulkRevoke": {
         "additionalProperties": false,
         "properties": {
+          "cancelledRequestCount": {
+            "format": "int64",
+            "type": "integer"
+          },
           "environmentUuid": {
             "type": "string"
           },
           "externalOwnerId": {
             "type": "string"
+          },
+          "revokedConnectorCount": {
+            "format": "int64",
+            "type": "integer"
           },
           "revokedDeviceCount": {
             "format": "int64",
@@ -41915,7 +42011,9 @@
           "environmentUuid",
           "externalOwnerId",
           "revokedDeviceCount",
-          "revokedGrantCount"
+          "revokedGrantCount",
+          "revokedConnectorCount",
+          "cancelledRequestCount"
         ],
         "type": "object"
       },
@@ -41945,6 +42043,12 @@
           },
           "label": {
             "type": "string"
+          },
+          "lastHandshakeAt": {
+            "type": "string"
+          },
+          "online": {
+            "type": "boolean"
           },
           "publicKey": {
             "type": "string"
@@ -42023,6 +42127,9 @@
           "remotePort": {
             "format": "int64",
             "type": "integer"
+          },
+          "serviceHostname": {
+            "type": "string"
           },
           "targetIp": {
             "type": "string"
@@ -42596,6 +42703,9 @@
               "array",
               "null"
             ]
+          },
+          "truncated": {
+            "type": "boolean"
           }
         },
         "required": [

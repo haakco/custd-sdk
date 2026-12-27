@@ -26,7 +26,10 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-const maxAttachmentBytes = 10 << 20
+const (
+	maxJSONBodyBytes   = 1 << 20
+	maxAttachmentBytes = 10 << 20
+)
 
 // Task is one organisation-scoped task row from migrations/001_tasks.sql.
 type Task struct {
@@ -480,11 +483,28 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request, p custd
 	writeJSON(w, http.StatusOK, map[string]any{"tasks": tasks})
 }
 
+func decodeJSONBody(w http.ResponseWriter, r *http.Request, dst any, badRequestCode string) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxJSONBodyBytes)
+	if err := json.NewDecoder(r.Body).Decode(dst); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "payload_too_large"})
+			return false
+		}
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": badRequestCode})
+		return false
+	}
+	return true
+}
+
 func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request, p custd.ApplicationPrincipal) {
 	var body struct {
 		Title string `json:"title"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.Title) == "" {
+	if !decodeJSONBody(w, r, &body, "title_required") {
+		return
+	}
+	if strings.TrimSpace(body.Title) == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "title_required"})
 		return
 	}
@@ -502,8 +522,7 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request, p cust
 
 func (s *Server) handlePatchTask(w http.ResponseWriter, r *http.Request, p custd.ApplicationPrincipal) {
 	var patch TaskPatch
-	if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_json"})
+	if !decodeJSONBody(w, r, &patch, "invalid_json") {
 		return
 	}
 	if patch.Title != nil {
@@ -657,7 +676,10 @@ func (s *Server) handleRemindTask(w http.ResponseWriter, r *http.Request, p cust
 	var body struct {
 		RecipientEmail string `json:"recipientEmail"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.RecipientEmail) == "" {
+	if !decodeJSONBody(w, r, &body, "recipient_email_required") {
+		return
+	}
+	if strings.TrimSpace(body.RecipientEmail) == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "recipient_email_required"})
 		return
 	}
@@ -686,7 +708,10 @@ func (s *Server) handleNotifyTask(w http.ResponseWriter, r *http.Request, p cust
 	var body struct {
 		RecipientEmail string `json:"recipientEmail"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.RecipientEmail) == "" {
+	if !decodeJSONBody(w, r, &body, "recipient_email_required") {
+		return
+	}
+	if strings.TrimSpace(body.RecipientEmail) == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "recipient_email_required"})
 		return
 	}

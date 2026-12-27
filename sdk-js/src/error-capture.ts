@@ -70,9 +70,20 @@ export interface CaptureMessageRequest {
   extra?: Record<string, unknown>;
 }
 
+export const BROWSER_CAPTURE_MECHANISMS = {
+  windowError: "auto.browser.global_handlers.onerror",
+  unhandledRejection: "auto.browser.global_handlers.onunhandledrejection",
+} as const;
+
+export type BrowserCaptureMechanism = (typeof BROWSER_CAPTURE_MECHANISMS)[keyof typeof BROWSER_CAPTURE_MECHANISMS];
+
+const browserCaptureMechanismValues = new Set<string>(Object.values(BROWSER_CAPTURE_MECHANISMS));
+
 export interface CaptureExceptionRequest {
   error: unknown;
   mode?: "handled" | "unhandled";
+  /** Known browser capture path; unrecognized values are ignored. */
+  mechanismType?: BrowserCaptureMechanism;
   /** Application-owned ULID; no user, account or request content. */
   correlationId?: string;
   /** Lowercase SHA-256 hex digest from hashUserKey(). Never pass raw IDs or emails. */
@@ -248,6 +259,10 @@ export class ErrorCaptureClient {
       return { outcome: "rejected" };
     }
     const { commit, repoRoot, repoPath } = this.config;
+    const mechanismType =
+      request.mechanismType !== undefined && browserCaptureMechanismValues.has(request.mechanismType)
+        ? request.mechanismType
+        : undefined;
     return this.deliver(
       () =>
         formatErrorCaptureEvent(
@@ -256,6 +271,7 @@ export class ErrorCaptureClient {
           exceptionFrames(request.error, repositoryFolder(repoRoot, repoPath)),
         ),
       commit !== undefined && commitSha.test(commit) ? commit : undefined,
+      mechanismType,
     );
   }
 
@@ -323,7 +339,11 @@ export class ErrorCaptureClient {
     }));
   }
 
-  private async deliver(format: () => ErrorCaptureEvent, commit?: string): Promise<ErrorCaptureResult> {
+  private async deliver(
+    format: () => ErrorCaptureEvent,
+    commit?: string,
+    mechanismType?: BrowserCaptureMechanism,
+  ): Promise<ErrorCaptureResult> {
     if (!this.tryAcquire()) return { outcome: "limited" };
     try {
       const capture = format();
@@ -349,7 +369,10 @@ export class ErrorCaptureClient {
             {
               type: capture.exceptionType,
               ...(message === undefined ? {} : { value: message }),
-              mechanism: { handled: capture.mode !== "unhandled" },
+              mechanism: {
+                ...(mechanismType === undefined ? {} : { type: mechanismType }),
+                handled: capture.mode !== "unhandled",
+              },
               stacktrace: { frames: capture.frames },
             },
           ],
@@ -542,10 +565,19 @@ function exceptionFrames(error: unknown, folder?: RepositoryFolder): ErrorFrame[
 /** Install once at the application boundary; close it when that application unmounts. */
 export function installBrowserErrorCapture(client: Pick<ErrorCaptureClient, "captureException">): () => void {
   const onError = (event: ErrorEvent) => {
-    void client.captureException({ error: event.error, mode: "unhandled" });
+    if (event.error == null) return;
+    void client.captureException({
+      error: event.error,
+      mode: "unhandled",
+      mechanismType: BROWSER_CAPTURE_MECHANISMS.windowError,
+    });
   };
   const onRejection = (event: PromiseRejectionEvent) => {
-    void client.captureException({ error: event.reason, mode: "unhandled" });
+    void client.captureException({
+      error: event.reason,
+      mode: "unhandled",
+      mechanismType: BROWSER_CAPTURE_MECHANISMS.unhandledRejection,
+    });
   };
   window.addEventListener("error", onError);
   window.addEventListener("unhandledrejection", onRejection);

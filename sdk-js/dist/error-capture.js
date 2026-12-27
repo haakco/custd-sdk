@@ -14,6 +14,11 @@ export function createErrorCaptureConfigFromEnv(overrides = {}) {
 export function createErrorCaptureClientFromEnv(overrides = {}) {
     return new ErrorCaptureClient(createErrorCaptureConfigFromEnv(overrides));
 }
+export const BROWSER_CAPTURE_MECHANISMS = {
+    windowError: "auto.browser.global_handlers.onerror",
+    unhandledRejection: "auto.browser.global_handlers.onunhandledrejection",
+};
+const browserCaptureMechanismValues = new Set(Object.values(BROWSER_CAPTURE_MECHANISMS));
 /** Pure formatter for authenticated application relays, including Expo without browser globals. */
 export function createErrorCaptureEvent(request, config) {
     return formatErrorCaptureEvent(request, config, exceptionFrames(request.error));
@@ -119,7 +124,10 @@ export class ErrorCaptureClient {
             return { outcome: "rejected" };
         }
         const { commit, repoRoot, repoPath } = this.config;
-        return this.deliver(() => formatErrorCaptureEvent(request, this.config, exceptionFrames(request.error, repositoryFolder(repoRoot, repoPath))), commit !== undefined && commitSha.test(commit) ? commit : undefined);
+        const mechanismType = request.mechanismType !== undefined && browserCaptureMechanismValues.has(request.mechanismType)
+            ? request.mechanismType
+            : undefined;
+        return this.deliver(() => formatErrorCaptureEvent(request, this.config, exceptionFrames(request.error, repositoryFolder(repoRoot, repoPath))), commit !== undefined && commitSha.test(commit) ? commit : undefined, mechanismType);
     }
     /** Sends an exception-less message event matching Custd's rich error-occurred schema when includeErrorMessage is enabled. */
     async captureMessage(request) {
@@ -192,7 +200,7 @@ export class ErrorCaptureClient {
             ...(this.config.release === undefined ? {} : { release: this.config.release }),
         }));
     }
-    async deliver(format, commit) {
+    async deliver(format, commit, mechanismType) {
         if (!this.tryAcquire())
             return { outcome: "limited" };
         try {
@@ -219,7 +227,10 @@ export class ErrorCaptureClient {
                         {
                             type: capture.exceptionType,
                             ...(message === undefined ? {} : { value: message }),
-                            mechanism: { handled: capture.mode !== "unhandled" },
+                            mechanism: {
+                                ...(mechanismType === undefined ? {} : { type: mechanismType }),
+                                handled: capture.mode !== "unhandled",
+                            },
                             stacktrace: { frames: capture.frames },
                         },
                     ],
@@ -396,10 +407,20 @@ function exceptionFrames(error, folder) {
 /** Install once at the application boundary; close it when that application unmounts. */
 export function installBrowserErrorCapture(client) {
     const onError = (event) => {
-        void client.captureException({ error: event.error, mode: "unhandled" });
+        if (event.error == null)
+            return;
+        void client.captureException({
+            error: event.error,
+            mode: "unhandled",
+            mechanismType: BROWSER_CAPTURE_MECHANISMS.windowError,
+        });
     };
     const onRejection = (event) => {
-        void client.captureException({ error: event.reason, mode: "unhandled" });
+        void client.captureException({
+            error: event.reason,
+            mode: "unhandled",
+            mechanismType: BROWSER_CAPTURE_MECHANISMS.unhandledRejection,
+        });
     };
     window.addEventListener("error", onError);
     window.addEventListener("unhandledrejection", onRejection);

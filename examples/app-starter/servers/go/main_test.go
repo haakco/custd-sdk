@@ -210,6 +210,65 @@ func TestImportedRowsBecomeTasksOnceAndUndoRemovesThem(t *testing.T) {
 	}
 }
 
+func TestJSONBodyLimitReturns413(t *testing.T) {
+	fake := custdtest.NewFakeCustd()
+	client := fake.Client()
+	t.Cleanup(func() { _ = client.Close(context.Background()) })
+
+	srv, err := NewServer(client, NewMemoryTaskStore())
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	handler := srv.Handler()
+	adminToken, err := fake.MintToken(custdtest.FakePrincipal{
+		Subject:        "user-alpha-admin",
+		OrganisationID: "org-alpha",
+		Role:           "administrator",
+		Roles:          []string{"administrator"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	seedReq := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(`{"title":"Seed"}`))
+	seedReq.Header.Set("Authorization", "Bearer "+adminToken)
+	seedRec := httptest.NewRecorder()
+	handler.ServeHTTP(seedRec, seedReq)
+	if seedRec.Code != http.StatusCreated {
+		t.Fatalf("seed create status = %d body=%s", seedRec.Code, seedRec.Body.String())
+	}
+	var seeded struct{ Task Task `json:"task"` }
+	if err := json.Unmarshal(seedRec.Body.Bytes(), &seeded); err != nil {
+		t.Fatal(err)
+	}
+
+	oversizeTitle := `{"title":"` + strings.Repeat("a", (1<<20)+64) + `"}`
+	oversizeEmail := `{"recipientEmail":"` + strings.Repeat("a", (1<<20)+64) + `@example.com"}`
+
+	cases := []struct {
+		name   string
+		method string
+		path   string
+		body   string
+	}{
+		{name: "create", method: http.MethodPost, path: "/api/tasks", body: oversizeTitle},
+		{name: "patch", method: http.MethodPatch, path: "/api/tasks/" + seeded.Task.ID, body: oversizeTitle},
+		{name: "remind", method: http.MethodPost, path: "/api/tasks/" + seeded.Task.ID + "/remind", body: oversizeEmail},
+		{name: "notify", method: http.MethodPost, path: "/api/tasks/" + seeded.Task.ID + "/notify", body: oversizeEmail},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+			req.Header.Set("Authorization", "Bearer "+adminToken)
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			if rec.Code != http.StatusRequestEntityTooLarge {
+				t.Fatalf("%s oversize status = %d, want 413 (body=%s)", tc.name, rec.Code, rec.Body.String())
+			}
+		})
+	}
+}
+
 func TestPostgresTaskStoreIntegration(t *testing.T) {
 	dsn := strings.TrimSpace(os.Getenv("TEST_DATABASE_URL"))
 	if dsn == "" {

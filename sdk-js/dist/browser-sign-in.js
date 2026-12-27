@@ -538,35 +538,72 @@ function sessionIdToken(issued, previous) {
     return issued;
 }
 function idTokenHasSessionId(token) {
-    const claims = decodeIdTokenClaims(token);
+    const claims = decodeJwtClaims(token);
     return claims !== null && typeof claims.sid === "string";
 }
 function sameAccountSession(a, b) {
-    if (a.idToken === undefined && b.idToken === undefined)
+    if (sameSession(a, b))
         return true;
-    if (a.idToken === undefined || b.idToken === undefined)
+    if ((a.idToken === undefined) !== (b.idToken === undefined))
         return false;
-    const aClaims = decodeIdTokenClaims(a.idToken);
-    const bClaims = decodeIdTokenClaims(b.idToken);
-    if (aClaims !== null &&
-        bClaims !== null &&
-        typeof aClaims.sub === "string" &&
-        aClaims.sub !== "" &&
-        typeof bClaims.sub === "string" &&
-        bClaims.sub !== "") {
-        return aClaims.sub === bClaims.sub && aClaims.iss === bClaims.iss;
-    }
-    return a.idToken === b.idToken;
+    const aId = extractSessionIdentity(a);
+    const bId = extractSessionIdentity(b);
+    if (aId === null || bId === null)
+        return false;
+    return aId.sub === bId.sub && aId.iss === bId.iss && aId.orgId === bId.orgId && aId.sid === bId.sid;
 }
-function decodeIdTokenClaims(token) {
-    const payload = token.split(".")[1];
-    if (!payload)
+function extractSessionIdentity(session) {
+    const idClaims = session.idToken ? decodeJwtClaims(session.idToken) : null;
+    const accessClaims = decodeJwtClaims(session.accessToken);
+    const sub = mergeClaim(claimString(idClaims, "sub"), claimString(accessClaims, "sub"));
+    if (!sub.ok || !sub.value)
+        return null;
+    const iss = mergeClaim(claimString(idClaims, "iss"), claimString(accessClaims, "iss"));
+    if (!iss.ok)
+        return null;
+    const orgId = mergeClaim(claimOrgId(idClaims), claimOrgId(accessClaims));
+    if (!orgId.ok)
+        return null;
+    const sid = mergeClaim(claimString(idClaims, "sid"), claimString(accessClaims, "sid"));
+    if (!sid.ok)
+        return null;
+    return { sub: sub.value, iss: iss.value, orgId: orgId.value, sid: sid.value };
+}
+function mergeClaim(first, second) {
+    if (first !== undefined && second !== undefined && first !== second)
+        return { ok: false };
+    return { ok: true, value: first ?? second };
+}
+function claimString(claims, key) {
+    if (!claims)
+        return undefined;
+    const value = claims[key];
+    return typeof value === "string" && value !== "" ? value : undefined;
+}
+function claimOrgId(claims) {
+    if (!claims)
+        return undefined;
+    const top = claimString(claims, "organisation_id") ?? claimString(claims, "org_id");
+    if (top !== undefined)
+        return top;
+    const ext = claims.ext;
+    if (typeof ext === "object" && ext !== null && !Array.isArray(ext)) {
+        const extRecord = ext;
+        return claimString(extRecord, "organisation_id") ?? claimString(extRecord, "org_id");
+    }
+    return undefined;
+}
+function decodeJwtClaims(token) {
+    const parts = token.split(".");
+    if (parts.length !== 3 || !parts[1])
         return null;
     try {
-        const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+        const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
         const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
         const claims = JSON.parse(atob(padded));
-        return typeof claims === "object" && claims !== null ? claims : null;
+        return typeof claims === "object" && claims !== null && !Array.isArray(claims)
+            ? claims
+            : null;
     }
     catch {
         return null;
