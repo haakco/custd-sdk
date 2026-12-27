@@ -24,6 +24,7 @@ from pathlib import Path
 LOCK_WAIT_SECONDS = 60.0
 _POLL_SECONDS = 0.05
 _HELD_ERRORS = (errno.EACCES, errno.EAGAIN, errno.EDEADLK, errno.EINTR)
+_WINDOWS_SHARING_ERRORS = (32, 33)  # ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION
 
 _process_locks: dict[str, threading.Lock] = {}
 _process_locks_guard = threading.Lock()
@@ -59,10 +60,8 @@ def credential_lock(key: str, path: Path | None = None, wait: float = LOCK_WAIT_
 
 def _lock_file(path: Path, deadline: float) -> int | None:
     """Return the locked file, or None when files cannot be locked here."""
-    try:
-        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        file = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
-    except OSError:
+    file = _open_lock_file(path, deadline)
+    if file is None:
         return None
     try:
         while not _try_lock(file):
@@ -76,6 +75,29 @@ def _lock_file(path: Path, deadline: float) -> int | None:
         os.close(file)
         raise
     return file
+
+
+def _open_lock_file(path: Path, deadline: float) -> int | None:
+    try:
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    except OSError:
+        return None
+    while True:
+        try:
+            return os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+        except OSError as error:
+            if not _is_windows_open_held(error):
+                return None
+            if time.monotonic() >= deadline:
+                raise _still_held() from error
+            time.sleep(_POLL_SECONDS)
+
+
+def _is_windows_open_held(error: OSError) -> bool:
+    if sys.platform != "win32":
+        return False
+    winerror = getattr(error, "winerror", None)
+    return isinstance(error, PermissionError) or error.errno == errno.EACCES or winerror in _WINDOWS_SHARING_ERRORS
 
 
 def _try_lock(file: int) -> bool:

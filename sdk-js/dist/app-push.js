@@ -21,6 +21,9 @@ const MAX_REFUSED_RETRY_MS = 5 * 60000;
 const STABLE_CONNECTION_MS = 10000;
 /** How long a grant request, or a new connection until the server's `ready`, may take. */
 const ANSWER_TIMEOUT_MS = 15000;
+/** Rolling window matching realtime-api's default subscribe/renew attempt budget (2 * 32 per minute). */
+const SUBSCRIBE_WINDOW_MS = 60000;
+const DEFAULT_MAX_SUBSCRIBES_PER_MINUTE = 64;
 export class AppPushChannel {
     constructor(url, createSocket, random = Math.random) {
         this.url = url;
@@ -35,6 +38,10 @@ export class AppPushChannel {
         this.heartbeatMs = 0;
         this.listeningNetwork = false;
         this.maxSubscriptions = Number.POSITIVE_INFINITY;
+        this.attemptTimestamps = [];
+        this.rateLimitedUntil = 0;
+        this.rateLimitRetries = 0;
+        this.paceFireAt = 0;
         this.connectingGrant = false;
         this.nextName = 0;
         this.onOffline = () => {
@@ -176,6 +183,7 @@ export class AppPushChannel {
         this.clearStableTimer();
         this.clearReadyTimer();
         this.clearHeartbeatTimers();
+        this.clearPaceTimer();
         this.removeNetworkListeners();
         this.connectingGrant = false;
         const socket = this.socket;
@@ -187,6 +195,7 @@ export class AppPushChannel {
         this.refusedRetries = 0;
         this.forceFreshHello = false;
         this.retries = 0;
+        this.resetRateLimitState();
         if (socket) {
             this.detachSocketHandlers(socket);
             socket.close(1000, "no watched channels");
@@ -212,9 +221,16 @@ export class AppPushChannel {
                 typeof frame.maxSubscriptions === "number" && frame.maxSubscriptions > 0
                     ? frame.maxSubscriptions
                     : Number.POSITIVE_INFINITY;
+            this.resetRateLimitState();
+            this.clearPaceTimer();
             for (const entry of this.entries.values())
                 entry.hasPlace = false;
             this.fillPlaces();
+            return;
+        }
+        if (frame.type === "refused" && frame.code === "rate_limited") {
+            const entry = typeof frame.subscription === "string" ? this.entries.get(frame.subscription) : undefined;
+            this.handleRateLimited(entry);
             return;
         }
         const entry = typeof frame.subscription === "string" ? this.entries.get(frame.subscription) : undefined;
@@ -226,6 +242,7 @@ export class AppPushChannel {
         const revision = typeof frame.revision === "number" ? frame.revision : undefined;
         if (frame.type === "subscribed") {
             this.startStableTimer();
+            this.rateLimitRetries = 0;
             if (entry.grant && grantRemainingMs(entry.grant) > 0) {
                 entry.grantRetries = 0;
             }
@@ -261,7 +278,7 @@ export class AppPushChannel {
             }
         }
     }
-    /** Subscribes waiting channels while the connection has places; the rest keep polling. */
+    /** Subscribes waiting channels while the connection has places and budget; the rest keep polling. */
     fillPlaces() {
         let used = [...this.entries.values()].filter((entry) => entry.hasPlace).length;
         for (const entry of this.entries.values()) {
@@ -272,6 +289,12 @@ export class AppPushChannel {
                 this.scheduleLimitedRetry(entry);
             }
             else if (used < this.maxSubscriptions) {
+                const delay = this.nextAttemptDelayMs();
+                if (delay > 0) {
+                    entry.events.pushed(false);
+                    this.schedulePaceRetry(delay);
+                    continue;
+                }
                 used += 1;
                 entry.hasPlace = true;
                 void this.subscribeChannel(entry);
@@ -293,6 +316,13 @@ export class AppPushChannel {
             this.scheduleGrantRetry(entry);
             return;
         }
+        const delay = this.consumeAttemptDelayMs();
+        if (delay > 0) {
+            entry.hasPlace = false;
+            entry.events.pushed(false);
+            this.schedulePaceRetry(delay);
+            return;
+        }
         this.sendFrame({
             type: "subscribe",
             subscription: entry.name,
@@ -303,6 +333,11 @@ export class AppPushChannel {
     async renewChannel(entry) {
         if (!entry.active || !this.ready)
             return;
+        const preDelay = this.nextAttemptDelayMs();
+        if (preDelay > 0) {
+            this.scheduleRenewDelay(entry, preDelay);
+            return;
+        }
         const socket = this.socket;
         const grant = await this.ensureGrant(entry, true);
         if (!entry.active || !this.ready || this.socket !== socket)
@@ -316,6 +351,11 @@ export class AppPushChannel {
         }
         if (grantRemainingMs(grant) > 0) {
             entry.grantRetries = 0;
+        }
+        const delay = this.consumeAttemptDelayMs();
+        if (delay > 0) {
+            this.scheduleRenewDelay(entry, delay);
+            return;
         }
         this.sendFrame({
             type: "renew",
@@ -373,6 +413,83 @@ export class AppPushChannel {
                 void this.subscribeChannel(entry, true);
         }, delay);
     }
+    scheduleRenewDelay(entry, delay) {
+        this.clearRenewTimer(entry);
+        if (!entry.active || !this.ready)
+            return;
+        entry.renewTimer = setTimeout(() => {
+            entry.renewTimer = undefined;
+            void this.renewChannel(entry);
+        }, delay);
+    }
+    /** Backs off on rate_limited without closing the socket, dropping active channels, or discarding grants. */
+    handleRateLimited(entry) {
+        const delay = this.boundedBackoffDelay(this.rateLimitRetries);
+        this.rateLimitRetries += 1;
+        this.rateLimitedUntil = Math.max(this.rateLimitedUntil, Date.now() + delay);
+        if (entry) {
+            this.clearRenewTimer(entry);
+            entry.hasPlace = false;
+            entry.events.pushed(false);
+        }
+        this.clearPaceTimer();
+        this.schedulePaceRetry(this.rateLimitedUntil - Date.now());
+    }
+    subscribeBudget() {
+        return Number.isFinite(this.maxSubscriptions)
+            ? Math.max(1, this.maxSubscriptions * 2)
+            : DEFAULT_MAX_SUBSCRIBES_PER_MINUTE;
+    }
+    nextAttemptDelayMs() {
+        const now = Date.now();
+        this.pruneAttemptTimestamps(now);
+        let delay = Math.max(0, this.rateLimitedUntil - now);
+        if (this.attemptTimestamps.length >= this.subscribeBudget()) {
+            const oldest = this.attemptTimestamps[0];
+            delay = Math.max(delay, oldest + SUBSCRIBE_WINDOW_MS - now);
+        }
+        return delay;
+    }
+    consumeAttemptDelayMs() {
+        const delay = this.nextAttemptDelayMs();
+        if (delay > 0)
+            return delay;
+        this.attemptTimestamps.push(Date.now());
+        return 0;
+    }
+    pruneAttemptTimestamps(now) {
+        const cutoff = now - SUBSCRIBE_WINDOW_MS;
+        while (this.attemptTimestamps.length > 0 && this.attemptTimestamps[0] <= cutoff) {
+            this.attemptTimestamps.shift();
+        }
+    }
+    schedulePaceRetry(delay) {
+        if (!this.ready || this.entries.size === 0)
+            return;
+        const waitMs = Math.max(0, delay);
+        const fireAt = Date.now() + waitMs;
+        if (this.paceTimer !== undefined && this.paceFireAt <= fireAt)
+            return;
+        this.clearPaceTimer();
+        this.paceFireAt = fireAt;
+        this.paceTimer = setTimeout(() => {
+            this.paceTimer = undefined;
+            this.paceFireAt = 0;
+            if (this.ready)
+                this.fillPlaces();
+        }, waitMs);
+    }
+    clearPaceTimer() {
+        if (this.paceTimer !== undefined)
+            clearTimeout(this.paceTimer);
+        this.paceTimer = undefined;
+        this.paceFireAt = 0;
+    }
+    resetRateLimitState() {
+        this.attemptTimestamps = [];
+        this.rateLimitedUntil = 0;
+        this.rateLimitRetries = 0;
+    }
     scheduleRenewRetry(entry) {
         this.clearRenewTimer(entry);
         if (!entry.active || !this.ready)
@@ -416,7 +533,9 @@ export class AppPushChannel {
         this.clearStableTimer();
         this.clearReadyTimer();
         this.clearHeartbeatTimers();
+        this.clearPaceTimer();
         this.heartbeatMs = 0;
+        this.resetRateLimitState();
         for (const entry of this.entries.values()) {
             this.clearChannelTimers(entry);
             entry.events.pushed(false);

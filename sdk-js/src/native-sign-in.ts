@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { CredentialEntries } from "./credential-entries.js";
+import process from "node:process";
+import { CredentialEntries, windowsCredentialTarget, withLegacyEntryFallback } from "./credential-entries.js";
 import { credentialLockPath, lockCredential } from "./credential-lock.js";
 
 // Native sign-in for a hosted app's desktop and CLI clients, in Node only (import from
@@ -81,6 +82,16 @@ export class KeychainNativeTokenStore implements NativeTokenStore {
 
   async #entries(account: string): Promise<CredentialEntries> {
     const { Entry } = await import("@napi-rs/keyring");
+    if (process.platform === "win32") {
+      return new CredentialEntries(
+        (name) =>
+          withLegacyEntryFallback(
+            Entry.withTarget(windowsCredentialTarget(this.#service, name), this.#service, name),
+            new Entry(this.#service, name),
+          ),
+        account,
+      );
+    }
     return new CredentialEntries((name) => new Entry(this.#service, name), account);
   }
 

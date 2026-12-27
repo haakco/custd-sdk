@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import pathlib
 import sys
 import types
 import unittest
@@ -8,10 +9,13 @@ from collections.abc import Callable
 from dataclasses import asdict
 from unittest import mock
 
-from custd.credential_entries import CredentialEntries, _parse_manifest
+from custd.credential_entries import CredentialEntries, _parse_manifest, windows_credential_target
 from custd.native_sign_in import KeyringNativeTokenStore, NativeStoredTokens
 
 ACCOUNT = "client"
+WINDOWS_TARGET_FIXTURE = json.loads(
+    (pathlib.Path(__file__).resolve().parents[2] / "contract-fixtures" / "native-credential.json").read_text("utf-8")
+)["windowsTarget"]
 
 
 class StoppedError(Exception):
@@ -177,6 +181,42 @@ class KeyringNativeTokenStoreTest(unittest.TestCase):
             {k: "go-keyring-base64:" + base64.b64encode(v.encode()).decode() for k, v in raw.values.items()}
         )
         self.assertEqual(entries(wrapped).load(), payload)
+
+    def test_windows_uses_canonical_target_with_legacy_fallback_and_delete(self) -> None:
+        service = WINDOWS_TARGET_FIXTURE["service"]
+        account = WINDOWS_TARGET_FIXTURE["account"]
+        target = WINDOWS_TARGET_FIXTURE["target"]
+        self.assertEqual(windows_credential_target(service, account), target)
+
+        class KeyedKeyring(types.ModuleType):
+            def __init__(self) -> None:
+                super().__init__("keyring")
+                self.values: dict[tuple[str, str], str] = {}
+
+            def get_password(self, svc: str, user: str) -> str | None:
+                return self.values.get((svc, user))
+
+            def set_password(self, svc: str, user: str, value: str) -> None:
+                self.values[(svc, user)] = value
+
+            def delete_password(self, svc: str, user: str) -> None:
+                del self.values[(svc, user)]
+
+        keyring = KeyedKeyring()
+        legacy_payload = json.dumps({"accessToken": "at-old", "refreshToken": "rt-old", "expiresAt": 100})
+        keyring.values[(service, account)] = legacy_payload
+        store = KeyringNativeTokenStore(service)
+        with mock.patch.dict(sys.modules, {"keyring": keyring}), mock.patch.object(sys, "platform", "win32"):
+            self.assertEqual(
+                store.load(account),
+                {"accessToken": "at-old", "refreshToken": "rt-old", "expiresAt": 100.0},
+            )
+            fresh: NativeStoredTokens = {"accessToken": "at-new", "refreshToken": "rt-new", "expiresAt": 200.0}
+            store.save(account, fresh)
+            self.assertIn((target, account), keyring.values)
+            self.assertEqual(store.load(account), fresh)
+            store.clear(account)
+            self.assertEqual(keyring.values, {})
 
 
 if __name__ == "__main__":

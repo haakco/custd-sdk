@@ -70,10 +70,38 @@ final class FileNativeTokenStore implements NativeTokenStore, NativeTokenLocker
     }
 
     /**
+     * Confirm the token file (or its parent directory when absent) can be read and written before
+     * spending a single-use refresh token or starting a sign-in flow.
+     */
+    public function assertWritable(): void
+    {
+        $target = $this->targetPath();
+        if (file_exists($target)) {
+            if (!is_file($target) || !is_readable($target) || !is_writable($target)) {
+                throw new \RuntimeException('custd: cannot write the token store ' . $target);
+            }
+
+            return;
+        }
+        $directory = dirname($target);
+        while (!file_exists($directory)) {
+            $parent = dirname($directory);
+            if ($parent === $directory) {
+                throw new \RuntimeException('custd: cannot write the token store ' . $target);
+            }
+            $directory = $parent;
+        }
+        if (!is_dir($directory) || !is_writable($directory)) {
+            throw new \RuntimeException('custd: cannot write the token store ' . $target);
+        }
+    }
+
+    /**
      * @param callable(array<string, array<string, mixed>>): array<string, array<string, mixed>> $change
      */
     private function mutate(callable $change): void
     {
+        $this->assertWritable();
         $inPlace = $this->canWriteInPlaceOnly();
         $release = $inPlace
             ? $this->lockExistingFile($this->targetPath(), 60.0)

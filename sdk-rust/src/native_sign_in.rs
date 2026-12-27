@@ -147,17 +147,45 @@ impl KeyringTokenStore {
     }
 
     fn entry(&self, account: &str) -> keyring::Result<keyring::Entry> {
+        #[cfg(target_os = "windows")]
+        {
+            let target = credential_entries::windows_credential_target(&self.service, account);
+            return keyring::Entry::new_with_target(&target, &self.service, account);
+        }
+        #[cfg(not(target_os = "windows"))]
         keyring::Entry::new(&self.service, account)
+    }
+
+    #[cfg(target_os = "windows")]
+    fn legacy_entry(&self, account: &str) -> keyring::Result<keyring::Entry> {
+        keyring::Entry::new(&self.service, account)
+    }
+}
+
+fn get_entry_password(entry: keyring::Entry) -> keyring::Result<Option<String>> {
+    match entry.get_password() {
+        Ok(value) => Ok(Some(value)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+fn delete_entry_if_present(entry: keyring::Entry) -> keyring::Result<()> {
+    match entry.delete_credential() {
+        Err(keyring::Error::NoEntry) => Ok(()),
+        result => result,
     }
 }
 
 impl CredentialEntries for KeyringTokenStore {
     fn get(&self, account: &str) -> keyring::Result<Option<String>> {
-        match self.entry(account)?.get_password() {
-            Ok(value) => Ok(Some(value)),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(error) => Err(error),
-        }
+        #[cfg(target_os = "windows")]
+        return credential_entries::get_with_legacy_fallback(
+            || get_entry_password(self.entry(account)?),
+            || get_entry_password(self.legacy_entry(account)?),
+        );
+        #[cfg(not(target_os = "windows"))]
+        get_entry_password(self.entry(account)?)
     }
 
     fn set(&self, account: &str, value: &str) -> keyring::Result<()> {
@@ -165,10 +193,10 @@ impl CredentialEntries for KeyringTokenStore {
     }
 
     fn remove(&self, account: &str) -> keyring::Result<()> {
-        match self.entry(account)?.delete_credential() {
-            Err(keyring::Error::NoEntry) => Ok(()),
-            result => result,
-        }
+        delete_entry_if_present(self.entry(account)?)?;
+        #[cfg(target_os = "windows")]
+        delete_entry_if_present(self.legacy_entry(account)?)?;
+        Ok(())
     }
 }
 
