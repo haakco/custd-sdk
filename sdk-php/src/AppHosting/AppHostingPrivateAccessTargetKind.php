@@ -15,4 +15,5 @@ final class AppHostingPrivateAccessTargetKind
     public const DATABASE = 'database';
     public const WEBSITE = 'website';
     public const APP = 'app';
+    public const SERVICE = 'service';
 }

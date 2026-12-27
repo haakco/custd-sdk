@@ -12,14 +12,15 @@ namespace HaakCo\Custd\AppHosting;
 final readonly class AppHostingPrivateAccessCreateTargetRequest
 {
     /**
-     * @param AppHostingPrivateAccessCreateTargetRequestKind::* $kind Target type: database, website, or app.
+     * @param AppHostingPrivateAccessCreateTargetRequestKind::* $kind Target type: database, website, app, or
+     *     service.
      * @param string|null $accessMode Access mode for the target.
      * @param string|null $databaseUuid Database UUID when kind is database.
      * @param string|null $hostname Hostname when kind is website.
      * @param int|null $port Target TCP or UDP port.
-     * @param string|null $portName Named workload port when kind is app.
+     * @param string|null $portName Named workload port when kind is app or service.
      * @param AppHostingPrivateAccessCreateTargetRequestProtocol::*|null $protocol Transport protocol.
-     * @param string|null $workloadUuid Workload UUID when kind is app; defaults to the app server.
+     * @param string|null $workloadUuid Workload UUID for app or service; defaults to app server.
      */
     public function __construct(
         public string $kind,

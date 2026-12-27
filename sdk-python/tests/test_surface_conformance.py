@@ -4314,7 +4314,7 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/grants",
         lambda c: c.app_hosting.create_app_hosting_private_access_grant(
             APP_HOSTING_ENV,
-            {"deviceUuid": U, "targetUuid": U, "expiresAt": "2026-12-31T23:59:59Z"},
+            {"deviceUuid": U, "scope": "target", "targetUuid": U, "expiresAt": "2026-12-31T23:59:59Z"},
         ),
     ),
     f"app-delivery DELETE {APP_HOSTING_ROUTE}/private-access/grants/{{grantUuid}}": RouteCase(

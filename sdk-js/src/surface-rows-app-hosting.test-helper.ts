@@ -301,6 +301,7 @@ export const appHostingRows: RowArea = {
       call: (c) =>
         c.custd.appHosting.createAppHostingPrivateAccessGrant(env, {
           deviceUuid: "dev-1",
+          scope: "target",
           targetUuid: "tgt-1",
           expiresAt: "2026-12-31T23:59:59Z",
         }),
