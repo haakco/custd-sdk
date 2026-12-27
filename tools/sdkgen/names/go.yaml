@@ -401,6 +401,14 @@ operations:
   listAppHostingPrivateAccessConnectorTargets: {args: [AppHostingEnvironment]}
   createAppHostingPrivateAccessConnectorTarget: {args: [AppHostingEnvironment, body]}
   deleteAppHostingPrivateAccessConnectorTarget: {args: [AppHostingEnvironment, connectorTargetUuid]}
+  updateAppHostingPrivateAccessTargetMode: {args: [AppHostingEnvironment, targetUuid, body]}
+  listAppHostingPrivateAccessRequests: {args: [AppHostingEnvironment, status]}
+  createAppHostingPrivateAccessRequest: {args: [AppHostingEnvironment, body]}
+  approveAppHostingPrivateAccessRequest: {args: [AppHostingEnvironment, requestUuid, body]}
+  denyAppHostingPrivateAccessRequest: {args: [AppHostingEnvironment, requestUuid, body]}
+  cancelAppHostingPrivateAccessRequest: {args: [AppHostingEnvironment, requestUuid, body]}
+  getAppHostingPrivateAccessCurrentAccess: {args: [AppHostingEnvironment]}
+  getAppHostingPrivateAccessHistory: {args: [AppHostingEnvironment, since, until, limit]}
   # app_hosting_databases
   restoreAppHostingBucketObject: {method: RestoreBucketObject, args: [AppHostingEnvironment, body], validate: true}
   listAppHostingBucketVersions:
@@ -2939,6 +2947,7 @@ handwritten:
   downloadSubjectExport: streamed download with checksum or size check
   downloadOffboarding: streamed download with checksum or size check
   exportUsage: streamed download
+  exportAppHostingPrivateAccessHistory: streamed CSV or JSON download with Content-Disposition header
   downloadErrorIssueExport: streamed download
   exportCampaignEmailContacts: CSV download with its next cursor in a header
   exportCampaignMessageArchives: streamed download

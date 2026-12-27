@@ -355,6 +355,7 @@ operations:
   getAppHostingStatus: {method: status}
   getAppHostingUsage: {method: usage}
   getAppHostingUsageLive: {method: usageLive}
+  exportAppHostingPrivateAccessHistory: {send: {format: json}}
   restoreAppHostingBucketObject: {method: restoreBucketObject}
   listAppHostingBucketVersions: {method: listBucketVersions, objects: {query: {class: AppHosting\BucketVersionQuery, names: {prefix: prefix, keyMarker: keyMarker, versionIdMarker: versionIdMarker, limit: limit}}}}
   listAppHostingDatabaseBackupSources: {method: databaseBackupSources}

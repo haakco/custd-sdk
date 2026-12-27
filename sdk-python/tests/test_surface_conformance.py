@@ -4358,6 +4358,77 @@ ROUTES: dict[str, RouteCase] = {
         f"/api/v1/app-hosting/companies/acme/environments/env-1/private-access/connector-targets/{U}",
         lambda c: c.app_hosting.delete_app_hosting_private_access_connector_target(APP_HOSTING_ENV, U),
     ),
+    f"app-delivery PATCH {APP_HOSTING_ROUTE}/private-access/targets/{{targetUuid}}": RouteCase(
+        f"/api/v1/app-hosting/companies/acme/environments/env-1/private-access/targets/{U}",
+        lambda c: c.app_hosting.update_app_hosting_private_access_target_mode(
+            APP_HOSTING_ENV,
+            U,
+            {"accessMode": "request_only", "dryRun": True},
+        ),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/private-access/requests": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/requests",
+        lambda c: c.app_hosting.list_app_hosting_private_access_requests(APP_HOSTING_ENV, status="pending"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/private-access/requests": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/requests",
+        lambda c: c.app_hosting.create_app_hosting_private_access_request(
+            APP_HOSTING_ENV,
+            {
+                "deviceUuid": U,
+                "requestedDurationMinutes": 60,
+                "reason": "Investigate prod incident",
+                "scope": "target",
+                "targetUuid": U,
+            },
+        ),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/private-access/requests/{{requestUuid}}/approve": RouteCase(
+        f"/api/v1/app-hosting/companies/acme/environments/env-1/private-access/requests/{U}/approve",
+        lambda c: c.app_hosting.approve_app_hosting_private_access_request(
+            APP_HOSTING_ENV,
+            U,
+            {"approvedDurationMinutes": 30, "decisionNote": "Approved for incident triage"},
+        ),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/private-access/requests/{{requestUuid}}/deny": RouteCase(
+        f"/api/v1/app-hosting/companies/acme/environments/env-1/private-access/requests/{U}/deny",
+        lambda c: c.app_hosting.deny_app_hosting_private_access_request(
+            APP_HOSTING_ENV,
+            U,
+            {"decisionNote": "Use staging instead"},
+        ),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/private-access/requests/{{requestUuid}}/cancel": RouteCase(
+        f"/api/v1/app-hosting/companies/acme/environments/env-1/private-access/requests/{U}/cancel",
+        lambda c: c.app_hosting.cancel_app_hosting_private_access_request(
+            APP_HOSTING_ENV,
+            U,
+            {"decisionNote": "No longer needed"},
+        ),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/private-access/current-access": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/current-access",
+        lambda c: c.app_hosting.get_app_hosting_private_access_current_access(APP_HOSTING_ENV),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/private-access/history": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/history",
+        lambda c: c.app_hosting.get_app_hosting_private_access_history(
+            APP_HOSTING_ENV,
+            since="2026-12-01T00:00:00Z",
+            until="2026-12-31T23:59:59Z",
+            limit=50,
+        ),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/private-access/history/export": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/history/export",
+        lambda c: c.app_hosting.export_app_hosting_private_access_history(
+            APP_HOSTING_ENV,
+            format="json",
+            since="2026-12-01T00:00:00Z",
+            until="2026-12-31T23:59:59Z",
+        ),
+    ),
     "ingest-api POST /api/v1/errors/mobile/intake": RouteCase(
         "/api/v1/errors/mobile/intake",
         lambda c: _mobile_error_capture().capture(MOBILE_REPORT),

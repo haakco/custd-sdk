@@ -190,6 +190,7 @@ operations:
   getAppHostingStatus: {method: app_hosting_status}
   getAppHostingUsage: {method: app_hosting_usage}
   getAppHostingUsageLive: {method: app_hosting_usage_live}
+  exportAppHostingPrivateAccessHistory: {send: {format: json}}
   restoreAppHostingBucketObject: {prepare: check_bucket_restore_request(request)}
   listAppHostingBucketVersions: {query: AppHostingBucketVersionQuery, prepare: check_bucket_version_query(query)}
   listAppHostingDatabaseExports: {method: app_hosting_database_exports}
