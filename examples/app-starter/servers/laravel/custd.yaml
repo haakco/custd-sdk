@@ -7,8 +7,8 @@ server:
   runtime: laravel
   installCommand: ["composer", "install", "--no-dev", "--no-interaction", "--prefer-dist", "--optimize-autoloader"]
   runCommand: ["hosting-laravel-web"]
-  devCommand: ["env", "PHP_CLI_SERVER_WORKERS=4", "php", "-d", "display_errors=0", "-S", "127.0.0.1:8080", "-t", "public", "public/index.php"]
-  port: 8080
+  devCommand: ["env", "PHP_CLI_SERVER_WORKERS=4", "php", "-d", "display_errors=0", "-S", "127.0.0.1:3000", "-t", "public", "public/index.php"]
+  port: 3000
   routes: ["/api/"]
   healthPath: /healthz
   schedules:

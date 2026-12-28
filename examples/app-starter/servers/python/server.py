@@ -49,7 +49,7 @@ def serve() -> None:
         uvicorn.run(
             create_app(CustdClient.from_environment(), store),
             host=os.environ.get("HOST", "0.0.0.0"),
-            port=int(os.environ.get("PORT", "8080")),
+            port=int(os.environ.get("PORT", "3000")),
             access_log=False,
             timeout_graceful_shutdown=DRAIN_SECONDS,
         )

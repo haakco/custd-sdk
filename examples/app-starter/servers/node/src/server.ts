@@ -15,7 +15,7 @@ import type { TaskStore } from "./store.js";
 // How long requests in hand may take to finish once the server is told to stop.
 const DRAIN_MS = 10_000;
 
-const { DATABASE_URL, DIGEST_RECIPIENT_EMAIL, HOST = "0.0.0.0", PORT = "8080" } = process.env;
+const { DATABASE_URL, DIGEST_RECIPIENT_EMAIL, HOST = "0.0.0.0", PORT = "3000" } = process.env;
 
 /** Uses PostgreSQL when DATABASE_URL is set, and memory for a first look without a database. */
 async function openStore(): Promise<TaskStore> {
