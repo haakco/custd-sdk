@@ -68,6 +68,7 @@ from .app_notifications import (
     NotificationPreferences,
     NotifyRequest,
     NotifyResult,
+    RotateSigningSecretRequest,
     SigningSecretResponse,
     UpdatePreferencesRequest,
     UpdateWebhookRequest,
@@ -597,9 +598,18 @@ class AppJobsClient:
             _require_env(self._environment_id, "jobs.signing_secret"), options=options
         )
 
-    def rotate_signing_secret(self, options: AdminRequestOptions | None = None) -> SigningSecretResponse:
+    def rotate_signing_secret(
+        self,
+        request: RotateSigningSecretRequest | None = None,
+        options: AdminRequestOptions | None = None,
+    ) -> SigningSecretResponse:
+        """Replace the signing secret.
+
+        The old one keeps signing X-Custd-Job-Signature-Previous for 24 hours, and rotating again in that time is
+        refused (409) unless ``force`` or ``revokePrevious`` is set.
+        """
         return self._client.app_notifications.rotate_durable_job_signing_secret(
-            _require_env(self._environment_id, "jobs.rotate_signing_secret"), options=options
+            _require_env(self._environment_id, "jobs.rotate_signing_secret"), request, options=options
         )
 
 

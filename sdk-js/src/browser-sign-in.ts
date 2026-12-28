@@ -149,6 +149,8 @@ const EXPIRY_SKEW_MS = 30_000;
 const RANDOM_BYTES = 32;
 const PENDING_TTL_MS = 30 * 60 * 1000;
 const MAX_PENDING_SIGN_INS = 8;
+/** Longer than a refresh takes, short enough that a stuck tab does not hold up the others. */
+const REFRESH_LOCK_WAIT_MS = 10_000;
 
 type PendingSignIn = {
   state: string;
@@ -286,7 +288,7 @@ export class BrowserSignIn {
     const pending: PendingSignIn = {
       state: randomToken(),
       codeVerifier: randomToken(),
-      returnTo: safeReturnTo(options.returnTo ?? currentPath()),
+      returnTo: safeReturnTo(options.returnTo ?? currentPath(), this.config.redirectUri),
       createdAtMs: this.now(),
     };
     if (options.openAccountSettings) pending.openAccountSettings = true;
@@ -341,7 +343,11 @@ export class BrowserSignIn {
   async restore(url: string = currentHref()): Promise<SignInRestoreResult> {
     const settingsReturn = accountSignInReturn(url);
     if (settingsReturn !== null) {
-      await this.signIn({ returnTo: settingsReturn, openAccountSettings: true });
+      try {
+        await this.signIn({ returnTo: settingsReturn, openAccountSettings: true });
+      } catch {
+        // signIn has already published the error state.
+      }
       return { state: this.state };
     }
     if (this.isPendingCallback(url)) {
@@ -459,28 +465,68 @@ export class BrowserSignIn {
   }
 
   private async exchangeRefreshToken(): Promise<SignInSession> {
-    const initial = this.currentSession();
-    const refreshToken = initial?.refreshToken;
-    if (!initial || !refreshToken) {
+    const before = this.currentSession();
+    const refreshToken = before?.refreshToken;
+    if (!before || !refreshToken) {
       throw new SignInError(SIGN_IN_ERROR_CODES.noRefreshToken, "session has no refresh token");
     }
+    return this.withRefreshLock(async () => {
+      const latest = this.sameAccountAs(before);
+      if (this.wasRefreshedElsewhere(before, latest)) {
+        this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
+        return latest;
+      }
+      return this.requestRefresh(latest, latest.refreshToken ?? refreshToken);
+    });
+  }
+
+  /**
+   * One refresh at a time across the tabs that share this session, because a refresh token used twice
+   * ends the session. Refreshes without the lock when the browser has none or it is not free in time.
+   */
+  private async withRefreshLock(run: () => Promise<SignInSession>): Promise<SignInSession> {
+    const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+    if (!locks || !isSharedLocalStorage(this.storage)) return run();
+    let started = false;
+    try {
+      return await locks.request(
+        `${this.storageKey("session")}:refresh`,
+        { signal: AbortSignal.timeout(REFRESH_LOCK_WAIT_MS) },
+        () => {
+          started = true;
+          return run();
+        },
+      );
+    } catch (error) {
+      if (started) throw error;
+      return run();
+    }
+  }
+
+  /** The stored session, refused when it ended or changed account since `initial` was read. */
+  private sameAccountAs(initial: SignInSession): SignInSession {
+    const latest = this.currentSession();
+    if (!latest) {
+      this.setState({ status: SIGN_IN_STATUSES.signedOut });
+      throw new SignInError(SIGN_IN_ERROR_CODES.sessionChanged, "session ended during refresh");
+    }
+    if (!sameAccountSession(initial, latest)) {
+      if (this.isLiveSession(latest)) {
+        this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
+      }
+      throw new SignInError(SIGN_IN_ERROR_CODES.sessionChanged, "session account changed during refresh");
+    }
+    return latest;
+  }
+
+  private async requestRefresh(initial: SignInSession, refreshToken: string): Promise<SignInSession> {
     try {
       const session = await this.requestTokens(
         { grant_type: "refresh_token", refresh_token: refreshToken, client_id: this.config.clientId },
         refreshToken,
         initial.idToken,
       );
-      const latest = this.currentSession();
-      if (!latest) {
-        this.setState({ status: SIGN_IN_STATUSES.signedOut });
-        throw new SignInError(SIGN_IN_ERROR_CODES.sessionChanged, "session ended during refresh");
-      }
-      if (!sameAccountSession(initial, latest)) {
-        if (this.isLiveSession(latest)) {
-          this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
-        }
-        throw new SignInError(SIGN_IN_ERROR_CODES.sessionChanged, "session account changed during refresh");
-      }
+      this.sameAccountAs(initial);
       this.saveSession(session);
       return session;
     } catch (error) {
@@ -565,7 +611,10 @@ export class BrowserSignIn {
     return session;
   }
 
-  /** A redirect back to the app while this tab has a sign-in in progress. */
+  /**
+   * A redirect back to the app that must be completed or refused. One that answers no sign-in started
+   * here is ignored while the stored session still works, so a stale or forged link cannot end it.
+   */
   private isPendingCallback(url: string): boolean {
     const current = new URL(url);
     const redirect = new URL(this.config.redirectUri);
@@ -578,14 +627,23 @@ export class BrowserSignIn {
     }
     if (this.completion !== null) return true;
     const callbackState = current.searchParams.get("state");
-    if (callbackState && this.storage.getItem(this.pendingStateKey(callbackState)) !== null) return true;
+    if (callbackState !== null && this.answersPending(callbackState)) return true;
+    const session = this.currentSession();
+    if (session && (session.refreshToken || session.expiresAtMs > this.now())) return false;
     return this.hasAnyPending();
+  }
+
+  private answersPending(callbackState: string): boolean {
+    if (isPending(readJson(this.storage, this.pendingStateKey(callbackState)))) return true;
+    const legacy = readJson(this.storage, this.storageKey("pending"));
+    return isPending(legacy) && legacy.state === callbackState;
   }
 
   private storePending(pending: PendingSignIn): void {
     this.prunePendingSignIns(pending.createdAtMs ?? this.now(), MAX_PENDING_SIGN_INS - 1);
     this.storage.setItem(this.pendingStateKey(pending.state), JSON.stringify(pending));
     this.ownPendingStates.add(pending.state);
+    this.indexPendingStates(pending.state);
   }
 
   private takePending(callbackState: string | null): PendingSignIn | null {
@@ -595,6 +653,7 @@ export class BrowserSignIn {
       if (stored !== null) {
         this.storage.removeItem(key);
         this.ownPendingStates.delete(callbackState);
+        this.indexPendingStates();
         return isPending(stored) ? stored : null;
       }
     }
@@ -613,7 +672,7 @@ export class BrowserSignIn {
       if (this.storage.getItem(this.pendingStateKey(state)) !== null) return true;
       this.ownPendingStates.delete(state);
     }
-    return this.enumerablePendingKeys().length > 0;
+    return this.storedPendingKeys().length > 0;
   }
 
   private clearPendingSignIns(): void {
@@ -622,6 +681,7 @@ export class BrowserSignIn {
       this.storage.removeItem(key);
     }
     this.ownPendingStates.clear();
+    this.indexPendingStates();
   }
 
   private clearPendingOnMismatch(): void {
@@ -630,8 +690,9 @@ export class BrowserSignIn {
       this.storage.removeItem(this.pendingStateKey(state));
     }
     this.ownPendingStates.clear();
+    this.indexPendingStates();
     if (isEnumerableStorage(this.storage) && !isSharedLocalStorage(this.storage)) {
-      for (const key of this.enumerablePendingKeys()) {
+      for (const key of this.storedPendingKeys()) {
         this.storage.removeItem(key);
       }
     }
@@ -663,15 +724,19 @@ export class BrowserSignIn {
   }
 
   private allKnownPendingKeys(): string[] {
-    const keys = new Set<string>(this.enumerablePendingKeys());
+    const keys = new Set<string>(this.storedPendingKeys());
     for (const state of this.ownPendingStates) {
       keys.add(this.pendingStateKey(state));
     }
     return [...keys];
   }
 
-  private enumerablePendingKeys(): string[] {
-    if (!isEnumerableStorage(this.storage)) return [];
+  private storedPendingKeys(): string[] {
+    if (!isEnumerableStorage(this.storage)) {
+      const index = readJson(this.storage, this.storageKey("pending-index"));
+      const states = Array.isArray(index) ? index.filter((state) => typeof state === "string") : [];
+      return states.map((state) => this.pendingStateKey(state)).filter((key) => this.storage.getItem(key) !== null);
+    }
     const prefix = this.pendingKeyPrefix();
     const keys: string[] = [];
     for (let i = 0; i < this.storage.length; i++) {
@@ -679,6 +744,16 @@ export class BrowserSignIn {
       if (key?.startsWith(prefix)) keys.push(key);
     }
     return keys;
+  }
+
+  /** Lists the stored sign-ins, for a storage that cannot list its own keys. */
+  private indexPendingStates(added?: string): void {
+    if (isEnumerableStorage(this.storage)) return;
+    const states = this.storedPendingKeys().map((key) => this.stateFromPendingKey(key));
+    if (added !== undefined) states.push(added);
+    const indexKey = this.storageKey("pending-index");
+    if (states.length > 0) this.storage.setItem(indexKey, JSON.stringify(states));
+    else if (this.storage.getItem(indexKey) !== null) this.storage.removeItem(indexKey);
   }
 
   private pendingKeyPrefix(): string {
@@ -712,7 +787,7 @@ export class BrowserSignIn {
     return this.config.scopes ? [...this.config.scopes] : [...DEFAULT_SIGN_IN_SCOPES];
   }
 
-  private storageKey(kind: "pending" | "session"): string {
+  private storageKey(kind: "pending" | "pending-index" | "session"): string {
     return `${STORAGE_PREFIX}:${this.config.clientId}:${kind}`;
   }
 }
@@ -759,8 +834,16 @@ function accountSignInReturn(url: string): string | null {
   return `${parsed.pathname}${parsed.search}`;
 }
 
-function safeReturnTo(path: string): string {
-  return path.startsWith("/") && !path.startsWith("//") ? path : "/";
+/** `returnTo` as a path on the app's own origin, or "/" when a browser would leave that origin for it. */
+function safeReturnTo(returnTo: string, appUrl: string): string {
+  try {
+    const { origin } = new URL(appUrl);
+    const target = new URL(returnTo, origin);
+    const path = `${target.pathname}${target.search}${target.hash}`;
+    return target.origin === origin && new URL(path, origin).href === target.href ? path : "/";
+  } catch {
+    return "/";
+  }
 }
 
 function currentPath(): string {

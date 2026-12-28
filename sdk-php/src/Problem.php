@@ -53,6 +53,14 @@ final class Problem
     public const HOSTING_CONFLICT_CODE = "hosting_conflict";
     /** A usage batch that would register a meter past the app's 32; nothing was stored. */
     public const APP_USAGE_METER_LIMIT_CODE = "app_usage_meter_limit";
+    /** An idempotency key already used in this environment for a job with other details. */
+    public const DURABLE_JOB_IDEMPOTENCY_CONFLICT_CODE = "durable_job_idempotency_conflict";
+    /** A retry of a job that does not need attention. */
+    public const DURABLE_JOB_NOT_RETRYABLE_CODE = "durable_job_not_retryable";
+    /** A cancel of a job that is running or completed. */
+    public const DURABLE_JOB_NOT_CANCELLABLE_CODE = "durable_job_not_cancellable";
+    /** A rotation within 24 hours of the last one, without force or revokePrevious. */
+    public const SIGNING_SECRET_ROTATION_IN_PROGRESS_CODE = "signing_secret_rotation_in_progress";
     /** An app server credential past the app's limit. */
     public const APP_SERVER_CREDENTIAL_LIMIT_CODE = "app_server_credential_limit";
     /** A replayed app audit event id with other content; the batch was rolled back. */

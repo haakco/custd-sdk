@@ -230,6 +230,17 @@ export class AppWebhooksClient {
         return this.notifications.replayCustomerWebhookDelivery(requireEnv(this.environmentId, "webhooks.replayDelivery"), organisationId, deliveryId, options);
     }
 }
+/** Codes on a durable job call Custd refuses with 409. */
+export const DURABLE_JOB_PROBLEM_CODES = {
+    /** An idempotency key already used in this environment for a job with other details. */
+    idempotencyConflict: "durable_job_idempotency_conflict",
+    /** A retry of a job that does not need attention. */
+    notRetryable: "durable_job_not_retryable",
+    /** A cancel of a job that is running or completed. */
+    notCancellable: "durable_job_not_cancellable",
+    /** A rotation within 24 hours of the last one, without force or revokePrevious. */
+    signingSecretRotationInProgress: "signing_secret_rotation_in_progress",
+};
 export class AppJobsClient {
     constructor(environmentId, notifications) {
         this.environmentId = environmentId;
@@ -254,8 +265,12 @@ export class AppJobsClient {
     signingSecret(options) {
         return this.notifications.getDurableJobSigningSecret(requireEnv(this.environmentId, "jobs.signingSecret"), options);
     }
-    rotateSigningSecret(options) {
-        return this.notifications.rotateDurableJobSigningSecret(requireEnv(this.environmentId, "jobs.rotateSigningSecret"), undefined, options);
+    /**
+     * Replaces the signing secret. The old one keeps signing X-Custd-Job-Signature-Previous for 24
+     * hours, and rotating again in that time is refused (409) unless `force` or `revokePrevious` is set.
+     */
+    rotateSigningSecret(body, options) {
+        return this.notifications.rotateDurableJobSigningSecret(requireEnv(this.environmentId, "jobs.rotateSigningSecret"), body, options);
     }
 }
 export class AppSearchClient {

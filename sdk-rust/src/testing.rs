@@ -26,7 +26,7 @@ use crate::application_token_verifier::{
     encode_hex,
 };
 use crate::client::{ClientCredentials, CustdClient, CustdEnvironment};
-use crate::testing_steps_2_to_6::FakeSteps2To6State;
+use crate::testing_steps_2_to_6::{FakeClock, FakeSteps2To6State};
 use crate::transport::{HttpRequest, HttpResponse, HttpStream, Method, Transport, TransportError};
 use crate::{
     AppAuditEvent, AppAuditEventBatch, AppAuditOutcome, AppFileGrant, AppFileGrantRequest,
@@ -189,6 +189,10 @@ pub struct FakeSentNotification {
     pub request: AppNotificationSendRequest,
     pub result: AppNotificationSendResult,
     pub cancelled: bool,
+    pub created_at: String,
+    /// When the captured copy of the message goes.
+    pub expires_at: String,
+    pub cancelled_at: Option<String>,
 }
 
 /// One realtime change published through [`FakeCustd`].
@@ -196,6 +200,7 @@ pub struct FakeSentNotification {
 pub struct FakePublishedRealtimeChange {
     pub app_slug: String,
     pub change: AppRealtimeChange,
+    pub published_at: String,
 }
 
 /// One audit event recorded through [`FakeCustd`].
@@ -324,6 +329,10 @@ impl FakeState {
         format!("{prefix}-{id:06}")
     }
 
+    fn clock(&self) -> &FakeClock {
+        &self.steps_2_to_6.clock
+    }
+
     fn active_key(&self) -> &SigningKeySlot {
         &self.keys[self.active_key_index]
     }
@@ -359,6 +368,13 @@ impl FakeCustd {
         Self {
             state: Arc::new(Mutex::new(FakeState::new(config))),
         }
+    }
+
+    /// Sets every time this fake writes from `now`, in place of the system clock.
+    #[must_use]
+    pub fn with_clock(self, now: impl Fn() -> SystemTime + Send + Sync + 'static) -> Self {
+        self.state.lock().unwrap().steps_2_to_6.clock = FakeClock(Arc::new(now));
+        self
     }
 
     /// Returns a [`CustdClient`] wired directly to this in-memory fake (using OAuth2 client
@@ -434,7 +450,9 @@ impl FakeCustd {
     /// overridden.
     pub fn mint_token(&self, options: &FakeTokenOptions) -> String {
         let mut state = self.state.lock().unwrap();
-        let now_secs = SystemTime::now()
+        let now_secs = state
+            .clock()
+            .now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs() as i64;
@@ -568,6 +586,22 @@ impl FakeCustd {
     /// Returns every usage fact recorded through this fake, oldest first.
     pub fn recorded_usage_facts(&self) -> Vec<FakeRecordedUsageFact> {
         self.state.lock().unwrap().usage_facts.clone()
+    }
+
+    /// Puts a durable job in a status that only Custd's runner sets, such as `needs_attention`, so
+    /// a test can retry it.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the fake has no job with this id.
+    pub fn set_job_status(&self, job_id: &str, status: &str) {
+        let known = self
+            .state
+            .lock()
+            .unwrap()
+            .steps_2_to_6
+            .set_job_status(job_id, status);
+        assert!(known, "fake custd has no durable job {job_id}");
     }
 
     /// Seeds an organisation member for Steps 2–6 team tests.
@@ -1003,8 +1037,8 @@ fn handle_file_upload(
             .cloned()
             .unwrap_or_else(|| "document".to_owned()),
         created_by_subject: "client:fake-app-server".to_owned(),
-        created_at: "2026-12-25T00:00:00Z".to_owned(),
-        updated_at: "2026-12-25T00:00:00Z".to_owned(),
+        created_at: state.clock().iso(),
+        updated_at: state.clock().iso(),
         company_id: "01950000-0000-7000-8000-000000000010".to_owned(),
         project_id: "01950000-0000-7000-8000-000000000020".to_owned(),
         environment_id: state.config.environment_id.clone(),
@@ -1176,9 +1210,42 @@ fn handle_file_grant(
             download_url: format!("/api/v1/files/downloads/{grant_token}"),
             grant_token,
             disposition: body.disposition,
-            expires_at: "2026-12-25T01:00:00Z".to_owned(),
+            expires_at: state
+                .clock()
+                .iso_in(grant_ttl(body.ttl_seconds.unsigned_abs())),
         },
     )
+}
+
+fn grant_ttl(seconds: u64) -> Duration {
+    Duration::from_secs(if seconds == 0 { 300 } else { seconds })
+}
+
+/// The header as Custd's files API writes it (RFC 6266): plain, quoted, or percent-encoded UTF-8.
+fn content_disposition(disposition: &str, filename: &str) -> String {
+    let safe = |byte: u8| byte.is_ascii_alphanumeric() || b"!#$&+-.^_`{|}~".contains(&byte);
+    if filename
+        .bytes()
+        .any(|byte| byte != b'\t' && !(b' '..=b'~').contains(&byte))
+    {
+        let encoded: String = filename
+            .bytes()
+            .map(|byte| {
+                if safe(byte) {
+                    char::from(byte).to_string()
+                } else {
+                    format!("%{byte:02X}")
+                }
+            })
+            .collect();
+        return format!("{disposition}; filename*=utf-8''{encoded}");
+    }
+    let token = |byte: u8| safe(byte) || b"%'*".contains(&byte);
+    if !filename.is_empty() && filename.bytes().all(token) {
+        return format!("{disposition}; filename={filename}");
+    }
+    let quoted = filename.replace('\\', "\\\\").replace('"', "\\\"");
+    format!("{disposition}; filename=\"{quoted}\"")
 }
 
 fn handle_file_download(
@@ -1204,10 +1271,7 @@ fn handle_file_download(
             ),
             (
                 "content-disposition".to_owned(),
-                format!(
-                    "{}; filename=\"{}\"",
-                    grant.disposition, file.record.original_filename
-                ),
+                content_disposition(&grant.disposition, &file.record.original_filename),
             ),
         ],
         body: file.bytes.clone(),
@@ -1313,6 +1377,9 @@ fn handle_notification_send(
         request: body,
         result: result.clone(),
         cancelled: false,
+        created_at: state.clock().iso(),
+        expires_at: state.clock().iso_in(Duration::from_secs(86_400)),
+        cancelled_at: None,
     });
     json_response(202, &result)
 }
@@ -1323,6 +1390,7 @@ fn handle_notification_cancel(
     request: &HttpRequest,
 ) -> std::result::Result<HttpResponse, TransportError> {
     let body: AppNotificationCancelRequest = parse_body(request)?;
+    let now = state.clock().iso();
     let Some(entry) = state
         .notifications
         .iter_mut()
@@ -1331,6 +1399,7 @@ fn handle_notification_cancel(
         return problem_response(404, "notification_not_found", "notification not found");
     };
     entry.cancelled = true;
+    entry.cancelled_at = Some(now.clone());
     entry.result.state = "cancelled".to_owned();
     json_response(
         200,
@@ -1339,7 +1408,7 @@ fn handle_notification_cancel(
             delivery_uuid: entry.result.delivery_uuid.clone(),
             source_key: entry.result.source_key.clone(),
             state: "cancelled".to_owned(),
-            cancelled_at: "2026-12-25T00:05:00Z".to_owned(),
+            cancelled_at: now,
         },
     )
 }
@@ -1366,9 +1435,13 @@ fn handle_notification_status(
             channel: entry.result.channel.clone(),
             state: entry.result.state.clone(),
             attempt_count: if entry.cancelled { 0 } else { 1 },
-            created_at: "2026-12-25T00:00:00Z".to_owned(),
-            updated_at: "2026-12-25T00:00:00Z".to_owned(),
-            cancelled_at: entry.cancelled.then(|| "2026-12-25T00:05:00Z".to_owned()),
+            created_at: entry.created_at.clone(),
+            updated_at: entry
+                .cancelled_at
+                .as_ref()
+                .unwrap_or(&entry.created_at)
+                .clone(),
+            cancelled_at: entry.cancelled_at.clone(),
             scheduled_at: entry.result.scheduled_at.clone(),
             ..AppNotificationDeliveryStatus::default()
         },
@@ -1389,8 +1462,8 @@ fn to_captured_message(entry: &FakeSentNotification) -> CapturedMessage {
         recipient,
         template_key: Some(entry.result.template_key.clone()),
         source_key: Some(entry.result.source_key.clone()),
-        created_at: "2026-12-25T00:00:00Z".to_owned(),
-        expires_at: "2026-12-26T00:00:00Z".to_owned(),
+        created_at: entry.created_at.clone(),
+        expires_at: entry.expires_at.clone(),
         ..CapturedMessage::default()
     }
 }
@@ -1462,7 +1535,7 @@ fn handle_notification_create_template(
         project_id: "01950000-0000-7000-8000-000000000020".to_owned(),
         environment_id: slug.to_owned(),
         digest_sha256: digest_hex,
-        created_at: "2026-12-25T00:00:00Z".to_owned(),
+        created_at: state.clock().iso(),
         html_template: body.html_template,
         subject_template: body.subject_template,
     };
@@ -1546,10 +1619,12 @@ fn handle_realtime_publish(
 ) -> std::result::Result<HttpResponse, TransportError> {
     let batch: AppRealtimePublishBatch = parse_body(request)?;
     let accepted = batch.changes.len() as i64;
+    let now = state.clock().iso();
     for change in batch.changes {
         state.realtime_changes.push(FakePublishedRealtimeChange {
             app_slug: slug.to_owned(),
             change,
+            published_at: now.clone(),
         });
     }
     json_response(202, &AppRealtimePublishResult { accepted })
@@ -1560,13 +1635,13 @@ fn handle_realtime_grant(
     _slug: &str,
     request: &HttpRequest,
 ) -> std::result::Result<HttpResponse, TransportError> {
-    let _req: AppRealtimeGrantRequest = parse_body(request)?;
+    let body: AppRealtimeGrantRequest = parse_body(request)?;
     let token = state.next_id("rt-grant");
     json_response(
         200,
         &AppRealtimeGrant {
             token,
-            expires_at: "2026-12-25T01:00:00Z".to_owned(),
+            expires_at: state.clock().iso_in(grant_ttl(body.ttl_seconds.into())),
         },
     )
 }
@@ -1575,18 +1650,19 @@ fn handle_realtime_status(
     state: &FakeState,
     slug: &str,
 ) -> std::result::Result<HttpResponse, TransportError> {
-    let count = state
+    let published: Vec<_> = state
         .realtime_changes
         .iter()
         .filter(|c| c.app_slug == slug)
-        .count() as i64;
+        .collect();
+    let count = published.len() as i64;
     let status = AppRealtimeStatus {
         state: if count > 0 {
             AppRealtimeState::Live
         } else {
             AppRealtimeState::Idle
         },
-        last_published_at: (count > 0).then(|| "2026-12-25T00:00:00Z".to_owned()),
+        last_published_at: published.last().map(|c| c.published_at.clone()),
         accepted: AppRealtimeWindowCounts {
             last_hour: count,
             last_24_hours: count,

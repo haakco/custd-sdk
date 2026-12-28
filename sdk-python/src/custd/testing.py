@@ -12,7 +12,7 @@ import secrets
 import time
 import urllib.parse
 import uuid
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -244,7 +244,10 @@ class FakeCustd:
         client_secret: str = "fake-app-secret",
         project_id: str = "0190f1a2-0000-7000-8000-0000000000aa",
         company_id: str = "0190f1a2-0000-7000-8000-0000000000cc",
+        now: Callable[[], float] | None = None,
     ) -> None:
+        """Create a fake. ``now`` returns the Unix seconds the fake writes times from; the system clock by default."""
+        self._now: Callable[[], float] = now or time.time
         self.api_url = api_url.rstrip("/")
         self.issuer = issuer.rstrip("/")
         self.environment_id = environment_id
@@ -263,7 +266,7 @@ class FakeCustd:
         self.people: dict[str, FakePerson] = {}
         self.roles: list[dict[str, Any]] = []
         self.files: dict[tuple[str, str], FakeStoredFile] = {}
-        self._download_grants: dict[str, tuple[str, str]] = {}
+        self._download_grants: dict[str, tuple[tuple[str, str], str]] = {}
         self._file_quotas: dict[str, int] = {}
         self.sent_notifications: list[FakeSentNotification] = []
         self._notification_deliveries: dict[tuple[str, str], dict[str, Any]] = {}
@@ -275,11 +278,18 @@ class FakeCustd:
         self.requests: list[FakeRecordedRequest] = []
         self.jwks_fetches: int = 0
         self._seq = 0
-        self._steps_2_to_6 = FakeSteps2To6Router(self.audit_events)
+        self._steps_2_to_6 = FakeSteps2To6Router(self.audit_events, self._utc_now)
 
     def add_org_member(self, organisation_id: str, member: dict[str, Any]) -> None:
         """Seed an organisation member for Steps 2–6 team tests."""
         self._steps_2_to_6.add_org_member(organisation_id, member)
+
+    def _utc_now(self) -> datetime:
+        return datetime.fromtimestamp(self._now(), UTC)
+
+    def set_job_status(self, job_id: str, status: str) -> None:
+        """Put a durable job in a status only Custd's runner sets, so a test can retry a ``needs_attention`` one."""
+        self._steps_2_to_6.set_job_status(job_id, status)
 
     def environment(self) -> dict[str, str]:
         """Return ``CUSTD_*`` environment variables pointing at this fake."""
@@ -386,7 +396,7 @@ class FakeCustd:
         extra_claims: dict[str, Any] | None = None,
     ) -> str:
         """Sign a real RS256 application access token verifiable by :class:`ApplicationTokenVerifier`."""
-        ts = int(time.time() if now is None else now)
+        ts = int(self._now() if now is None else now)
         resolved_env = self.environment_id if environment_id is None else environment_id
         resolved_issuer = self.issuer if issuer is None else issuer
         resolved_aud: str | list[str] = [self.audience] if audience is None else audience
@@ -566,14 +576,17 @@ class FakeCustd:
         if match := re.fullmatch(r"/api/v1/files/downloads/([^/]+)", path):
             if method == "GET":
                 grant_token = urllib.parse.unquote(match.group(1))
-                target = self._download_grants.get(grant_token)
+                target, disposition = self._download_grants.get(grant_token, (None, ""))
                 if target is None or target not in self.files:
                     return _problem_response(404, "not_found", "download grant not found")
                 stored = self.files[target]
                 return {
                     "status": 200,
                     "body": stored.data,
-                    "headers": {"content-type": stored.record["declaredContentType"]},
+                    "headers": {
+                        "content-type": stored.record["declaredContentType"],
+                        "content-disposition": _content_disposition(disposition, stored.record["originalFilename"]),
+                    },
                 }
 
         if match := re.fullmatch(r"/api/v1/files/organisations/([^/]+)/files", path):
@@ -586,7 +599,7 @@ class FakeCustd:
                         if stored.record["organisationId"] == org_id and stored.idempotency_key == idem_key:
                             return _json_response(200, stored.record)
                 file_id = str(uuid.uuid4())
-                now_iso = _iso_utc(datetime.now(UTC))
+                now_iso = _iso_utc(self._utc_now())
                 filename = _first_query(query, "filename") or f"file-{self._next_seq()}.bin"
                 content_type = _first_query(query, "declaredContentType") or "application/octet-stream"
                 profile = _first_query(query, "profile") or "default"
@@ -642,7 +655,7 @@ class FakeCustd:
                 existing_file.record["byteSize"] = len(data)
                 existing_file.record["sha256Hex"] = hashlib.sha256(data).hexdigest()
                 existing_file.record["currentVersionId"] = str(uuid.uuid4())
-                existing_file.record["updatedAt"] = _iso_utc(datetime.now(UTC))
+                existing_file.record["updatedAt"] = _iso_utc(self._utc_now())
                 return _json_response(200, existing_file.record)
 
         if match := re.fullmatch(r"/api/v1/files/organisations/([^/]+)/files/([^/]+)/grants", path):
@@ -652,11 +665,11 @@ class FakeCustd:
                 if (org_id, file_id) not in self.files:
                     return _problem_response(404, "not_found", "file not found")
                 grant_token = f"fake-grant-{self._next_seq()}-{secrets.token_hex(8)}"
-                self._download_grants[grant_token] = (org_id, file_id)
                 disposition = (
                     str(payload.get("disposition", "attachment")) if isinstance(payload, dict) else "attachment"
                 )
-                expires_at = _iso_utc(datetime.now(UTC) + timedelta(minutes=5))
+                self._download_grants[grant_token] = ((org_id, file_id), disposition)
+                expires_at = _iso_utc(self._utc_now() + timedelta(minutes=5))
                 return _json_response(
                     201,
                     {
@@ -720,7 +733,7 @@ class FakeCustd:
                 )
                 channel = str(payload.get("channel") or default_channel)
                 template_key = str(payload.get("templateKey") or "default")
-                now_iso = _iso_utc(datetime.now(UTC))
+                now_iso = _iso_utc(self._utc_now())
                 result: dict[str, Any] = {
                     "messageUuid": str(uuid.uuid4()),
                     "deliveryUuid": str(uuid.uuid4()),
@@ -772,7 +785,7 @@ class FakeCustd:
                 delivery = self._notification_deliveries.get((env_id, source_key))
                 if delivery is None:
                     return _problem_response(404, "not_found", "notification delivery not found")
-                cancelled_at = _iso_utc(datetime.now(UTC))
+                cancelled_at = _iso_utc(self._utc_now())
                 delivery["state"] = "cancelled"
                 delivery["cancelledAt"] = cancelled_at
                 return _json_response(
@@ -789,7 +802,7 @@ class FakeCustd:
         if match := re.fullmatch(r"/v1/notifications/environments/([^/]+)/captured-messages", path):
             env_id = urllib.parse.unquote(match.group(1))
             if method == "GET":
-                expires = _iso_utc(datetime.now(UTC) + timedelta(hours=24))
+                expires = _iso_utc(self._utc_now() + timedelta(hours=24))
                 messages = [
                     {
                         "id": item.result["messageUuid"],
@@ -800,7 +813,7 @@ class FakeCustd:
                         ),
                         "templateKey": item.template_key,
                         "sourceKey": item.source_key,
-                        "createdAt": _iso_utc(datetime.now(UTC)),
+                        "createdAt": _iso_utc(self._utc_now()),
                         "expiresAt": expires,
                     }
                     for item in self.sent_notifications
@@ -829,8 +842,8 @@ class FakeCustd:
                                 ),
                                 "templateKey": item.template_key,
                                 "sourceKey": item.source_key,
-                                "createdAt": _iso_utc(datetime.now(UTC)),
-                                "expiresAt": _iso_utc(datetime.now(UTC) + timedelta(hours=24)),
+                                "createdAt": _iso_utc(self._utc_now()),
+                                "expiresAt": _iso_utc(self._utc_now() + timedelta(hours=24)),
                             },
                         )
                 return _problem_response(404, "not_found", "captured message not found")
@@ -839,7 +852,7 @@ class FakeCustd:
             env_id = urllib.parse.unquote(match.group(1))
             if method == "POST" and isinstance(payload, dict):
                 template_key = str(payload.get("templateKey") or f"tpl-{self._next_seq()}")
-                now_iso = _iso_utc(datetime.now(UTC))
+                now_iso = _iso_utc(self._utc_now())
                 tpl = {
                     "id": str(uuid.uuid4()),
                     "projectId": self.project_id,
@@ -886,7 +899,7 @@ class FakeCustd:
                 ttl = int(payload.get("ttlSeconds") or 300)
                 grant = {
                     "token": f"fake-rt-grant-{self._next_seq()}-{secrets.token_hex(8)}",
-                    "expiresAt": _iso_utc(datetime.now(UTC) + timedelta(seconds=ttl)),
+                    "expiresAt": _iso_utc(self._utc_now() + timedelta(seconds=ttl)),
                 }
                 self.realtime_grants.append({"slug": env_id, "channels": payload.get("channels", []), **grant})
                 return _json_response(200, grant)
@@ -1000,7 +1013,7 @@ class FakeCustd:
                     },
                 )
             if method == "POST" and isinstance(payload, dict):
-                now_iso = _iso_utc(datetime.now(UTC))
+                now_iso = _iso_utc(self._utc_now())
                 role_entry = {
                     "id": str(uuid.uuid4()),
                     "environmentId": env_id,
@@ -1069,3 +1082,12 @@ def _problem_response(status: int, code: str, detail: str) -> TransportResult:
         "body": json.dumps({"status": status, "code": code, "title": code, "detail": detail}),
         "headers": {"content-type": "application/problem+json"},
     }
+
+
+def _content_disposition(disposition: str, filename: str) -> str:
+    """Write the header as Custd's files API does (RFC 6266): plain, quoted, or percent-encoded UTF-8."""
+    if re.search(r"[^\t -~]", filename):
+        return f"{disposition}; filename*=utf-8''{urllib.parse.quote(filename, safe='!#$&+^`{|}')}"
+    if not re.fullmatch(r"[\w!#$%&'*+.^`{|}~-]+", filename):
+        filename = '"' + re.sub(r'(["\\])', r"\\\1", filename) + '"'
+    return f"{disposition}; filename={filename}"

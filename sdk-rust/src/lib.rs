@@ -88,7 +88,9 @@ mod site_status_page;
 mod storefront;
 mod support_desk;
 mod support_sorting;
+#[cfg(feature = "testing")]
 pub mod testing;
+#[cfg(feature = "testing")]
 mod testing_steps_2_to_6;
 mod transport;
 mod uploads;
@@ -161,8 +163,10 @@ pub use company_domains::{
 };
 pub use custd_signature::{
     CUSTD_JOB_SIGNATURE_HEADER, CUSTD_JOB_SIGNATURE_PREVIOUS_HEADER,
-    CUSTD_WEBHOOK_SIGNATURE_HEADER, DEFAULT_SIGNATURE_TOLERANCE, verify_custd_signature,
-    verify_custd_signature_at, verify_custd_signature_with_previous,
+    CUSTD_NOTIFICATION_SIGNATURE_HEADER, CUSTD_NOTIFICATION_TIMESTAMP_HEADER,
+    CUSTD_WEBHOOK_SIGNATURE_HEADER, DEFAULT_SIGNATURE_TOLERANCE,
+    verify_custd_notification_signature, verify_custd_notification_signature_at,
+    verify_custd_signature, verify_custd_signature_at, verify_custd_signature_with_previous,
     verify_custd_signature_with_previous_at,
 };
 pub use device::{
@@ -216,7 +220,8 @@ pub use app_realtime::{
 pub use app_steps_2_to_6::{
     AppApiKeysClient, AppEntitlementsClient, AppFeatureFlagsClient, AppImportsClient,
     AppInboxClient, AppJobsClient, AppPdfClient, AppSearchClient, AppTeamsClient,
-    AppWebhooksClient,
+    AppWebhooksClient, DURABLE_JOB_IDEMPOTENCY_CONFLICT_CODE, DURABLE_JOB_NOT_CANCELLABLE_CODE,
+    DURABLE_JOB_NOT_RETRYABLE_CODE, SIGNING_SECRET_ROTATION_IN_PROGRESS_CODE,
 };
 pub use auth_domains::{
     AUTH_DOMAIN_BUSY_CODE, AUTH_DOMAIN_CONFLICT_CODE, AUTH_DOMAIN_IMAGE_OVERRIDE_ACTIVE_CODE,
@@ -304,13 +309,13 @@ pub use support_desk::{
     SupportDesk, SupportDeskEnvironment, SupportDeskSettings, SupportDeskStatus, SupportDeskUsage,
     SupportDownloadLink, SupportDownloadedAttachment, SupportEnvironmentClient,
     SupportEnvironmentNoticeStaff, SupportErasureSummary, SupportError, SupportExport,
-    SupportExportCounts, SupportExportManifest, SupportFairUseCaps, SupportHeldReason,
-    SupportMailbox, SupportMailboxSource, SupportPublicMessage, SupportPublicTicketDetail,
-    SupportQueueLiveGrant, SupportQueueSummary, SupportReplyRules, SupportRequester,
-    SupportRequesterSummary, SupportResult, SupportScheduledReply, SupportSourceTestResponse,
-    SupportStaffDraft, SupportStaffMember, SupportStaffMessage, SupportStaffQueueItem,
-    SupportStaffTicket, SupportStaffTicketDetail, SupportStaffTicketEvent, SupportTicketEmailStaff,
-    SupportTicketEmailStaffMember, SupportTicketLink, SupportTicketViewer,
+    SupportExportCounts, SupportExportManifest, SupportFairUseCaps, SupportHeldMailFailure,
+    SupportHeldReason, SupportMailbox, SupportMailboxSource, SupportPublicMessage,
+    SupportPublicTicketDetail, SupportQueueLiveGrant, SupportQueueSummary, SupportReplyRules,
+    SupportRequester, SupportRequesterSummary, SupportResult, SupportScheduledReply,
+    SupportSourceTestResponse, SupportStaffDraft, SupportStaffMember, SupportStaffMessage,
+    SupportStaffQueueItem, SupportStaffTicket, SupportStaffTicketDetail, SupportStaffTicketEvent,
+    SupportTicketEmailStaff, SupportTicketEmailStaffMember, SupportTicketLink, SupportTicketViewer,
     UpdateSupportDeskSettingsInput, UpdateSupportMailboxRequest, support_actor_from_sign_in_token,
 };
 pub use support_sorting::{

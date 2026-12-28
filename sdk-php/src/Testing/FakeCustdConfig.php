@@ -14,6 +14,10 @@ final readonly class FakeCustdConfig
     public const DEFAULT_ENVIRONMENT_ID = '0190f1a2-0000-7000-8000-0000000000e1';
     public const DEFAULT_AUDIENCE = 'fake-app-api';
 
+    /**
+     * @param (\Closure(): float)|null $clock Returns Unix seconds and sets every time the fake writes; the system
+     *     clock by default.
+     */
     public function __construct(
         public string $apiUrl = self::DEFAULT_API_URL,
         public string $issuer = self::DEFAULT_ISSUER,
@@ -24,6 +28,7 @@ final readonly class FakeCustdConfig
         #[\SensitiveParameter] public string $clientSecret = 'fake-app-secret',
         public string $projectId = '0190f1a2-0000-7000-8000-0000000000aa',
         public string $companyId = '0190f1a2-0000-7000-8000-0000000000cc',
+        public ?\Closure $clock = null,
     ) {
     }
 

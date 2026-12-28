@@ -17736,6 +17736,16 @@
       "path": "/v1/notifications/environments/{environmentId}/jobs/signing-secret/rotate",
       "sdk": "required",
       "operationId": "rotateDurableJobSigningSecret",
+      "body": [
+        {
+          "name": "force",
+          "required": false
+        },
+        {
+          "name": "revokePrevious",
+          "required": false
+        }
+      ],
       "example": "examples/rotateDurableJobSigningSecret.json"
     },
     {

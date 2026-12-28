@@ -306,6 +306,8 @@ export {
   AppSearchClient,
   AppTeamsClient,
   AppWebhooksClient,
+  DURABLE_JOB_PROBLEM_CODES,
+  type DurableJobProblemCode,
 } from "./app-steps-2-to-6.js";
 export {
   APP_USER_GATEWAY_PREFIX,
@@ -386,8 +388,12 @@ export {
 export {
   CUSTD_JOB_SIGNATURE_HEADER,
   CUSTD_JOB_SIGNATURE_PREVIOUS_HEADER,
+  CUSTD_NOTIFICATION_SIGNATURE_HEADER,
+  CUSTD_NOTIFICATION_TIMESTAMP_HEADER,
   CUSTD_WEBHOOK_SIGNATURE_HEADER,
+  type CustdNotificationSignatureInput,
   type CustdSignatureInput,
+  verifyCustdNotificationSignature,
   verifyCustdSignature,
 } from "./custd-signature.js";
 export type { CustdDownloadStream } from "./download-stream.js";
@@ -519,6 +525,7 @@ export {
   type SupportExportCounts,
   type SupportExportManifest,
   type SupportFairUseCaps,
+  type SupportHeldMailFailure,
   type SupportHeldReason,
   type SupportMailbox,
   type SupportMailboxSource,

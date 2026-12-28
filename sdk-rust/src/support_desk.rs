@@ -573,6 +573,20 @@ pub struct OpenHeldSupportMailResponse {
     pub opened_count: i64,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub tickets: Vec<SupportStaffTicket>,
+    /// Every held email that did not become a ticket.
+    pub failed_count: i64,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub failures: Vec<SupportHeldMailFailure>,
+}
+
+/// Why one held email could not be opened; `code` is absent when Custd was at fault.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportHeldMailFailure {
+    pub inbound_uuid: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    pub message: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -123,8 +123,10 @@ CI runs on pull requests, on dispatch and nightly on `main` (2026-12-16). A
 merge does not run CI again on `main`: the pull request's own run is the proof.
 A first `changes` job (`scripts/select-ci-jobs.sh`, proved by
 `scripts/test-select-ci-jobs.sh`) selects the SDK jobs a change can affect, so a
-Go-only change runs no PHP, Python, JavaScript or Rust job. Shared inputs
-(contract fixtures, examples, `VERSION`, workflows, scripts, toolchain) and any
+Go-only change runs no PHP, Python, JavaScript or Rust job. The `starter` job
+runs one set of HTTP tests against the five `examples/app-starter` servers when
+they or the JavaScript SDK change. Shared inputs
+(contract fixtures, other examples, `VERSION`, workflows, scripts, toolchain) and any
 path no rule names run every job; a change to a version file also runs the PHP
 version sync test. A dispatch and the nightly run run every job, and the nightly
 run saves the Go, Composer and Cargo caches pull requests restore. A newer
@@ -815,6 +817,43 @@ environment: read it with `signingSecret` on the app's jobs client and replace i
 | Python | `verify_custd_signature(secret, header, body)` |
 | PHP | `CustdSignature::verify($secret, $header, $body)` |
 | Rust | `verify_custd_signature(secret, header, body)` |
+
+### Replacing the job signing secret
+
+`rotateSigningSecret` returns a new secret and keeps the old one signing for 24 hours, so you can change your app's
+configuration without refusing a call. During that time each job call carries two headers: `X-Custd-Job-Signature`, made
+with the new secret, and `X-Custd-Job-Signature-Previous`, made with the old one. An app that still holds the old secret
+passes the second header to the same helper as the previous header.
+
+Rotating again within those 24 hours is refused with a 409 and the code `signing_secret_rotation_in_progress`, because it
+would cut off an app that has not changed yet. Two options override that:
+
+- `force` makes a new secret and keeps the one it replaces for another 24 hours. The secret before that stops at once.
+- `revokePrevious` makes a new secret and stops every earlier one at once. Use it when a secret has leaked.
+
+To test this in your app, give `FakeCustd` a clock you can move:
+
+| Language | Clock option |
+| --- | --- |
+| Go | `custdtest.NewFakeCustd(custdtest.Options{Now: func() time.Time { return now }})` |
+| JavaScript | `new FakeCustd({ now: () => nowMs })`, in milliseconds |
+| Python | `FakeCustd(now=lambda: now)`, in seconds |
+| PHP | `new FakeCustd(new FakeCustdConfig(clock: fn (): float => $clock->now))`, in seconds |
+| Rust | `FakeCustd::new().with_clock(move \|\| now)` |
+
+### Checking alert and app notification webhooks
+
+Webhooks from site alerts and app notifications use two other headers: `X-Custd-Signature` holds `v1=<hex>` and
+`X-Custd-Timestamp` holds the Unix time it was made. The same raw body and 5 minute rules apply. The secret is the
+`signingSecret` you got when you created the webhook, used exactly as shown.
+
+| Language | Call |
+| --- | --- |
+| Go | `custd.VerifyNotificationSignature(custd.NotificationSignatureInput{Secret: secret, Header: header, Timestamp: timestamp, Body: body})` |
+| JavaScript | `verifyCustdNotificationSignature({ secret, header, timestamp, body })` |
+| Python | `verify_custd_notification_signature(secret, header, timestamp, body)` |
+| PHP | `CustdSignature::verifyNotification($secret, $header, $timestamp, $body)` |
+| Rust | `verify_custd_notification_signature(secret, header, timestamp, body)` |
 
 ### Local development tunneling (`custdctl apps dev`)
 

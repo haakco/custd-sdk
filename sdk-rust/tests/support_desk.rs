@@ -533,7 +533,11 @@ fn support_sf8_routes_and_sf7_public_message_attachments() {
         ),
         answer(
             200,
-            &format!(r#"{{"openedCount":1,"tickets":[{staff_ticket}]}}"#),
+            &format!(
+                r#"{{"openedCount":1,"tickets":[{staff_ticket}],"failedCount":2,"failures":[
+                    {{"inboundUuid":"in-1","code":"rate_limited","message":"Too many emails"}},
+                    {{"inboundUuid":"in-2","message":"Try again"}}]}}"#
+            ),
         ),
         // Queue filter with errorUuid
         answer(200, &f["staff"]["listQueueResponse"].to_string()),
@@ -671,6 +675,9 @@ fn support_sf8_routes_and_sf7_public_message_attachments() {
         .unwrap();
     assert_eq!(opened.opened_count, 1);
     assert_eq!(opened.tickets.len(), 1);
+    assert_eq!(opened.failed_count, 2);
+    let codes: Vec<_> = opened.failures.iter().map(|f| f.code.as_deref()).collect();
+    assert_eq!(codes, [Some("rate_limited"), None]);
     let req = server.next();
     assert_eq!(req.method, "POST");
     assert_eq!(

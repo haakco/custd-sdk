@@ -18,10 +18,10 @@ use crate::{
     OrgMemberRolesResponse, OrgMemberRolesUpdateRequest, OrgPlanView, PatchCSVRowsRequest,
     PrincipalOrganisationsResponse, ProcessingCsvExportRequest, ProcessingCsvExportResult,
     PublishPDFTemplateRequest, QueryResult, RenderPDFRequest, RenderPDFResponse, Result,
-    SearchQueryRequest, SigningSecretResponse, TemplateRecord, UndoResult, UpdateCSVMappingRequest,
-    UpdatePreferencesRequest, UpdateWebhookRequest, UpdateWebhookResponse,
-    UpsertFeatureFlagRequest, UpsertOrgPlanRequest, UpsertPlanRequest, VerifyKeyRequest,
-    VerifyKeyResponse, WebhookDelivery,
+    RotateSigningSecretRequest, SearchQueryRequest, SigningSecretResponse, TemplateRecord,
+    UndoResult, UpdateCSVMappingRequest, UpdatePreferencesRequest, UpdateWebhookRequest,
+    UpdateWebhookResponse, UpsertFeatureFlagRequest, UpsertOrgPlanRequest, UpsertPlanRequest,
+    VerifyKeyRequest, VerifyKeyResponse, WebhookDelivery,
 };
 
 fn require_env<'a>(environment_id: &'a Option<String>, op: &str) -> Result<&'a str> {
@@ -523,6 +523,15 @@ impl AppWebhooksClient {
     }
 }
 
+/// An idempotency key already used in this environment for a job with other details. (409)
+pub const DURABLE_JOB_IDEMPOTENCY_CONFLICT_CODE: &str = "durable_job_idempotency_conflict";
+/// A retry of a job that does not need attention. (409)
+pub const DURABLE_JOB_NOT_RETRYABLE_CODE: &str = "durable_job_not_retryable";
+/// A cancel of a job that is running or completed. (409)
+pub const DURABLE_JOB_NOT_CANCELLABLE_CODE: &str = "durable_job_not_cancellable";
+/// A rotation within 24 hours of the last one, without force or revokePrevious. (409)
+pub const SIGNING_SECRET_ROTATION_IN_PROGRESS_CODE: &str = "signing_secret_rotation_in_progress";
+
 /// Durable background jobs.
 #[derive(Debug, Clone)]
 pub struct AppJobsClient {
@@ -569,9 +578,16 @@ impl AppJobsClient {
         self.client.get_durable_job_signing_secret(env_id)
     }
 
-    pub fn rotate_signing_secret(&self) -> Result<SigningSecretResponse> {
+    /// Replaces the signing secret. The old one keeps signing `X-Custd-Job-Signature-Previous` for
+    /// 24 hours, and rotating again in that time is refused (409) unless `force` or
+    /// `revoke_previous` is set.
+    pub fn rotate_signing_secret(
+        &self,
+        request: Option<&RotateSigningSecretRequest>,
+    ) -> Result<SigningSecretResponse> {
         let env_id = require_env(&self.environment_id, "jobs.rotate_signing_secret")?;
-        self.client.rotate_durable_job_signing_secret(env_id, None)
+        self.client
+            .rotate_durable_job_signing_secret(env_id, request)
     }
 }
 

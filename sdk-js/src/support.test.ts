@@ -464,6 +464,14 @@ describe("SupportClient and SupportEnvironmentClient", () => {
       createdAt: "2026-12-21T00:00:00Z",
       updatedAt: "2026-12-21T00:00:00Z",
     };
+    const heldMail = {
+      openedCount: 1,
+      failedCount: 2,
+      failures: [
+        { inboundUuid: "in-1", code: "rate_limited", message: "Too many emails" },
+        { inboundUuid: "in-2", message: "Try again" },
+      ],
+    };
     const sampleLink = {
       linkUuid: "lnk-1",
       kind: "error_issue",
@@ -493,7 +501,7 @@ describe("SupportClient and SupportEnvironmentClient", () => {
           202,
         ),
       )
-      .mockResolvedValueOnce(jsonResponse({ openedCount: 1, tickets: [fixture.staff.staffTicket] }))
+      .mockResolvedValueOnce(jsonResponse({ ...heldMail, tickets: [fixture.staff.staffTicket] }))
       .mockResolvedValueOnce(jsonResponse(fixture.staff.listQueueResponse))
       .mockResolvedValueOnce(jsonResponse(sampleLink, 201))
       .mockResolvedValueOnce(jsonResponse(null, 204))
@@ -547,7 +555,9 @@ describe("SupportClient and SupportEnvironmentClient", () => {
     expect((await client.support.testMailboxSource(d, "src-1", { forwardEmail: "ops@example.test" })).messageId).toBe(
       "m-1",
     );
-    expect((await client.support.openHeldMailboxMail(d, "src-1")).openedCount).toBe(1);
+    const opened = await client.support.openHeldMailboxMail(d, "src-1");
+    expect(opened).toMatchObject(heldMail);
+    expect(opened.failures?.map((failure) => failure.code)).toEqual(["rate_limited", undefined]);
 
     await client.support.listQueue({ errorUuid: "err-1" });
 

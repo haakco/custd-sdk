@@ -5,52 +5,54 @@ export const CUSTD_WEBHOOK_SIGNATURE_HEADER = "X-Custd-Webhook-Signature";
 export const CUSTD_JOB_SIGNATURE_HEADER = "X-Custd-Job-Signature";
 /** Header carrying the signature signed with the previous durable job secret during rotation. */
 export const CUSTD_JOB_SIGNATURE_PREVIOUS_HEADER = "X-Custd-Job-Signature-Previous";
+/** Header carrying the signature on an alert or app notification webhook. */
+export const CUSTD_NOTIFICATION_SIGNATURE_HEADER = "X-Custd-Signature";
+/** Header carrying the Unix time that the notification signature signs. */
+export const CUSTD_NOTIFICATION_TIMESTAMP_HEADER = "X-Custd-Timestamp";
 const DEFAULT_TOLERANCE_SECONDS = 300;
 const SIGNATURE_PATTERN = /^t=(\d{1,15}),v1=([0-9a-f]{64})$/;
-function verifySingleHeader(header, secrets, body, now, tolerance) {
-    if (typeof header !== "string")
+const NOTIFICATION_SIGNATURE_PATTERN = /^v1=([0-9a-f]{64})$/;
+const NOTIFICATION_TIMESTAMP_PATTERN = /^\d{1,15}$/;
+/** What every Custd signature is checked against, whichever headers carry it. */
+function isSigned(call, secrets, signedAt, signature) {
+    const { body, toleranceSeconds = DEFAULT_TOLERANCE_SECONDS, nowUnix = Math.floor(Date.now() / 1000) } = call;
+    if (!(body instanceof Uint8Array))
         return false;
-    const match = SIGNATURE_PATTERN.exec(header);
-    if (!match)
+    if (!Number.isFinite(toleranceSeconds) || toleranceSeconds < 0 || !Number.isFinite(nowUnix))
         return false;
-    const [, signedAt, signature] = match;
-    if (Math.abs(now - Number(signedAt)) > tolerance)
+    if (Math.abs(nowUnix - Number(signedAt)) > toleranceSeconds)
         return false;
     const encoder = new TextEncoder();
     const received = encoder.encode(signature);
-    const prefix = `${signedAt}.`;
-    for (const secret of secrets) {
-        const expected = encoder.encode(createHmac("sha256", secret).update(prefix).update(body).digest("hex"));
-        if (expected.length === received.length && timingSafeEqual(expected, received)) {
-            return true;
-        }
-    }
-    return false;
+    return secrets.some((secret) => {
+        if (secret === "")
+            return false;
+        const expected = encoder.encode(createHmac("sha256", secret).update(`${signedAt}.`).update(body).digest("hex"));
+        return expected.length === received.length && timingSafeEqual(expected, received);
+    });
 }
 /** Whether Custd signed this body recently. False for anything malformed; never throws. */
 export function verifyCustdSignature(input) {
     if (input == null || typeof input !== "object")
         return false;
-    if (typeof input.secret !== "string")
+    const { secret, previousSecret = "", header, previousHeader } = input;
+    if (typeof secret !== "string" || typeof previousSecret !== "string")
         return false;
-    if (input.previousSecret !== undefined && typeof input.previousSecret !== "string")
+    return [header, previousHeader].some((candidate) => {
+        const match = typeof candidate === "string" ? SIGNATURE_PATTERN.exec(candidate) : null;
+        return match !== null && isSigned(input, [secret, previousSecret], match[1], match[2]);
+    });
+}
+/**
+ * Whether Custd signed this alert or app notification webhook recently. False for anything
+ * malformed; never throws.
+ */
+export function verifyCustdNotificationSignature(input) {
+    if (input == null || typeof input !== "object")
         return false;
-    if (!(input.body instanceof Uint8Array))
+    const { secret, header, timestamp } = input;
+    if (typeof secret !== "string" || typeof header !== "string" || typeof timestamp !== "string")
         return false;
-    const tolerance = input.toleranceSeconds === undefined ? DEFAULT_TOLERANCE_SECONDS : input.toleranceSeconds;
-    const now = input.nowUnix === undefined ? Math.floor(Date.now() / 1000) : input.nowUnix;
-    if (typeof tolerance !== "number" || !Number.isFinite(tolerance) || tolerance < 0)
-        return false;
-    if (typeof now !== "number" || !Number.isFinite(now))
-        return false;
-    const secrets = [];
-    if (input.secret.length > 0)
-        secrets.push(input.secret);
-    if (typeof input.previousSecret === "string" && input.previousSecret.length > 0) {
-        secrets.push(input.previousSecret);
-    }
-    if (secrets.length === 0)
-        return false;
-    return (verifySingleHeader(input.header, secrets, input.body, now, tolerance) ||
-        verifySingleHeader(input.previousHeader, secrets, input.body, now, tolerance));
+    const match = NOTIFICATION_SIGNATURE_PATTERN.exec(header);
+    return (match !== null && NOTIFICATION_TIMESTAMP_PATTERN.test(timestamp) && isSigned(input, [secret], timestamp, match[1]));
 }

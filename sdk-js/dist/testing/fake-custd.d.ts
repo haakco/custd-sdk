@@ -167,6 +167,11 @@ export declare class FakeCustd {
     constructor(options?: FakeCustdOptions);
     /** Seeds an organisation member for Steps 2–6 team tests. */
     addOrgMember(orgId: string, member: OrgMember): void;
+    /**
+     * Puts a durable job in a status that only Custd's runner sets, such as `needs_attention`, so a
+     * test can retry it.
+     */
+    setJobStatus(jobId: string, status: string): void;
     discovery(): HostedAppDiscovery;
     /** Options for `startHostedApp` (or `CustdHostedAppProvider`) that reach this fake. */
     hostedAppOptions(): HostedAppOptions;
