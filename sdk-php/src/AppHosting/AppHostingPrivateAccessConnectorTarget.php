@@ -25,6 +25,7 @@ final readonly class AppHostingPrivateAccessConnectorTarget
         public string $targetIp,
         public string $uuid,
         public string $workloadUuid,
+        public ?string $serviceHostname = null,
     ) {
     }
 
@@ -42,6 +43,7 @@ final readonly class AppHostingPrivateAccessConnectorTarget
             Fields::string($payload, 'targetIp'),
             Fields::string($payload, 'uuid'),
             Fields::string($payload, 'workloadUuid'),
+            Fields::optionalString($payload, 'serviceHostname'),
         );
     }
 }

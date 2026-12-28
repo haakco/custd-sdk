@@ -115,6 +115,7 @@ describe("AppClient Steps 2–6 with FakeCustd", () => {
     const job = await client.app.jobs.enqueue({ jobKey: "sync", targetUrl: "https://app.example/jobs/sync" });
     expect(job.status).toBe("queued");
     expect((await client.app.jobs.cancel(job.id)).status).toBe("cancelled");
+    fake.setJobStatus(job.id, "needs_attention");
     expect((await client.app.jobs.retry(job.id)).status).toBe("queued");
 
     // Step 5: Plans, Entitlements, Feature Flags
@@ -493,8 +494,17 @@ describe("AppClient Steps 2–6 with FakeCustd", () => {
     await expect(entitlements.deletePlan("pro")).rejects.toMatchObject({ status: 409, code: "plan_in_use" });
 
     const before = await jobs.signingSecret();
+    expect(before.previousSigningSecret).toBeUndefined();
+    expect(before.previousSigningSecretExpiresAt).toBeUndefined();
+
     const rotated = await jobs.rotateSigningSecret();
     expect(rotated.signingSecret).not.toBe(before.signingSecret);
+    expect(rotated.previousSigningSecret).toBe(before.signingSecret);
+    expect(rotated.previousSigningSecretExpiresAt).toBeDefined();
+    const expiresMs = Date.parse(rotated.previousSigningSecretExpiresAt ?? "");
+    const remainingMs = expiresMs - Date.now();
+    expect(remainingMs).toBeGreaterThan(23 * 60 * 60 * 1000);
+    expect(remainingMs).toBeLessThan(25 * 60 * 60 * 1000);
     expect(await jobs.signingSecret()).toEqual(rotated);
   });
 

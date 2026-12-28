@@ -130,6 +130,7 @@ export declare class BrowserSignIn {
     private readonly navigate;
     private readonly openAccountSettings;
     private readonly listeners;
+    private readonly ownPendingStates;
     private state;
     private completion;
     private refresh;
@@ -167,12 +168,37 @@ export declare class BrowserSignIn {
     /** Opens settings after the sign-in it asked for; a refusal leaves the person on the app page. */
     private reopenAccountSettings;
     private exchangeRefreshToken;
+    /**
+     * One refresh at a time across the tabs that share this session, because a refresh token used twice
+     * ends the session. Refreshes without the lock when the browser has none or it is not free in time.
+     */
+    private withRefreshLock;
+    /** The stored session, refused when it ended or changed account since `initial` was read. */
+    private sameAccountAs;
+    private requestRefresh;
+    private isLiveSession;
     private wasRefreshedElsewhere;
     private requestTokens;
     private sessionFromTokenResponse;
-    /** A redirect back to the app while this tab has a sign-in in progress. */
+    /**
+     * A redirect back to the app that must be completed or refused. One that answers no sign-in started
+     * here is ignored while the stored session still works, so a stale or forged link cannot end it.
+     */
     private isPendingCallback;
+    private answersPending;
+    private storePending;
     private takePending;
+    private hasAnyPending;
+    private clearPendingSignIns;
+    private clearPendingOnMismatch;
+    private prunePendingSignIns;
+    private allKnownPendingKeys;
+    private storedPendingKeys;
+    /** Lists the stored sign-ins, for a storage that cannot list its own keys. */
+    private indexPendingStates;
+    private pendingKeyPrefix;
+    private pendingStateKey;
+    private stateFromPendingKey;
     private saveSession;
     private clearSession;
     private setState;

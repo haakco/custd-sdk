@@ -24,35 +24,13 @@ pub struct ApplicationIdentityTrait {
 }
 
 /// Application membership choice.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplicationMembershipChoice {
     pub organisation_id: String,
     pub organisation_slug: String,
     pub organisation_name: String,
-    pub role: ApplicationPrincipalMembershipViewRole,
-}
-
-/// Application membership choice role.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ApplicationPrincipalMembershipViewRole {
-    #[serde(rename = "administrator")]
-    Administrator,
-    #[serde(rename = "member")]
-    Member,
-    #[serde(rename = "viewer")]
-    Viewer,
-}
-
-impl ApplicationPrincipalMembershipViewRole {
-    /// The wire value.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Administrator => "administrator",
-            Self::Member => "member",
-            Self::Viewer => "viewer",
-        }
-    }
+    pub role: String,
 }
 
 /// Application membership context.
@@ -203,6 +181,28 @@ pub struct ApplicationPrincipalMembershipView {
     pub created_at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub removed_at: Option<String>,
+}
+
+/// Application principal membership view role.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ApplicationPrincipalMembershipViewRole {
+    #[serde(rename = "administrator")]
+    Administrator,
+    #[serde(rename = "member")]
+    Member,
+    #[serde(rename = "viewer")]
+    Viewer,
+}
+
+impl ApplicationPrincipalMembershipViewRole {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Administrator => "administrator",
+            Self::Member => "member",
+            Self::Viewer => "viewer",
+        }
+    }
 }
 
 /// Application principal profile.

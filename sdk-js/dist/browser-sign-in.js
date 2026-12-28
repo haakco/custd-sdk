@@ -35,6 +35,10 @@ export const DEFAULT_SIGN_IN_SCOPES = ["openid", "profile", "email", "offline_ac
 const STORAGE_PREFIX = "custd:sign-in";
 const EXPIRY_SKEW_MS = 30000;
 const RANDOM_BYTES = 32;
+const PENDING_TTL_MS = 30 * 60 * 1000;
+const MAX_PENDING_SIGN_INS = 8;
+/** Longer than a refresh takes, short enough that a stuck tab does not hold up the others. */
+const REFRESH_LOCK_WAIT_MS = 10000;
 /**
  * Hosted settings sends a person back with this query parameter when managing their sign-in methods
  * needs a fresh sign-in. `restore()` then signs them in and reopens settings on the same page.
@@ -73,6 +77,7 @@ export async function createSignInCodeChallenge(codeVerifier) {
 export class BrowserSignIn {
     constructor(config) {
         this.listeners = new Set();
+        this.ownPendingStates = new Set();
         this.completion = null;
         this.refresh = null;
         this.listeningToStorage = false;
@@ -140,11 +145,12 @@ export class BrowserSignIn {
         const pending = {
             state: randomToken(),
             codeVerifier: randomToken(),
-            returnTo: safeReturnTo(options.returnTo ?? currentPath()),
+            returnTo: safeReturnTo(options.returnTo ?? currentPath(), this.config.redirectUri),
+            createdAtMs: this.now(),
         };
         if (options.openAccountSettings)
             pending.openAccountSettings = true;
-        this.storage.setItem(this.storageKey("pending"), JSON.stringify(pending));
+        this.storePending(pending);
         const url = new URL(this.config.authorizationEndpoint);
         url.searchParams.set("response_type", "code");
         url.searchParams.set("client_id", this.config.clientId);
@@ -195,7 +201,12 @@ export class BrowserSignIn {
     async restore(url = currentHref()) {
         const settingsReturn = accountSignInReturn(url);
         if (settingsReturn !== null) {
-            await this.signIn({ returnTo: settingsReturn, openAccountSettings: true });
+            try {
+                await this.signIn({ returnTo: settingsReturn, openAccountSettings: true });
+            }
+            catch {
+                // signIn has already published the error state.
+            }
             return { state: this.state };
         }
         if (this.isPendingCallback(url)) {
@@ -218,7 +229,15 @@ export class BrowserSignIn {
                 await this.refreshSession();
             }
             catch (error) {
-                this.setState({ status: SIGN_IN_STATUSES.error, error: toSignInError(error) });
+                const latest = this.currentSession();
+                if (latest && !sameSession(session, latest) && this.isLiveSession(latest)) {
+                    if (this.state.status !== SIGN_IN_STATUSES.signedIn || !sameSession(this.state.session, latest)) {
+                        this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
+                    }
+                }
+                else {
+                    this.setState({ status: SIGN_IN_STATUSES.error, error: toSignInError(error) });
+                }
             }
         }
         else if (!session || session.expiresAtMs <= this.now()) {
@@ -232,7 +251,7 @@ export class BrowserSignIn {
      */
     signOut(options = {}) {
         const idToken = this.currentSession()?.idToken;
-        this.storage.removeItem(this.storageKey("pending"));
+        this.clearPendingSignIns();
         this.clearSession();
         if (!this.config.endSessionEndpoint)
             return {};
@@ -255,11 +274,16 @@ export class BrowserSignIn {
     }
     async exchangeCallback(callbackUrl) {
         const params = new URL(callbackUrl).searchParams;
-        const pending = this.takePending();
+        const callbackState = params.get("state");
+        const pending = this.takePending(callbackState);
         if (!pending) {
+            if (this.hasAnyPending()) {
+                this.clearPendingOnMismatch();
+                throw new SignInError(SIGN_IN_ERROR_CODES.stateMismatch, "sign-in state does not match; the redirect was refused");
+            }
             throw new SignInError(SIGN_IN_ERROR_CODES.missingPendingSignIn, "no sign-in is in progress in this tab");
         }
-        if (params.get("state") !== pending.state) {
+        if (callbackState !== pending.state) {
             throw new SignInError(SIGN_IN_ERROR_CODES.stateMismatch, "sign-in state does not match; the redirect was refused");
         }
         const issuer = params.get("iss");
@@ -299,22 +323,60 @@ export class BrowserSignIn {
         }
     }
     async exchangeRefreshToken() {
-        const initial = this.currentSession();
-        const refreshToken = initial?.refreshToken;
-        if (!initial || !refreshToken) {
+        const before = this.currentSession();
+        const refreshToken = before?.refreshToken;
+        if (!before || !refreshToken) {
             throw new SignInError(SIGN_IN_ERROR_CODES.noRefreshToken, "session has no refresh token");
         }
+        return this.withRefreshLock(async () => {
+            const latest = this.sameAccountAs(before);
+            if (this.wasRefreshedElsewhere(before, latest)) {
+                this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
+                return latest;
+            }
+            return this.requestRefresh(latest, latest.refreshToken ?? refreshToken);
+        });
+    }
+    /**
+     * One refresh at a time across the tabs that share this session, because a refresh token used twice
+     * ends the session. Refreshes without the lock when the browser has none or it is not free in time.
+     */
+    async withRefreshLock(run) {
+        const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+        if (!locks || !isSharedLocalStorage(this.storage))
+            return run();
+        let started = false;
+        try {
+            return await locks.request(`${this.storageKey("session")}:refresh`, { signal: AbortSignal.timeout(REFRESH_LOCK_WAIT_MS) }, () => {
+                started = true;
+                return run();
+            });
+        }
+        catch (error) {
+            if (started)
+                throw error;
+            return run();
+        }
+    }
+    /** The stored session, refused when it ended or changed account since `initial` was read. */
+    sameAccountAs(initial) {
+        const latest = this.currentSession();
+        if (!latest) {
+            this.setState({ status: SIGN_IN_STATUSES.signedOut });
+            throw new SignInError(SIGN_IN_ERROR_CODES.sessionChanged, "session ended during refresh");
+        }
+        if (!sameAccountSession(initial, latest)) {
+            if (this.isLiveSession(latest)) {
+                this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
+            }
+            throw new SignInError(SIGN_IN_ERROR_CODES.sessionChanged, "session account changed during refresh");
+        }
+        return latest;
+    }
+    async requestRefresh(initial, refreshToken) {
         try {
             const session = await this.requestTokens({ grant_type: "refresh_token", refresh_token: refreshToken, client_id: this.config.clientId }, refreshToken, initial.idToken);
-            const latest = this.currentSession();
-            if (!latest) {
-                this.setState({ status: SIGN_IN_STATUSES.signedOut });
-                throw new SignInError(SIGN_IN_ERROR_CODES.sessionChanged, "session ended during refresh");
-            }
-            if (!sameAccountSession(initial, latest)) {
-                this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
-                throw new SignInError(SIGN_IN_ERROR_CODES.sessionChanged, "session account changed during refresh");
-            }
+            this.sameAccountAs(initial);
             this.saveSession(session);
             return session;
         }
@@ -329,7 +391,9 @@ export class BrowserSignIn {
                     this.setState({ status: SIGN_IN_STATUSES.signedOut });
                 }
                 else if (!sameAccountSession(initial, latest)) {
-                    this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
+                    if (this.isLiveSession(latest)) {
+                        this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
+                    }
                 }
                 else if (latest.refreshToken === refreshToken) {
                     this.clearSession();
@@ -338,12 +402,15 @@ export class BrowserSignIn {
             throw error;
         }
     }
+    isLiveSession(session) {
+        return Boolean(session.accessToken) && session.expiresAtMs - EXPIRY_SKEW_MS > this.now();
+    }
     wasRefreshedElsewhere(attempted, latest) {
-        if (!latest.accessToken)
+        if (!this.isLiveSession(latest))
             return false;
         if (latest.refreshToken && latest.refreshToken !== attempted.refreshToken)
             return true;
-        return latest.accessToken !== attempted.accessToken && latest.expiresAtMs - EXPIRY_SKEW_MS > this.now();
+        return latest.accessToken !== attempted.accessToken;
     }
     async requestTokens(form, previousRefreshToken, previousIdToken) {
         const response = await this.fetchImpl(this.config.tokenEndpoint, {
@@ -378,21 +445,158 @@ export class BrowserSignIn {
             session.idToken = idToken;
         return session;
     }
-    /** A redirect back to the app while this tab has a sign-in in progress. */
+    /**
+     * A redirect back to the app that must be completed or refused. One that answers no sign-in started
+     * here is ignored while the stored session still works, so a stale or forged link cannot end it.
+     */
     isPendingCallback(url) {
-        if (this.completion === null && this.storage.getItem(this.storageKey("pending")) === null)
-            return false;
         const current = new URL(url);
         const redirect = new URL(this.config.redirectUri);
-        return (current.origin === redirect.origin &&
-            current.pathname === redirect.pathname &&
-            (current.searchParams.has("code") || current.searchParams.has("error")));
+        if (current.origin !== redirect.origin ||
+            current.pathname !== redirect.pathname ||
+            (!current.searchParams.has("code") && !current.searchParams.has("error"))) {
+            return false;
+        }
+        if (this.completion !== null)
+            return true;
+        const callbackState = current.searchParams.get("state");
+        if (callbackState !== null && this.answersPending(callbackState))
+            return true;
+        const session = this.currentSession();
+        if (session && (session.refreshToken || session.expiresAtMs > this.now()))
+            return false;
+        return this.hasAnyPending();
     }
-    takePending() {
-        const key = this.storageKey("pending");
-        const stored = readJson(this.storage, key);
-        this.storage.removeItem(key);
-        return isPending(stored) ? stored : null;
+    answersPending(callbackState) {
+        if (isPending(readJson(this.storage, this.pendingStateKey(callbackState))))
+            return true;
+        const legacy = readJson(this.storage, this.storageKey("pending"));
+        return isPending(legacy) && legacy.state === callbackState;
+    }
+    storePending(pending) {
+        this.prunePendingSignIns(pending.createdAtMs ?? this.now(), MAX_PENDING_SIGN_INS - 1);
+        this.storage.setItem(this.pendingStateKey(pending.state), JSON.stringify(pending));
+        this.ownPendingStates.add(pending.state);
+        this.indexPendingStates(pending.state);
+    }
+    takePending(callbackState) {
+        if (callbackState) {
+            const key = this.pendingStateKey(callbackState);
+            const stored = readJson(this.storage, key);
+            if (stored !== null) {
+                this.storage.removeItem(key);
+                this.ownPendingStates.delete(callbackState);
+                this.indexPendingStates();
+                return isPending(stored) ? stored : null;
+            }
+        }
+        const legacyKey = this.storageKey("pending");
+        const legacy = readJson(this.storage, legacyKey);
+        if (isPending(legacy) && callbackState === legacy.state) {
+            this.storage.removeItem(legacyKey);
+            return legacy;
+        }
+        return null;
+    }
+    hasAnyPending() {
+        if (this.storage.getItem(this.storageKey("pending")) !== null)
+            return true;
+        for (const state of [...this.ownPendingStates]) {
+            if (this.storage.getItem(this.pendingStateKey(state)) !== null)
+                return true;
+            this.ownPendingStates.delete(state);
+        }
+        return this.storedPendingKeys().length > 0;
+    }
+    clearPendingSignIns() {
+        this.storage.removeItem(this.storageKey("pending"));
+        for (const key of this.allKnownPendingKeys()) {
+            this.storage.removeItem(key);
+        }
+        this.ownPendingStates.clear();
+        this.indexPendingStates();
+    }
+    clearPendingOnMismatch() {
+        this.storage.removeItem(this.storageKey("pending"));
+        for (const state of this.ownPendingStates) {
+            this.storage.removeItem(this.pendingStateKey(state));
+        }
+        this.ownPendingStates.clear();
+        this.indexPendingStates();
+        if (isEnumerableStorage(this.storage) && !isSharedLocalStorage(this.storage)) {
+            for (const key of this.storedPendingKeys()) {
+                this.storage.removeItem(key);
+            }
+        }
+    }
+    prunePendingSignIns(nowMs, maxToKeep) {
+        const valid = [];
+        let order = 0;
+        for (const key of this.allKnownPendingKeys()) {
+            const stored = readJson(this.storage, key);
+            if (!isPending(stored)) {
+                this.storage.removeItem(key);
+                this.ownPendingStates.delete(this.stateFromPendingKey(key));
+                continue;
+            }
+            if (typeof stored.createdAtMs === "number" && nowMs - stored.createdAtMs > PENDING_TTL_MS) {
+                this.storage.removeItem(key);
+                this.ownPendingStates.delete(stored.state);
+                continue;
+            }
+            valid.push({ key, state: stored.state, createdAtMs: stored.createdAtMs ?? 0, order: order++ });
+        }
+        if (valid.length <= maxToKeep)
+            return;
+        valid.sort((a, b) => a.createdAtMs - b.createdAtMs || a.order - b.order);
+        for (const entry of valid.slice(0, valid.length - maxToKeep)) {
+            this.storage.removeItem(entry.key);
+            this.ownPendingStates.delete(entry.state);
+        }
+    }
+    allKnownPendingKeys() {
+        const keys = new Set(this.storedPendingKeys());
+        for (const state of this.ownPendingStates) {
+            keys.add(this.pendingStateKey(state));
+        }
+        return [...keys];
+    }
+    storedPendingKeys() {
+        if (!isEnumerableStorage(this.storage)) {
+            const index = readJson(this.storage, this.storageKey("pending-index"));
+            const states = Array.isArray(index) ? index.filter((state) => typeof state === "string") : [];
+            return states.map((state) => this.pendingStateKey(state)).filter((key) => this.storage.getItem(key) !== null);
+        }
+        const prefix = this.pendingKeyPrefix();
+        const keys = [];
+        for (let i = 0; i < this.storage.length; i++) {
+            const key = this.storage.key(i);
+            if (key?.startsWith(prefix))
+                keys.push(key);
+        }
+        return keys;
+    }
+    /** Lists the stored sign-ins, for a storage that cannot list its own keys. */
+    indexPendingStates(added) {
+        if (isEnumerableStorage(this.storage))
+            return;
+        const states = this.storedPendingKeys().map((key) => this.stateFromPendingKey(key));
+        if (added !== undefined)
+            states.push(added);
+        const indexKey = this.storageKey("pending-index");
+        if (states.length > 0)
+            this.storage.setItem(indexKey, JSON.stringify(states));
+        else if (this.storage.getItem(indexKey) !== null)
+            this.storage.removeItem(indexKey);
+    }
+    pendingKeyPrefix() {
+        return `${this.storageKey("pending")}:`;
+    }
+    pendingStateKey(state) {
+        return `${this.pendingKeyPrefix()}${state}`;
+    }
+    stateFromPendingKey(key) {
+        return key.slice(this.pendingKeyPrefix().length);
     }
     saveSession(session) {
         this.storage.setItem(this.storageKey("session"), JSON.stringify(session));
@@ -452,8 +656,17 @@ function accountSignInReturn(url) {
     parsed.searchParams.delete(ACCOUNT_SIGN_IN_PARAM);
     return `${parsed.pathname}${parsed.search}`;
 }
-function safeReturnTo(path) {
-    return path.startsWith("/") && !path.startsWith("//") ? path : "/";
+/** `returnTo` as a path on the app's own origin, or "/" when a browser would leave that origin for it. */
+function safeReturnTo(returnTo, appUrl) {
+    try {
+        const { origin } = new URL(appUrl);
+        const target = new URL(returnTo, origin);
+        const path = `${target.pathname}${target.search}${target.hash}`;
+        return target.origin === origin && new URL(path, origin).href === target.href ? path : "/";
+    }
+    catch {
+        return "/";
+    }
 }
 function currentPath() {
     if (typeof window === "undefined")
@@ -486,6 +699,10 @@ function isSession(value) {
         typeof record.tokenType === "string" &&
         typeof record.expiresAtMs === "number" &&
         Array.isArray(record.scopes));
+}
+function isEnumerableStorage(storage) {
+    const candidate = storage;
+    return typeof candidate.length === "number" && typeof candidate.key === "function";
 }
 function isSharedLocalStorage(storage) {
     try {
@@ -544,10 +761,11 @@ function idTokenHasSessionId(token) {
 function sameAccountSession(a, b) {
     if (sameSession(a, b))
         return true;
-    if ((a.idToken === undefined) !== (b.idToken === undefined))
-        return false;
     const aId = extractSessionIdentity(a);
     const bId = extractSessionIdentity(b);
+    if (aId === null && bId === null) {
+        return Boolean(a.refreshToken && a.refreshToken === b.refreshToken);
+    }
     if (aId === null || bId === null)
         return false;
     return aId.sub === bId.sub && aId.iss === bId.iss && aId.orgId === bId.orgId && aId.sid === bId.sid;
@@ -598,9 +816,7 @@ function decodeJwtClaims(token) {
     if (parts.length !== 3 || !parts[1])
         return null;
     try {
-        const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-        const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
-        const claims = JSON.parse(atob(padded));
+        const claims = JSON.parse(decodeBase64UrlUtf8(parts[1]));
         return typeof claims === "object" && claims !== null && !Array.isArray(claims)
             ? claims
             : null;
@@ -608,4 +824,14 @@ function decodeJwtClaims(token) {
     catch {
         return null;
     }
+}
+function decodeBase64UrlUtf8(segment) {
+    const base64 = segment.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+    const binary = atob(padded);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+    }
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }

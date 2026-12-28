@@ -370,6 +370,7 @@ impl CustdClient {
         Ok(client)
     }
 
+    #[cfg(feature = "testing")]
     pub(crate) fn with_environment(mut self, environment: CustdEnvironment) -> Self {
         self.environment = Some(Arc::new(environment));
         self

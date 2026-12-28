@@ -15,7 +15,9 @@ final readonly class SiteProbeDetail
 {
     /**
      * @param string|null $resolvedIp The address connected to.
-     * @param string|null $negotiatedProtocol http/1.1 or h2.
+     * @param string|null $negotiatedProtocol http/1.1 or h2; a page probe's requested protocol.
+     * @param list<SitePageFile> $files What a page probe read in full, the home page first.
+     * @param bool|null $offersHttp3 The home page's Alt-Svc header offers HTTP/3; page probes only.
      */
     public function __construct(
         public ?string $resolvedIp = null,
@@ -25,6 +27,8 @@ final readonly class SiteProbeDetail
         public ?int $bytesRead = null,
         public ?SiteProbeTimings $timings = null,
         public ?SiteProbeCache $cache = null,
+        public array $files = [],
+        public ?bool $offersHttp3 = null,
     ) {
     }
 
@@ -38,6 +42,8 @@ final readonly class SiteProbeDetail
             Fields::optionalInteger($payload, 'bytesRead'),
             isset($payload->timings) ? SiteProbeTimings::fromPayload(Fields::object($payload, 'timings')) : null,
             isset($payload->cache) ? SiteProbeCache::fromPayload(Fields::object($payload, 'cache')) : null,
+            array_map(SitePageFile::fromPayload(...), Fields::optionalObjects($payload, 'files') ?? []),
+            Fields::optionalBoolean($payload, 'offersHttp3'),
         );
     }
 }

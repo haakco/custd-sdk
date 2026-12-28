@@ -14,7 +14,7 @@ final readonly class SiteProbeSpec
     /**
      * @param SiteProbeKind::* $kind
      * @param int|null $port The port a tcp probe connects to, 1-65535.
-     * @param SiteProbeProtocol::*|null $protocol The protocol an http-delivery probe requires.
+     * @param SiteProbeProtocol::*|null $protocol For http-delivery and page; http3 is for page only.
      */
     public function __construct(
         public string $kind,

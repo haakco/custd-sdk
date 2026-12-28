@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
+use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\StreamHandler;
 
 return [
-    'default' => env('LOG_CHANNEL', 'stderr'),
+    'default' => 'stderr',
 
     'channels' => [
         'stderr' => [
             'driver' => 'monolog',
-            'level' => env('LOG_LEVEL', 'warning'),
+            'level' => env('LOG_LEVEL', 'info'),
             'handler' => StreamHandler::class,
-            'with' => [
-                'stream' => 'php://stderr',
-            ],
+            'handler_with' => ['stream' => 'php://stderr'],
+            'formatter' => LineFormatter::class,
         ],
     ],
 ];

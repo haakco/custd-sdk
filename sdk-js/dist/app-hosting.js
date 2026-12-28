@@ -194,10 +194,7 @@ export class AppHostingClient {
     }
     /** Read private access overview. */
     async getAppHostingPrivateAccess(env, options) {
-        return fillLists(await this.request("GET", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access", {
-            companySlug: env.companySlug,
-            projectEnvironmentUuid: env.projectEnvironmentUuid,
-        }), undefined, options), appHostingPrivateAccessOverviewLists);
+        return fillLists(await this.request("GET", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid }, { include_tls: options?.include_tls }), undefined, options), appHostingPrivateAccessOverviewLists);
     }
     /** Create a site connector target. */
     async createAppHostingPrivateAccessConnectorTarget(env, body, options) {
@@ -235,6 +232,10 @@ export class AppHostingClient {
     /** Read current private access. */
     async getAppHostingPrivateAccessCurrentAccess(env, options) {
         return fillLists(await this.request("GET", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/current-access", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid }), undefined, options), appHostingPrivateAccessCurrentAccessLists);
+    }
+    /** Export current private access. */
+    async exportAppHostingPrivateAccessCurrentAccess(env, options) {
+        return fillLists(await this.request("GET", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/current-access/export", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid }, { format: "json" }), undefined, options), appHostingPrivateAccessCurrentAccessLists);
     }
     /** Enroll a private access device. */
     async enrollAppHostingPrivateAccessDevice(env, body, options) {

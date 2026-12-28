@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BrowserSignIn,
   type BrowserSignInConfig,
@@ -23,6 +23,27 @@ function memoryStorage(): SignInStorage & { items: Map<string, string> } {
     },
     removeItem: (key) => {
       items.delete(key);
+    },
+  };
+}
+
+function enumerableStorage(): Storage & { items: Map<string, string> } {
+  const items = new Map<string, string>();
+  return {
+    items,
+    get length() {
+      return items.size;
+    },
+    key: (index: number) => [...items.keys()][index] ?? null,
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      items.set(key, value);
+    },
+    removeItem: (key: string) => {
+      items.delete(key);
+    },
+    clear: () => {
+      items.clear();
     },
   };
 }
@@ -501,6 +522,20 @@ describe("BrowserSignIn account settings sign-in", () => {
     });
     expect(result.returnTo).toBeUndefined();
   });
+
+  it("settles into an error state when the browser refuses to store the new sign-in", async () => {
+    const storage = memoryStorage();
+    storage.setItem = () => {
+      throw new DOMException("storage is full", "QuotaExceededError");
+    };
+
+    const { state } = await openTab({ storage }).restore("https://app.example.com/mine?custd_account=sign_in_again");
+
+    expect(state).toMatchObject({
+      status: SIGN_IN_STATUSES.error,
+      error: { code: SIGN_IN_ERROR_CODES.tokenRequestFailed },
+    });
+  });
 });
 
 describe("BrowserSignIn cross-tab sync", () => {
@@ -911,5 +946,672 @@ describe("BrowserSignIn cross-tab sync", () => {
     pendingOpaque.resolve(tokenResponse({ access_token: "opaque-a-stale", token_type: "Bearer", expires_in: 3600 }));
     await expect(opaquePromise).rejects.toMatchObject({ code: SIGN_IN_ERROR_CODES.sessionChanged });
     expect(JSON.parse(shared.getItem(sessionKey) ?? "null")).toEqual(opaqueB);
+  });
+
+  it("keeps signed_in state during restore when another tab switched accounts before invalid_grant or stale 200", async () => {
+    const shared = memoryStorage();
+    const sessionKey = "custd:sign-in:app-client:session";
+    const alice = {
+      accessToken: "at-alice-1",
+      tokenType: "Bearer",
+      expiresAtMs: 1_010_000,
+      refreshToken: "rt-alice",
+      idToken: fakeIdToken({ iss: ISSUER, sub: "alice", sid: "sid-alice" }),
+      scopes: ["openid"],
+    };
+    const bob = {
+      accessToken: "at-bob-1",
+      tokenType: "Bearer",
+      expiresAtMs: 2_000_000,
+      refreshToken: "rt-bob",
+      idToken: fakeIdToken({ iss: ISSUER, sub: "bob", sid: "sid-bob" }),
+      scopes: ["openid"],
+    };
+
+    // Case 1: invalid_grant after concurrent tab switched to live bob session.
+    const pendingInvalidGrant = deferred<Response>();
+    shared.setItem(sessionKey, JSON.stringify(alice));
+    const tabInvalidGrant = new BrowserSignIn({
+      issuer: ISSUER,
+      authorizationEndpoint: "https://auth.example.com/oauth2/auth",
+      tokenEndpoint: "https://auth.example.com/oauth2/token",
+      clientId: "app-client",
+      redirectUri: REDIRECT_URI,
+      storage: shared,
+      fetch: vi.fn().mockImplementation(() => pendingInvalidGrant.promise),
+      now: () => 1_000_000,
+    });
+    const observedStatuses: string[] = [];
+    tabInvalidGrant.subscribe(() => observedStatuses.push(tabInvalidGrant.getState().status));
+
+    const restorePromise = tabInvalidGrant.restore("https://app.example.com/");
+    shared.setItem(sessionKey, JSON.stringify(bob));
+    pendingInvalidGrant.resolve(tokenResponse({ error: "invalid_grant" }, 400));
+
+    const restored = await restorePromise;
+    expect(restored.state).toEqual({ status: SIGN_IN_STATUSES.signedIn, session: bob });
+    expect(tabInvalidGrant.getState()).toEqual({ status: SIGN_IN_STATUSES.signedIn, session: bob });
+    expect(observedStatuses).toEqual([SIGN_IN_STATUSES.signedIn]);
+
+    // Case 2: stale 200 (sessionChanged) after concurrent tab switched to live bob session.
+    const pendingStale = deferred<Response>();
+    shared.setItem(sessionKey, JSON.stringify(alice));
+    const tabStale = new BrowserSignIn({
+      issuer: ISSUER,
+      authorizationEndpoint: "https://auth.example.com/oauth2/auth",
+      tokenEndpoint: "https://auth.example.com/oauth2/token",
+      clientId: "app-client",
+      redirectUri: REDIRECT_URI,
+      storage: shared,
+      fetch: vi.fn().mockImplementation(() => pendingStale.promise),
+      now: () => 1_000_000,
+    });
+    const staleRestore = tabStale.restore("https://app.example.com/");
+    shared.setItem(sessionKey, JSON.stringify(bob));
+    pendingStale.resolve(tokenResponse({ access_token: "at-alice-stale", token_type: "Bearer", expires_in: 3600 }));
+
+    const restoredAfterStale = await staleRestore;
+    expect(restoredAfterStale.state).toEqual({ status: SIGN_IN_STATUSES.signedIn, session: bob });
+    expect(tabStale.getState()).toEqual({ status: SIGN_IN_STATUSES.signedIn, session: bob });
+  });
+
+  it("fails closed during restore on invalid_grant when the reloaded session is expired or missing", async () => {
+    const shared = memoryStorage();
+    const sessionKey = "custd:sign-in:app-client:session";
+    const alice = {
+      accessToken: "at-alice-1",
+      tokenType: "Bearer",
+      expiresAtMs: 1_010_000,
+      refreshToken: "rt-alice",
+      idToken: fakeIdToken({ iss: ISSUER, sub: "alice", sid: "sid-alice" }),
+      scopes: ["openid"],
+    };
+    const expiredBob = {
+      accessToken: "at-bob-expired",
+      tokenType: "Bearer",
+      expiresAtMs: 999_000,
+      refreshToken: "rt-bob",
+      idToken: fakeIdToken({ iss: ISSUER, sub: "bob", sid: "sid-bob" }),
+      scopes: ["openid"],
+    };
+    const expiredRotatedAlice = {
+      accessToken: "at-alice-expired",
+      tokenType: "Bearer",
+      expiresAtMs: 999_000,
+      refreshToken: "rt-alice-2",
+      idToken: fakeIdToken({ iss: ISSUER, sub: "alice", sid: "sid-alice" }),
+      scopes: ["openid"],
+    };
+
+    const makeTab = (fetchImpl: BrowserSignInConfig["fetch"]) =>
+      new BrowserSignIn({
+        issuer: ISSUER,
+        authorizationEndpoint: "https://auth.example.com/oauth2/auth",
+        tokenEndpoint: "https://auth.example.com/oauth2/token",
+        clientId: "app-client",
+        redirectUri: REDIRECT_URI,
+        storage: shared,
+        fetch: fetchImpl,
+        now: () => 1_000_000,
+      });
+
+    // Expired different account: fail closed.
+    const pendingExpiredBob = deferred<Response>();
+    shared.setItem(sessionKey, JSON.stringify(alice));
+    const tab1 = makeTab(vi.fn().mockImplementation(() => pendingExpiredBob.promise));
+    const p1 = tab1.restore("https://app.example.com/");
+    shared.setItem(sessionKey, JSON.stringify(expiredBob));
+    pendingExpiredBob.resolve(tokenResponse({ error: "invalid_grant" }, 400));
+    expect((await p1).state.status).toBe(SIGN_IN_STATUSES.error);
+
+    // Expired rotated same account: fail closed (do not adopt expired token).
+    const pendingExpiredAlice = deferred<Response>();
+    shared.setItem(sessionKey, JSON.stringify(alice));
+    const tab2 = makeTab(vi.fn().mockImplementation(() => pendingExpiredAlice.promise));
+    const p2 = tab2.refreshSession();
+    shared.setItem(sessionKey, JSON.stringify(expiredRotatedAlice));
+    pendingExpiredAlice.resolve(tokenResponse({ error: "invalid_grant" }, 400));
+    await expect(p2).rejects.toMatchObject({ oauthError: "invalid_grant" });
+
+    // Missing session (signed out in another tab): fail closed in restore.
+    const pendingMissing = deferred<Response>();
+    shared.setItem(sessionKey, JSON.stringify(alice));
+    const tab3 = makeTab(vi.fn().mockImplementation(() => pendingMissing.promise));
+    const p3 = tab3.restore("https://app.example.com/");
+    shared.removeItem(sessionKey);
+    pendingMissing.resolve(tokenResponse({ error: "invalid_grant" }, 400));
+    expect((await p3).state.status).toBe(SIGN_IN_STATUSES.error);
+  });
+
+  it("adopts same-account rotated session on invalid_grant when idToken presence differs or accessToken is opaque", async () => {
+    const shared = memoryStorage();
+    const sessionKey = "custd:sign-in:app-client:session";
+    const makeTab = (fetchImpl: BrowserSignInConfig["fetch"]) =>
+      new BrowserSignIn({
+        issuer: ISSUER,
+        authorizationEndpoint: "https://auth.example.com/oauth2/auth",
+        tokenEndpoint: "https://auth.example.com/oauth2/token",
+        clientId: "app-client",
+        redirectUri: REDIRECT_URI,
+        storage: shared,
+        fetch: fetchImpl,
+        now: () => 1_000_000,
+      });
+
+    // 1. Initial lacks idToken (JWT accessToken), rotated adds idToken with matching identity.
+    const withoutIdToken = {
+      accessToken: fakeIdToken({ iss: ISSUER, sub: "alice", ext: { organisation_id: "org-a" } }),
+      tokenType: "Bearer",
+      expiresAtMs: 1_010_000,
+      refreshToken: "rt-1",
+      scopes: ["openid", "offline_access"],
+    };
+    const withIdToken = {
+      accessToken: fakeIdToken({ iss: ISSUER, sub: "alice", ext: { organisation_id: "org-a" }, jti: "2" }),
+      tokenType: "Bearer",
+      expiresAtMs: 2_000_000,
+      refreshToken: "rt-2",
+      idToken: fakeIdToken({ iss: ISSUER, sub: "alice", organisation_id: "org-a" }),
+      scopes: ["openid", "offline_access"],
+    };
+    const pending1 = deferred<Response>();
+    shared.setItem(sessionKey, JSON.stringify(withoutIdToken));
+    const tab1 = makeTab(vi.fn().mockImplementation(() => pending1.promise));
+    const p1 = tab1.refreshSession();
+    shared.setItem(sessionKey, JSON.stringify(withIdToken));
+    pending1.resolve(tokenResponse({ error: "invalid_grant" }, 400));
+    await expect(p1).resolves.toEqual(withIdToken);
+    expect(tab1.getState()).toEqual({ status: SIGN_IN_STATUSES.signedIn, session: withIdToken });
+
+    // 2. Opaque accessTokens with matching non-rotating refresh token and no idToken.
+    const opaqueInitial = {
+      accessToken: "opaque-1",
+      tokenType: "Bearer",
+      expiresAtMs: 1_010_000,
+      refreshToken: "rt-same",
+      scopes: ["offline_access"],
+    };
+    const opaqueRefreshed = {
+      accessToken: "opaque-2",
+      tokenType: "Bearer",
+      expiresAtMs: 2_000_000,
+      refreshToken: "rt-same",
+      scopes: ["offline_access"],
+    };
+    const pending2 = deferred<Response>();
+    shared.setItem(sessionKey, JSON.stringify(opaqueInitial));
+    const tab2 = makeTab(vi.fn().mockImplementation(() => pending2.promise));
+    const p2 = tab2.refreshSession();
+    shared.setItem(sessionKey, JSON.stringify(opaqueRefreshed));
+    pending2.resolve(tokenResponse({ error: "invalid_grant" }, 400));
+    await expect(p2).resolves.toEqual(opaqueRefreshed);
+
+    // 3. Opaque accessTokens with matching idToken.
+    const opaqueWithId1 = {
+      accessToken: "opaque-a-1",
+      tokenType: "Bearer",
+      expiresAtMs: 1_010_000,
+      refreshToken: "rt-id-1",
+      idToken: fakeIdToken({ iss: ISSUER, sub: "alice", sid: "sid-1" }),
+      scopes: ["openid", "offline_access"],
+    };
+    const opaqueWithId2 = {
+      accessToken: "opaque-a-2",
+      tokenType: "Bearer",
+      expiresAtMs: 2_000_000,
+      refreshToken: "rt-id-2",
+      idToken: fakeIdToken({ iss: ISSUER, sub: "alice", sid: "sid-1" }),
+      scopes: ["openid", "offline_access"],
+    };
+    const pending3 = deferred<Response>();
+    shared.setItem(sessionKey, JSON.stringify(opaqueWithId1));
+    const tab3 = makeTab(vi.fn().mockImplementation(() => pending3.promise));
+    const p3 = tab3.refreshSession();
+    shared.setItem(sessionKey, JSON.stringify(opaqueWithId2));
+    pending3.resolve(tokenResponse({ error: "invalid_grant" }, 400));
+    await expect(p3).resolves.toEqual(opaqueWithId2);
+  });
+
+  it("decodes multi-byte UTF-8 JWT claims accurately when matching sessions and session IDs", async () => {
+    const base64UrlUtf8 = (text: string) => {
+      const bytes = new TextEncoder().encode(text);
+      let binary = "";
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    };
+    const utf8Jwt = (jsonPayload: string) => `${base64UrlUtf8('{"alg":"RS256"}')}.${base64UrlUtf8(jsonPayload)}.sig`;
+
+    // Raw UTF-8 bytes in idToken vs JSON \uXXXX escapes in accessToken must decode to identical Unicode strings.
+    const rawUtf8IdToken = utf8Jwt(
+      JSON.stringify({
+        iss: ISSUER,
+        sub: "user-é",
+        name: "José Müller — 東京 🚀",
+        organisation_id: "org-αβγ",
+        sid: "sid-ü",
+      }),
+    );
+    const escapedAccessToken = utf8Jwt(
+      `{"iss":"${ISSUER}","sub":"user-\\u00e9","organisation_id":"org-\\u03b1\\u03b2\\u03b3","sid":"sid-\\u00fc"}`,
+    );
+
+    const shared = memoryStorage();
+    const sessionKey = "custd:sign-in:app-client:session";
+    const initial = {
+      accessToken: escapedAccessToken,
+      tokenType: "Bearer",
+      expiresAtMs: 1_010_000,
+      refreshToken: "rt-utf8-1",
+      idToken: rawUtf8IdToken,
+      scopes: ["openid", "profile", "offline_access"],
+    };
+    const rotated = {
+      accessToken: "opaque-utf8-2",
+      tokenType: "Bearer",
+      expiresAtMs: 2_000_000,
+      refreshToken: "rt-utf8-2",
+      idToken: rawUtf8IdToken,
+      scopes: ["openid", "profile", "offline_access"],
+    };
+    const pending = deferred<Response>();
+    shared.setItem(sessionKey, JSON.stringify(initial));
+    const tab = new BrowserSignIn({
+      issuer: ISSUER,
+      authorizationEndpoint: "https://auth.example.com/oauth2/auth",
+      tokenEndpoint: "https://auth.example.com/oauth2/token",
+      clientId: "app-client",
+      redirectUri: REDIRECT_URI,
+      storage: shared,
+      fetch: vi.fn().mockImplementation(() => pending.promise),
+      now: () => 1_000_000,
+    });
+
+    const refreshPromise = tab.refreshSession();
+    shared.setItem(sessionKey, JSON.stringify(rotated));
+    pending.resolve(tokenResponse({ error: "invalid_grant" }, 400));
+    await expect(refreshPromise).resolves.toEqual(rotated);
+
+    // Also verify sessionIdToken preserves a UTF-8 ID token with sid across refresh.
+    const refreshedWithoutSid = utf8Jwt(JSON.stringify({ iss: ISSUER, sub: "user-é", name: "José Müller 🚀" }));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        tokenResponse({
+          access_token: "a-1",
+          token_type: "bearer",
+          expires_in: 60,
+          refresh_token: "r-1",
+          id_token: rawUtf8IdToken,
+        }),
+      )
+      .mockResolvedValueOnce(
+        tokenResponse({
+          access_token: "a-2",
+          token_type: "bearer",
+          expires_in: 60,
+          id_token: refreshedWithoutSid,
+        }),
+      );
+    const { signIn } = setup(fetchMock);
+    await signIn.completeSignIn(await startAndCallback(signIn));
+    await signIn.refreshSession();
+    expect(signIn.currentSession()?.idToken).toBe(rawUtf8IdToken);
+  });
+});
+
+describe("BrowserSignIn multi-tab PKCE pending state", () => {
+  it("isolates concurrent sign-in and org-switch PKCE verifiers across tabs in shared localStorage", async () => {
+    const shared = enumerableStorage();
+    vi.stubGlobal("localStorage", shared);
+    try {
+      const fetchMock = vi.fn(async (_url: URL | RequestInfo, init?: RequestInit) => {
+        const body = new URLSearchParams(String(init?.body ?? ""));
+        return tokenResponse({
+          access_token: `access-${body.get("code")}`,
+          token_type: "Bearer",
+          expires_in: 3600,
+          refresh_token: `refresh-${body.get("code")}`,
+        });
+      });
+      const makeTab = () =>
+        new BrowserSignIn({
+          issuer: ISSUER,
+          authorizationEndpoint: "https://auth.example.com/oauth2/auth",
+          tokenEndpoint: "https://auth.example.com/oauth2/token",
+          clientId: "app-client",
+          redirectUri: REDIRECT_URI,
+          storage: shared,
+          fetch: fetchMock,
+          now: () => 1_000_000,
+        });
+
+      const tab1 = makeTab();
+      const tab2 = makeTab();
+      const start1 = await tab1.startSignIn({ returnTo: "/tab-1" });
+      const start2 = await tab2.startSignIn({ returnTo: "/tab-2", organisationId: "org-beta" });
+
+      const url1 = new URL(start1.authorizationUrl);
+      const url2 = new URL(start2.authorizationUrl);
+      const state1 = url1.searchParams.get("state") ?? "";
+      const state2 = url2.searchParams.get("state") ?? "";
+      expect(state1).not.toBe(state2);
+      expect(shared.getItem(`custd:sign-in:app-client:pending:${state1}`)).not.toBeNull();
+      expect(shared.getItem(`custd:sign-in:app-client:pending:${state2}`)).not.toBeNull();
+
+      // Complete tab 1 first via a fresh instance (simulating redirect page load), then tab 2.
+      const tab1Callback = makeTab();
+      const result1 = await tab1Callback.restore(`${REDIRECT_URI}?code=code-1&state=${state1}`);
+      expect(result1.state.status).toBe(SIGN_IN_STATUSES.signedIn);
+      expect(result1.returnTo).toBe("/tab-1");
+      expect(shared.getItem(`custd:sign-in:app-client:pending:${state1}`)).toBeNull();
+      expect(shared.getItem(`custd:sign-in:app-client:pending:${state2}`)).not.toBeNull();
+
+      const tab2Callback = makeTab();
+      const result2 = await tab2Callback.restore(`${REDIRECT_URI}?code=code-2&state=${state2}`);
+      expect(result2.state.status).toBe(SIGN_IN_STATUSES.signedIn);
+      expect(result2.returnTo).toBe("/tab-2");
+      expect(shared.getItem(`custd:sign-in:app-client:pending:${state2}`)).toBeNull();
+
+      // Verify each code exchange sent its own matching PKCE code_verifier.
+      const verifier1 = new URLSearchParams(String(fetchMock.mock.calls[0]?.[1]?.body)).get("code_verifier") ?? "";
+      const verifier2 = new URLSearchParams(String(fetchMock.mock.calls[1]?.[1]?.body)).get("code_verifier") ?? "";
+      expect(await createSignInCodeChallenge(verifier1)).toBe(url1.searchParams.get("code_challenge"));
+      expect(await createSignInCodeChallenge(verifier2)).toBe(url2.searchParams.get("code_challenge"));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("refuses forged state in shared localStorage without deleting another tab's pending sign-in", async () => {
+    const shared = enumerableStorage();
+    vi.stubGlobal("localStorage", shared);
+    try {
+      const makeTab = () =>
+        new BrowserSignIn({
+          issuer: ISSUER,
+          authorizationEndpoint: "https://auth.example.com/oauth2/auth",
+          tokenEndpoint: "https://auth.example.com/oauth2/token",
+          clientId: "app-client",
+          redirectUri: REDIRECT_URI,
+          storage: shared,
+          fetch: vi.fn(),
+          now: () => 1_000_000,
+        });
+
+      const tab1 = makeTab();
+      const tab2 = makeTab();
+      const start2 = await tab2.startSignIn({ returnTo: "/tab-2" });
+      const state2 = new URL(start2.authorizationUrl).searchParams.get("state") ?? "";
+
+      const result = await tab1.restore(`${REDIRECT_URI}?code=forged&state=unknown-state`);
+      expect(result.state.status).toBe(SIGN_IN_STATUSES.error);
+      expect(result.state.status === SIGN_IN_STATUSES.error && result.state.error.code).toBe(
+        SIGN_IN_ERROR_CODES.stateMismatch,
+      );
+      expect(shared.getItem(`custd:sign-in:app-client:pending:${state2}`)).not.toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("prunes stale and excess pending PKCE entries and cleans up legacy pending key on signOut", async () => {
+    const shared = enumerableStorage();
+    let currentTime = 1_000_000;
+    const signIn = new BrowserSignIn({
+      issuer: ISSUER,
+      authorizationEndpoint: "https://auth.example.com/oauth2/auth",
+      tokenEndpoint: "https://auth.example.com/oauth2/token",
+      clientId: "app-client",
+      redirectUri: REDIRECT_URI,
+      storage: shared,
+      fetch: vi.fn(),
+      now: () => currentTime,
+    });
+
+    // Legacy single-key entry should still be cleared on signOut.
+    shared.setItem(
+      "custd:sign-in:app-client:pending",
+      JSON.stringify({ state: "legacy", codeVerifier: "legacy-v", returnTo: "/" }),
+    );
+
+    const states: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      currentTime += 1_000;
+      const start = await signIn.startSignIn({ returnTo: `/p/${i}` });
+      states.push(new URL(start.authorizationUrl).searchParams.get("state") ?? "");
+    }
+
+    const pendingKeys = [...shared.items.keys()].filter((k) => k.startsWith("custd:sign-in:app-client:pending:"));
+    expect(pendingKeys.length).toBeLessThanOrEqual(8);
+    expect(shared.getItem(`custd:sign-in:app-client:pending:${states[0]}`)).toBeNull();
+    expect(shared.getItem(`custd:sign-in:app-client:pending:${states[states.length - 1]}`)).not.toBeNull();
+
+    // Advance past TTL: stale entries are pruned on next startSignIn.
+    currentTime += 31 * 60 * 1000;
+    const freshStart = await signIn.startSignIn({ returnTo: "/fresh" });
+    const freshState = new URL(freshStart.authorizationUrl).searchParams.get("state") ?? "";
+    const afterTtlKeys = [...shared.items.keys()].filter((k) => k.startsWith("custd:sign-in:app-client:pending:"));
+    expect(afterTtlKeys).toEqual([`custd:sign-in:app-client:pending:${freshState}`]);
+
+    signIn.signOut();
+    expect(shared.items.size).toBe(0);
+  });
+});
+
+type TabOptions = { storage: SignInStorage; fetch?: BrowserSignInConfig["fetch"]; now?: () => number };
+
+function openTab({ storage, fetch: fetchImpl = vi.fn(), now = () => 1_000_000 }: TabOptions): BrowserSignIn {
+  return new BrowserSignIn({
+    issuer: ISSUER,
+    authorizationEndpoint: "https://auth.example.com/oauth2/auth",
+    tokenEndpoint: "https://auth.example.com/oauth2/token",
+    clientId: "app-client",
+    redirectUri: REDIRECT_URI,
+    storage,
+    fetch: fetchImpl,
+    now,
+  });
+}
+
+const SESSION_KEY = "custd:sign-in:app-client:session";
+
+function storedSession(refreshToken: string, expiresAtMs: number): string {
+  return JSON.stringify({
+    accessToken: `access-${refreshToken}`,
+    tokenType: "Bearer",
+    expiresAtMs,
+    scopes: ["openid"],
+    refreshToken,
+  });
+}
+
+describe("BrowserSignIn stray callbacks", () => {
+  const signedInFetch = () =>
+    vi.fn(async () => tokenResponse({ access_token: "access-1", token_type: "Bearer", expires_in: 3600 }));
+
+  it.each([
+    ["browser storage", enumerableStorage],
+    ["storage without key listing", memoryStorage],
+  ])("keeps the session when a finished callback loads again beside an abandoned sign-in (%s)", async (_name, make) => {
+    const storage = make();
+    const fetchMock = signedInFetch();
+    const tab = openTab({ storage, fetch: fetchMock });
+    await tab.startSignIn({ returnTo: "/abandoned" });
+    const callback = await startAndCallback(tab);
+    await tab.restore(callback);
+
+    const reloaded = openTab({ storage, fetch: fetchMock });
+    const result = await reloaded.restore(callback);
+
+    expect(result.state.status).toBe(SIGN_IN_STATUSES.signedIn);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([["code=forged&state=unknown"], ["code=forged"], ["error=access_denied&state=unknown"]])(
+    "ignores a forged callback (%s) while signed in, and the sign-in in progress still completes",
+    async (query) => {
+      const storage = memoryStorage();
+      storage.setItem(SESSION_KEY, storedSession("r0", 9_000_000));
+      const fetchMock = signedInFetch();
+      const tab = openTab({ storage, fetch: fetchMock });
+      const callback = await startAndCallback(tab);
+
+      const result = await tab.restore(`${REDIRECT_URI}?${query}`);
+
+      expect(result.state).toMatchObject({ status: SIGN_IN_STATUSES.signedIn, session: { refreshToken: "r0" } });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect((await tab.restore(callback)).returnTo).toBe("/items");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("still refuses a forged callback when the stored session can no longer be used", async () => {
+    const storage = memoryStorage();
+    storage.setItem(SESSION_KEY, storedSession("", 1));
+    const tab = openTab({ storage });
+    await tab.startSignIn();
+
+    const { state } = await tab.restore(`${REDIRECT_URI}?code=forged&state=unknown`);
+
+    expect(state).toMatchObject({ error: { code: SIGN_IN_ERROR_CODES.stateMismatch } });
+  });
+});
+
+describe("BrowserSignIn storage without key listing", () => {
+  it("limits abandoned sign-ins from earlier pages and clears them on sign-out", async () => {
+    const storage = memoryStorage();
+    const pendingCount = () => [...storage.items.keys()].filter((key) => key.includes(":pending:")).length;
+    for (let page = 0; page < 50; page++) await openTab({ storage }).startSignIn();
+    expect(pendingCount()).toBeLessThanOrEqual(8);
+
+    openTab({ storage }).signOut();
+    expect(storage.items.size).toBe(0);
+  });
+});
+
+describe("BrowserSignIn returnTo", () => {
+  it.each([
+    ["/items?tab=2#top", "/items?tab=2#top"],
+    ["https://app.example.com/items", "/items"],
+    ["//evil.example", "/"],
+    ["/\\evil.example", "/"],
+    ["/\t/evil.example", "/"],
+    ["\\\\evil.example", "/"],
+    ["https://evil.example/items", "/"],
+    ["https://app.example.com//evil.example", "/"],
+    ["https://user:pass@app.example.com/items", "/"],
+    ["/.//evil.example", "/"],
+    ["javascript:alert(1)", "/"],
+    ["blob:https://app.example.com/id", "/"],
+    ["https://[bad", "/"],
+  ])("turns %j into %j", async (returnTo, want) => {
+    const tab = openTab({
+      storage: memoryStorage(),
+      fetch: async () => tokenResponse({ access_token: "a", token_type: "Bearer", expires_in: 3600 }),
+    });
+    const start = await tab.startSignIn({ returnTo });
+    const state = new URL(start.authorizationUrl).searchParams.get("state");
+    const completion = await tab.completeSignIn(`${REDIRECT_URI}?code=c&state=${state}`);
+    expect(completion.returnTo).toBe(want);
+  });
+});
+
+describe("BrowserSignIn refresh in two tabs", () => {
+  /** Web Locks for one origin: one holder at a time. */
+  function fakeLocks() {
+    let tail: Promise<unknown> = Promise.resolve();
+    return {
+      request: (_name: string, _options: unknown, run: () => Promise<unknown>) => {
+        const turn = tail.then(run);
+        tail = turn.catch(() => undefined);
+        return turn;
+      },
+    };
+  }
+
+  /** Answers each refresh token once; a second use ends the family, and the loser hears first. */
+  function rotatingEndpoint() {
+    const used = new Set<string>();
+    return vi.fn(async (_url: URL | RequestInfo, init?: RequestInit) => {
+      const token = new URLSearchParams(String(init?.body)).get("refresh_token") ?? "";
+      if (used.has(token)) return tokenResponse({ error: "invalid_grant" }, 400);
+      used.add(token);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return tokenResponse({
+        access_token: "access-new",
+        token_type: "Bearer",
+        expires_in: 3600,
+        refresh_token: `${token}-next`,
+      });
+    });
+  }
+
+  function twoTabs(navigatorStub: unknown, fetchMock: BrowserSignInConfig["fetch"]) {
+    const shared = memoryStorage();
+    vi.stubGlobal("localStorage", shared);
+    vi.stubGlobal("navigator", navigatorStub);
+    shared.setItem(SESSION_KEY, storedSession("r0", 1));
+    return [openTab({ storage: shared, fetch: fetchMock }), openTab({ storage: shared, fetch: fetchMock })];
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("sends one refresh and signs both tabs in with its result", async () => {
+    const fetchMock = rotatingEndpoint();
+    const [first, second] = twoTabs({ locks: fakeLocks() }, fetchMock);
+
+    const states = (await Promise.all([first.restore(), second.restore()])).map(({ state }) => state);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    for (const state of states) {
+      expect(state).toMatchObject({ status: SIGN_IN_STATUSES.signedIn, session: { refreshToken: "r0-next" } });
+    }
+  });
+
+  it("does not refresh for a tab whose session ended while it waited", async () => {
+    const fetchMock = rotatingEndpoint();
+    const locks = {
+      request: (_name: string, _options: unknown, run: () => Promise<unknown>) => {
+        localStorage.removeItem(SESSION_KEY);
+        return run();
+      },
+    };
+    const [tab] = twoTabs({ locks }, fetchMock);
+
+    await expect(tab.refreshSession()).rejects.toMatchObject({ code: SIGN_IN_ERROR_CODES.sessionChanged });
+    expect(tab.getState().status).toBe(SIGN_IN_STATUSES.signedOut);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("refreshes without a lock when the browser has none", async () => {
+    const fetchMock = rotatingEndpoint();
+    const [tab] = twoTabs({}, fetchMock);
+
+    expect((await tab.refreshSession()).refreshToken).toBe("r0-next");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops waiting for a tab that never lets go of the lock", async () => {
+    const fetchMock = rotatingEndpoint();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+    const locks = {
+      request: vi.fn(async (_name: string, { signal }: { signal: AbortSignal }) => signal.throwIfAborted()),
+    };
+    const [tab] = twoTabs({ locks }, fetchMock);
+
+    expect((await tab.refreshSession()).refreshToken).toBe("r0-next");
+    expect(locks.request).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    timeout.mockRestore();
+  });
+
+  it("does not repeat a refresh that failed while it held the lock", async () => {
+    const fetchMock = vi.fn(async () => tokenResponse({}, 503));
+    const [tab] = twoTabs({ locks: fakeLocks() }, fetchMock);
+
+    await expect(tab.refreshSession()).rejects.toMatchObject({ status: 503 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

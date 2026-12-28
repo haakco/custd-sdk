@@ -54,7 +54,7 @@ secrets:
   ingest-api:CollectorBatch: [writeKey]
   notification-api:AppSMSProviderView: [callbackToken]
   notification-api:CreateWebhookResponse: [signingSecret]
-  notification-api:SigningSecretResponse: [signingSecret]
+  notification-api:SigningSecretResponse: [signingSecret, previousSigningSecret]
   notification-api:UpdateWebhookResponse: [signingSecret]
   project-secrets:PutSecretRequest: [value]
 
@@ -460,8 +460,8 @@ areas:
     paths: [/api/v1/site-ai-owner]
   site_insights:
     service: admin-api
-    title: "Site Insights across the platform: background tasks and AI use."
-    paths: [/api/v1/admin/site-insights]
+    title: "Site Insights across the platform: background tasks, AI use and check locations."
+    paths: [/api/v1/admin/site-insights, /api/v1/admin/check-locations]
   site_alerts:
     service: admin-api
     title: Where Site Insights sends its alerts.
@@ -478,8 +478,11 @@ areas:
       - /api/v1/site-domains/{domainUuid}/traffic
   site_checks:
     service: admin-api
-    title: Audits, page checks and findings of a site.
+    title: Audits, page checks, encryption and findings of a site.
     paths:
+      - /api/v1/site-domains/encryption-advisories
+      - /api/v1/site-domains/encryption-recheck
+      - /api/v1/site-domains/{domainUuid}/encryption-check
       - /api/v1/site-domains/{domainUuid}/checks
       - /api/v1/site-domains/{domainUuid}/audit
       - /api/v1/site-domains/{domainUuid}/audit-delta
@@ -516,7 +519,7 @@ areas:
   site_monitoring:
     service: admin-api
     title: >-
-      Uptime, incidents, heartbeats and maintenance of a site. A monitor token is returned only when it is issued:
+      Uptime, checks from other countries, incidents, heartbeats and maintenance of a site. A monitor token is returned only when it is issued:
       store it and never log it.
     paths:
       - /api/v1/site-domains/{domainUuid}/uptime-check
@@ -526,6 +529,9 @@ areas:
       - /api/v1/site-domains/{domainUuid}/maintenance
       - /api/v1/site-domains/{domainUuid}/private-uptime
       - /api/v1/site-domains/{domainUuid}/probes
+      - /api/v1/site-domains/{domainUuid}/regions
+      - /api/v1/site-domains/{domainUuid}/region-check
+      - /api/v1/site-domains/{domainUuid}/certificate-history
   site_status_page:
     service: admin-api
     title: The public status page of a site.

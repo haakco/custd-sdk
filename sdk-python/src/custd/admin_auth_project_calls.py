@@ -53,13 +53,13 @@ APP_SIGN_IN_MODE_OPEN: Final = "open"
 # App summary status.
 AppStatus = Literal["needs_attention", "removal_unfinished", "live", "not_deployed", "paused", "offboarded"]
 
-# Application membership choice role.
-ApplicationMembershipRole = Literal["administrator", "member", "viewer"]
-
 # Application principal identity export traits status.
 ApplicationIdentityTraitsStatus = Literal[
     "included", "incomplete", "identity_absent", "directory_unavailable", "provider_unreadable"
 ]
+
+# Application principal membership view role.
+ApplicationMembershipRole = Literal["administrator", "member", "viewer"]
 
 # Application profile field editable by.
 AuthProjectProfileEditor = Literal["user", "provider", "administrator"]
@@ -448,7 +448,7 @@ class ApplicationMembershipChoice(TypedDict):
     organisationId: str
     organisationSlug: str
     organisationName: str
-    role: ApplicationMembershipRole
+    role: str
 
 
 class ApplicationMembershipContext(TypedDict):

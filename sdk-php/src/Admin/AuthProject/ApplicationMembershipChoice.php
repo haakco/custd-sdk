@@ -13,9 +13,6 @@ use HaakCo\Custd\Fields;
  */
 final readonly class ApplicationMembershipChoice
 {
-    /**
-     * @param ApplicationMembershipRole::* $role
-     */
     public function __construct(
         public string $organisationId,
         public string $organisationSlug,

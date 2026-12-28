@@ -8,6 +8,7 @@ use HaakCo\Custd\AppNotifications\Client as AppNotificationsClient;
 use HaakCo\Custd\AppNotifications\DurableJob;
 use HaakCo\Custd\AppNotifications\EnqueueJobRequest;
 use HaakCo\Custd\AppNotifications\ListJobsResponse;
+use HaakCo\Custd\AppNotifications\RotateSigningSecretRequest;
 use HaakCo\Custd\AppNotifications\SigningSecretResponse;
 
 final readonly class AppJobsClient
@@ -59,9 +60,16 @@ final readonly class AppJobsClient
         return $this->notifications->getDurableJobSigningSecret($this->requireEnv('jobs.signingSecret'));
     }
 
-    public function rotateSigningSecret(): SigningSecretResponse
+    /**
+     * Replaces the signing secret. The old one keeps signing X-Custd-Job-Signature-Previous for 24 hours, and
+     * rotating again in that time is refused (409) unless `force` or `revokePrevious` is set.
+     */
+    public function rotateSigningSecret(?RotateSigningSecretRequest $request = null): SigningSecretResponse
     {
-        return $this->notifications->rotateDurableJobSigningSecret($this->requireEnv('jobs.rotateSigningSecret'));
+        return $this->notifications->rotateDurableJobSigningSecret(
+            $this->requireEnv('jobs.rotateSigningSecret'),
+            $request,
+        );
     }
 
     private function requireEnv(string $operation): string

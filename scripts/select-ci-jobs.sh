@@ -3,14 +3,15 @@
 #
 # Usage: select-ci-jobs.sh [<base-sha> <head-sha>]
 #
-# Prints `<job>=true|false` for go, js, python, php, rust and sdkgen (the generated clients check), and appends the same lines to
+# Prints `<job>=true|false` for go, js, python, php, rust, sdkgen (the generated clients check) and
+# starter (the five app-starter servers), and appends the same lines to
 # $GITHUB_OUTPUT when it is set. The `workflows` job (lint, docs, identity and surface checks) is cheap
 # and always runs, so it is not listed. Without a range (a dispatch, the nightly run) or when the
 # diff cannot be read, every job runs. A path no rule names runs every job: an unknown input is
 # never assumed harmless.
 set -euo pipefail
 
-JOBS=(go js python php rust sdkgen)
+JOBS=(go js python php rust sdkgen starter)
 declare -A selected=()
 for job in "${JOBS[@]}"; do selected[$job]=false; done
 select_all() { for job in "${JOBS[@]}"; do selected[$job]=true; done; }
@@ -31,7 +32,11 @@ classify() {
   is_version_file "$file" && selected[php]=true
   # Every SDK holds generated clients, so a hand edit to one must meet the check.
   [[ "$file" == sdk-* && "$file" != sdk-react/* ]] && selected[sdkgen]=true
+  # The servers run against FakeCustd from this tree. They install released SDKs, so no other SDK can affect them.
+  [[ "$file" == sdk-js/* ]] && selected[starter]=true
   case "$file" in
+    examples/app-starter/*.md) ;;
+    examples/app-starter/*) selected[starter]=true ;;
     sdk-go/*) selected[go]=true ;;
     sdk-js/* | sdk-react/*) selected[js]=true ;;
     sdk-python/*) selected[python]=true ;;

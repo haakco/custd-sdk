@@ -37,10 +37,13 @@ import type {
   NotifyAttempt,
   NotifyRequest,
   NotifyResult,
+  RotateSigningSecretRequest,
+  SigningSecretResponse,
   UpdatePreferencesRequest,
   UpdateWebhookRequest,
   WebhookDelivery,
 } from "../app-notifications.js";
+import { DURABLE_JOB_PROBLEM_CODES, type DurableJobProblemCode } from "../app-steps-2-to-6.js";
 import type { FakeCustdRecordedRequest, FakeCustdResponse, FakeRecordedAuditEvent } from "./fake-custd.js";
 
 const json = (status: number, body: unknown): FakeCustdResponse => ({
@@ -61,6 +64,29 @@ const problem = (
   headers: { "content-type": "application/problem+json" },
   body: JSON.stringify({ status, code, detail, method: request.method, path: request.path }),
 });
+
+/** JSON with object keys in one order, so equal content gives equal text. */
+const canonicalJson = (value: unknown): string =>
+  JSON.stringify(value, (_key, item: unknown) =>
+    item !== null && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : item,
+  );
+
+/** A job or webhook request Custd's notification service cannot accept. */
+const invalid = (detail: string): FakeCustdResponse => json(422, { success: false, detail });
+
+/** Whether a string, or any string or object key inside a JSON value, holds a NUL. */
+function hasNul(value: unknown): boolean {
+  if (typeof value === "string") return value.includes("\0");
+  if (Array.isArray(value)) return value.some(hasNul);
+  if (value === null || typeof value !== "object") return false;
+  return Object.entries(value).some(([key, item]) => hasNul(key) || hasNul(item));
+}
+
+/** A refused durable job call, as Custd's notification service answers it. */
+const jobConflict = (code: DurableJobProblemCode, detail: string): FakeCustdResponse =>
+  json(409, { success: false, code, detail });
 
 const notFound = (detail: string, request: FakeCustdRecordedRequest): FakeCustdResponse =>
   problem(404, "not_found", detail, request);
@@ -90,6 +116,8 @@ export class FakeSteps2To6Router {
   private readonly importsByOrg = new Map<string, Map<string, ImportDetail>>();
   private readonly pdfTemplates: TemplateRecord[] = [];
   private jobSigningSecret = "jobsec_fake";
+  private previousJobSigningSecret?: string;
+  private previousJobSigningSecretExpiresAtMs?: number;
   private seq = 0;
 
   constructor(
@@ -104,6 +132,19 @@ export class FakeSteps2To6Router {
 
   private nowIso(): string {
     return new Date(this.now()).toISOString();
+  }
+
+  private jobSigningSecretResponse(): SigningSecretResponse {
+    const response: SigningSecretResponse = { signingSecret: this.jobSigningSecret };
+    if (
+      this.previousJobSigningSecret &&
+      this.previousJobSigningSecretExpiresAtMs !== undefined &&
+      this.previousJobSigningSecretExpiresAtMs > this.now()
+    ) {
+      response.previousSigningSecret = this.previousJobSigningSecret;
+      response.previousSigningSecretExpiresAt = new Date(this.previousJobSigningSecretExpiresAtMs).toISOString();
+    }
+    return response;
   }
 
   addOrgMember(orgId: string, member: OrgMember): void {
@@ -575,29 +616,13 @@ export class FakeSteps2To6Router {
     }
     if (parts.length === 2 && parts[1] === "jobs" && request.method === "POST") {
       const body = (request.json ?? {}) as EnqueueJobRequest;
-      const nowIso = this.nowIso();
-      const id = this.nextId("01950000-0000-7000-8a00");
-      const job: DurableJob = {
-        id,
-        environmentId: envId,
-        organisationId: body.organisationId,
-        jobKey: body.jobKey,
-        targetUrl: body.targetUrl,
-        status: "queued",
-        attempts: 0,
-        maxAttempts: body.maxAttempts ?? 5,
-        runAfter: body.runAfter ?? nowIso,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      };
-      this.jobs.set(id, job);
-      return json(201, job);
+      return this.enqueueJob(envId, body);
     }
     if (parts.length === 2 && parts[1] === "jobs" && request.method === "GET") {
       return json(200, { jobs: [...this.jobs.values()] });
     }
     if (parts.length === 3 && parts[1] === "jobs" && parts[2] === "signing-secret" && request.method === "GET") {
-      return json(200, { signingSecret: this.jobSigningSecret });
+      return json(200, this.jobSigningSecretResponse());
     }
     if (
       parts.length === 4 &&
@@ -606,8 +631,7 @@ export class FakeSteps2To6Router {
       parts[3] === "rotate" &&
       request.method === "POST"
     ) {
-      this.jobSigningSecret = `jobsec_${this.nextId("rotated")}`;
-      return json(200, { signingSecret: this.jobSigningSecret });
+      return this.rotateJobSigningSecret((request.json ?? {}) as RotateSigningSecretRequest);
     }
     if (parts.length === 3 && parts[1] === "jobs" && request.method === "GET") {
       const job = this.jobs.get(parts[2]);
@@ -621,14 +645,101 @@ export class FakeSteps2To6Router {
     ) {
       const job = this.jobs.get(parts[2]);
       if (!job) return notFound("job not found", request);
-      job.status = parts[3] === "cancel" ? "cancelled" : "queued";
-      job.updatedAt = this.nowIso();
-      return json(200, job);
+      return parts[3] === "cancel" ? this.cancelJob(job) : this.retryJob(job);
     }
     if (parts.length >= 4 && parts[1] === "organisations" && parts[3] === "webhooks") {
       return this.handleWebhooks(request, envId, parts[2], parts.slice(4));
     }
     return null;
+  }
+
+  /** Puts a durable job in a status that only Custd's runner sets. */
+  setJobStatus(jobId: string, status: string): void {
+    const job = this.jobs.get(jobId);
+    if (!job) throw new Error(`fake custd has no durable job ${jobId}`);
+    job.status = status;
+    job.updatedAt = this.nowIso();
+  }
+
+  private enqueueJob(envId: string, body: EnqueueJobRequest): FakeCustdResponse {
+    if (hasNul(body.idempotencyKey) || hasNul(body.payload)) {
+      return invalid("invalid durable job request: idempotencyKey and payload must not contain a NUL character");
+    }
+    const nowIso = this.nowIso();
+    const idempotencyKey = body.idempotencyKey?.trim() || undefined;
+    const payload = body.payload && Object.keys(body.payload).length > 0 ? body.payload : undefined;
+    const wanted = {
+      jobKey: body.jobKey.trim(),
+      targetUrl: body.targetUrl.trim(),
+      organisationId: body.organisationId?.trim() || undefined,
+      payload,
+    };
+    const existing =
+      idempotencyKey &&
+      [...this.jobs.values()].find((job) => job.environmentId === envId && job.idempotencyKey === idempotencyKey);
+    if (existing) {
+      const { jobKey, targetUrl, organisationId, payload } = existing;
+      return canonicalJson(wanted) === canonicalJson({ jobKey, targetUrl, organisationId, payload })
+        ? json(200, existing)
+        : jobConflict(DURABLE_JOB_PROBLEM_CODES.idempotencyConflict, "durable job idempotency key conflict");
+    }
+    const job: DurableJob = {
+      id: this.nextId("01950000-0000-7000-8a00"),
+      environmentId: envId,
+      ...wanted,
+      idempotencyKey,
+      status: "queued",
+      attempts: 0,
+      maxAttempts: body.maxAttempts || 5,
+      runAfter: body.runAfter ?? nowIso,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    this.jobs.set(job.id, job);
+    return json(201, job);
+  }
+
+  private cancelJob(job: DurableJob): FakeCustdResponse {
+    if (job.status === "cancelled") return json(200, job);
+    if (job.status !== "queued" && job.status !== "needs_attention") {
+      return jobConflict(
+        DURABLE_JOB_PROBLEM_CODES.notCancellable,
+        `durable job state conflict: job in status "${job.status}" cannot be cancelled`,
+      );
+    }
+    job.status = "cancelled";
+    job.updatedAt = this.nowIso();
+    return json(200, job);
+  }
+
+  private retryJob(job: DurableJob): FakeCustdResponse {
+    if (job.status !== "needs_attention") {
+      return jobConflict(
+        DURABLE_JOB_PROBLEM_CODES.notRetryable,
+        "durable job state conflict: only needs_attention jobs can be retried",
+      );
+    }
+    job.status = "queued";
+    job.attempts = 0;
+    job.lastError = undefined;
+    job.runAfter = this.nowIso();
+    job.updatedAt = job.runAfter;
+    return json(200, job);
+  }
+
+  private rotateJobSigningSecret(body: RotateSigningSecretRequest): FakeCustdResponse {
+    const current = this.jobSigningSecretResponse();
+    if (current.previousSigningSecret && !body.force && !body.revokePrevious) {
+      return jobConflict(
+        DURABLE_JOB_PROBLEM_CODES.signingSecretRotationInProgress,
+        "signing_secret_rotation_in_progress: previous secret grace window is active; " +
+          "pass force=true to overwrite or revokePrevious=true to revoke",
+      );
+    }
+    this.previousJobSigningSecret = body.revokePrevious ? undefined : current.signingSecret;
+    this.previousJobSigningSecretExpiresAtMs = this.now() + 24 * 60 * 60 * 1000;
+    this.jobSigningSecret = `jobsec_${this.nextId("rotated")}`;
+    return json(200, this.jobSigningSecretResponse());
   }
 
   private routeNotify(envId: string, req: NotifyRequest): NotifyResult {
@@ -779,6 +890,10 @@ export class FakeSteps2To6Router {
     }
     if (rest.length === 1 && rest[0] === "emit" && request.method === "POST") {
       const body = (request.json ?? {}) as EmitWebhookRequest;
+      if (hasNul(body.eventId))
+        return invalid("invalid customer webhook request: eventId must not contain a NUL character");
+      if (hasNul(body.payload))
+        return invalid("invalid customer webhook request: payload must not contain a NUL character");
       const eventId = body.eventId || this.nextId("01950000-0000-7000-8c00");
       const deliveries: WebhookDelivery[] = [];
       for (const entry of this.webhooksByOrg.get(orgId)?.values() ?? []) {

@@ -4998,6 +4998,64 @@
     "match",
     "values"
   ],
+  "Admin\\SiteDomain\\EncryptionAdvisoryEndpoint": [
+    "checkedAt",
+    "domain",
+    "domainUuid",
+    "host",
+    "port",
+    "service",
+    "verdict"
+  ],
+  "Admin\\SiteDomain\\EncryptionAdvisoryReport": [
+    "affected",
+    "endpoints",
+    "id",
+    "source",
+    "title",
+    "uncheckedDomains",
+    "undecided",
+    "version"
+  ],
+  "Admin\\SiteDomain\\EncryptionAdvisoryReportList": [
+    "advisories"
+  ],
+  "Admin\\SiteDomain\\EncryptionAdvisoryResult": [
+    "advisoryId",
+    "verdict",
+    "version"
+  ],
+  "Admin\\SiteDomain\\EncryptionCertificate": [
+    "authentication",
+    "expiresAt",
+    "issuer",
+    "keyType",
+    "signatures",
+    "keyBits",
+    "problem"
+  ],
+  "Admin\\SiteDomain\\EncryptionOffer": [
+    "answer",
+    "name",
+    "evidence"
+  ],
+  "Admin\\SiteDomain\\EncryptionRecheck": [
+    "advisoryId",
+    "domainUuids"
+  ],
+  "Admin\\SiteDomain\\EncryptionRecheckRequest": [
+    "advisoryId"
+  ],
+  "Admin\\SiteDomain\\EncryptionSession": [
+    "cipherSuite",
+    "tlsVersion",
+    "keyExchange"
+  ],
+  "Admin\\SiteDomain\\EncryptionWeakness": [
+    "answer",
+    "cipherSuites",
+    "keyExchanges"
+  ],
   "Admin\\SiteDomain\\ExtendSiteDomainMoveRequest": [
     "addHours"
   ],
@@ -5007,6 +5065,22 @@
     "detail",
     "lastResult",
     "since"
+  ],
+  "Admin\\SiteDomain\\PlatformRegion": [
+    "enabled",
+    "metered",
+    "name",
+    "region",
+    "status",
+    "enabledAt",
+    "lastAnsweredAt",
+    "lastFailure"
+  ],
+  "Admin\\SiteDomain\\PlatformRegionList": [
+    "regions"
+  ],
+  "Admin\\SiteDomain\\PlatformRegionRequest": [
+    "enabled"
   ],
   "Admin\\SiteDomain\\PrivateUptimeCredential": [
     "monitor",
@@ -5287,6 +5361,25 @@
     "createdAt",
     "archivedAt"
   ],
+  "Admin\\SiteDomain\\SiteCampaignLinkBatchItem": [
+    "source",
+    "content",
+    "medium",
+    "term"
+  ],
+  "Admin\\SiteDomain\\SiteCampaignLinkBatchRequest": [
+    "campaign",
+    "sources",
+    "url",
+    "medium"
+  ],
+  "Admin\\SiteDomain\\SiteCampaignLinkBatchResult": [
+    "campaign",
+    "createdCount",
+    "existingCount",
+    "links",
+    "url"
+  ],
   "Admin\\SiteDomain\\SiteCampaignLinkList": [
     "links",
     "maxLinks",
@@ -5301,6 +5394,17 @@
     "term",
     "content"
   ],
+  "Admin\\SiteDomain\\SiteCertificateHistory": [
+    "periods"
+  ],
+  "Admin\\SiteDomain\\SiteCertificatePeriod": [
+    "confirmedAt",
+    "fromStart",
+    "startedAt",
+    "validTo",
+    "endedAt",
+    "issuer"
+  ],
   "Admin\\SiteDomain\\SiteChromeUx": [
     "checkedAt",
     "observation"
@@ -5311,6 +5415,18 @@
     "lcpMs",
     "inpMs",
     "cls"
+  ],
+  "Admin\\SiteDomain\\SiteClusterBrief": [
+    "label",
+    "pageTypeSource",
+    "questions",
+    "rankingPageTypes",
+    "sampleQuery",
+    "sampledAt"
+  ],
+  "Admin\\SiteDomain\\SiteClusterQuestion": [
+    "question",
+    "source"
   ],
   "Admin\\SiteDomain\\SiteContentGap": [
     "siteUuid",
@@ -5392,6 +5508,11 @@
     "agreed",
     "answers"
   ],
+  "Admin\\SiteDomain\\SiteDNSOperator": [
+    "evidence",
+    "name",
+    "role"
+  ],
   "Admin\\SiteDomain\\SiteDNSPeriod": [
     "host",
     "recordKind",
@@ -5410,7 +5531,9 @@
   "Admin\\SiteDomain\\SiteDNSSnapshot": [
     "checkedAt",
     "lookups",
-    "health"
+    "health",
+    "operators",
+    "origin"
   ],
   "Admin\\SiteDomain\\SiteDomain": [
     "domainUuid",
@@ -5420,6 +5543,7 @@
     "audit",
     "checks",
     "createdAt",
+    "previousUrls",
     "watch",
     "addressKind"
   ],
@@ -5514,6 +5638,26 @@
     "dnsRecordValue",
     "dnsRecordDomain"
   ],
+  "Admin\\SiteDomain\\SiteEncryptionCheck": [
+    "domainUuid",
+    "endpoints",
+    "state",
+    "checkedAt",
+    "profile"
+  ],
+  "Admin\\SiteDomain\\SiteEncryptionEndpoint": [
+    "advisories",
+    "host",
+    "port",
+    "service",
+    "certificate",
+    "failure",
+    "http",
+    "hybrid",
+    "session",
+    "versions",
+    "weakness"
+  ],
   "Admin\\SiteDomain\\SiteErrorAlertRoute": [
     "source",
     "recipientCount",
@@ -5552,7 +5696,8 @@
     "history",
     "recheckable",
     "suggestion",
-    "dismissible"
+    "dismissible",
+    "searchEffect"
   ],
   "Admin\\SiteDomain\\SiteFindingCounts": [
     "high",
@@ -5691,10 +5836,16 @@
     "cause",
     "failedChecks",
     "resolvedAt",
-    "acknowledgedAt"
+    "acknowledgedAt",
+    "regions"
   ],
   "Admin\\SiteDomain\\SiteIncidentList": [
     "incidents"
+  ],
+  "Admin\\SiteDomain\\SiteIncidentPlace": [
+    "name",
+    "region",
+    "status"
   ],
   "Admin\\SiteDomain\\SiteIndexNowState": [
     "enabled",
@@ -5776,7 +5927,8 @@
     "clicks",
     "impressions",
     "avgPosition",
-    "bingWeeklyImpressions"
+    "bingWeeklyImpressions",
+    "brief"
   ],
   "Admin\\SiteDomain\\SiteKeywordClusters": [
     "siteUuid",
@@ -5786,7 +5938,8 @@
     "totalKeywords",
     "clusters",
     "strikingDistance",
-    "demand"
+    "demand",
+    "publishing"
   ],
   "Admin\\SiteDomain\\SiteKeywordDemand": [
     "keyword",
@@ -5810,23 +5963,42 @@
     "seedTerm",
     "related",
     "marketSampleEnabled",
-    "marketSample"
+    "marketSample",
+    "publishingDomain",
+    "publishingDomainUuid"
   ],
   "Admin\\SiteDomain\\SiteKeywordListRequest": [
     "name",
     "keywords",
     "seedTerm",
-    "marketSampleEnabled"
+    "marketSampleEnabled",
+    "publishingDomain"
   ],
   "Admin\\SiteDomain\\SiteKeywordLists": [
     "siteUuid",
     "lists"
+  ],
+  "Admin\\SiteDomain\\SiteKeywordPublishing": [
+    "domain",
+    "domainUuid",
+    "trackedRanks"
   ],
   "Admin\\SiteDomain\\SiteKeywordStriking": [
     "keyword",
     "clicks",
     "impressions",
     "position"
+  ],
+  "Admin\\SiteDomain\\SiteKeywordTrackedRank": [
+    "domain",
+    "domainUuid",
+    "keyword",
+    "clicks",
+    "impressions",
+    "observedDay",
+    "paused",
+    "position",
+    "rankingUrl"
   ],
   "Admin\\SiteDomain\\SiteLighthouseDiagnostics": [
     "opportunities",
@@ -5955,6 +6127,23 @@
     "recent",
     "lastReceivedAt"
   ],
+  "Admin\\SiteDomain\\SiteMailDKIMKey": [
+    "keyType",
+    "revoked",
+    "selector",
+    "bits"
+  ],
+  "Admin\\SiteDomain\\SiteMailRecords": [
+    "routing",
+    "bimi",
+    "dkim",
+    "dmarc",
+    "dmarcHost",
+    "mtaStsMode",
+    "spf",
+    "spfLookups",
+    "tlsReports"
+  ],
   "Admin\\SiteDomain\\SiteMailSender": [
     "address",
     "name"
@@ -5964,12 +6153,15 @@
   ],
   "Admin\\SiteDomain\\SiteMailSnapshot": [
     "checkedAt",
-    "subjects"
+    "subjects",
+    "records"
   ],
   "Admin\\SiteDomain\\SiteMailSubject": [
     "host",
     "checks",
-    "address"
+    "address",
+    "port",
+    "role"
   ],
   "Admin\\SiteDomain\\SiteMaintenanceWindow": [
     "windowUuid",
@@ -6064,6 +6256,13 @@
     "shareImage",
     "faqSchema"
   ],
+  "Admin\\SiteDomain\\SitePageFile": [
+    "bytes",
+    "longestGapMs",
+    "outcome",
+    "totalMs",
+    "url"
+  ],
   "Admin\\SiteDomain\\SitePageFinding": [
     "rule",
     "severity",
@@ -6072,7 +6271,8 @@
     "evidence",
     "fix",
     "source",
-    "remedy"
+    "remedy",
+    "searchEffect"
   ],
   "Admin\\SiteDomain\\SitePageHeading": [
     "level",
@@ -6222,7 +6422,9 @@
     "tlsVersion",
     "bytesRead",
     "timings",
-    "cache"
+    "cache",
+    "files",
+    "offersHttp3"
   ],
   "Admin\\SiteDomain\\SiteProbeList": [
     "probes"
@@ -6261,6 +6463,12 @@
     "rankingUrl",
     "position"
   ],
+  "Admin\\SiteDomain\\SiteRankingPageType": [
+    "count",
+    "pageType",
+    "share",
+    "examples"
+  ],
   "Admin\\SiteDomain\\SiteRankings": [
     "source",
     "from",
@@ -6289,6 +6497,50 @@
     "lost",
     "authority"
   ],
+  "Admin\\SiteDomain\\SiteRegion": [
+    "checks",
+    "enabled",
+    "name",
+    "region",
+    "status"
+  ],
+  "Admin\\SiteDomain\\SiteRegionCheck": [
+    "kind",
+    "status",
+    "detail",
+    "lastCheckedAt",
+    "lastFailure",
+    "protocol",
+    "responseMs"
+  ],
+  "Admin\\SiteDomain\\SiteRegionPlace": [
+    "checks",
+    "name",
+    "region",
+    "status"
+  ],
+  "Admin\\SiteDomain\\SiteRegionRun": [
+    "domainUuid",
+    "places",
+    "state",
+    "finishedAt",
+    "reason",
+    "requestedAt"
+  ],
+  "Admin\\SiteDomain\\SiteRegionRunCheck": [
+    "host",
+    "kind",
+    "responseMs",
+    "status",
+    "detail",
+    "dns",
+    "failure",
+    "port",
+    "protocol",
+    "recordType",
+    "server",
+    "tls"
+  ],
   "Admin\\SiteDomain\\SiteRegionalTrendMarket": [
     "supported",
     "country",
@@ -6311,6 +6563,13 @@
     "markets",
     "technical",
     "emptyCause"
+  ],
+  "Admin\\SiteDomain\\SiteRegions": [
+    "domainUuid",
+    "regions"
+  ],
+  "Admin\\SiteDomain\\SiteRegionsRequest": [
+    "regions"
   ],
   "Admin\\SiteDomain\\SiteRegistration": [
     "domain",
@@ -6355,6 +6614,15 @@
     "kind",
     "element",
     "generated"
+  ],
+  "Admin\\SiteDomain\\SiteRemoteReply": [
+    "records",
+    "status"
+  ],
+  "Admin\\SiteDomain\\SiteRemoteTLS": [
+    "issuer",
+    "problem",
+    "validTo"
   ],
   "Admin\\SiteDomain\\SiteReport": [
     "host",
@@ -6814,7 +7082,8 @@
     "windows",
     "days",
     "hours",
-    "monitoredSince"
+    "monitoredSince",
+    "region"
   ],
   "Admin\\SiteDomain\\SiteUptimeWindow": [
     "checks",
@@ -6896,7 +7165,8 @@
   ],
   "Admin\\SiteDomain\\UpdateSiteDomainSettingsRequest": [
     "watch",
-    "addressKind"
+    "addressKind",
+    "previousUrls"
   ],
   "Admin\\Site\\AppEnvironmentAlertDestination": [
     "environmentId",
@@ -9048,7 +9318,9 @@
     "environmentUuid",
     "externalOwnerId",
     "revokedDeviceCount",
-    "revokedGrantCount"
+    "revokedGrantCount",
+    "cancelledRequestCount",
+    "revokedConnectorCount"
   ],
   "AppHosting\\AppHostingPrivateAccessConnector": [
     "connectorIp",
@@ -9060,7 +9332,9 @@
     "publicKey",
     "revokedAt",
     "tunnelPort",
-    "uuid"
+    "uuid",
+    "lastHandshakeAt",
+    "online"
   ],
   "AppHosting\\AppHostingPrivateAccessConnectorList": [
     "connectors"
@@ -9076,7 +9350,8 @@
     "remotePort",
     "targetIp",
     "uuid",
-    "workloadUuid"
+    "workloadUuid",
+    "serviceHostname"
   ],
   "AppHosting\\AppHostingPrivateAccessConnectorTargetList": [
     "connectorTargets"
@@ -9183,7 +9458,8 @@
     "eventsLastError",
     "eventsQueued",
     "eventsSent",
-    "items"
+    "items",
+    "truncated"
   ],
   "AppHosting\\AppHostingPrivateAccessHistoryItem": [
     "actorLabel",
@@ -9981,6 +10257,10 @@
     "subject",
     "html"
   ],
+  "AppNotifications\\RotateSigningSecretRequest": [
+    "force",
+    "revokePrevious"
+  ],
   "AppNotifications\\SendNotificationRequest": [
     "templateKey",
     "sourceKey",
@@ -10001,7 +10281,9 @@
     "scheduledAt"
   ],
   "AppNotifications\\SigningSecretResponse": [
-    "signingSecret"
+    "signingSecret",
+    "previousSigningSecret",
+    "previousSigningSecretExpiresAt"
   ],
   "AppNotifications\\SmsProviderView": [
     "id",

@@ -22,8 +22,17 @@ The crate is not on crates.io. Add it as a git dependency, pinned to a release t
 
 ```toml
 [dependencies]
-custd-sdk = { git = "https://github.com/haakco/custd-sdk", tag = "v3.52.0" }
+custd-sdk = { git = "https://github.com/haakco/custd-sdk", tag = "v3.214.0" }
 ```
+
+To test your app against the in-memory `custd_sdk::testing::FakeCustd`, turn on the `testing` feature for tests only:
+
+```toml
+[dev-dependencies]
+custd-sdk = { git = "https://github.com/haakco/custd-sdk", tag = "v3.214.0", features = ["testing"] }
+```
+
+The feature adds the `jiff` crate and its time zone data, which your released app does not need.
 
 It uses `ureq` with rustls (ring), `serde` and `serde_json`. It has no async runtime and no
 OpenSSL. Size settings such as `opt-level = "z"`, `lto`, `strip` and `panic = "abort"` belong in
@@ -180,6 +189,9 @@ The crate version is the release version. `scripts/bump-version.sh` moves it, an
 Webhook and durable job URLs that target `localhost` are tunneled over the open `custdctl apps dev` WebSocket, so no
 public URL is needed locally. The request path comes from your declared `localhost` URL and the port comes from
 `apps dev`. If multiple developers share a dev environment, the last-connected developer wins.
+
+Alert and app notification webhooks carry `X-Custd-Signature` and `X-Custd-Timestamp` instead: check those with
+`verify_custd_notification_signature`.
 
 Verify the raw request body with `verify_custd_signature` before parsing JSON:
 

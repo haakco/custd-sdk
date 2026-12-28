@@ -100,6 +100,38 @@ class AppNotificationsTests(unittest.TestCase):
             ],
         )
 
+    def test_signing_secret_response_redacts_primary_and_previous_secrets(self) -> None:
+        payload = {
+            "signingSecret": "jobsec_primary_super_secret",
+            "previousSigningSecret": "jobsec_previous_super_secret",
+            "previousSigningSecretExpiresAt": "2026-12-29T10:00:00Z",
+        }
+
+        def transport(
+            method: str,
+            url: str,
+            body: Any,
+            headers: dict[str, str],
+            timeout: float,
+        ) -> dict[str, Any]:
+            del method, url, body, headers, timeout
+            return {"status": 200, "body": json.dumps(payload)}
+
+        client = CustdClient(
+            base_url="https://custd.example",
+            token="app-tok",
+            admin_transport=transport,
+        )
+
+        fetched = client.app_notifications.get_durable_job_signing_secret("env-1")
+        self.assertEqual(fetched["signingSecret"], payload["signingSecret"])
+        self.assertEqual(fetched["previousSigningSecret"], payload["previousSigningSecret"])
+        self.assertEqual(fetched["previousSigningSecretExpiresAt"], payload["previousSigningSecretExpiresAt"])
+        rendered = repr(fetched)
+        self.assertNotIn(payload["signingSecret"], rendered)
+        self.assertNotIn(payload["previousSigningSecret"], rendered)
+        self.assertEqual(rendered.count("[REDACTED]"), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

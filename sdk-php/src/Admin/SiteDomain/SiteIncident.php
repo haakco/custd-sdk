@@ -13,6 +13,9 @@ use HaakCo\Custd\Fields;
  */
 final readonly class SiteIncident
 {
+    /**
+     * @param list<SiteIncidentPlace> $regions Whether other countries could reach the site then.
+     */
     public function __construct(
         public string $incidentUuid,
         public string $startedAt,
@@ -21,6 +24,7 @@ final readonly class SiteIncident
         public int $failedChecks,
         public ?string $resolvedAt = null,
         public ?string $acknowledgedAt = null,
+        public array $regions = [],
     ) {
     }
 
@@ -34,6 +38,7 @@ final readonly class SiteIncident
             Fields::integer($payload, 'failedChecks'),
             Fields::optionalString($payload, 'resolvedAt'),
             Fields::optionalString($payload, 'acknowledgedAt'),
+            array_map(SiteIncidentPlace::fromPayload(...), Fields::optionalObjects($payload, 'regions') ?? []),
         );
     }
 }

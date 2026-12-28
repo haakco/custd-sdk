@@ -1,0 +1,35 @@
+name: app-starter
+slug: app-starter
+signIn: true
+
+server:
+  dir: servers/rust
+  runtime: rust
+  installCommand: ["cargo", "fetch", "--locked"]
+  buildCommand: ["cargo", "install", "--path", ".", "--root", ".", "--locked", "--offline", "--bin", "server"]
+  runCommand: ["./bin/server"]
+  devCommand: ["./bin/server"]
+  port: 3000
+  routes: ["/api/"]
+  healthPath: /healthz
+  schedules:
+    - key: daily_digest
+      cron: "0 8 * * *"
+      command: ["./bin/server", "--digest"]
+      timezone: UTC
+
+web:
+  dir: web
+  installCommand: ["npm", "ci"]
+  buildCommand: ["npm", "run", "build"]
+  devCommand: ["npm", "run", "dev"]
+  port: 5173
+
+database:
+  engine: postgres
+  version: "17"
+  # Runs in server.dir with DATABASE_URL set, before each release starts. No shell expands these words.
+  migrationCommand: ["./bin/server", "--migrate"]
+
+dev:
+  port: 4300

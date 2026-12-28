@@ -1,18 +1,18 @@
 {
   "source": {
-    "apiReviewedAt": "2026-12-27",
+    "apiReviewedAt": "2026-12-28",
     "sha256": {
-      "admin-api.openapi.yaml": "e2921de868bb500722143705482fff0d5d8b97b5f3e367627766e044cf51680b",
+      "admin-api.openapi.yaml": "ffc69b7da8b763ad0cfd5766a385dd5d96e46486f1e8fa25710b23c6170512c5",
       "analytics-api.openapi.yaml": "9555ec462c1f509710e4595553dcf9067f862bfcf4a8b3fcf4006f92769b9882",
-      "api-operations.json": "e8506da6feab2cfbf3861970ee06756912a8d0db4c2cce10ca38be729407c61d",
+      "api-operations.json": "4fc95a9315569dc204fec425f4208e5ba17e7b81f01a5789068eaacc5e490268",
       "billing.openapi.yaml": "11291625e74c27be4979f01a5d14a212812009bb25e9e3a71e4b84809de421f8",
       "files-api.openapi.yaml": "b29dd7560f47126712058f8e92d921db3ed2867f62249f4a292634c6a0f71590",
       "ingest-api.openapi.yaml": "6840dd56690e2d313805518204a30c7bd48b486ff7efe9cd76da0eab5f6ee5a9",
-      "notification-api.openapi.yaml": "1f29a414ab52466fab8075f6fa6b6dc120c2d59e30b39c8b97b782fc579b212a",
+      "notification-api.openapi.yaml": "c16aeec02a5b82cfe456e709cd5270f1afcd109eddc9cc9c6a2f4e3223080360",
       "processing-api.openapi.yaml": "86ef5a5be50b132d860de6d8592b9fe5fd0c70e3d894b84695b1f9a52abaa87a",
       "project-secrets.openapi.yaml": "a3d54c8a454788b50cacff0687c4a98ae47b956f2df7fdd7114da2dd76000af6",
       "schema-registry.openapi.yaml": "eb7f1e2cd3ffcca497321ef2f0e1828a61e438bd699be60d0821b0a068e5c20c",
-      "support-api.openapi.yaml": "4adf34d748eaba1194f5bdee89d2468f91068d784c2f380c0c34f0d321908186"
+      "support-api.openapi.yaml": "aaa9a4ffd46ab5b1984aae9912347e0e7811370b88ccc1db87dd126569a2ed0d"
     }
   },
   "operations": [
@@ -1433,6 +1433,15 @@
         }
       ],
       "example": "examples/getCampaignEmailRun.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/admin/check-locations",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/admin/check-locations",
+      "sdk": "required",
+      "operationId": "listCheckLocations",
+      "example": "examples/listCheckLocations.json"
     },
     {
       "id": "admin-api GET /api/v1/admin/company-roles",
@@ -3828,6 +3837,25 @@
       "example": "examples/getSiteContentGap.json"
     },
     {
+      "id": "admin-api GET /api/v1/site-domains/encryption-advisories",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/site-domains/encryption-advisories",
+      "sdk": "required",
+      "operationId": "listSiteEncryptionAdvisories",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        },
+        {
+          "name": "advisoryId",
+          "required": false
+        }
+      ],
+      "example": "examples/listSiteEncryptionAdvisories.json"
+    },
+    {
       "id": "admin-api GET /api/v1/site-domains/keyword-clusters",
       "service": "admin-api",
       "method": "GET",
@@ -4178,6 +4206,21 @@
       "example": "examples/listSiteCampaignLinks.json"
     },
     {
+      "id": "admin-api GET /api/v1/site-domains/{domainUuid}/certificate-history",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/site-domains/{domainUuid}/certificate-history",
+      "sdk": "required",
+      "operationId": "getSiteCertificateHistory",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/getSiteCertificateHistory.json"
+    },
+    {
       "id": "admin-api GET /api/v1/site-domains/{domainUuid}/dmarc-reports",
       "service": "admin-api",
       "method": "GET",
@@ -4236,6 +4279,21 @@
         }
       ],
       "example": "examples/listSiteDNSHistory.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/site-domains/{domainUuid}/encryption-check",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/site-domains/{domainUuid}/encryption-check",
+      "sdk": "required",
+      "operationId": "getSiteEncryptionCheck",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/getSiteEncryptionCheck.json"
     },
     {
       "id": "admin-api GET /api/v1/site-domains/{domainUuid}/export",
@@ -4661,6 +4719,36 @@
       "example": "examples/getSiteRankings.json"
     },
     {
+      "id": "admin-api GET /api/v1/site-domains/{domainUuid}/region-check",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/site-domains/{domainUuid}/region-check",
+      "sdk": "required",
+      "operationId": "getSiteRegionCheck",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/getSiteRegionCheck.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/site-domains/{domainUuid}/regions",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/site-domains/{domainUuid}/regions",
+      "sdk": "required",
+      "operationId": "listSiteRegions",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/listSiteRegions.json"
+    },
+    {
       "id": "admin-api GET /api/v1/site-domains/{domainUuid}/registration-history",
       "service": "admin-api",
       "method": "GET",
@@ -4895,6 +4983,10 @@
         },
         {
           "name": "responseDays",
+          "required": false
+        },
+        {
+          "name": "region",
           "required": false
         }
       ],
@@ -10271,6 +10363,21 @@
       "example": "examples/addProtectedDomain.json"
     },
     {
+      "id": "admin-api POST /api/v1/public-domain-lookups",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/public-domain-lookups",
+      "sdk": "excluded",
+      "reason": "lookup page for visitors without a login; a tenant reads its own domains' checks and history",
+      "operationId": "lookUpPublicDomain",
+      "body": [
+        {
+          "name": "host",
+          "required": true
+        }
+      ]
+    },
+    {
       "id": "admin-api POST /api/v1/public-status-pages/{key}/confirm-subscription",
       "service": "admin-api",
       "method": "POST",
@@ -10488,6 +10595,27 @@
         }
       ],
       "example": "examples/checkSiteAIKey.json"
+    },
+    {
+      "id": "admin-api POST /api/v1/site-domains/encryption-recheck",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/site-domains/encryption-recheck",
+      "sdk": "required",
+      "operationId": "recheckSiteEncryption",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "body": [
+        {
+          "name": "advisoryId",
+          "required": true
+        }
+      ],
+      "example": "examples/recheckSiteEncryption.json"
     },
     {
       "id": "admin-api POST /api/v1/site-domains/{domainUuid}/attestation",
@@ -11108,6 +11236,21 @@
         }
       ],
       "example": "examples/trackSiteKeyword.json"
+    },
+    {
+      "id": "admin-api POST /api/v1/site-domains/{domainUuid}/region-check",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/site-domains/{domainUuid}/region-check",
+      "sdk": "required",
+      "operationId": "requestSiteRegionCheck",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/requestSiteRegionCheck.json"
     },
     {
       "id": "admin-api POST /api/v1/site-domains/{domainUuid}/report-shares",
@@ -11975,6 +12118,21 @@
         }
       ],
       "example": "examples/updateAuthProjectRole.json"
+    },
+    {
+      "id": "admin-api PUT /api/v1/admin/check-locations/{region}",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/admin/check-locations/{region}",
+      "sdk": "required",
+      "operationId": "setCheckLocation",
+      "body": [
+        {
+          "name": "enabled",
+          "required": true
+        }
+      ],
+      "example": "examples/setCheckLocation.json"
     },
     {
       "id": "admin-api PUT /api/v1/admin/company-roles/{roleSlug}",
@@ -13162,6 +13320,27 @@
       "example": "examples/updateSiteTrackedKeyword.json"
     },
     {
+      "id": "admin-api PUT /api/v1/site-domains/{domainUuid}/regions",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/site-domains/{domainUuid}/regions",
+      "sdk": "required",
+      "operationId": "setSiteRegions",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "body": [
+        {
+          "name": "regions",
+          "required": true
+        }
+      ],
+      "example": "examples/setSiteRegions.json"
+    },
+    {
       "id": "admin-api PUT /api/v1/site-domains/{domainUuid}/saved-reports/{reportUuid}",
       "service": "admin-api",
       "method": "PUT",
@@ -13231,6 +13410,10 @@
       "body": [
         {
           "name": "addressKind",
+          "required": false
+        },
+        {
+          "name": "previousUrls",
           "required": false
         },
         {
@@ -15630,6 +15813,14 @@
       "reason": "infrastructure, debug or private internal transport"
     },
     {
+      "id": "app-delivery POST /internal/app-hosting/private-access/owners",
+      "service": "app-delivery",
+      "method": "POST",
+      "path": "/internal/app-hosting/private-access/owners",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
       "id": "app-delivery POST /internal/app-hosting/private-access/revoke-owner",
       "service": "app-delivery",
       "method": "POST",
@@ -17818,6 +18009,16 @@
       "path": "/v1/notifications/environments/{environmentId}/jobs/signing-secret/rotate",
       "sdk": "required",
       "operationId": "rotateDurableJobSigningSecret",
+      "body": [
+        {
+          "name": "force",
+          "required": false
+        },
+        {
+          "name": "revokePrevious",
+          "required": false
+        }
+      ],
       "example": "examples/rotateDurableJobSigningSecret.json"
     },
     {

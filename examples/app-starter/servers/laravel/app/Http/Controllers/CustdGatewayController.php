@@ -9,7 +9,7 @@ use HaakCo\Custd\App\AppUserGatewayRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
-/** Answers the web app's Custd screens. */
+/** Serves Custd's ready-made screens (team, inbox, CSV import) to the web app. */
 final class CustdGatewayController
 {
     public function __invoke(Request $request, AppUserGateway $gateway): Response

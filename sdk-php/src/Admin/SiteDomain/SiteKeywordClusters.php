@@ -14,11 +14,11 @@ use HaakCo\Custd\Fields;
 final readonly class SiteKeywordClusters
 {
     /**
-     * @param string $metricsSource Where the numbers come from: the Site's own search imports.
+     * @param string $metricsSource Where numbers come from: site_search or publishing_domain.
      * @param list<SiteKeywordCluster> $clusters
      * @param list<SiteKeywordStriking> $strikingDistance
-     * @param SiteKeywordDemandSet|null $demand Bing keyword research for the list, apart from the Site's own
-     *     numbers.
+     * @param SiteKeywordDemandSet|null $demand Bing keyword research for the list, apart from own numbers.
+     * @param SiteKeywordPublishing|null $publishing Publishing domain and tracked ranks following the list.
      */
     public function __construct(
         public string $siteUuid,
@@ -29,6 +29,7 @@ final readonly class SiteKeywordClusters
         public array $clusters,
         public array $strikingDistance,
         public ?SiteKeywordDemandSet $demand = null,
+        public ?SiteKeywordPublishing $publishing = null,
     ) {
     }
 
@@ -43,6 +44,7 @@ final readonly class SiteKeywordClusters
             array_map(SiteKeywordCluster::fromPayload(...), Fields::objects($payload, 'clusters')),
             array_map(SiteKeywordStriking::fromPayload(...), Fields::objects($payload, 'strikingDistance')),
             isset($payload->demand) ? SiteKeywordDemandSet::fromPayload(Fields::object($payload, 'demand')) : null,
+            isset($payload->publishing) ? SiteKeywordPublishing::fromPayload(Fields::object($payload, 'publishing')) : null,
         );
     }
 }

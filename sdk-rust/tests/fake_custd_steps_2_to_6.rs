@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use std::time::{Duration, UNIX_EPOCH};
+
 use custd_sdk::testing::FakeCustd;
 use custd_sdk::{
     AppAuditEvent, AppAuditEventBatch, AppAuditOutcome, CommitCSVImportRequest,
@@ -9,8 +11,9 @@ use custd_sdk::{
     EmitWebhookRequest, EnqueueJobRequest, EntitlementCheckRequest, IndexSearchDocumentsRequest,
     MarkAllReadRequest, NotifyRequest, OrgInvitationCreateRequest, OrgMember,
     OrgMemberRolesUpdateRequest, ProcessingCsvExportRequest, PublishPDFTemplateRequest,
-    RenderPDFRequest, SearchQueryRequest, UpdatePreferencesRequest, UpsertFeatureFlagRequest,
-    UpsertOrgPlanRequest, UpsertPlanRequest,
+    RenderPDFRequest, RotateSigningSecretRequest, SIGNING_SECRET_ROTATION_IN_PROGRESS_CODE,
+    SearchQueryRequest, UpdatePreferencesRequest, UpsertFeatureFlagRequest, UpsertOrgPlanRequest,
+    UpsertPlanRequest,
 };
 use serde_json::Value;
 
@@ -220,6 +223,7 @@ fn steps_2_to_6_end_to_end_with_fake_custd() {
         app.jobs().cancel(&job.id).expect("cancel").status,
         "cancelled"
     );
+    fake.set_job_status(&job.id, "needs_attention");
     assert_eq!(app.jobs().retry(&job.id).expect("retry").status, "queued");
 
     // Step 5: Plans, Entitlements, Feature Flags
@@ -368,7 +372,8 @@ fn entitlements_cold_cache_fails_closed_when_custd_unreachable() {
 
 #[test]
 fn fake_custd_notify_realistic_routing_and_quiet_hours() {
-    let fake = FakeCustd::new();
+    let midnight = UNIX_EPOCH + Duration::from_secs(1_797_552_000);
+    let fake = FakeCustd::new().with_clock(move || midnight);
     let client = fake.client();
     let app = client.app();
 
@@ -644,17 +649,69 @@ fn a_plan_in_use_stays_and_the_job_secret_rotates() {
         .expect("assign plan");
     assert_eq!(refused_status(entitlements.delete_plan("pro")), 409);
 
-    let before = app.jobs().signing_secret().expect("secret").signing_secret;
-    let rotated = app
-        .jobs()
-        .rotate_signing_secret()
-        .expect("rotate")
-        .signing_secret;
-    assert_ne!(before, rotated);
+    let before = app.jobs().signing_secret().expect("secret");
+    assert!(!before.signing_secret.is_empty());
+    assert_eq!(before.previous_signing_secret, None);
+    assert_eq!(before.previous_signing_secret_expires_at, None);
+
+    let rotated = app.jobs().rotate_signing_secret(None).expect("rotate");
+    assert_ne!(before.signing_secret, rotated.signing_secret);
     assert_eq!(
-        app.jobs().signing_secret().expect("secret").signing_secret,
-        rotated
+        rotated.previous_signing_secret.as_deref(),
+        Some(before.signing_secret.as_str())
     );
+    let expires_at = rotated
+        .previous_signing_secret_expires_at
+        .as_deref()
+        .expect("previous_signing_secret_expires_at");
+    assert!(
+        expires_at.ends_with('Z'),
+        "expected UTC RFC3339: {expires_at}"
+    );
+    assert_eq!(
+        expires_at.len(),
+        20,
+        "expected YYYY-MM-DDTHH:MM:SSZ: {expires_at}"
+    );
+
+    let after = app.jobs().signing_secret().expect("secret after rotate");
+    assert_eq!(after, rotated);
+
+    let dbg = format!("{rotated:?}");
+    assert!(!dbg.contains(&rotated.signing_secret));
+    assert!(!dbg.contains(&before.signing_secret));
+    assert_eq!(dbg.matches("<redacted>").count(), 2, "got: {dbg}");
+    assert!(dbg.contains(expires_at), "got: {dbg}");
+
+    match app.jobs().rotate_signing_secret(None) {
+        Err(custd_sdk::Error::Api(refused)) => assert_eq!(
+            (refused.status, refused.code()),
+            (409, Some(SIGNING_SECRET_ROTATION_IN_PROGRESS_CODE))
+        ),
+        other => panic!("a second rotation in the grace window = {other:?}"),
+    }
+    let rotated_again = app
+        .jobs()
+        .rotate_signing_secret(Some(&RotateSigningSecretRequest {
+            force: Some(true),
+            ..RotateSigningSecretRequest::default()
+        }))
+        .expect("rotate again");
+    assert_ne!(rotated.signing_secret, rotated_again.signing_secret);
+    assert_eq!(
+        rotated_again.previous_signing_secret.as_deref(),
+        Some(rotated.signing_secret.as_str())
+    );
+    assert!(rotated_again.previous_signing_secret_expires_at.is_some());
+
+    let revoked = app
+        .jobs()
+        .rotate_signing_secret(Some(&RotateSigningSecretRequest {
+            revoke_previous: Some(true),
+            ..RotateSigningSecretRequest::default()
+        }))
+        .expect("revoke");
+    assert_eq!(revoked.previous_signing_secret, None);
 }
 
 fn assert_privilege_refused<T: std::fmt::Debug>(result: custd_sdk::Result<T>, context: &str) {

@@ -1,9 +1,13 @@
 //! In-memory Steps 2–6 route handlers for [`crate::testing::FakeCustd`].
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -12,22 +16,24 @@ use crate::testing::FakeRecordedAuditEvent;
 use crate::transport::{HttpRequest, HttpResponse, Method, TransportError};
 use crate::{
     AppPlan, CommitResult, CreateCSVImportRequest, CreateKeyRequest, CreateWebhookRequest,
-    CreateWebhookResponse, CreatedKeyResponse, CustomerWebhook, Document, DurableJob,
-    EmitWebhookRequest, EmitWebhookResponse, EnqueueJobRequest, EntitlementCheckRequest,
-    EntitlementCheckResponse, EvaluatedFeatureFlag, FeatureFlag, Hit, ImportDetail, ImportSummary,
-    InAppNotification, InboxResponse, IndexSearchDocumentsRequest, IndexSearchDocumentsResponse,
-    KeyListResponse, KeySummary, ListDeliveriesResponse, ListJobsResponse,
-    ListPDFTemplatesResponse, ListWebhooksResponse, MarkAllReadResult, MarkReadResult,
-    NotificationPreferences, NotifyAttempt, NotifyRequest, NotifyResult, OrgAuditEvent,
-    OrgAuditListResponse, OrgFeatureFlagsResponse, OrgInvitation, OrgInvitationCreateRequest,
-    OrgInvitationCreated, OrgMember, OrgMemberListResponse, OrgMemberRolesResponse,
-    OrgMemberRolesUpdateRequest, OrgPlanView, OrgSubscription, PatchCSVRowsRequest,
-    PrincipalOrganisation, PrincipalOrganisationsResponse, ProcessingCsvExportRequest,
-    PublishPDFTemplateRequest, QueryResult, RenderPDFRequest, RenderPDFResponse, RowRecord,
-    SearchQueryRequest, TemplateRecord, UndoResult, UpdateCSVMappingRequest,
-    UpdatePreferencesRequest, UpdateWebhookRequest, UpdateWebhookResponse,
-    UpsertFeatureFlagRequest, UpsertOrgPlanRequest, UpsertPlanRequest, VerifyKeyRequest,
-    VerifyKeyResponse, WebhookDelivery,
+    CreateWebhookResponse, CreatedKeyResponse, CustomerWebhook,
+    DURABLE_JOB_IDEMPOTENCY_CONFLICT_CODE, DURABLE_JOB_NOT_CANCELLABLE_CODE,
+    DURABLE_JOB_NOT_RETRYABLE_CODE, Document, DurableJob, EmitWebhookRequest, EmitWebhookResponse,
+    EnqueueJobRequest, EntitlementCheckRequest, EntitlementCheckResponse, EvaluatedFeatureFlag,
+    FeatureFlag, Hit, ImportDetail, ImportSummary, InAppNotification, InboxResponse,
+    IndexSearchDocumentsRequest, IndexSearchDocumentsResponse, KeyListResponse, KeySummary,
+    ListDeliveriesResponse, ListJobsResponse, ListPDFTemplatesResponse, ListWebhooksResponse,
+    MarkAllReadResult, MarkReadResult, NotificationPreferences, NotifyAttempt, NotifyRequest,
+    NotifyResult, OrgAuditEvent, OrgAuditListResponse, OrgFeatureFlagsResponse, OrgInvitation,
+    OrgInvitationCreateRequest, OrgInvitationCreated, OrgMember, OrgMemberListResponse,
+    OrgMemberRolesResponse, OrgMemberRolesUpdateRequest, OrgPlanView, OrgSubscription,
+    PatchCSVRowsRequest, PrincipalOrganisation, PrincipalOrganisationsResponse,
+    ProcessingCsvExportRequest, PublishPDFTemplateRequest, QueryResult, RenderPDFRequest,
+    RenderPDFResponse, RotateSigningSecretRequest, RowRecord,
+    SIGNING_SECRET_ROTATION_IN_PROGRESS_CODE, SearchQueryRequest, SigningSecretResponse,
+    TemplateRecord, UndoResult, UpdateCSVMappingRequest, UpdatePreferencesRequest,
+    UpdateWebhookRequest, UpdateWebhookResponse, UpsertFeatureFlagRequest, UpsertOrgPlanRequest,
+    UpsertPlanRequest, VerifyKeyRequest, VerifyKeyResponse, WebhookDelivery,
 };
 
 struct FakeApiKeyEntry {
@@ -60,25 +66,140 @@ pub(crate) struct FakeSteps2To6State {
     pdf_templates: Vec<TemplateRecord>,
     /// Set once rotated.
     job_signing_secret: Option<String>,
+    /// The replaced secret and when it stops signing.
+    previous_job_signing_secret: Option<(String, SystemTime)>,
+    pub(crate) clock: FakeClock,
 }
 
-const NOW_ISO: &str = "2026-01-01T00:00:00Z";
-const EXP_ISO: &str = "2026-01-04T00:00:00Z";
+/// Where a fake gets the time it writes: the system clock unless a test gives another.
+#[derive(Clone)]
+pub(crate) struct FakeClock(pub(crate) Arc<dyn Fn() -> SystemTime + Send + Sync>);
+
+impl Default for FakeClock {
+    fn default() -> Self {
+        Self(Arc::new(SystemTime::now))
+    }
+}
+
+impl FakeClock {
+    pub(crate) fn now(&self) -> SystemTime {
+        (self.0)()
+    }
+
+    pub(crate) fn iso(&self) -> String {
+        self.iso_in(Duration::ZERO)
+    }
+
+    pub(crate) fn iso_in(&self, ahead: Duration) -> String {
+        crate::rfc3339::format_rfc3339_utc(self.now() + ahead)
+    }
+}
+
+const DAY: Duration = Duration::from_secs(86_400);
 
 impl FakeSteps2To6State {
+    pub(crate) fn set_job_status(&mut self, job_id: &str, status: &str) -> bool {
+        let Some(job) = self.jobs.get_mut(job_id) else {
+            return false;
+        };
+        job.status = status.to_owned();
+        job.updated_at = self.clock.iso();
+        true
+    }
+
     fn next_id(&mut self, prefix: &str) -> String {
         self.seq += 1;
         format!("{prefix}-{:012}", self.seq)
     }
 
-    fn job_secret_resp(&self) -> std::result::Result<HttpResponse, TransportError> {
-        let secret = self.job_signing_secret.as_deref().unwrap_or("jobsec_fake");
-        json_resp(200, &json!({ "signingSecret": secret }))
+    fn enqueue_job(
+        &mut self,
+        env_id: &str,
+        req: EnqueueJobRequest,
+    ) -> std::result::Result<HttpResponse, TransportError> {
+        if has_nul(req.idempotency_key.as_deref()) || payload_has_nul(&req.payload) {
+            return invalid(
+                "invalid durable job request: idempotencyKey and payload must not contain a NUL character",
+            );
+        }
+        let mut job = DurableJob {
+            environment_id: env_id.to_owned(),
+            organisation_id: trimmed(req.organisation_id),
+            job_key: req.job_key.trim().to_owned(),
+            target_url: req.target_url.trim().to_owned(),
+            idempotency_key: trimmed(req.idempotency_key),
+            payload: req.payload,
+            status: "queued".to_owned(),
+            max_attempts: req.max_attempts.filter(|max| *max > 0).unwrap_or(5),
+            run_after: req.run_after.unwrap_or_else(|| self.clock.iso()),
+            created_at: self.clock.iso(),
+            updated_at: self.clock.iso(),
+            ..DurableJob::default()
+        };
+        let existing = self.jobs.values().find(|existing| {
+            job.idempotency_key.is_some()
+                && existing.environment_id == job.environment_id
+                && existing.idempotency_key == job.idempotency_key
+        });
+        if let Some(existing) = existing {
+            let same = existing.job_key == job.job_key
+                && existing.target_url == job.target_url
+                && existing.organisation_id == job.organisation_id
+                && existing.payload == job.payload;
+            return if same {
+                json_resp(200, existing)
+            } else {
+                job_conflict(
+                    DURABLE_JOB_IDEMPOTENCY_CONFLICT_CODE,
+                    "durable job idempotency key conflict",
+                )
+            };
+        }
+        job.id = self.next_id("01950000-0000-7000-8a00");
+        self.jobs.insert(job.id.clone(), job.clone());
+        json_resp(201, &job)
+    }
+
+    fn job_secret(&self) -> SigningSecretResponse {
+        let active = self
+            .previous_job_signing_secret
+            .as_ref()
+            .filter(|(_, expires_at)| *expires_at > self.clock.now());
+        SigningSecretResponse {
+            signing_secret: self
+                .job_signing_secret
+                .clone()
+                .unwrap_or_else(|| "jobsec_fake".to_owned()),
+            previous_signing_secret: active.map(|(secret, _)| secret.clone()),
+            previous_signing_secret_expires_at: active
+                .map(|(_, expires_at)| crate::rfc3339::format_rfc3339_utc(*expires_at)),
+        }
+    }
+
+    fn rotate_job_secret(
+        &mut self,
+        req: RotateSigningSecretRequest,
+    ) -> std::result::Result<HttpResponse, TransportError> {
+        let current = self.job_secret();
+        let revoke = req.revoke_previous == Some(true);
+        if current.previous_signing_secret.is_some() && !revoke && req.force != Some(true) {
+            return job_conflict(
+                SIGNING_SECRET_ROTATION_IN_PROGRESS_CODE,
+                "signing_secret_rotation_in_progress: previous secret grace window is active; \
+                 pass force=true to overwrite or revokePrevious=true to revoke",
+            );
+        }
+        self.previous_job_signing_secret = (!revoke).then(|| {
+            let expires_at = self.clock.now() + DAY;
+            (current.signing_secret, expires_at)
+        });
+        self.job_signing_secret = Some(format!("jobsec_{}", self.next_id("rotated")));
+        json_resp(200, &self.job_secret())
     }
 
     pub(crate) fn add_org_member(&mut self, org_id: &str, mut member: OrgMember) {
         if member.joined_at.is_empty() {
-            member.joined_at = NOW_ISO.to_owned();
+            member.joined_at = self.clock.iso();
         }
         self.members_by_org
             .entry(org_id.to_owned())
@@ -198,8 +319,8 @@ impl FakeSteps2To6State {
                         .failed_payment_action
                         .map(|a| a.as_str().to_owned())
                         .unwrap_or_else(|| "read_only".to_owned()),
-                    created_at: NOW_ISO.to_owned(),
-                    updated_at: NOW_ISO.to_owned(),
+                    created_at: self.clock.iso(),
+                    updated_at: self.clock.iso(),
                 };
                 self.plans.insert((*plan_key).to_owned(), plan.clone());
                 Some(json_resp(200, &plan))
@@ -253,8 +374,8 @@ impl FakeSteps2To6State {
                     default_enabled: req.default_enabled.unwrap_or(false),
                     org_overrides: req.org_overrides,
                     rollout_percent: req.rollout_percent.unwrap_or(0),
-                    created_at: NOW_ISO.to_owned(),
-                    updated_at: NOW_ISO.to_owned(),
+                    created_at: self.clock.iso(),
+                    updated_at: self.clock.iso(),
                 };
                 self.flags.insert((*flag_key).to_owned(), flag.clone());
                 Some(json_resp(200, &flag))
@@ -535,8 +656,8 @@ impl FakeSteps2To6State {
                     role,
                     roles,
                     state: "pending".to_owned(),
-                    expires_at: EXP_ISO.to_owned(),
-                    created_at: NOW_ISO.to_owned(),
+                    expires_at: self.clock.iso_in(3 * DAY),
+                    created_at: self.clock.iso(),
                 };
                 self.invites_by_org
                     .entry(org_id.to_owned())
@@ -547,7 +668,7 @@ impl FakeSteps2To6State {
                     &OrgInvitationCreated {
                         invitation: inv,
                         invite_token: format!("fake-invite-token-{id}"),
-                        expires_at: EXP_ISO.to_owned(),
+                        expires_at: self.clock.iso_in(3 * DAY),
                     },
                 ))
             }
@@ -575,7 +696,7 @@ impl FakeSteps2To6State {
                     expires_at: req.expires_at,
                     revoked_at: None,
                     last_used_at: None,
-                    created_at: NOW_ISO.to_owned(),
+                    created_at: self.clock.iso(),
                 };
                 self.api_keys_by_org
                     .entry(org_id.to_owned())
@@ -616,7 +737,7 @@ impl FakeSteps2To6State {
                     .and_then(|m| m.get_mut(*key_id))
                 {
                     entry.revoked = true;
-                    entry.summary.revoked_at = Some(NOW_ISO.to_owned());
+                    entry.summary.revoked_at = Some(self.clock.iso());
                 }
                 Some(no_content())
             }
@@ -634,7 +755,7 @@ impl FakeSteps2To6State {
                         outcome: e.event.outcome.as_str().to_owned(),
                         changed_fields: e.event.changed_fields.clone(),
                         occurred_at: Some(e.event.occurred_at.clone()),
-                        created_at: NOW_ISO.to_owned(),
+                        created_at: self.clock.iso(),
                     })
                     .collect();
                 Some(json_resp(
@@ -660,8 +781,8 @@ impl FakeSteps2To6State {
                         trial_ends_at: None,
                         current_period_end: None,
                         grace_ends_at: None,
-                        created_at: NOW_ISO.to_owned(),
-                        updated_at: NOW_ISO.to_owned(),
+                        created_at: self.clock.iso(),
+                        updated_at: self.clock.iso(),
                     });
                 let plan = self.plans.get(&sub.plan_key).cloned();
                 Some(json_resp(
@@ -689,8 +810,8 @@ impl FakeSteps2To6State {
                     trial_ends_at: req.trial_ends_at,
                     current_period_end: req.current_period_end,
                     grace_ends_at: req.grace_ends_at,
-                    created_at: NOW_ISO.to_owned(),
-                    updated_at: NOW_ISO.to_owned(),
+                    created_at: self.clock.iso(),
+                    updated_at: self.clock.iso(),
                 };
                 self.org_plans.insert(org_id.to_owned(), sub.clone());
                 let plan = self.plans.get(&sub.plan_key).cloned();
@@ -828,7 +949,7 @@ impl FakeSteps2To6State {
                 if let Some(list) = self.inbox_by_sub.get_mut(*sub) {
                     for it in list {
                         if it.read_at.is_none() {
-                            it.read_at = Some(NOW_ISO.to_owned());
+                            it.read_at = Some(self.clock.iso());
                             count += 1;
                         }
                     }
@@ -837,7 +958,7 @@ impl FakeSteps2To6State {
                     200,
                     &MarkAllReadResult {
                         updated_count: count,
-                        read_at: NOW_ISO.to_owned(),
+                        read_at: self.clock.iso(),
                     },
                 ))
             }
@@ -857,7 +978,7 @@ impl FakeSteps2To6State {
                 if let Some(list) = self.inbox_by_sub.get_mut(*sub) {
                     for it in list {
                         if it.id == *nid {
-                            it.read_at = Some(NOW_ISO.to_owned());
+                            it.read_at = Some(self.clock.iso());
                         }
                     }
                 }
@@ -865,7 +986,7 @@ impl FakeSteps2To6State {
                     200,
                     &MarkReadResult {
                         notification_id: (*nid).to_owned(),
-                        read_at: NOW_ISO.to_owned(),
+                        read_at: self.clock.iso(),
                     },
                 ))
             }
@@ -890,7 +1011,7 @@ impl FakeSteps2To6State {
                         timezone: "UTC".to_owned(),
                         locale: "en".to_owned(),
                         channel_prefs: BTreeMap::new(),
-                        updated_at: NOW_ISO.to_owned(),
+                        updated_at: self.clock.iso(),
                     }
                 });
                 Some(json_resp(200, &prefs))
@@ -919,7 +1040,7 @@ impl FakeSteps2To6State {
                     timezone: req.timezone,
                     locale: req.locale.unwrap_or_else(|| "en".to_owned()),
                     channel_prefs: req.channel_prefs,
-                    updated_at: NOW_ISO.to_owned(),
+                    updated_at: self.clock.iso(),
                 };
                 self.prefs_by_sub.insert((*sub).to_owned(), prefs.clone());
                 Some(json_resp(200, &prefs))
@@ -929,27 +1050,7 @@ impl FakeSteps2To6State {
                     Ok(v) => v,
                     Err(e) => return Some(Err(e)),
                 };
-                let id = self.next_id("01950000-0000-7000-8a00");
-                let job = DurableJob {
-                    id: id.clone(),
-                    environment_id: (*env_id).to_owned(),
-                    organisation_id: req.organisation_id,
-                    job_key: req.job_key,
-                    target_url: req.target_url,
-                    idempotency_key: req.idempotency_key,
-                    payload: req.payload,
-                    status: "queued".to_owned(),
-                    attempts: 0,
-                    max_attempts: req.max_attempts.unwrap_or(5),
-                    run_after: req.run_after.unwrap_or_else(|| NOW_ISO.to_owned()),
-                    last_error: None,
-                    output: BTreeMap::new(),
-                    completed_at: None,
-                    created_at: NOW_ISO.to_owned(),
-                    updated_at: NOW_ISO.to_owned(),
-                };
-                self.jobs.insert(id, job.clone());
-                Some(json_resp(201, &job))
+                Some(self.enqueue_job(env_id, req))
             }
             (Method::Get, ["v1", "notifications", "environments", _, "jobs"]) => Some(json_resp(
                 200,
@@ -967,7 +1068,7 @@ impl FakeSteps2To6State {
                     "jobs",
                     "signing-secret",
                 ],
-            ) => Some(self.job_secret_resp()),
+            ) => Some(json_resp(200, &self.job_secret())),
             (
                 Method::Post,
                 [
@@ -980,8 +1081,11 @@ impl FakeSteps2To6State {
                     "rotate",
                 ],
             ) => {
-                self.job_signing_secret = Some(format!("jobsec_{}", self.next_id("rotated")));
-                Some(self.job_secret_resp())
+                let req: RotateSigningSecretRequest = match parse_json(request) {
+                    Ok(v) => v,
+                    Err(e) => return Some(Err(e)),
+                };
+                Some(self.rotate_job_secret(req))
             }
             (Method::Get, ["v1", "notifications", "environments", _, "jobs", job_id]) => {
                 match self.jobs.get(*job_id) {
@@ -1001,15 +1105,8 @@ impl FakeSteps2To6State {
                     action,
                 ],
             ) if *action == "cancel" || *action == "retry" => match self.jobs.get_mut(*job_id) {
-                Some(j) => {
-                    j.status = if *action == "cancel" {
-                        "cancelled".to_owned()
-                    } else {
-                        "queued".to_owned()
-                    };
-                    j.updated_at = NOW_ISO.to_owned();
-                    Some(json_resp(200, j))
-                }
+                Some(job) if *action == "cancel" => Some(cancel_job(job, self.clock.iso())),
+                Some(job) => Some(retry_job(job, self.clock.iso())),
                 None => Some(not_found("job not found")),
             },
             (
@@ -1052,8 +1149,8 @@ impl FakeSteps2To6State {
                     url: req.url,
                     events: req.events,
                     enabled: req.enabled.unwrap_or(true),
-                    created_at: NOW_ISO.to_owned(),
-                    updated_at: NOW_ISO.to_owned(),
+                    created_at: self.clock.iso(),
+                    updated_at: self.clock.iso(),
                 };
                 self.webhooks_by_org
                     .entry(org_id.to_owned())
@@ -1095,6 +1192,16 @@ impl FakeSteps2To6State {
                     Ok(v) => v,
                     Err(e) => return Some(Err(e)),
                 };
+                if has_nul(req.event_id.as_deref()) {
+                    return Some(invalid(
+                        "invalid customer webhook request: eventId must not contain a NUL character",
+                    ));
+                }
+                if payload_has_nul(&req.payload) {
+                    return Some(invalid(
+                        "invalid customer webhook request: payload must not contain a NUL character",
+                    ));
+                }
                 let event_id = req
                     .event_id
                     .unwrap_or_else(|| self.next_id("01950000-0000-7000-8c00"));
@@ -1128,8 +1235,8 @@ impl FakeSteps2To6State {
                         last_status_code: Some(200),
                         last_error: None,
                         next_attempt_at: None,
-                        delivered_at: Some(NOW_ISO.to_owned()),
-                        created_at: NOW_ISO.to_owned(),
+                        delivered_at: Some(self.clock.iso()),
+                        created_at: self.clock.iso(),
                     };
                     self.deliveries_by_id.insert(did, del.clone());
                     deliveries.push(del);
@@ -1183,7 +1290,7 @@ impl FakeSteps2To6State {
                         enabled: entry.webhook.enabled,
                         signing_secret: rotated,
                         created_at: entry.webhook.created_at.clone(),
-                        updated_at: NOW_ISO.to_owned(),
+                        updated_at: self.clock.iso(),
                     },
                 ))
             }
@@ -1252,7 +1359,7 @@ impl FakeSteps2To6State {
                     version: ver,
                     name: req.name,
                     html_template: req.html_template,
-                    created_at: NOW_ISO.to_owned(),
+                    created_at: self.clock.iso(),
                 };
                 self.pdf_templates.push(rec.clone());
                 Some(json_resp(201, &rec))
@@ -1399,7 +1506,7 @@ impl FakeSteps2To6State {
                                 snippet: d.body.clone(),
                                 score: 1.0,
                                 metadata: d.metadata.clone(),
-                                updated_at: NOW_ISO.to_owned(),
+                                updated_at: self.clock.iso(),
                             })
                             .collect()
                     })
@@ -1454,8 +1561,8 @@ impl FakeSteps2To6State {
                     rows,
                     committed_at: None,
                     undone_at: None,
-                    created_at: NOW_ISO.to_owned(),
-                    updated_at: NOW_ISO.to_owned(),
+                    created_at: self.clock.iso(),
+                    updated_at: self.clock.iso(),
                 };
                 self.imports_by_org
                     .entry(org_id.to_owned())
@@ -1508,7 +1615,7 @@ impl FakeSteps2To6State {
                     return Some(not_found("import not found"));
                 };
                 d.status = "committed".to_owned();
-                d.committed_at = Some(NOW_ISO.to_owned());
+                d.committed_at = Some(self.clock.iso());
                 Some(json_resp(
                     200,
                     &CommitResult {
@@ -1517,7 +1624,7 @@ impl FakeSteps2To6State {
                         status: "committed".to_owned(),
                         committed_rows: d.valid_rows,
                         skipped_rows: d.error_rows,
-                        committed_at: NOW_ISO.to_owned(),
+                        committed_at: self.clock.iso(),
                     },
                 ))
             }
@@ -1530,14 +1637,14 @@ impl FakeSteps2To6State {
                     return Some(not_found("import not found"));
                 };
                 d.status = "undone".to_owned();
-                d.undone_at = Some(NOW_ISO.to_owned());
+                d.undone_at = Some(self.clock.iso());
                 Some(json_resp(
                     200,
                     &UndoResult {
                         import_id: (*imp_id).to_owned(),
                         status: "undone".to_owned(),
                         undone_rows: d.valid_rows,
-                        undone_at: NOW_ISO.to_owned(),
+                        undone_at: self.clock.iso(),
                     },
                 ))
             }
@@ -1591,7 +1698,7 @@ impl FakeSteps2To6State {
         let channels = resolve_candidate_channels(&req.preferred_channels);
         let prefs = self.prefs_by_sub.get(&req.recipient_subject).cloned();
         let urgent = req.urgent.unwrap_or(false);
-        if let Some(quiet_end) = quiet_hours_window(prefs.as_ref())
+        if let Some(quiet_end) = quiet_hours_window(prefs.as_ref(), self.clock.now())
             && !urgent
             && has_external_channel(&channels)
         {
@@ -1799,7 +1906,7 @@ impl FakeSteps2To6State {
             metadata: BTreeMap::new(),
             read_at: None,
             archived_at: None,
-            created_at: NOW_ISO.to_owned(),
+            created_at: self.clock.iso(),
         };
         self.inbox_by_sub
             .entry(req.recipient_subject.clone())
@@ -1927,20 +2034,20 @@ fn requested_roles_from_body(body: &Value) -> Vec<String> {
     roles
 }
 
-fn parse_clock(raw: &str) -> Option<(u32, u32)> {
+fn parse_clock(raw: &str) -> Option<(i8, i8)> {
     let trimmed = raw.trim();
     if trimmed.len() != 5 || trimmed.as_bytes()[2] != b':' {
         return None;
     }
-    let hour: u32 = trimmed[..2].parse().ok()?;
-    let minute: u32 = trimmed[3..].parse().ok()?;
-    if hour > 23 || minute > 59 {
+    let hour: i8 = trimmed[..2].parse().ok()?;
+    let minute: i8 = trimmed[3..].parse().ok()?;
+    if !(0..=23).contains(&hour) || !(0..=59).contains(&minute) {
         return None;
     }
     Some((hour, minute))
 }
 
-fn quiet_hours_window(prefs: Option<&NotificationPreferences>) -> Option<String> {
+fn quiet_hours_window(prefs: Option<&NotificationPreferences>, now: SystemTime) -> Option<String> {
     let prefs = prefs?;
     if !prefs.quiet_hours_enabled {
         return None;
@@ -1948,17 +2055,20 @@ fn quiet_hours_window(prefs: Option<&NotificationPreferences>) -> Option<String>
     let start_raw = prefs.quiet_hours_start.as_deref().unwrap_or("").trim();
     let end_raw = prefs.quiet_hours_end.as_deref().unwrap_or("").trim();
     if start_raw.is_empty() || end_raw.is_empty() {
-        return Some("2026-01-01T08:00:00Z".to_owned());
+        return Some(crate::rfc3339::format_rfc3339_utc(now + DAY / 3));
     }
     let (sh, sm) = parse_clock(start_raw)?;
     let (eh, em) = parse_clock(end_raw)?;
-    let start_mins = sh * 60 + sm;
-    let end_mins = eh * 60 + em;
+    let minutes = |hour: i8, minute: i8| i32::from(hour) * 60 + i32::from(minute);
+    let (start_mins, end_mins) = (minutes(sh, sm), minutes(eh, em));
     if start_mins == end_mins {
         return None;
     }
-    // FakeSteps2To6State uses NOW_ISO = 2026-01-01T00:00:00Z (00:00 UTC).
-    let now_mins = 0u32;
+    let zone = TimeZone::get(prefs.timezone.trim()).unwrap_or(TimeZone::UTC);
+    let local = Timestamp::try_from(now)
+        .ok()?
+        .to_zoned_datetime(zone.clone());
+    let now_mins = minutes(local.hour(), local.minute());
     let active = if start_mins < end_mins {
         now_mins >= start_mins && now_mins < end_mins
     } else {
@@ -1967,7 +2077,15 @@ fn quiet_hours_window(prefs: Option<&NotificationPreferences>) -> Option<String>
     if !active {
         return None;
     }
-    Some(format!("2026-01-01T{eh:02}:{em:02}:00Z"))
+    let end_date = if now_mins < end_mins {
+        local.date()
+    } else {
+        local.date().tomorrow().ok()?
+    };
+    let ends_at = end_date.at(eh, em, 0, 0).to_zoned_datetime(zone).ok()?;
+    SystemTime::try_from(ends_at)
+        .ok()
+        .map(crate::rfc3339::format_rfc3339_utc)
 }
 
 fn summary_from_detail(d: &ImportDetail) -> ImportSummary {
@@ -2019,6 +2137,86 @@ fn not_found(detail: &str) -> std::result::Result<HttpResponse, TransportError> 
     problem(404, "not_found", detail)
 }
 
+fn trimmed(text: Option<String>) -> Option<String> {
+    text.map(|text| text.trim().to_owned())
+        .filter(|text| !text.is_empty())
+}
+
+fn cancel_job(
+    job: &mut DurableJob,
+    now: String,
+) -> std::result::Result<HttpResponse, TransportError> {
+    match job.status.as_str() {
+        "cancelled" => {}
+        "queued" | "needs_attention" => {
+            job.status = "cancelled".to_owned();
+            job.updated_at = now;
+        }
+        status => {
+            return job_conflict(
+                DURABLE_JOB_NOT_CANCELLABLE_CODE,
+                &format!(
+                    "durable job state conflict: job in status \"{status}\" cannot be cancelled"
+                ),
+            );
+        }
+    }
+    json_resp(200, job)
+}
+
+fn retry_job(
+    job: &mut DurableJob,
+    now: String,
+) -> std::result::Result<HttpResponse, TransportError> {
+    if job.status != "needs_attention" {
+        return job_conflict(
+            DURABLE_JOB_NOT_RETRYABLE_CODE,
+            "durable job state conflict: only needs_attention jobs can be retried",
+        );
+    }
+    job.status = "queued".to_owned();
+    job.attempts = 0;
+    job.last_error = None;
+    job.run_after = now.clone();
+    job.updated_at = now;
+    json_resp(200, job)
+}
+
+/// A job or webhook request Custd's notification service cannot accept.
+fn invalid(detail: &str) -> std::result::Result<HttpResponse, TransportError> {
+    json_resp(422, &json!({ "success": false, "detail": detail }))
+}
+
+fn has_nul(text: Option<&str>) -> bool {
+    text.is_some_and(|text| text.contains('\0'))
+}
+
+/// Whether any object key or string in a JSON payload holds a NUL.
+fn payload_has_nul(payload: &BTreeMap<String, Value>) -> bool {
+    payload
+        .iter()
+        .any(|(key, item)| has_nul(Some(key)) || value_has_nul(item))
+}
+
+fn value_has_nul(value: &Value) -> bool {
+    match value {
+        Value::String(text) => has_nul(Some(text)),
+        Value::Array(items) => items.iter().any(value_has_nul),
+        Value::Object(fields) => fields
+            .iter()
+            .any(|(key, item)| has_nul(Some(key)) || value_has_nul(item)),
+        _ => false,
+    }
+}
+
+/// A refused durable job call, as Custd's notification service answers it.
+fn job_conflict(code: &str, detail: &str) -> std::result::Result<HttpResponse, TransportError> {
+    json_resp(
+        409,
+        &json!({ "success": false, "code": code, "detail": detail }),
+    )
+}
+
 fn problem(
     status: u16,
     code: &str,
@@ -2028,4 +2226,144 @@ fn problem(
         status,
         &json!({ "status": status, "code": code, "detail": detail }),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::UNIX_EPOCH;
+
+    use serde::Deserialize;
+    use serde_json::Map;
+
+    use super::*;
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Fixture {
+        environment_id: String,
+        start_unix: u64,
+        steps: Vec<Step>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Step {
+        name: String,
+        #[serde(default)]
+        advance_seconds: u64,
+        set_job_status: Option<JobStatus>,
+        request: StepRequest,
+        response: StepResponse,
+    }
+
+    #[derive(Deserialize)]
+    struct JobStatus {
+        job: String,
+        status: String,
+    }
+
+    #[derive(Deserialize)]
+    struct StepRequest {
+        method: String,
+        path: String,
+        body: Option<Value>,
+    }
+
+    #[derive(Deserialize)]
+    struct StepResponse {
+        status: u16,
+        #[serde(default)]
+        equals: Map<String, Value>,
+        #[serde(default)]
+        differs: Map<String, Value>,
+        #[serde(default)]
+        absent: Vec<String>,
+        #[serde(default)]
+        save: BTreeMap<String, String>,
+    }
+
+    fn fill(text: &str, saved: &BTreeMap<String, String>) -> String {
+        saved.iter().fold(text.to_owned(), |text, (name, value)| {
+            text.replace(&format!("{{{name}}}"), value)
+        })
+    }
+
+    fn fill_value(value: &Value, saved: &BTreeMap<String, String>) -> Value {
+        value
+            .as_str()
+            .map_or_else(|| value.clone(), |text| Value::from(fill(text, saved)))
+    }
+
+    fn call(fake: &mut FakeSteps2To6State, request: &StepRequest, path: &str) -> (u16, Value) {
+        let method = if request.method == "GET" {
+            Method::Get
+        } else {
+            Method::Post
+        };
+        let http = HttpRequest {
+            method,
+            url: path.to_owned(),
+            headers: Vec::new(),
+            body: request
+                .body
+                .as_ref()
+                .map(|body| body.to_string().into_bytes()),
+            timeout: None,
+        };
+        let segments: Vec<&str> = path.trim_start_matches('/').split('/').collect();
+        let answer = fake
+            .dispatch(method, &segments, &HashMap::new(), &http, &[])
+            .expect("route")
+            .expect("answer");
+        let body = serde_json::from_slice(&answer.body).expect("json");
+        (answer.status, body)
+    }
+
+    #[test]
+    fn durable_jobs_answer_the_shared_contract() {
+        run_contract(include_str!(
+            "../../contract-fixtures/fake-durable-jobs.json"
+        ));
+    }
+
+    #[test]
+    fn customer_webhooks_answer_the_shared_contract() {
+        run_contract(include_str!(
+            "../../contract-fixtures/fake-customer-webhooks.json"
+        ));
+    }
+
+    fn run_contract(fixture: &str) {
+        let fixture: Fixture = serde_json::from_str(fixture).expect("fixture");
+        assert!(!fixture.steps.is_empty());
+        let mut now = UNIX_EPOCH + Duration::from_secs(fixture.start_unix);
+        let mut fake = FakeSteps2To6State::default();
+        let mut saved = BTreeMap::from([("environmentId".to_owned(), fixture.environment_id)]);
+        for step in &fixture.steps {
+            let (name, want) = (&step.name, &step.response);
+            now += Duration::from_secs(step.advance_seconds);
+            fake.clock = FakeClock(Arc::new(move || now));
+            if let Some(change) = &step.set_job_status {
+                assert!(fake.set_job_status(&fill(&change.job, &saved), &change.status));
+            }
+            let path = fill(&step.request.path, &saved);
+            let (status, body) = call(&mut fake, &step.request, &path);
+
+            assert_eq!(status, want.status, "{name}: {body}");
+            for (field, value) in &want.equals {
+                assert_eq!(body[field], fill_value(value, &saved), "{name}: {field}");
+            }
+            for (field, value) in &want.differs {
+                assert!(body[field].is_string(), "{name}: {field}");
+                assert_ne!(body[field], fill_value(value, &saved), "{name}: {field}");
+            }
+            for field in &want.absent {
+                assert!(body.get(field).is_none(), "{name}: {field}");
+            }
+            for (key, field) in &want.save {
+                let value = body[field].as_str().expect("saved field");
+                saved.insert(key.clone(), value.to_owned());
+            }
+        }
+    }
 }

@@ -4,7 +4,7 @@ use std::io;
 use std::io::Read;
 use std::time::Duration;
 
-use crate::{Error, SDK_IDENTITY, UnsupportedFakeRoute};
+use crate::{Error, SDK_IDENTITY};
 
 /// The largest answer read into memory: the Go SDK's limit for binary admin answers. Streamed
 /// downloads are not held in memory and have no cap.
@@ -23,6 +23,7 @@ pub(crate) enum Method {
     Delete,
 }
 
+#[cfg(feature = "testing")]
 impl Method {
     pub fn as_str(self) -> &'static str {
         match self {
@@ -101,13 +102,18 @@ fn first_header<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a s
 pub(crate) enum TransportError {
     PreSend(String),
     Failed(String),
-    UnsupportedFakeRoute { method: String, path: String },
+    #[cfg(feature = "testing")]
+    UnsupportedFakeRoute {
+        method: String,
+        path: String,
+    },
 }
 
 impl TransportError {
     pub fn message(&self) -> String {
         match self {
             TransportError::PreSend(message) | TransportError::Failed(message) => message.clone(),
+            #[cfg(feature = "testing")]
             TransportError::UnsupportedFakeRoute { method, path } => {
                 format!("unsupported fake route: {method} {path}")
             }
@@ -119,8 +125,9 @@ impl TransportError {
             TransportError::PreSend(message) | TransportError::Failed(message) => {
                 Error::Transport(message)
             }
+            #[cfg(feature = "testing")]
             TransportError::UnsupportedFakeRoute { method, path } => {
-                Error::UnsupportedFakeRoute(UnsupportedFakeRoute { method, path })
+                Error::UnsupportedFakeRoute(crate::UnsupportedFakeRoute { method, path })
             }
         }
     }

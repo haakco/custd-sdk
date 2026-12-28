@@ -543,6 +543,8 @@ export type AppHostingPrivateAccessBulkRevoke = {
   externalOwnerId: string;
   revokedDeviceCount: number;
   revokedGrantCount: number;
+  revokedConnectorCount: number;
+  cancelledRequestCount: number;
 };
 
 /** App hosting private access connector. */
@@ -557,6 +559,8 @@ export type AppHostingPrivateAccessConnector = {
   externalOwnerLabel: string | null;
   createdAt: string;
   revokedAt: string | null;
+  lastHandshakeAt?: string;
+  online?: boolean;
 };
 
 /** App hosting private access connector list. */
@@ -577,6 +581,7 @@ export type AppHostingPrivateAccessConnectorTarget = {
   remoteHost: string;
   remotePort: number;
   protocol: string;
+  serviceHostname?: string;
 };
 
 /** App hosting private access connector target list. */
@@ -759,6 +764,7 @@ export type AppHostingPrivateAccessHistory = {
   eventsSent: number | null;
   eventsDropped: number | null;
   eventsLastError: string | null;
+  truncated?: boolean;
 };
 
 /** App hosting private access history item. */
@@ -1011,13 +1017,13 @@ export type AppHostingServer = {
   port: number;
   /** Left out, the repository's default branch. */
   branch?: string;
-  /** When GitHub pushes deploy the server; manual waits for an explicit deploy call. */
-  deployTrigger?: AppHostingServerDeployTrigger;
   /**
    * The command that builds the server in the source root, such as ["go", "build", "-o", "bin/server", "."];
    * a compiled runtime's build must write the executable runCommand names. 1 to 32 items.
    */
   buildCommand?: string[];
+  /** When GitHub pushes deploy the server; manual waits for an explicit deploy call. */
+  deployTrigger?: AppHostingServerDeployTrigger;
   /** Public values; DATABASE_URL, S3_* and CUSTD_* are reserved. */
   env?: AppHostingEnvVar[];
   /**
@@ -1124,6 +1130,9 @@ export type AppHostingStorageVolume = {
   sizeMib: number;
 };
 
+/** Include database TLS CA material (default true); false for polling. */
+export type GetAppHostingPrivateAccessIncludeTls = "true" | "false";
+
 /** Optional request status filter. */
 export type ListAppHostingPrivateAccessRequestsStatus = "pending" | "approved" | "denied" | "cancelled" | "lapsed";
 
@@ -1143,6 +1152,12 @@ export type AppHostingLogHistoryQuery = {
   end?: string;
   /** Maximum entries, at most 200. Defaults to Hosting's 100 when zero. */
   limit?: number;
+};
+
+/** The options of `getAppHostingPrivateAccess`. */
+export type AppHostingPrivateAccessRequestOptions = RequestOptions & {
+  /** Include database TLS CA material (default true); false for polling. */
+  include_tls?: GetAppHostingPrivateAccessIncludeTls;
 };
 
 /** What `getAppHostingPrivateAccessHistory` asks for. */
@@ -1558,15 +1573,16 @@ export class AppHostingClient {
   /** Read private access overview. */
   async getAppHostingPrivateAccess(
     env: AppHostingEnvironment,
-    options?: RequestOptions,
+    options?: AppHostingPrivateAccessRequestOptions,
   ): Promise<AppHostingPrivateAccessOverview> {
     return fillLists(
       await this.request<AppHostingPrivateAccessOverview>(
         "GET",
-        apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access", {
-          companySlug: env.companySlug,
-          projectEnvironmentUuid: env.projectEnvironmentUuid,
-        }),
+        apiPath(
+          "/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access",
+          { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid },
+          { include_tls: options?.include_tls },
+        ),
         undefined,
         options,
       ),
@@ -1697,6 +1713,26 @@ export class AppHostingClient {
         apiPath(
           "/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/current-access",
           { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid },
+        ),
+        undefined,
+        options,
+      ),
+      appHostingPrivateAccessCurrentAccessLists,
+    );
+  }
+
+  /** Export current private access. */
+  async exportAppHostingPrivateAccessCurrentAccess(
+    env: AppHostingEnvironment,
+    options?: RequestOptions,
+  ): Promise<AppHostingPrivateAccessCurrentAccess> {
+    return fillLists(
+      await this.request<AppHostingPrivateAccessCurrentAccess>(
+        "GET",
+        apiPath(
+          "/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/current-access/export",
+          { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid },
+          { format: "json" },
         ),
         undefined,
         options,

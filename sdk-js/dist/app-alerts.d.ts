@@ -78,7 +78,8 @@ export type AppAlertWebhook = {
 /**
  * A new webhook and its signing secret, shown this once: keep it, Custd cannot. Every delivery is
  * a POST with `X-Custd-Delivery-Id`, `X-Custd-Timestamp` and `X-Custd-Signature: v1=<hex
- * HMAC-SHA256 of "<timestamp>.<body>" under the secret>`.
+ * HMAC-SHA256 of "<timestamp>.<body>" under the secret>`. Check it with
+ * `verifyCustdNotificationSignature`.
  */
 export type AppAlertWebhookCreated = {
     webhook: AppAlertWebhook;

@@ -47,8 +47,18 @@ class TestFakeCustdSteps2To6(unittest.TestCase):
         self.assertEqual(refused.exception.status, 409)
 
         before = app.jobs.signing_secret()
+        self.assertNotIn("previousSigningSecret", before)
+        self.assertNotIn("previousSigningSecretExpiresAt", before)
+
         rotated = app.jobs.rotate_signing_secret()
         self.assertNotEqual(rotated["signingSecret"], before["signingSecret"])
+        self.assertEqual(rotated.get("previousSigningSecret"), before["signingSecret"])
+        expires_raw = rotated.get("previousSigningSecretExpiresAt")
+        self.assertIsInstance(expires_raw, str)
+        expires_at = datetime.fromisoformat(str(expires_raw).replace("Z", "+00:00"))
+        remaining = expires_at - datetime.now(UTC)
+        self.assertGreater(remaining, timedelta(hours=23))
+        self.assertLess(remaining, timedelta(hours=25))
         self.assertEqual(app.jobs.signing_secret(), rotated)
 
     def test_steps_2_to_6_end_to_end(self) -> None:
@@ -144,6 +154,7 @@ class TestFakeCustdSteps2To6(unittest.TestCase):
         job = client.app.jobs.enqueue({"jobKey": "sync", "targetUrl": "https://app.example/jobs/sync"})
         self.assertEqual(job["status"], "queued")
         self.assertEqual(client.app.jobs.cancel(job["id"])["status"], "cancelled")
+        fake.set_job_status(job["id"], "needs_attention")
         self.assertEqual(client.app.jobs.retry(job["id"])["status"], "queued")
 
         # Step 5: Plans, Entitlements, Feature Flags

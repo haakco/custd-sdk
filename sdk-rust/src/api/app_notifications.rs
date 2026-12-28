@@ -644,18 +644,41 @@ pub struct RenderedAppNotificationTemplate {
     pub subject: Option<String>,
 }
 
+/// Rotate signing secret request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RotateSigningSecretRequest {
+    /// Overwrite even while a previous secret grace window is active.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub force: Option<bool>,
+    /// Revoke the previous secret immediately (no grace window).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revoke_previous: Option<bool>,
+}
+
 /// Signing secret response.
 #[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SigningSecretResponse {
-    /// Verify X-Custd-Job-Signature with this secret. Keep it on your server.
+    /// Primary secret for X-Custd-Job-Signature.
     pub signing_secret: String,
+    /// Previous secret during grace window.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_signing_secret: Option<String>,
+    /// UTC expiry of previous secret.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_signing_secret_expires_at: Option<String>,
 }
 
 impl fmt::Debug for SigningSecretResponse {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SigningSecretResponse")
             .field("signing_secret", &"<redacted>")
+            .field("previous_signing_secret", &"<redacted>")
+            .field(
+                "previous_signing_secret_expires_at",
+                &self.previous_signing_secret_expires_at,
+            )
             .finish()
     }
 }
@@ -974,12 +997,13 @@ impl CustdClient {
     pub fn rotate_durable_job_signing_secret(
         &self,
         environment_id: &str,
+        request: Option<&RotateSigningSecretRequest>,
     ) -> Result<SigningSecretResponse> {
         let path = format!(
             "/v1/notifications/environments/{}/jobs/signing-secret/rotate",
             path_value(environment_id)?
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call(Method::Post, &path, request)
     }
 
     /// Get a durable job by ID.

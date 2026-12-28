@@ -25,6 +25,8 @@ final readonly class SiteKeywordList
         public ?SiteRelatedKeywords $related = null,
         public bool $marketSampleEnabled = false,
         public ?SiteMarketSample $marketSample = null,
+        public ?string $publishingDomain = null,
+        public ?string $publishingDomainUuid = null,
     ) {
     }
 
@@ -39,6 +41,8 @@ final readonly class SiteKeywordList
             isset($payload->related) ? SiteRelatedKeywords::fromPayload(Fields::object($payload, 'related')) : null,
             Fields::optionalBoolean($payload, 'marketSampleEnabled') ?? false,
             isset($payload->marketSample) ? SiteMarketSample::fromPayload(Fields::object($payload, 'marketSample')) : null,
+            Fields::optionalString($payload, 'publishingDomain'),
+            Fields::optionalString($payload, 'publishingDomainUuid'),
         );
     }
 }

@@ -1,6 +1,5 @@
 {
-  "name": "@custd-examples/app-starter-node",
-  "version": "0.1.0",
+  "name": "server",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +8,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@haakco/custd-sdk": "^3.205.0",
+    "@haakco/custd-sdk": "^3.214.0",
     "pg": "^8.14.1"
   },
   "devDependencies": {

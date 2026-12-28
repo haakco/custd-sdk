@@ -133,6 +133,9 @@ func TestFakeCustdSteps2To6EndToEnd(t *testing.T) {
 	if cancelled, err := client.App.Jobs.Cancel(ctx, job.ID); err != nil || cancelled.Status != "cancelled" {
 		t.Fatalf("cancel job: %+v err=%v", cancelled, err)
 	}
+	if err := fake.SetJobStatus(job.ID, "needs_attention"); err != nil {
+		t.Fatal(err)
+	}
 	if retried, err := client.App.Jobs.Retry(ctx, job.ID); err != nil || retried.Status != "queued" {
 		t.Fatalf("retry job: %+v err=%v", retried, err)
 	}
@@ -431,8 +434,25 @@ func TestFakeCustdKeepsAPlanInUseAndRotatesTheJobSecret(t *testing.T) {
 	if err := errors.Join(beforeErr, rotateErr, afterErr); err != nil {
 		t.Fatal(err)
 	}
+	if before.PreviousSigningSecret != "" || before.PreviousSigningSecretExpiresAt != nil {
+		t.Fatalf("before rotation should have no previous secret, got %+v", before)
+	}
 	if rotated.SigningSecret == before.SigningSecret || after.SigningSecret != rotated.SigningSecret {
 		t.Fatal("rotating did not replace the signing secret")
+	}
+	if rotated.PreviousSigningSecret != before.SigningSecret {
+		t.Fatalf("rotated previous secret = %q, want %q", rotated.PreviousSigningSecret, before.SigningSecret)
+	}
+	if rotated.PreviousSigningSecretExpiresAt == nil {
+		t.Fatal("rotated previousSigningSecretExpiresAt is nil, want +24h expiry")
+	}
+	if remaining := time.Until(*rotated.PreviousSigningSecretExpiresAt); remaining < 23*time.Hour || remaining > 25*time.Hour {
+		t.Fatalf("rotated previousSigningSecretExpiresAt remaining = %v, want ~24h", remaining)
+	}
+	if after.PreviousSigningSecret != rotated.PreviousSigningSecret ||
+		after.PreviousSigningSecretExpiresAt == nil ||
+		!after.PreviousSigningSecretExpiresAt.Equal(*rotated.PreviousSigningSecretExpiresAt) {
+		t.Fatalf("subsequent SigningSecret() did not preserve previous secret window: got %+v, want %+v", after, rotated)
 	}
 }
 

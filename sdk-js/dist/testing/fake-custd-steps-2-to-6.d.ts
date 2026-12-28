@@ -19,10 +19,13 @@ export declare class FakeSteps2To6Router {
     private readonly importsByOrg;
     private readonly pdfTemplates;
     private jobSigningSecret;
+    private previousJobSigningSecret?;
+    private previousJobSigningSecretExpiresAtMs?;
     private seq;
     constructor(now: () => number, getAuditEvents: () => FakeRecordedAuditEvent[]);
     private nextId;
     private nowIso;
+    private jobSigningSecretResponse;
     addOrgMember(orgId: string, member: OrgMember): void;
     handleAdminEnvironment(request: FakeCustdRecordedRequest, url: URL): FakeCustdResponse | null;
     /**
@@ -36,6 +39,12 @@ export declare class FakeSteps2To6Router {
     private refuseTeamPrivilegeEscalation;
     private handleAdminOrg;
     handleNotifications(request: FakeCustdRecordedRequest, url: URL): FakeCustdResponse | null;
+    /** Puts a durable job in a status that only Custd's runner sets. */
+    setJobStatus(jobId: string, status: string): void;
+    private enqueueJob;
+    private cancelJob;
+    private retryJob;
+    private rotateJobSigningSecret;
     private routeNotify;
     private deferNotifyForQuietHours;
     private dispatchNotifyImmediate;

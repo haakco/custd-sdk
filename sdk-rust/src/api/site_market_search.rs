@@ -72,6 +72,88 @@ pub struct SiteSearchPoolSettingRequest {
     pub terms_version: Option<String>,
 }
 
+/// Site cluster brief.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteClusterBrief {
+    /// Human-readable phrase shared by keywords in the cluster.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_type_source: Option<SiteClusterBriefPageTypeSource>,
+    /// Questions people ask in this cluster.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub questions: Vec<SiteClusterQuestion>,
+    /// Page formats observed ranking for this cluster.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub ranking_page_types: Vec<SiteRankingPageType>,
+    /// Representative query used for market sampling.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sample_query: Option<String>,
+    /// When DeepSeek sampling last observed this cluster.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sampled_at: Option<String>,
+}
+
+/// Site cluster brief page type source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteClusterBriefPageTypeSource {
+    #[serde(rename = "deepseek_search")]
+    DeepseekSearch,
+    #[serde(rename = "competitor_pages")]
+    CompetitorPages,
+    #[serde(rename = "unavailable")]
+    Unavailable,
+}
+
+impl SiteClusterBriefPageTypeSource {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::DeepseekSearch => "deepseek_search",
+            Self::CompetitorPages => "competitor_pages",
+            Self::Unavailable => "unavailable",
+        }
+    }
+}
+
+/// Site cluster question.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SiteClusterQuestion {
+    pub question: String,
+    pub source: SiteClusterQuestionSource,
+}
+
+/// Site cluster question source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteClusterQuestionSource {
+    #[serde(rename = "search_query")]
+    SearchQuery,
+    #[serde(rename = "bing_related")]
+    BingRelated,
+    #[serde(rename = "deepseek_search")]
+    DeepseekSearch,
+}
+
+impl SiteClusterQuestionSource {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::SearchQuery => "search_query",
+            Self::BingRelated => "bing_related",
+            Self::DeepseekSearch => "deepseek_search",
+        }
+    }
+}
+
 /// Site content gap.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -190,6 +272,9 @@ pub struct SiteKeywordCluster {
     /// Bing's latest weekly searches, summed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bing_weekly_impressions: Option<i64>,
+    /// Article brief: phrase label, questions, and ranking formats.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief: Option<SiteClusterBrief>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clicks: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -202,7 +287,7 @@ pub struct SiteKeywordCluster {
 pub struct SiteKeywordClusters {
     pub site_uuid: String,
     pub name: String,
-    /// Where the numbers come from: the Site's own search imports.
+    /// Where numbers come from: site_search or publishing_domain.
     pub metrics_source: String,
     pub metrics_days: i64,
     pub total_keywords: i64,
@@ -210,8 +295,11 @@ pub struct SiteKeywordClusters {
     pub clusters: Vec<SiteKeywordCluster>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub striking_distance: Vec<SiteKeywordStriking>,
-    /// Bing keyword research for the list, apart from the Site's own numbers.
+    /// Bing keyword research for the list, apart from own numbers.
     pub demand: SiteKeywordDemandSet,
+    /// Publishing domain and tracked ranks following the list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publishing: Option<SiteKeywordPublishing>,
 }
 
 /// Site keyword demand.
@@ -278,12 +366,31 @@ pub struct SiteKeywordListRequest {
     /// 1 to 500 keywords; repeats ignoring case and spacing are dropped.
     #[serde(default, deserialize_with = "null_as_empty")]
     pub keywords: Vec<String>,
-    /// Allow DeepSeek sampling of the public seed topic.
+    /// Allow DeepSeek sampling of the public seed and top clusters.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub market_sample_enabled: Option<bool>,
+    /// Optional host where list articles publish.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publishing_domain: Option<String>,
     /// An optional topic the list is about; its Wikipedia trend is read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seed_term: Option<String>,
+}
+
+/// Site keyword publishing.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteKeywordPublishing {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub domain: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub domain_uuid: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub tracked_ranks: Vec<SiteKeywordTrackedRank>,
 }
 
 /// Site keyword striking.
@@ -293,6 +400,27 @@ pub struct SiteKeywordStriking {
     pub clicks: i64,
     pub impressions: i64,
     pub position: f64,
+}
+
+/// Site keyword tracked rank.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteKeywordTrackedRank {
+    pub keyword: String,
+    pub domain: String,
+    pub domain_uuid: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clicks: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub impressions: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observed_day: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paused: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ranking_url: Option<String>,
 }
 
 /// Site link source total.
@@ -411,6 +539,60 @@ pub struct SiteLostReferringDomain {
     /// Its position in the previous release.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub harmonic_rank: Option<i64>,
+}
+
+/// Site ranking page type.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteRankingPageType {
+    pub page_type: SiteRankingPageTypePageType,
+    pub count: i64,
+    /// Percentage of sampled ranking pages matching this format (0 to 100).
+    pub share: f64,
+    /// Up to two representative ranking URLs.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub examples: Vec<String>,
+}
+
+/// Site ranking page type page type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteRankingPageTypePageType {
+    #[serde(rename = "guide")]
+    Guide,
+    #[serde(rename = "comparison")]
+    Comparison,
+    #[serde(rename = "pricing")]
+    Pricing,
+    #[serde(rename = "docs")]
+    Docs,
+    #[serde(rename = "qa")]
+    Qa,
+    #[serde(rename = "tool")]
+    Tool,
+    #[serde(rename = "product")]
+    Product,
+    #[serde(rename = "article")]
+    Article,
+}
+
+impl SiteRankingPageTypePageType {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Guide => "guide",
+            Self::Comparison => "comparison",
+            Self::Pricing => "pricing",
+            Self::Docs => "docs",
+            Self::Qa => "qa",
+            Self::Tool => "tool",
+            Self::Product => "product",
+            Self::Article => "article",
+        }
+    }
 }
 
 /// Site referring domain.

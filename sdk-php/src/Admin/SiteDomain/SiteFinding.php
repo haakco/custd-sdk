@@ -18,6 +18,7 @@ final readonly class SiteFinding
      * @param SiteFindingSeverity::* $severity
      * @param bool $recheckable A one-page recheck decides this rule, so Check again can confirm the fix.
      * @param SiteFindingSuggestion|null $suggestion Optional AI explanation for this active finding.
+     * @param string|null $searchEffect What an operational problem does to search.
      */
     public function __construct(
         public string $findingUuid,
@@ -33,6 +34,7 @@ final readonly class SiteFinding
         public bool $recheckable = false,
         public ?SiteFindingSuggestion $suggestion = null,
         public bool $dismissible = false,
+        public ?string $searchEffect = null,
     ) {
     }
 
@@ -52,6 +54,7 @@ final readonly class SiteFinding
             Fields::optionalBoolean($payload, 'recheckable') ?? false,
             isset($payload->suggestion) ? SiteFindingSuggestion::fromPayload(Fields::object($payload, 'suggestion')) : null,
             Fields::optionalBoolean($payload, 'dismissible') ?? false,
+            Fields::optionalString($payload, 'searchEffect'),
         );
     }
 }

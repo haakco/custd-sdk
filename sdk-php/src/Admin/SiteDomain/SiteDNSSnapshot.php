@@ -15,11 +15,16 @@ final readonly class SiteDNSSnapshot
 {
     /**
      * @param list<SiteDNSLookup> $lookups
+     * @param list<SiteDNSOperator> $operators Who runs the DNS, website edge or host, and mail, where a record
+     *     shows it.
+     * @param DNSSnapshotOrigin::*|null $origin Hidden when an edge answers for the website.
      */
     public function __construct(
         public string $checkedAt,
         public array $lookups,
         public ?SiteDNSHealth $health = null,
+        public array $operators = [],
+        public ?string $origin = null,
     ) {
     }
 
@@ -29,6 +34,8 @@ final readonly class SiteDNSSnapshot
             Fields::string($payload, 'checkedAt'),
             array_map(SiteDNSLookup::fromPayload(...), Fields::objects($payload, 'lookups')),
             isset($payload->health) ? SiteDNSHealth::fromPayload(Fields::object($payload, 'health')) : null,
+            array_map(SiteDNSOperator::fromPayload(...), Fields::optionalObjects($payload, 'operators') ?? []),
+            Fields::optionalString($payload, 'origin'),
         );
     }
 }

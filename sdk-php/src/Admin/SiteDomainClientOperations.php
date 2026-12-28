@@ -7,7 +7,14 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Admin;
 
 use HaakCo\Custd\Admin\SiteDomain\CreateSiteDomainRequest;
+use HaakCo\Custd\Admin\SiteDomain\EncryptionAdvisoryID;
+use HaakCo\Custd\Admin\SiteDomain\EncryptionAdvisoryReportList;
+use HaakCo\Custd\Admin\SiteDomain\EncryptionRecheck;
+use HaakCo\Custd\Admin\SiteDomain\EncryptionRecheckRequest;
 use HaakCo\Custd\Admin\SiteDomain\ExtendSiteDomainMoveRequest;
+use HaakCo\Custd\Admin\SiteDomain\PlatformRegion;
+use HaakCo\Custd\Admin\SiteDomain\PlatformRegionList;
+use HaakCo\Custd\Admin\SiteDomain\PlatformRegionRequest;
 use HaakCo\Custd\Admin\SiteDomain\SavedSiteReport;
 use HaakCo\Custd\Admin\SiteDomain\SavedSiteReportList;
 use HaakCo\Custd\Admin\SiteDomain\SavedSiteReportRequest;
@@ -18,6 +25,7 @@ use HaakCo\Custd\Admin\SiteDomain\SiteAuditDelta;
 use HaakCo\Custd\Admin\SiteDomain\SiteAuditPageList;
 use HaakCo\Custd\Admin\SiteDomain\SiteBrowserCollector;
 use HaakCo\Custd\Admin\SiteDomain\SiteBrowserCollectorRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteCertificateHistory;
 use HaakCo\Custd\Admin\SiteDomain\SiteCheckMode;
 use HaakCo\Custd\Admin\SiteDomain\SiteDMARCReportRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteDMARCReports;
@@ -29,6 +37,7 @@ use HaakCo\Custd\Admin\SiteDomain\SiteDomain;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainList;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainMove;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainMoveList;
+use HaakCo\Custd\Admin\SiteDomain\SiteEncryptionCheck;
 use HaakCo\Custd\Admin\SiteDomain\SiteExternalFindingsSyncRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteExternalFindingsSyncResponse;
 use HaakCo\Custd\Admin\SiteDomain\SiteFindingDismissal;
@@ -62,6 +71,9 @@ use HaakCo\Custd\Admin\SiteDomain\SiteProbeList;
 use HaakCo\Custd\Admin\SiteDomain\SiteProbeSpec;
 use HaakCo\Custd\Admin\SiteDomain\SiteProjectContext;
 use HaakCo\Custd\Admin\SiteDomain\SiteProjectContextRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteRegionRun;
+use HaakCo\Custd\Admin\SiteDomain\SiteRegions;
+use HaakCo\Custd\Admin\SiteDomain\SiteRegionsRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteRegistrationHistory;
 use HaakCo\Custd\Admin\SiteDomain\SiteReport;
 use HaakCo\Custd\Admin\SiteDomain\SiteReportShareCreated;
@@ -262,6 +274,28 @@ trait SiteDomainClientOperations
     }
 
     /**
+     * List the countries Custd can check websites from.
+     */
+    public function listCheckLocations(): PlatformRegionList
+    {
+        return PlatformRegionList::fromPayload($this->http->object('GET', '/api/v1/admin/check-locations'));
+    }
+
+    /**
+     * Turn checks from one country on or off for every website.
+     *
+     * @param string $region Region code from the check locations list.
+     */
+    public function setCheckLocation(string $region, PlatformRegionRequest $request): PlatformRegion
+    {
+        return PlatformRegion::fromPayload($this->http->object(
+            'PUT',
+            '/api/v1/admin/check-locations/' . Path::segment($region),
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
      * Get the company members a Site's alerts go to, and who its error alerts reach.
      *
      * @param string|null $siteUuid The Site; a site-bound credential may omit it.
@@ -325,6 +359,54 @@ trait SiteDomainClientOperations
             '/api/v1/site-domains/' . Path::segment($domainUuid) . '/browser-collector',
             ['companySlug' => $companySlug],
             $request->serialise(),
+        ));
+    }
+
+    /**
+     * List encryption advisories and the endpoints of every domain each one affects, from the latest checks.
+     *
+     * @param EncryptionAdvisoryID::*|null $advisoryId Only this advisory; every one when absent.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function listEncryptionAdvisories(
+        ?string $advisoryId = null,
+        ?string $companySlug = null,
+    ): EncryptionAdvisoryReportList {
+        return EncryptionAdvisoryReportList::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/site-domains/encryption-advisories',
+            ['advisoryId' => $advisoryId, 'companySlug' => $companySlug],
+        ));
+    }
+
+    /**
+     * Check again only the domains one encryption advisory affects or could not be decided for.
+     *
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function recheckEncryption(EncryptionRecheckRequest $request, ?string $companySlug = null): EncryptionRecheck
+    {
+        return EncryptionRecheck::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/site-domains/encryption-recheck',
+            ['companySlug' => $companySlug],
+            $request->serialise(),
+        ));
+    }
+
+    /**
+     * Get what a domain's website and mail servers accept when a connection is encrypted; a mail check
+     * refreshes it.
+     *
+     * @param string $domainUuid Site domain UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function getEncryptionCheck(string $domainUuid, ?string $companySlug = null): SiteEncryptionCheck
+    {
+        return SiteEncryptionCheck::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . '/encryption-check',
+            ['companySlug' => $companySlug],
         ));
     }
 
@@ -891,7 +973,7 @@ trait SiteDomainClientOperations
     }
 
     /**
-     * Check a domain's mail servers and sending addresses now; no mail is sent.
+     * Check a domain's mail, and the encryption of its website and mail servers, now; no mail is sent.
      *
      * @param string $domainUuid Site domain UUID.
      * @param string|null $companySlug Tenant override for system administrators.
@@ -906,7 +988,7 @@ trait SiteDomainClientOperations
     }
 
     /**
-     * Get a domain's sending addresses and the latest check of them and its mail servers.
+     * Get a domain's sending addresses and the latest check of its mail records, servers and mail app ports.
      *
      * @param string $domainUuid Site domain UUID.
      * @param string|null $companySlug Tenant override for system administrators.
@@ -1062,16 +1144,18 @@ trait SiteDomainClientOperations
      * @param string $domainUuid Site domain UUID.
      * @param int|null $responseDays Days of hourly response times; default 7. 1 to 90.
      * @param string|null $companySlug Tenant override for system administrators.
+     * @param string|null $region A region code from the regions list; empty is Custd's own checks.
      */
     public function getUptimeHistory(
         string $domainUuid,
         ?int $responseDays = null,
         ?string $companySlug = null,
+        ?string $region = null,
     ): SiteUptimeHistory {
         return SiteUptimeHistory::fromPayload($this->http->object(
             'GET',
             '/api/v1/site-domains/' . Path::segment($domainUuid) . '/uptime-history',
-            ['responseDays' => $responseDays, 'companySlug' => $companySlug],
+            ['responseDays' => $responseDays, 'region' => $region, 'companySlug' => $companySlug],
         ));
     }
 
@@ -1109,7 +1193,7 @@ trait SiteDomainClientOperations
     }
 
     /**
-     * List a domain's network probes (ping, tcp, http-delivery) and their latest results.
+     * List a domain's network probes (ping, tcp, http-delivery, page) and their latest results.
      *
      * @param string $domainUuid Site domain UUID.
      * @param string|null $companySlug Tenant override for system administrators.
@@ -1137,6 +1221,87 @@ trait SiteDomainClientOperations
             '/api/v1/site-domains/' . Path::segment($domainUuid) . '/probes',
             ['companySlug' => $companySlug],
             array_filter(['probes' => $probes === null ? null : array_map(static fn (SiteProbeSpec $item): array => $item->serialise(), $probes)], static fn (mixed $value): bool => $value !== null),
+        ));
+    }
+
+    /**
+     * List the places a domain can be checked from and the latest results of those turned on.
+     *
+     * @param string $domainUuid Site domain UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function listRegions(string $domainUuid, ?string $companySlug = null): SiteRegions
+    {
+        return SiteRegions::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . '/regions',
+            ['companySlug' => $companySlug],
+        ));
+    }
+
+    /**
+     * Replace the places a domain is checked from; it starts with every place on, and an empty list turns
+     * them off.
+     *
+     * @param string $domainUuid Site domain UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function setRegions(
+        string $domainUuid,
+        SiteRegionsRequest $request,
+        ?string $companySlug = null,
+    ): SiteRegions {
+        return SiteRegions::fromPayload($this->http->object(
+            'PUT',
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . '/regions',
+            ['companySlug' => $companySlug],
+            $request->serialise(),
+        ));
+    }
+
+    /**
+     * Queue a one-off check of a verified domain from every country.
+     *
+     * @param string $domainUuid Site domain UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function requestRegionCheck(string $domainUuid, ?string $companySlug = null): SiteRegionRun
+    {
+        return SiteRegionRun::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . '/region-check',
+            ['companySlug' => $companySlug],
+        ));
+    }
+
+    /**
+     * Get a domain's latest one-off check of its website, DNS and mail ports from every country Custd checks
+     * from.
+     *
+     * @param string $domainUuid Site domain UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function getRegionCheck(string $domainUuid, ?string $companySlug = null): SiteRegionRun
+    {
+        return SiteRegionRun::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . '/region-check',
+            ['companySlug' => $companySlug],
+        ));
+    }
+
+    /**
+     * List the certificates a domain has served, newest first.
+     *
+     * @param string $domainUuid Site domain UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function getCertificateHistory(string $domainUuid, ?string $companySlug = null): SiteCertificateHistory
+    {
+        return SiteCertificateHistory::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . '/certificate-history',
+            ['companySlug' => $companySlug],
         ));
     }
 

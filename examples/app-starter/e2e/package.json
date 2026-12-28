@@ -1,12 +1,13 @@
 {
-  "name": "@custd-examples/app-starter-e2e",
-  "version": "0.1.0",
+  "name": "e2e",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "playwright test --config ../playwright.config.ts"
+    "test": "playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.0"
+    "@haakco/custd-sdk": "^3.214.0",
+    "@playwright/test": "^1.66.0",
+    "yaml": "^2.8.0"
   }
 }

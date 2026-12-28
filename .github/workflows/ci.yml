@@ -43,6 +43,7 @@ jobs:
       php: ${{ steps.select.outputs.php }}
       rust: ${{ steps.select.outputs.rust }}
       sdkgen: ${{ steps.select.outputs.sdkgen }}
+      starter: ${{ steps.select.outputs.starter }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
@@ -363,7 +364,7 @@ jobs:
           CARGO_INCREMENTAL: "0"
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_PROFILE_TEST_DEBUG: "0"
-        run: cd sdk-rust && cargo clippy --all-targets --all-features -- -D warnings
+        run: cd sdk-rust && cargo clippy --all-targets --all-features -- -D warnings && cargo clippy --lib -- -D warnings
       - name: Test Rust SDK
         env:
           CARGO_INCREMENTAL: "0"
@@ -389,6 +390,108 @@ jobs:
         run: bash tools/sdkgen/run.sh -m unittest discover -s tools/sdkgen
       - name: Check the generated clients are current
         run: bash tools/sdkgen/run.sh tools/sdkgen/generate.py --check
+
+  # The app starter's five servers must answer alike: one set of HTTP tests runs each as Custd Hosting would, against
+  # a PostgreSQL that insists on TLS.
+  starter:
+    needs: [changes]
+    if: needs.changes.outputs.starter == 'true'
+    runs-on: haakco-build
+    timeout-minutes: 15
+    container:
+      image: ghcr.io/haakco/actions-runner:2
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --user root
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+        env:
+          POSTGRES_PASSWORD: starter
+        options: >-
+          --health-cmd "pg_isready --username postgres"
+          --health-interval 2s
+          --health-retries 30
+    env:
+      # Composer fetches GitHub VCS packages with the job token.
+      COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
+      STARTER_SERVER: ${{ matrix.server }}
+      # These runners put the services in the job's own pod, so they answer on loopback.
+      CONTRACT_DATABASE_URL: postgresql://postgres:starter@127.0.0.1:5432/postgres
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - server: go
+            test: go vet ./... && go test ./...
+          - server: node
+            test: npm ci && npm test
+          - server: python
+            test: python3 -m pip install --quiet --upgrade --target .hosting-deps -r requirements.txt && python3 -m unittest
+          - server: laravel
+            test: composer install --no-interaction && composer test
+          # In release mode, so the shared tests reuse this build of the dependencies.
+          - server: rust
+            test: cargo fmt --check && cargo clippy --release --all-targets --locked -- -D warnings && cargo test --release --locked
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        if: matrix.server == 'go'
+        with:
+          go-version-file: examples/app-starter/servers/go/go.mod
+          cache: true
+          cache-dependency-path: examples/app-starter/servers/go/go.sum
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        if: matrix.server == 'python'
+        with:
+          python-version: "3.15.3"
+          cache: pip
+          cache-dependency-path: examples/app-starter/servers/python/requirements.txt
+      # Keep the toolchain in step with the rust pin in mise.toml.
+      - name: Install Rust
+        if: matrix.server == 'rust'
+        env:
+          RUSTUP_UPDATE_ROOT: https://static.rust-lang.org/rustup
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --default-toolchain 1.100.1 --component clippy,rustfmt
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Cache Cargo downloads and build output
+        if: matrix.server == 'rust'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            examples/app-starter/servers/rust/target
+          key: ${{ runner.os }}-custd-starter-cargo-1.100.1-${{ hashFiles('examples/app-starter/servers/rust/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-custd-starter-cargo-1.100.1-
+      # The web server of Custd Hosting's Laravel image, at the version that image uses.
+      - name: Install FrankenPHP
+        if: matrix.server == 'laravel'
+        run: |
+          curl -fsSL -o frankenphp \
+            https://github.com/php/frankenphp/releases/download/v1.14.3/frankenphp-linux-x86_64
+          echo 'e1bfb6235af3d98b8c7a0d3d03ccb191aeabeec8d5edcb31d3606e9220ea4656  frankenphp' | sha256sum -c -
+          sudo install -m 0755 frankenphp /usr/local/bin/frankenphp
+          rm frankenphp
+          sudo update-alternatives --set php /usr/bin/php8.5
+      - name: Use this cluster's package cache
+        if: matrix.server == 'laravel'
+        run: bash scripts/use-composer-cache.sh
+      - name: Test the ${{ matrix.server }} server on its own
+        working-directory: examples/app-starter/servers/${{ matrix.server }}
+        run: ${{ matrix.test }}
+      - name: Run the shared HTTP tests
+        working-directory: examples/app-starter/contract
+        run: npm ci && npm test
 
   workflows:
     runs-on: haakco-build
@@ -433,6 +536,12 @@ jobs:
         run: bash scripts/check-sdk-version-identity.sh
       - name: Check SDK route coverage against the Custd snapshot
         run: python3 scripts/check-sdk-surface.py --complete
+      - name: Check that lockfiles name only public registries
+        run: |
+          bash scripts/test-check-lockfile-hosts.sh
+          python3 scripts/check-lockfile-hosts.py
+      - name: Test the app starter's SDK updater
+        run: bash scripts/test-update-app-starter-sdk.sh
       - name: Test the CI job selector
         run: bash scripts/test-select-ci-jobs.sh
       - name: Test release mirror publisher
@@ -450,7 +559,7 @@ jobs:
   ci-gate:
     name: CI gate
     if: always()
-    needs: [changes, go, js, python, php, php-analysis, php-laravel, php-wordpress, rust, sdkgen, workflows]
+    needs: [changes, go, js, python, php, php-analysis, php-laravel, php-wordpress, rust, sdkgen, starter, workflows]
     runs-on: haakco-build
     timeout-minutes: 5
     container:

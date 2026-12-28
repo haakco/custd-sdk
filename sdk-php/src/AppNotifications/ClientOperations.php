@@ -212,11 +212,14 @@ trait ClientOperations
      *
      * @param string $environmentId Project environment UUID.
      */
-    public function rotateDurableJobSigningSecret(string $environmentId): SigningSecretResponse
-    {
+    public function rotateDurableJobSigningSecret(
+        string $environmentId,
+        ?RotateSigningSecretRequest $request = null,
+    ): SigningSecretResponse {
         return SigningSecretResponse::fromPayload($this->http->object(
             'POST',
             '/v1/notifications/environments/' . Path::segment($environmentId) . '/jobs/signing-secret/rotate',
+            body: $request?->serialise(),
         ));
     }
 

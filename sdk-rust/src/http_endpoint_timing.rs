@@ -1,13 +1,14 @@
 //! Bounded server-side HTTP endpoint timing event builder and sender.
 
 use std::collections::BTreeMap;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::SystemTime;
 
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 
 use crate::client::CustdClient;
 use crate::ingest::{DeviceContext, EventContext};
+use crate::rfc3339::format_rfc3339_utc;
 use crate::{Error, EventEnvelope, EventIngestReceipt, Result};
 
 pub const HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG: &str = "http-endpoint-timing";
@@ -324,7 +325,7 @@ impl HttpEndpointTimingInput {
         let timestamp = payload
             .occurred_at
             .clone()
-            .unwrap_or_else(current_rfc3339_utc);
+            .unwrap_or_else(|| format_rfc3339_utc(SystemTime::now()));
 
         let mut labels = BTreeMap::new();
         if let Some(env) = self
@@ -409,32 +410,4 @@ fn random_uuid_v4() -> Result<String> {
         bytes[14],
         bytes[15],
     ))
-}
-
-fn current_rfc3339_utc() -> String {
-    let secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
-    let days = (secs / 86_400) as i64;
-    let rem = secs % 86_400;
-    let hour = rem / 3_600;
-    let minute = (rem % 3_600) / 60;
-    let second = rem % 60;
-    let (year, month, day) = civil_from_days(days);
-    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
-}
-
-// Howard Hinnant's civil-from-days algorithm (UTC proleptic Gregorian calendar).
-fn civil_from_days(z: i64) -> (i64, u32, u32) {
-    let z = z + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097) as u64;
-    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = (yoe as i64) + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = y + i64::from(m <= 2);
-    (year, m as u32, d as u32)
 }

@@ -1,579 +1,68 @@
-import { randomUUID } from "node:crypto";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { pathToFileURL } from "node:url";
-import {
-  APP_USER_GATEWAY_PREFIX,
-  AppUserGateway,
-  type AppUserImportedRow,
-  type ApplicationPrincipal,
-  CustdClient,
-} from "@haakco/custd-sdk";
-import pg from "pg";
+// The app's server: a JSON API for the web app, checked by Custd sign-in and stored in PostgreSQL.
+//
+//   node dist/server.js             serve the API
+//   node dist/server.js --migrate   bring the database up to date, then exit
+//   node dist/server.js --digest    count tasks and email the totals, then exit
+import { createServer } from "node:http";
+import { CustdClient } from "@haakco/custd-sdk";
+import { createApp } from "./app.js";
+import { runDailyDigest } from "./digest.js";
+import { MemoryTaskStore } from "./memory-store.js";
+import { migrate } from "./migrate.js";
+import { connectPool, PostgresTaskStore } from "./postgres-store.js";
+import type { TaskStore } from "./store.js";
 
-const { Pool } = pg;
+// How long requests in hand may take to finish once the server is told to stop.
+const DRAIN_MS = 10_000;
 
-export type Task = {
-  id: string;
-  organisationId: string;
-  title: string;
-  completed: boolean;
-  attachmentFileId?: string;
-  attachmentFilename?: string;
-  createdBy: string;
-  createdAt: string;
-  updatedAt: string;
-};
+const { DATABASE_URL, DIGEST_RECIPIENT_EMAIL, HOST = "0.0.0.0", PORT = "3000" } = process.env;
 
-export type TaskPatch = {
-  title?: string;
-  completed?: boolean;
-};
-
-export interface TaskStore {
-  readonly storageName: "postgres" | "memory";
-  list(orgId: string): Promise<Task[]>;
-  create(task: Task): Promise<Task>;
-  /** Stores the tasks whose ID is not stored yet, so a repeated import changes nothing. */
-  createMissing(tasks: Task[]): Promise<void>;
-  deleteImported(orgId: string, importId: string): Promise<void>;
-  update(orgId: string, taskId: string, patch: TaskPatch): Promise<Task | null>;
-  toggleComplete(orgId: string, taskId: string): Promise<Task | null>;
-  setAttachment(orgId: string, taskId: string, fileId: string, filename: string): Promise<Task | null>;
-  get(orgId: string, taskId: string): Promise<Task | null>;
-  delete(orgId: string, taskId: string): Promise<boolean>;
-  close?(): Promise<void>;
+/** Uses PostgreSQL when DATABASE_URL is set, and memory for a first look without a database. */
+async function openStore(): Promise<TaskStore> {
+  return DATABASE_URL ? new PostgresTaskStore(await connectPool(DATABASE_URL)) : new MemoryTaskStore();
 }
 
-/**
- * Starts the ID of every task from one import. The row number completes it, so each row becomes at most one task
- * however often the import is handed over.
- */
-const importedTaskPrefix = (importId: string) => `task-import-${importId}-`;
-
-type TaskRow = {
-  id: string;
-  organisation_id: string;
-  title: string;
-  completed: boolean;
-  attachment_file_id: string | null;
-  attachment_filename: string | null;
-  created_by: string;
-  created_at: Date | string;
-  updated_at: Date | string;
-};
-
-function rowToTask(row: TaskRow): Task {
-  const task: Task = {
-    id: row.id,
-    organisationId: row.organisation_id,
-    title: row.title,
-    completed: row.completed,
-    createdBy: row.created_by,
-    createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
-    updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : String(row.updated_at),
-  };
-  if (row.attachment_file_id) task.attachmentFileId = row.attachment_file_id;
-  if (row.attachment_filename) task.attachmentFilename = row.attachment_filename;
-  return task;
-}
-
-export class PostgresTaskStore implements TaskStore {
-  readonly storageName = "postgres" as const;
-
-  constructor(private readonly pool: pg.Pool) {}
-
-  static async connect(connectionString: string): Promise<PostgresTaskStore> {
-    const pool = new Pool({ connectionString, max: 10 });
-    try {
-      await pool.query("SELECT 1");
-    } catch (err) {
-      await pool.end().catch(() => undefined);
-      throw err;
-    }
-    return new PostgresTaskStore(pool);
-  }
-
-  async close(): Promise<void> {
-    await this.pool.end();
-  }
-
-  async list(orgId: string): Promise<Task[]> {
-    const res = await this.pool.query<TaskRow>(
-      `SELECT id, organisation_id, title, completed, attachment_file_id, attachment_filename,
-              created_by, created_at, updated_at
-       FROM tasks
-       WHERE organisation_id = $1
-       ORDER BY created_at DESC`,
-      [orgId],
-    );
-    return res.rows.map(rowToTask);
-  }
-
-  async create(task: Task): Promise<Task> {
-    const res = await this.pool.query<TaskRow>(
-      `INSERT INTO tasks (id, organisation_id, title, completed, created_by, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING id, organisation_id, title, completed, attachment_file_id, attachment_filename,
-                 created_by, created_at, updated_at`,
-      [task.id, task.organisationId, task.title, task.completed, task.createdBy, task.createdAt, task.updatedAt],
-    );
-    return rowToTask(res.rows[0]);
-  }
-
-  async createMissing(tasks: Task[]): Promise<void> {
-    await this.pool.query(
-      `INSERT INTO tasks (id, organisation_id, title, completed, created_by, created_at, updated_at)
-       SELECT id, "organisationId", title, completed, "createdBy", "createdAt", "updatedAt"
-       FROM jsonb_to_recordset($1::jsonb) AS task(
-         id text, "organisationId" text, title text, completed boolean, "createdBy" text,
-         "createdAt" timestamptz, "updatedAt" timestamptz)
-       ON CONFLICT (id) DO NOTHING`,
-      [JSON.stringify(tasks)],
-    );
-  }
-
-  async deleteImported(orgId: string, importId: string): Promise<void> {
-    await this.pool.query(`DELETE FROM tasks WHERE organisation_id = $1 AND starts_with(id, $2)`, [
-      orgId,
-      importedTaskPrefix(importId),
-    ]);
-  }
-
-  async update(orgId: string, taskId: string, patch: TaskPatch): Promise<Task | null> {
-    const res = await this.pool.query<TaskRow>(
-      `UPDATE tasks
-       SET title = COALESCE($3, title),
-           completed = COALESCE($4, completed),
-           updated_at = $5
-       WHERE id = $1 AND organisation_id = $2
-       RETURNING id, organisation_id, title, completed, attachment_file_id, attachment_filename,
-                 created_by, created_at, updated_at`,
-      [taskId, orgId, patch.title ?? null, patch.completed ?? null, new Date().toISOString()],
-    );
-    return res.rows[0] ? rowToTask(res.rows[0]) : null;
-  }
-
-  async toggleComplete(orgId: string, taskId: string): Promise<Task | null> {
-    const res = await this.pool.query<TaskRow>(
-      `UPDATE tasks
-       SET completed = NOT completed, updated_at = $3
-       WHERE id = $1 AND organisation_id = $2
-       RETURNING id, organisation_id, title, completed, attachment_file_id, attachment_filename,
-                 created_by, created_at, updated_at`,
-      [taskId, orgId, new Date().toISOString()],
-    );
-    return res.rows[0] ? rowToTask(res.rows[0]) : null;
-  }
-
-  async setAttachment(orgId: string, taskId: string, fileId: string, filename: string): Promise<Task | null> {
-    const res = await this.pool.query<TaskRow>(
-      `UPDATE tasks
-       SET attachment_file_id = $3, attachment_filename = $4, updated_at = $5
-       WHERE id = $1 AND organisation_id = $2
-       RETURNING id, organisation_id, title, completed, attachment_file_id, attachment_filename,
-                 created_by, created_at, updated_at`,
-      [taskId, orgId, fileId, filename, new Date().toISOString()],
-    );
-    return res.rows[0] ? rowToTask(res.rows[0]) : null;
-  }
-
-  async get(orgId: string, taskId: string): Promise<Task | null> {
-    const res = await this.pool.query<TaskRow>(
-      `SELECT id, organisation_id, title, completed, attachment_file_id, attachment_filename,
-              created_by, created_at, updated_at
-       FROM tasks
-       WHERE id = $1 AND organisation_id = $2`,
-      [taskId, orgId],
-    );
-    return res.rows[0] ? rowToTask(res.rows[0]) : null;
-  }
-
-  async delete(orgId: string, taskId: string): Promise<boolean> {
-    const res = await this.pool.query(`DELETE FROM tasks WHERE id = $1 AND organisation_id = $2`, [taskId, orgId]);
-    return (res.rowCount ?? 0) > 0;
-  }
-}
-
-export class MemoryTaskStore implements TaskStore {
-  readonly storageName = "memory" as const;
-  private readonly rows = new Map<string, Task>();
-
-  async list(orgId: string): Promise<Task[]> {
-    return [...this.rows.values()]
-      .filter((t) => t.organisationId === orgId)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }
-  async create(task: Task): Promise<Task> {
-    this.rows.set(task.id, task);
-    return task;
-  }
-  async createMissing(tasks: Task[]): Promise<void> {
-    for (const task of tasks) if (!this.rows.has(task.id)) this.rows.set(task.id, task);
-  }
-  async deleteImported(orgId: string, importId: string): Promise<void> {
-    const prefix = importedTaskPrefix(importId);
-    for (const task of this.rows.values()) {
-      if (task.organisationId === orgId && task.id.startsWith(prefix)) this.rows.delete(task.id);
-    }
-  }
-  async update(orgId: string, taskId: string, patch: TaskPatch): Promise<Task | null> {
-    const task = this.rows.get(taskId);
-    if (!task || task.organisationId !== orgId) return null;
-    const updated: Task = {
-      ...task,
-      title: patch.title ?? task.title,
-      completed: patch.completed ?? task.completed,
-      updatedAt: new Date().toISOString(),
-    };
-    this.rows.set(taskId, updated);
-    return updated;
-  }
-  async toggleComplete(orgId: string, taskId: string): Promise<Task | null> {
-    const task = this.rows.get(taskId);
-    if (!task || task.organisationId !== orgId) return null;
-    const updated = { ...task, completed: !task.completed, updatedAt: new Date().toISOString() };
-    this.rows.set(taskId, updated);
-    return updated;
-  }
-  async setAttachment(orgId: string, taskId: string, fileId: string, filename: string): Promise<Task | null> {
-    const task = this.rows.get(taskId);
-    if (!task || task.organisationId !== orgId) return null;
-    const updated = { ...task, attachmentFileId: fileId, attachmentFilename: filename, updatedAt: new Date().toISOString() };
-    this.rows.set(taskId, updated);
-    return updated;
-  }
-  async get(orgId: string, taskId: string): Promise<Task | null> {
-    const task = this.rows.get(taskId);
-    return task && task.organisationId === orgId ? task : null;
-  }
-  async delete(orgId: string, taskId: string): Promise<boolean> {
-    const task = this.rows.get(taskId);
-    if (!task || task.organisationId !== orgId) return false;
-    return this.rows.delete(taskId);
-  }
-}
-
-/** Emails a task reminder through Custd. It needs no template: Custd sends the title and body. */
-export async function sendTaskReminder(client: CustdClient, task: Task, recipientEmail: string) {
-  const sent = await client.app.inbox.notify({
-    sourceKey: `task-reminder:${task.id}:${recipientEmail}`,
-    eventKey: "task.reminder",
-    // The address may belong to someone without an account, so it stands in for the person.
-    recipientSubject: recipientEmail,
-    recipientEmail,
-    preferredChannels: ["email"],
-    title: `Reminder: ${task.title}`,
-    body: `The task "${task.title}" is waiting for you.`,
-  });
-  if (sent.chosenChannel !== "email") throw new Error(`reminder was not sent: ${sent.status}`);
-  return sent;
-}
-
-/** Answers the web app's Custd screens, and turns imported rows into tasks. */
-function createGateway(client: CustdClient, store: TaskStore): AppUserGateway {
-  return new AppUserGateway(client.app, {
-    imports: {
-      fields: [{ name: "title", type: "string", required: true, label: "Task title" }],
-      onCommitted: (principal, importId, rows) =>
-        store.createMissing(rows.map((row) => importedTask(principal, importId, row))),
-      onUndone: (principal, importId) => store.deleteImported(principal.organisationId, importId),
-    },
-  });
-}
-
-function importedTask(principal: ApplicationPrincipal, importId: string, row: AppUserImportedRow): Task {
-  const now = new Date().toISOString();
-  return {
-    id: `${importedTaskPrefix(importId)}${row.rowNumber}`,
-    organisationId: principal.organisationId,
-    title: String(row.values.title ?? "").trim(),
-    completed: false,
-    createdBy: principal.subject,
-    createdAt: now,
-    updatedAt: now,
-  };
-}
-
-function isAdmin(principal: ApplicationPrincipal): boolean {
-  return principal.role === "administrator" || principal.roles.includes("administrator");
-}
-
-const MAX_BODY_BYTES = 1024 * 1024;
-
-class RequestError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-  ) {
-    super(code);
-  }
-}
-
-function writeJson(res: ServerResponse, status: number, body: unknown) {
-  res.writeHead(status, { "content-type": "application/json" });
-  res.end(JSON.stringify(body));
-}
-
-async function readBody(req: IncomingMessage, maxBytes = MAX_BODY_BYTES): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  let total = 0;
-  for await (const chunk of req) {
-    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-    total += buf.length;
-    if (total > maxBytes) {
-      req.resume();
-      throw new RequestError(413, "payload_too_large");
-    }
-    chunks.push(buf);
-  }
-  return Buffer.concat(chunks);
-}
-
-function parseJsonBody<T extends Record<string, unknown>>(raw: Buffer): { ok: true; value: T } | { ok: false } {
+async function runMigrate(): Promise<void> {
+  if (!DATABASE_URL) throw new Error("DATABASE_URL is not set");
+  const pool = await connectPool(DATABASE_URL);
   try {
-    const parsed: unknown = JSON.parse(raw.toString("utf8") || "{}");
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-      return { ok: false };
-    }
-    return { ok: true, value: parsed as T };
-  } catch {
-    return { ok: false };
+    await migrate(pool);
+  } finally {
+    await pool.end();
   }
 }
 
-function decodePathParam(segment: string): string {
+async function runDigest(): Promise<void> {
+  const store = await openStore();
   try {
-    return decodeURIComponent(segment);
-  } catch {
-    throw new RequestError(400, "invalid_path_encoding");
+    const email = DIGEST_RECIPIENT_EMAIL
+      ? { client: CustdClient.fromEnvironment(), recipient: DIGEST_RECIPIENT_EMAIL }
+      : undefined;
+    console.log(JSON.stringify(await runDailyDigest(store, email)));
+  } finally {
+    await store.close();
   }
 }
 
-function extractBearerToken(header: string | undefined): string {
-  if (!header) return "";
-  return header.slice(0, 7).toLowerCase() === "bearer " ? header.slice(7).trim() : "";
-}
+async function serve(): Promise<void> {
+  const store = await openStore();
+  const server = createServer(createApp(CustdClient.fromEnvironment(), store));
+  server.listen(Number(PORT), HOST, () => console.log(`listening on ${HOST}:${PORT}, storage ${store.storageName}`));
 
-function parseAttachment(
-  req: IncomingMessage,
-  raw: Buffer,
-): { filename: string; contentType: string; bytes: Buffer } | null {
-  const reqCT = String(req.headers["content-type"] ?? "")
-    .split(";")[0]
-    .trim()
-    .toLowerCase();
-  if (reqCT === "application/json") {
-    const parsed = parseJsonBody<{ filename?: string; contentType?: string; contentBase64?: string }>(raw);
-    if (!parsed.ok || typeof parsed.value.contentBase64 !== "string" || !parsed.value.contentBase64.trim()) {
-      return null;
-    }
-    const b64 = parsed.value.contentBase64.trim();
-    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(b64) || b64.length % 4 !== 0) return null;
-    return {
-      filename: (parsed.value.filename ?? "").trim() || "attachment.bin",
-      contentType: (parsed.value.contentType ?? "").trim() || "application/octet-stream",
-      bytes: Buffer.from(b64, "base64"),
-    };
-  }
-  return {
-    filename: String(req.headers["x-filename"] ?? "").trim() || "attachment.bin",
-    contentType: String(req.headers["content-type"] ?? "").trim() || "application/octet-stream",
-    bytes: raw,
+  const stop = () => {
+    setTimeout(() => {
+      console.error("closing requests that did not finish");
+      process.exit(0);
+    }, DRAIN_MS);
+    server.close(async () => {
+      await store.close();
+      process.exit(0);
+    });
   };
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
 }
 
-export function createTaskHandler(client: CustdClient, store: TaskStore) {
-  const verifier = client.app.verifier();
-  const gateway = createGateway(client, store);
-
-  return async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    try {
-      const url = new URL(req.url ?? "/", "http://127.0.0.1");
-      const method = req.method ?? "GET";
-
-      if (url.pathname === "/healthz" && method === "GET") {
-        return writeJson(res, 200, { ok: true, storage: store.storageName });
-      }
-
-      const token = extractBearerToken(req.headers.authorization);
-      if (url.pathname.startsWith(`${APP_USER_GATEWAY_PREFIX}/`)) {
-        const answer = await gateway.handle({
-          method,
-          path: url.pathname.slice(APP_USER_GATEWAY_PREFIX.length),
-          query: url.searchParams,
-          body: await readBody(req),
-          bearerToken: token,
-        });
-        res.writeHead(answer.status, answer.headers);
-        res.end(answer.body);
-        return;
-      }
-
-      let principal: ApplicationPrincipal;
-      try {
-        principal = await verifier.verify(token);
-      } catch {
-        return writeJson(res, 401, { error: "unauthorized" });
-      }
-
-      if (url.pathname === "/api/me" && method === "GET") {
-        return writeJson(res, 200, {
-          subject: principal.subject,
-          organisationId: principal.organisationId,
-          role: principal.role,
-          roles: principal.roles,
-        });
-      }
-
-      if (url.pathname === "/api/tasks" && method === "GET") {
-        return writeJson(res, 200, { tasks: await store.list(principal.organisationId) });
-      }
-
-      if (url.pathname === "/api/tasks" && method === "POST") {
-        const parsed = parseJsonBody<{ title?: string }>(await readBody(req));
-        const title = parsed.ok ? String(parsed.value.title ?? "").trim() : "";
-        if (!title) return writeJson(res, 400, { error: "title_required" });
-        const now = new Date().toISOString();
-        const created = await store.create({
-          id: `task-${randomUUID()}`,
-          organisationId: principal.organisationId,
-          title,
-          completed: false,
-          createdBy: principal.subject,
-          createdAt: now,
-          updatedAt: now,
-        });
-        return writeJson(res, 201, { task: created });
-      }
-
-      const complete = url.pathname.match(/^\/api\/tasks\/([^/]+)\/complete$/);
-      if (complete && method === "POST") {
-        const updated = await store.toggleComplete(principal.organisationId, decodePathParam(complete[1]));
-        return updated ? writeJson(res, 200, { task: updated }) : writeJson(res, 404, { error: "not_found" });
-      }
-
-      const attachment = url.pathname.match(/^\/api\/tasks\/([^/]+)\/attachment$/);
-      if (attachment && method === "POST") {
-        const taskId = decodePathParam(attachment[1]);
-        const existing = await store.get(principal.organisationId, taskId);
-        if (!existing) return writeJson(res, 404, { error: "not_found" });
-        const parsed = parseAttachment(req, await readBody(req));
-        if (!parsed) return writeJson(res, 400, { error: "invalid_attachment" });
-        const uploaded = await client.app.files.uploadFile(principal.organisationId, parsed.bytes, {
-          profile: "document",
-          filename: parsed.filename,
-          declaredContentType: parsed.contentType,
-        });
-        const updated = await store.setAttachment(
-          principal.organisationId,
-          existing.id,
-          uploaded.fileId,
-          uploaded.originalFilename,
-        );
-        return writeJson(res, 200, { task: updated });
-      }
-
-      if (attachment && method === "GET") {
-        const existing = await store.get(principal.organisationId, decodePathParam(attachment[1]));
-        if (!existing?.attachmentFileId) return writeJson(res, 404, { error: "not_found" });
-        const grant = await client.app.files.createDownloadGrant(principal.organisationId, existing.attachmentFileId, {
-          disposition: "attachment",
-          ttlSeconds: 300,
-        });
-        return writeJson(res, 200, { downloadUrl: grant.downloadUrl });
-      }
-
-      const remind = url.pathname.match(/^\/api\/tasks\/([^/]+)\/remind$/);
-      if (remind && method === "POST") {
-        const existing = await store.get(principal.organisationId, decodePathParam(remind[1]));
-        if (!existing) return writeJson(res, 404, { error: "not_found" });
-        const parsed = parseJsonBody<{ recipientEmail?: string }>(await readBody(req));
-        const recipient = parsed.ok ? String(parsed.value.recipientEmail ?? "").trim() : "";
-        if (!recipient) return writeJson(res, 400, { error: "recipient_email_required" });
-        const sent = await sendTaskReminder(client, existing, recipient);
-        return writeJson(res, 200, { notificationId: sent.notificationId });
-      }
-
-      const notify = url.pathname.match(/^\/api\/tasks\/([^/]+)\/notify$/);
-      if (notify && method === "POST") {
-        if (!isAdmin(principal)) return writeJson(res, 403, { error: "administrator_required" });
-        const existing = await store.get(principal.organisationId, decodePathParam(notify[1]));
-        if (!existing) return writeJson(res, 404, { error: "not_found" });
-        const parsed = parseJsonBody<{ recipientEmail?: string }>(await readBody(req));
-        const recipient = parsed.ok ? String(parsed.value.recipientEmail ?? "").trim() : "";
-        if (!recipient) return writeJson(res, 400, { error: "recipient_email_required" });
-        const sent = await sendTaskReminder(client, existing, recipient);
-        return writeJson(res, 202, {
-          status: sent.status,
-          notificationId: sent.notificationId,
-        });
-      }
-
-      const single = url.pathname.match(/^\/api\/tasks\/([^/]+)$/);
-      if (single && method === "PATCH") {
-        const taskId = decodePathParam(single[1]);
-        const parsed = parseJsonBody<{ title?: unknown; completed?: unknown }>(await readBody(req));
-        if (!parsed.ok) return writeJson(res, 400, { error: "invalid_json" });
-        const patch: TaskPatch = {};
-        if (parsed.value.title !== undefined) {
-          const title = String(parsed.value.title).trim();
-          if (!title) return writeJson(res, 400, { error: "title_required" });
-          patch.title = title;
-        }
-        if (parsed.value.completed !== undefined) {
-          if (typeof parsed.value.completed !== "boolean") {
-            return writeJson(res, 400, { error: "invalid_completed" });
-          }
-          patch.completed = parsed.value.completed;
-        }
-        const updated = await store.update(principal.organisationId, taskId, patch);
-        return updated ? writeJson(res, 200, { task: updated }) : writeJson(res, 404, { error: "not_found" });
-      }
-
-      if (single && method === "DELETE") {
-        if (!isAdmin(principal)) return writeJson(res, 403, { error: "administrator_required" });
-        const deleted = await store.delete(principal.organisationId, decodePathParam(single[1]));
-        if (!deleted) return writeJson(res, 404, { error: "not_found" });
-        res.writeHead(204);
-        res.end();
-        return;
-      }
-
-      writeJson(res, 404, { error: "not_found" });
-    } catch (err) {
-      if (!res.headersSent) {
-        if (err instanceof RequestError) {
-          writeJson(res, err.status, { error: err.code });
-        } else {
-          writeJson(res, 500, { error: "internal_error" });
-        }
-      }
-    }
-  };
-}
-
-export async function createStoreFromEnv(env: NodeJS.ProcessEnv = process.env): Promise<TaskStore> {
-  const dsn = (env.DATABASE_URL ?? "").trim();
-  if (dsn) {
-    return PostgresTaskStore.connect(dsn);
-  }
-  return new MemoryTaskStore();
-}
-
-const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
-if (isMain) {
-  const client = CustdClient.fromEnvironment();
-  const store = await createStoreFromEnv();
-  const port = Number(process.env.PORT ?? 8080);
-  const server = createServer(createTaskHandler(client, store));
-  server.listen(port, "0.0.0.0", () => {
-    console.log(`app-starter Node server listening on 0.0.0.0:${port} (storage=${store.storageName})`);
-  });
-  const shutdown = async () => {
-    server.close();
-    await store.close?.();
-    process.exit(0);
-  };
-  process.on("SIGINT", () => void shutdown());
-  process.on("SIGTERM", () => void shutdown());
-}
+if (process.argv.includes("--migrate")) await runMigrate();
+else if (process.argv.includes("--digest")) await runDigest();
+else await serve();

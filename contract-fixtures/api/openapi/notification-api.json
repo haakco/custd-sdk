@@ -739,6 +739,15 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RotateSigningSecretRequest"
+              }
+            }
+          }
+        },
         "security": [
           {
             "bearerAuth": []
@@ -3095,6 +3104,20 @@
           "channel",
           "text"
         ],
+        "type": "object"
+      },
+      "RotateSigningSecretRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "force": {
+            "description": "Overwrite even while a previous secret grace window is active.",
+            "type": "boolean"
+          },
+          "revokePrevious": {
+            "description": "Revoke the previous secret immediately (no grace window).",
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "SigningSecretResponse": {

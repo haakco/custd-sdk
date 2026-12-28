@@ -356,6 +356,7 @@ operations:
   getAppHostingUsage: {method: usage}
   getAppHostingUsageLive: {method: usageLive}
   exportAppHostingPrivateAccessHistory: {send: {format: json}}
+  exportAppHostingPrivateAccessCurrentAccess: {send: {format: json}}
   restoreAppHostingBucketObject: {method: restoreBucketObject}
   listAppHostingBucketVersions: {method: listBucketVersions, objects: {query: {class: AppHosting\BucketVersionQuery, names: {prefix: prefix, keyMarker: keyMarker, versionIdMarker: versionIdMarker, limit: limit}}}}
   listAppHostingDatabaseBackupSources: {method: databaseBackupSources}
@@ -592,6 +593,8 @@ operations:
   getSiteAIVisibility: {method: getAIVisibility, client: Admin\SiteAccessLogClient}
   getSiteAIPlatformUsage: {method: getPlatformUsage}
   listSiteInsightsTasks: {method: getSiteInsightsTasks, client: Admin\SiteDomainClient}
+  listCheckLocations: {method: listCheckLocations, client: Admin\SiteDomainClient}
+  setCheckLocation: {method: setCheckLocation, client: Admin\SiteDomainClient}
   getSiteAlertDestination: {method: getAlertDestination}
   setSiteAlertDestination: {method: setAlertDestination, args: [siteUuid, request, companySlug]}
   listSiteAlertDestinations: {method: listAlertDestinations}
@@ -646,7 +649,7 @@ operations:
   addSiteDMARCReport: {method: addDMARCReport}
   listSiteDMARCReports: {method: getDMARCReports}
   requestSiteUptimeCheck: {method: requestUptimeCheck, client: Admin\SiteDomainClient}
-  getSiteUptimeHistory: {method: getUptimeHistory, client: Admin\SiteDomainClient}
+  getSiteUptimeHistory: {method: getUptimeHistory, client: Admin\SiteDomainClient, args: [domainUuid, responseDays, companySlug, region]}
   listSiteIncidents: {method: listIncidents, client: Admin\SiteDomainClient}
   acknowledgeSiteIncident: {method: acknowledgeIncident, client: Admin\SiteDomainClient}
   createSiteHeartbeat: {method: createHeartbeat}
@@ -657,6 +660,15 @@ operations:
   listSiteMaintenance: {method: listMaintenance}
   cancelSiteMaintenance: {method: cancelMaintenance}
   listSiteProbes: {method: listProbes, client: Admin\SiteDomainClient}
+  listSiteRegions: {method: listRegions, client: Admin\SiteDomainClient}
+  setSiteRegions: {method: setRegions, client: Admin\SiteDomainClient}
+  requestSiteRegionCheck: {method: requestRegionCheck, client: Admin\SiteDomainClient}
+  getSiteRegionCheck: {method: getRegionCheck, client: Admin\SiteDomainClient}
+  getSiteCertificateHistory: {method: getCertificateHistory, client: Admin\SiteDomainClient}
+  createSiteCampaignLinksBatch: {method: createCampaignLinksBatch, client: Admin\SiteCampaignLinkClient, file: Admin/SiteCampaignLinkClientOperations}
+  getSiteEncryptionCheck: {method: getEncryptionCheck}
+  listSiteEncryptionAdvisories: {method: listEncryptionAdvisories}
+  recheckSiteEncryption: {method: recheckEncryption}
   setSiteProbes: {method: setProbes, client: Admin\SiteDomainClient, flatten: true}
   getSiteStatusPageSettings: {method: getSettings}
   publishSiteStatusPage: {method: publish, args: [domainUuid, draft=body, companySlug]}
@@ -972,6 +984,30 @@ operations:
   deleteParser: {method: delete}
 
 types:
+  admin-api:SiteRegionPlaceStatus: Admin\SiteDomain\SiteRegionStatus
+  admin-api:SiteRegionCheckProtocol: {name: Admin\SiteDomain\SiteProbeProtocol, values: {http1.1: HTTP1_1, http2: HTTP2, http3: HTTP3}}
+  admin-api:SiteRegionRunCheckProtocol: {name: Admin\SiteDomain\SiteProbeProtocol, values: {http1.1: HTTP1_1, http2: HTTP2, http3: HTTP3}}
+  admin-api:CertificatePeriod: Admin\SiteDomain\SiteCertificatePeriod
+  admin-api:DNSOperator: Admin\SiteDomain\SiteDNSOperator
+  admin-api:DNSOperatorRole: Admin\SiteDomain\SiteDNSOperatorRole
+  admin-api:EncryptionAdvisoryEndpointService: Admin\SiteDomain\EncryptionService
+  admin-api:EncryptionAdvisoryReportId: Admin\SiteDomain\EncryptionAdvisoryID
+  admin-api:EncryptionAdvisoryResultAdvisoryId: Admin\SiteDomain\EncryptionAdvisoryID
+  admin-api:EncryptionAdvisoryResultVerdict: Admin\SiteDomain\EncryptionVerdict
+  admin-api:EncryptionOfferAnswer: Admin\SiteDomain\EncryptionAnswer
+  admin-api:EncryptionRecheckAdvisoryId: Admin\SiteDomain\EncryptionAdvisoryID
+  admin-api:EncryptionRecheckRequestAdvisoryId: Admin\SiteDomain\EncryptionAdvisoryID
+  admin-api:EncryptionWeaknessAnswer: Admin\SiteDomain\EncryptionAnswer
+  admin-api:ListSiteEncryptionAdvisoriesAdvisoryId: Admin\SiteDomain\EncryptionAdvisoryID
+  admin-api:MailDKIMKey: Admin\SiteDomain\SiteMailDKIMKey
+  admin-api:MailRecords: Admin\SiteDomain\SiteMailRecords
+  admin-api:MailRecordsMtaStsMode: Admin\SiteDomain\SiteMailMTASTSMode
+  admin-api:MailRecordsRouting: Admin\SiteDomain\SiteMailRouting
+  admin-api:PageFile: Admin\SiteDomain\SitePageFile
+  admin-api:PageFileOutcome: Admin\SiteDomain\SitePageFileOutcome
+  admin-api:RemoteReply: Admin\SiteDomain\SiteRemoteReply
+  admin-api:RemoteTLS: Admin\SiteDomain\SiteRemoteTLS
+  admin-api:SiteEncryptionEndpointService: Admin\SiteDomain\EncryptionService
   admin-api:MCPApprovalSummaryStatus: Admin\MCPApproval\MCPApprovalStatus
   # A client's own systems and stored metrics.
   analytics-api:ClientSystem: Analytics\Telemetry\System
@@ -1127,7 +1163,6 @@ types:
   admin-api:AppServerCredentialScopeAuditResponse: Admin\App\AppServerCredentialScopeAudit
   admin-api:AppSignInRequestMode: Admin\App\AppSignInMode
   admin-api:AppSummaryStatus: Admin\App\AppStatus
-  admin-api:ApplicationMembershipChoiceRole: Admin\AuthProject\ApplicationMembershipRole
   admin-api:ApplicationMembershipRevocation: Admin\AuthProject\MembershipRevocation
   admin-api:ApplicationMembershipRevokeRequest: Admin\AuthProject\MembershipRevokeRequest
   admin-api:ApplicationPrincipalIdentityExport: {absent: {traits: null}}
@@ -1746,9 +1781,9 @@ types:
   admin-api:SitePortfolioDomainStatus: Admin\SiteDomain\SiteUptimeStatus
   admin-api:SitePostmasterSummaryStatus: Admin\SiteDomain\SitePostmasterStatus
   admin-api:SiteProbeListResponse: Admin\SiteDomain\SiteProbeList
-  admin-api:SiteProbeProtocol: {values: {http1.1: HTTP1_1, http2: HTTP2}}
+  admin-api:SiteProbeProtocol: {values: {http1.1: HTTP1_1, http2: HTTP2, http3: HTTP3}}
   admin-api:SiteProbeSpecKind: Admin\SiteDomain\SiteProbeKind
-  admin-api:SiteProbeSpecProtocol: {name: Admin\SiteDomain\SiteProbeProtocol, values: {http1.1: HTTP1_1, http2: HTTP2}}
+  admin-api:SiteProbeSpecProtocol: {name: Admin\SiteDomain\SiteProbeProtocol, values: {http1.1: HTTP1_1, http2: HTTP2, http3: HTTP3}}
   admin-api:SiteRankingsPool: Admin\SiteDomain\SearchPoolAccess
   admin-api:SiteReferringDomainSources: Admin\SiteDomain\SiteLinkSource
   admin-api:SiteReferringDomainsRole: Admin\SiteDomain\SiteWebDomainRole
