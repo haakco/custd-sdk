@@ -417,7 +417,8 @@ jobs:
       # Composer fetches GitHub VCS packages with the job token.
       COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
       STARTER_SERVER: ${{ matrix.server }}
-      CONTRACT_DATABASE_URL: postgresql://postgres:starter@postgres:5432/postgres
+      # These runners put the services in the job's own pod, so they answer on loopback.
+      CONTRACT_DATABASE_URL: postgresql://postgres:starter@127.0.0.1:5432/postgres
     strategy:
       fail-fast: false
       matrix:
