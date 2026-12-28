@@ -28,6 +28,34 @@ final class MemoryTaskStore implements TaskStore
         return $scoped;
     }
 
+    public function summarizeByOrganisation(): array
+    {
+        /** @var array<string, array{open: int, completed: int}> $byOrg */
+        $byOrg = [];
+        foreach ($this->tasks as $task) {
+            if (!isset($byOrg[$task->organisationId])) {
+                $byOrg[$task->organisationId] = ['open' => 0, 'completed' => 0];
+            }
+            if ($task->completed) {
+                $byOrg[$task->organisationId]['completed']++;
+            } else {
+                $byOrg[$task->organisationId]['open']++;
+            }
+        }
+        ksort($byOrg);
+        $out = [];
+        foreach ($byOrg as $orgId => $counts) {
+            $out[] = new OrgDigest(
+                organisationId: $orgId,
+                openCount: $counts['open'],
+                completedCount: $counts['completed'],
+                totalCount: $counts['open'] + $counts['completed'],
+            );
+        }
+
+        return $out;
+    }
+
     public function get(string $organisationId, string $taskId): ?TaskRecord
     {
         $task = $this->tasks[$taskId] ?? null;

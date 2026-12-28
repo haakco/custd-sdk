@@ -110,6 +110,8 @@ class FakeSteps2To6Router:
         self.imports_by_org: dict[str, dict[str, dict[str, Any]]] = {}
         self.pdf_templates: list[dict[str, Any]] = []
         self.job_signing_secret = "jobsec_fake"
+        self.previous_job_signing_secret: str | None = None
+        self.previous_job_signing_secret_expires_at: datetime | None = None
 
     def _next_id(self, prefix: str) -> str:
         self._seq += 1
@@ -549,9 +551,22 @@ class FakeSteps2To6Router:
                 return _json_response(200, {"jobs": list(self.jobs.values())})
         if m := re.fullmatch(r"/v1/notifications/environments/[^/]+/jobs/signing-secret(/rotate)?", path):
             if method == ("POST" if m.group(1) else "GET"):
+                now_dt = datetime.now(UTC)
                 if m.group(1):
+                    self.previous_job_signing_secret = self.job_signing_secret
+                    self.previous_job_signing_secret_expires_at = now_dt + timedelta(hours=24)
                     self.job_signing_secret = f"jobsec_{self._next_id('rotated')}"
-                return _json_response(200, {"signingSecret": self.job_signing_secret})
+                payload_out: dict[str, Any] = {"signingSecret": self.job_signing_secret}
+                if (
+                    self.previous_job_signing_secret
+                    and self.previous_job_signing_secret_expires_at is not None
+                    and self.previous_job_signing_secret_expires_at > now_dt
+                ):
+                    payload_out["previousSigningSecret"] = self.previous_job_signing_secret
+                    payload_out["previousSigningSecretExpiresAt"] = _iso_utc(
+                        self.previous_job_signing_secret_expires_at
+                    )
+                return _json_response(200, payload_out)
         if m := re.fullmatch(r"/v1/notifications/environments/([^/]+)/jobs/([^/]+)", path):
             if method == "GET":
                 job_opt = self.jobs.get(urllib.parse.unquote(m.group(2)))

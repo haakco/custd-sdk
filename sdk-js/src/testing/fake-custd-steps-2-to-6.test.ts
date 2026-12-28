@@ -493,8 +493,17 @@ describe("AppClient Steps 2–6 with FakeCustd", () => {
     await expect(entitlements.deletePlan("pro")).rejects.toMatchObject({ status: 409, code: "plan_in_use" });
 
     const before = await jobs.signingSecret();
+    expect(before.previousSigningSecret).toBeUndefined();
+    expect(before.previousSigningSecretExpiresAt).toBeUndefined();
+
     const rotated = await jobs.rotateSigningSecret();
     expect(rotated.signingSecret).not.toBe(before.signingSecret);
+    expect(rotated.previousSigningSecret).toBe(before.signingSecret);
+    expect(rotated.previousSigningSecretExpiresAt).toBeDefined();
+    const expiresMs = Date.parse(rotated.previousSigningSecretExpiresAt ?? "");
+    const remainingMs = expiresMs - Date.now();
+    expect(remainingMs).toBeGreaterThan(23 * 60 * 60 * 1000);
+    expect(remainingMs).toBeLessThan(25 * 60 * 60 * 1000);
     expect(await jobs.signingSecret()).toEqual(rotated);
   });
 

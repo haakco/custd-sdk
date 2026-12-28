@@ -5,6 +5,9 @@ from __future__ import annotations
 import base64
 import json
 import os
+import socket
+import subprocess
+import sys
 import threading
 import unittest
 import urllib.error
@@ -15,7 +18,7 @@ from typing import Any
 
 from custd import CustdClient
 from custd.testing import FakeCustd
-from server import MemoryTaskStore, PostgresTaskStore, Task, TaskApp, create_http_server
+from server import MemoryTaskStore, PostgresTaskStore, Task, TaskApp, create_http_server, run_daily_digest
 
 
 class PythonStarterServerTest(unittest.TestCase):
@@ -148,6 +151,195 @@ class PythonStarterServerTest(unittest.TestCase):
 
         custd(f"/{created['importId']}/undo", {})
         self.assertEqual(tasks(), [])
+
+    def test_content_length_validation_body_caps_and_handle_custd_500(self) -> None:
+        fake = FakeCustd()
+        client = CustdClient.from_environment(
+            fake.environment(),
+            transport=fake.ingest_transport,
+            admin_transport=fake.admin_transport,
+            token_transport=fake.token_transport,
+            jwks_fetcher=fake.jwks_fetcher,
+        )
+        app = TaskApp(client, MemoryTaskStore())
+        httpd = create_http_server(app, "127.0.0.1", 0)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        token = fake.mint_token(subject="user-a", organisation_id="org-alpha", role="administrator", roles=["administrator"])
+
+        def send_raw(raw_http: bytes) -> tuple[int, dict[str, Any]]:
+            with socket.create_connection(("127.0.0.1", port), timeout=5) as sock:
+                sock.sendall(raw_http)
+                chunks: list[bytes] = []
+                while chunk := sock.recv(65536):
+                    chunks.append(chunk)
+            resp = b"".join(chunks)
+            head, body = resp.split(b"\r\n\r\n", 1)
+            status = int(head.split(b"\r\n", 1)[0].split()[1])
+            return status, json.loads(body.decode("utf-8"))
+
+        try:
+            # Invalid and negative Content-Length return 400 (never ValueError/crash).
+            for bad_cl in ("abc", "-5"):
+                status, payload = send_raw(
+                    f"POST /api/tasks HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+                    f"Authorization: Bearer {token}\r\nContent-Length: {bad_cl}\r\nConnection: close\r\n\r\n".encode()
+                )
+                self.assertEqual(status, 400)
+                self.assertEqual(payload["error"], "invalid_content_length")
+
+            # Oversized JSON Content-Length (> 1 MiB) returns 413 immediately without reading body.
+            status, payload = send_raw(
+                f"POST /api/tasks HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+                f"Authorization: Bearer {token}\r\nContent-Type: application/json\r\n"
+                f"Content-Length: {1024 * 1024 + 64}\r\nConnection: close\r\n\r\n".encode()
+            )
+            self.assertEqual(status, 413)
+            self.assertEqual(payload["error"], "payload_too_large")
+
+            # Oversized raw attachment (> 10 MiB) returns 413.
+            status, payload = send_raw(
+                f"POST /api/tasks/t1/attachment HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+                f"Authorization: Bearer {token}\r\nContent-Type: application/octet-stream\r\n"
+                f"Content-Length: {10 * 1024 * 1024 + 64}\r\nConnection: close\r\n\r\n".encode()
+            )
+            self.assertEqual(status, 413)
+
+            # Oversized base64 JSON attachment (> 14 MiB) returns 413.
+            status, payload = send_raw(
+                f"POST /api/tasks/t1/attachment HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+                f"Authorization: Bearer {token}\r\nContent-Type: application/json\r\n"
+                f"Content-Length: {14 * 1024 * 1024 + 64}\r\nConnection: close\r\n\r\n".encode()
+            )
+            self.assertEqual(status, 413)
+
+            # Uncaught exception in handle_custd returns structured 500 instead of dropping socket.
+            def boom(*_args: Any, **_kwargs: Any) -> Any:
+                raise RuntimeError("gateway exploded")
+
+            app.handle_custd = boom  # type: ignore[method-assign]
+            status, payload = send_raw(
+                f"GET /api/custd/me HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+                f"Authorization: Bearer {token}\r\nConnection: close\r\n\r\n".encode()
+            )
+            self.assertEqual(status, 500)
+            self.assertEqual(payload, {"error": "internal_error"})
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+    def test_postgres_store_reconnects_after_connection_drop(self) -> None:
+        class FakeDropError(Exception):
+            pass
+
+        connect_calls = 0
+
+        class FakeCursor:
+            def __init__(self, conn: FakeConn) -> None:
+                self._conn = conn
+                self._rows: list[tuple[Any, ...]] = []
+
+            def __enter__(self) -> FakeCursor:
+                return self
+
+            def __exit__(self, *_args: Any) -> None:
+                return None
+
+            def execute(self, sql: str, _params: Any = None) -> None:
+                if "SELECT 1" in sql:
+                    self._rows = [(1,)]
+                    return
+                if self._conn.fail_next:
+                    self._conn.fail_next = False
+                    self._conn.closed = True
+                    raise FakeDropError("server closed the connection unexpectedly")
+                self._rows = []
+
+            def fetchone(self) -> tuple[Any, ...] | None:
+                return self._rows[0] if self._rows else None
+
+            def fetchall(self) -> list[tuple[Any, ...]]:
+                return list(self._rows)
+
+        class FakeConn:
+            def __init__(self, fail_next: bool) -> None:
+                self.fail_next = fail_next
+                self.closed = False
+
+            def cursor(self) -> FakeCursor:
+                return FakeCursor(self)
+
+            def close(self) -> None:
+                self.closed = True
+
+        def fake_connect(_dsn: str, autocommit: bool = True) -> FakeConn:
+            nonlocal connect_calls
+            connect_calls += 1
+            assert autocommit is True
+            return FakeConn(fail_next=(connect_calls == 1))
+
+        store = PostgresTaskStore(
+            "postgres://unit-test",
+            _connect_fn=fake_connect,
+            _reconnect_errors=(FakeDropError,),
+        )
+        try:
+            self.assertEqual(connect_calls, 1)
+            self.assertEqual(store.list("org-alpha"), [])
+            self.assertEqual(connect_calls, 2)
+        finally:
+            store.close()
+
+    def test_daily_digest_and_cli_flags(self) -> None:
+        fake = FakeCustd()
+        client = CustdClient.from_environment(
+            fake.environment(),
+            transport=fake.ingest_transport,
+            admin_transport=fake.admin_transport,
+            token_transport=fake.token_transport,
+            jwks_fetcher=fake.jwks_fetcher,
+        )
+        store = MemoryTaskStore()
+        now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+        store.create(Task("t1", "org-alpha", "Open A", False, "u1", now, now))
+        store.create(Task("t2", "org-alpha", "Done A", True, "u1", now, now))
+        store.create(Task("t3", "org-beta", "Open B", False, "u2", now, now))
+
+        report = run_daily_digest(store)
+        self.assertEqual(report["event"], "daily_digest")
+        self.assertEqual(report["storage"], "memory")
+        self.assertEqual(report["totalTasks"], 3)
+        self.assertEqual(report["openTasks"], 2)
+        self.assertEqual(report["completedTasks"], 1)
+        self.assertEqual(report["notified"], 0)
+        self.assertEqual(
+            report["organisations"],
+            [
+                {"organisationId": "org-alpha", "openCount": 1, "completedCount": 1, "totalCount": 2},
+                {"organisationId": "org-beta", "openCount": 1, "completedCount": 0, "totalCount": 1},
+            ],
+        )
+
+        notified = run_daily_digest(store, client=client, recipient_email="ops@alpha.test")
+        self.assertEqual(notified["notified"], 1)
+
+        # CLI --digest and --run-digest exit 0 with JSON output and never bind HTTP.
+        server_py = Path(__file__).resolve().parents[1] / "server.py"
+        env = {k: v for k, v in os.environ.items() if not k.startswith("CUSTD_") and k != "DATABASE_URL"}
+        for flag in ("--digest", "--run-digest"):
+            proc = subprocess.run(
+                [sys.executable, str(server_py), flag],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            parsed = json.loads(proc.stdout.strip().splitlines()[-1])
+            self.assertEqual(parsed["event"], "daily_digest")
+            self.assertEqual(parsed["storage"], "memory")
 
     def test_postgres_store_integration(self) -> None:
         dsn = os.environ.get("TEST_DATABASE_URL", "").strip()

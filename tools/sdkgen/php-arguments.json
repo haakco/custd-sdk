@@ -9981,6 +9981,10 @@
     "subject",
     "html"
   ],
+  "AppNotifications\\RotateSigningSecretRequest": [
+    "force",
+    "revokePrevious"
+  ],
   "AppNotifications\\SendNotificationRequest": [
     "templateKey",
     "sourceKey",
@@ -10001,7 +10005,9 @@
     "scheduledAt"
   ],
   "AppNotifications\\SigningSecretResponse": [
-    "signingSecret"
+    "signingSecret",
+    "previousSigningSecret",
+    "previousSigningSecretExpiresAt"
   ],
   "AppNotifications\\SmsProviderView": [
     "id",

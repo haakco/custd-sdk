@@ -14,6 +14,9 @@ use Illuminate\Http\Response;
 
 final class TaskController
 {
+    private const int MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+    private const int MAX_ATTACHMENT_JSON_BYTES = 14 * 1024 * 1024;
+
     public function __construct(private readonly TaskService $tasks)
     {
     }
@@ -71,11 +74,21 @@ final class TaskController
     public function update(Request $request, string $id): JsonResponse
     {
         return $this->withPrincipal($request, function (ApplicationPrincipal $principal) use ($request, $id): JsonResponse {
-            $payload = $request->json()->all();
-            $title = array_key_exists('title', $payload) && is_string($payload['title']) ? $payload['title'] : null;
-            $completed = array_key_exists('completed', $payload) && is_bool($payload['completed'])
-                ? $payload['completed']
-                : null;
+            $payload = $this->decodeJsonObject($request, 'invalid_json');
+            $title = null;
+            if (array_key_exists('title', $payload)) {
+                if (!is_string($payload['title'])) {
+                    throw TaskException::badRequest('invalid_title');
+                }
+                $title = $payload['title'];
+            }
+            $completed = null;
+            if (array_key_exists('completed', $payload)) {
+                if (!is_bool($payload['completed'])) {
+                    throw TaskException::badRequest('invalid_completed');
+                }
+                $completed = $payload['completed'];
+            }
             $task = $this->tasks->updateTask($principal, $id, $title, $completed);
 
             return new JsonResponse(['task' => $task->toArray()]);
@@ -131,25 +144,66 @@ final class TaskController
         });
     }
 
+    /** @return array<string, mixed> */
+    private function decodeJsonObject(Request $request, string $errorCode): array
+    {
+        $raw = $request->getContent();
+        if (trim($raw) === '') {
+            return [];
+        }
+        try {
+            $decoded = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            throw TaskException::badRequest($errorCode);
+        }
+        if (!is_array($decoded) || ($decoded !== [] && array_is_list($decoded))) {
+            throw TaskException::badRequest($errorCode);
+        }
+
+        return $decoded;
+    }
+
     /** @return array{0:string, 1:string, 2:string} */
     private function parseAttachment(Request $request): array
     {
         $uploadedFile = $request->file('file');
         if ($uploadedFile !== null && $uploadedFile->isValid()) {
+            $size = $uploadedFile->getSize();
+            if ($size !== false && $size > self::MAX_ATTACHMENT_BYTES) {
+                throw TaskException::payloadTooLarge();
+            }
+            $bytes = (string) file_get_contents($uploadedFile->getRealPath());
+            if (strlen($bytes) > self::MAX_ATTACHMENT_BYTES) {
+                throw TaskException::payloadTooLarge();
+            }
+
             return [
                 $uploadedFile->getClientOriginalName(),
                 $uploadedFile->getClientMimeType() ?: 'application/octet-stream',
-                (string) file_get_contents($uploadedFile->getRealPath()),
+                $bytes,
             ];
         }
 
+        $raw = $request->getContent();
         $headerCt = strtolower(trim(explode(';', (string) $request->header('Content-Type', ''))[0]));
         if ($headerCt === 'application/json') {
-            $payload = $request->json()->all();
+            if (strlen($raw) > self::MAX_ATTACHMENT_JSON_BYTES) {
+                throw TaskException::payloadTooLarge();
+            }
+            $payload = $this->decodeJsonObject($request, 'invalid_attachment');
+            if (array_key_exists('filename', $payload) && $payload['filename'] !== null && !is_string($payload['filename'])) {
+                throw TaskException::badRequest('invalid_attachment');
+            }
+            if (array_key_exists('contentType', $payload) && $payload['contentType'] !== null && !is_string($payload['contentType'])) {
+                throw TaskException::badRequest('invalid_attachment');
+            }
             $encoded = is_string($payload['contentBase64'] ?? null) ? trim($payload['contentBase64']) : '';
             $decoded = $encoded !== '' ? base64_decode($encoded, true) : false;
             if ($decoded === false) {
                 throw TaskException::badRequest('invalid_attachment');
+            }
+            if (strlen($decoded) > self::MAX_ATTACHMENT_BYTES) {
+                throw TaskException::payloadTooLarge();
             }
 
             return [
@@ -163,10 +217,18 @@ final class TaskController
             ];
         }
 
+        $declaredLength = $request->header('Content-Length');
+        if (is_string($declaredLength) && ctype_digit(trim($declaredLength)) && (int) trim($declaredLength) > self::MAX_ATTACHMENT_BYTES) {
+            throw TaskException::payloadTooLarge();
+        }
+        if (strlen($raw) > self::MAX_ATTACHMENT_BYTES) {
+            throw TaskException::payloadTooLarge();
+        }
+
         return [
             (string) $request->header('X-Filename', 'attachment.bin'),
             (string) $request->header('Content-Type', 'application/octet-stream'),
-            $request->getContent(),
+            $raw,
         ];
     }
 

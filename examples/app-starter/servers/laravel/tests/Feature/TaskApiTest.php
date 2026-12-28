@@ -198,4 +198,136 @@ final class TaskApiTest extends TestCase
         $this->post("/api/custd/csv-imports/{$importId}/undo")->assertOk();
         $this->getJson('/api/tasks')->assertOk()->assertExactJson(['tasks' => []]);
     }
+
+    public function testPatchRejectsMalformedJsonNonStringTitleAndNonBooleanCompleted(): void
+    {
+        $admin = $this->fake->mintToken(new FakeTokenOptions(
+            subject: 'user-alpha',
+            organisationId: 'org-alpha',
+            role: 'administrator',
+            roles: ['administrator'],
+        ));
+
+        $taskId = (string) $this->withToken($admin)
+            ->postJson('/api/tasks', ['title' => 'Original'])
+            ->assertCreated()
+            ->json('task.id');
+
+        // Malformed JSON returns 400.
+        $this->call(
+            'PATCH',
+            "/api/tasks/{$taskId}",
+            [],
+            [],
+            [],
+            $this->transformHeadersToServerVars([
+                'Authorization' => 'Bearer ' . $admin,
+                'Content-Type' => 'application/json',
+            ]),
+            '{not valid json',
+        )->assertStatus(400);
+
+        // Non-string title values return 400.
+        foreach ([123, null, true, ['nested']] as $badTitle) {
+            $this->withToken($admin)
+                ->patchJson("/api/tasks/{$taskId}", ['title' => $badTitle])
+                ->assertStatus(400);
+        }
+
+        // Non-boolean completed values return 400.
+        foreach (['yes', 1, null, ['true']] as $badCompleted) {
+            $this->withToken($admin)
+                ->patchJson("/api/tasks/{$taskId}", ['completed' => $badCompleted])
+                ->assertStatus(400);
+        }
+    }
+
+    public function testAttachmentUploadEnforcesTenMiBLimit(): void
+    {
+        $admin = $this->fake->mintToken(new FakeTokenOptions(
+            subject: 'user-alpha',
+            organisationId: 'org-alpha',
+            role: 'administrator',
+            roles: ['administrator'],
+        ));
+
+        $taskId = (string) $this->withToken($admin)
+            ->postJson('/api/tasks', ['title' => 'Large file check'])
+            ->assertCreated()
+            ->json('task.id');
+
+        $oversizeRaw = str_repeat('a', (10 * 1024 * 1024) + 64);
+        $this->call(
+            'POST',
+            "/api/tasks/{$taskId}/attachment",
+            [],
+            [],
+            [],
+            $this->transformHeadersToServerVars([
+                'Authorization' => 'Bearer ' . $admin,
+                'X-Filename' => 'huge.bin',
+                'Content-Type' => 'application/octet-stream',
+            ]),
+            $oversizeRaw,
+        )->assertStatus(413);
+
+        $oversizeBase64 = base64_encode(str_repeat('b', (10 * 1024 * 1024) + 3));
+        $this->withToken($admin)
+            ->postJson("/api/tasks/{$taskId}/attachment", [
+                'filename' => 'huge-b64.bin',
+                'contentType' => 'application/octet-stream',
+                'contentBase64' => $oversizeBase64,
+            ])
+            ->assertStatus(413);
+    }
+
+    public function testDailyDigestCommandAndScheduleRun(): void
+    {
+        $adminA = $this->fake->mintToken(new FakeTokenOptions(
+            subject: 'user-alpha',
+            organisationId: 'org-alpha',
+            role: 'administrator',
+            roles: ['administrator'],
+        ));
+        $memberB = $this->fake->mintToken(new FakeTokenOptions(
+            subject: 'user-beta',
+            organisationId: 'org-beta',
+            role: 'member',
+            roles: ['member'],
+        ));
+
+        $t1 = (string) $this->withToken($adminA)->postJson('/api/tasks', ['title' => 'Open A'])->assertCreated()->json('task.id');
+        $t2 = (string) $this->withToken($adminA)->postJson('/api/tasks', ['title' => 'Done A'])->assertCreated()->json('task.id');
+        $this->withToken($adminA)->postJson("/api/tasks/{$t2}/complete")->assertOk();
+        $this->withToken($memberB)->postJson('/api/tasks', ['title' => 'Open B'])->assertCreated();
+        $this->assertNotSame('', $t1);
+
+        $exitCode = \Illuminate\Support\Facades\Artisan::call('app:daily-digest');
+        $this->assertSame(0, $exitCode);
+        $digestOutput = trim(\Illuminate\Support\Facades\Artisan::output());
+        $decoded = json_decode($digestOutput, true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame('daily_digest', $decoded['event']);
+        $this->assertSame('memory', $decoded['storage']);
+        $this->assertSame(3, $decoded['totalTasks']);
+        $this->assertSame(2, $decoded['openTasks']);
+        $this->assertSame(1, $decoded['completedTasks']);
+        $this->assertSame(0, $decoded['notified']);
+        $this->assertSame([
+            ['organisationId' => 'org-alpha', 'openCount' => 1, 'completedCount' => 1, 'totalCount' => 2],
+            ['organisationId' => 'org-beta', 'openCount' => 1, 'completedCount' => 0, 'totalCount' => 1],
+        ], $decoded['organisations']);
+
+        // With --recipient, delivers digest email via FakeCustd.
+        $notifiedExit = \Illuminate\Support\Facades\Artisan::call('app:daily-digest', ['--recipient' => 'ops@alpha.test']);
+        $this->assertSame(0, $notifiedExit);
+        $notifiedDecoded = json_decode(trim(\Illuminate\Support\Facades\Artisan::output()), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(1, $notifiedDecoded['notified']);
+
+        // `php artisan schedule:run` executes app:daily-digest cleanly.
+        $scheduleExit = \Illuminate\Support\Facades\Artisan::call('schedule:run');
+        $scheduleOutput = \Illuminate\Support\Facades\Artisan::output();
+        $this->assertSame(0, $scheduleExit);
+        $this->assertStringContainsString('app:daily-digest', $scheduleOutput);
+        $this->assertStringNotContainsString('No scheduled commands are ready to run', $scheduleOutput);
+    }
 }

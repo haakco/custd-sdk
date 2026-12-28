@@ -34,6 +34,30 @@ final class PostgresTaskStore implements TaskStore
         return array_map(self::hydrate(...), $rows);
     }
 
+    public function summarizeByOrganisation(): array
+    {
+        $rows = $this->db->select(
+            'SELECT organisation_id,
+                    COUNT(*) FILTER (WHERE NOT completed) AS open_count,
+                    COUNT(*) FILTER (WHERE completed) AS completed_count
+             FROM tasks
+             GROUP BY organisation_id
+             ORDER BY organisation_id ASC',
+        );
+
+        return array_map(static function (object $row): OrgDigest {
+            $open = (int) $row->open_count;
+            $completed = (int) $row->completed_count;
+
+            return new OrgDigest(
+                organisationId: (string) $row->organisation_id,
+                openCount: $open,
+                completedCount: $completed,
+                totalCount: $open + $completed,
+            );
+        }, $rows);
+    }
+
     public function get(string $organisationId, string $taskId): ?TaskRecord
     {
         $row = $this->db->selectOne(

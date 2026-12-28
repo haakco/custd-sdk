@@ -54,7 +54,7 @@ secrets:
   ingest-api:CollectorBatch: [writeKey]
   notification-api:AppSMSProviderView: [callbackToken]
   notification-api:CreateWebhookResponse: [signingSecret]
-  notification-api:SigningSecretResponse: [signingSecret]
+  notification-api:SigningSecretResponse: [signingSecret, previousSigningSecret]
   notification-api:UpdateWebhookResponse: [signingSecret]
   project-secrets:PutSecretRequest: [value]
 

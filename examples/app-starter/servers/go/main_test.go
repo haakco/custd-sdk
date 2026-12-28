@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -266,6 +267,151 @@ func TestJSONBodyLimitReturns413(t *testing.T) {
 				t.Fatalf("%s oversize status = %d, want 413 (body=%s)", tc.name, rec.Code, rec.Body.String())
 			}
 		})
+	}
+}
+
+type stubErrorStore struct {
+	*MemoryTaskStore
+	getErr           error
+	setAttachmentErr error
+}
+
+func (s *stubErrorStore) Get(ctx context.Context, orgID, taskID string) (Task, error) {
+	if s.getErr != nil {
+		return Task{}, s.getErr
+	}
+	return s.MemoryTaskStore.Get(ctx, orgID, taskID)
+}
+
+func (s *stubErrorStore) SetAttachment(ctx context.Context, orgID, taskID, fileID, filename string) (Task, error) {
+	if s.setAttachmentErr != nil {
+		return Task{}, s.setAttachmentErr
+	}
+	return s.MemoryTaskStore.SetAttachment(ctx, orgID, taskID, fileID, filename)
+}
+
+func TestAttachmentLimitsAndErrorBranches(t *testing.T) {
+	fake := custdtest.NewFakeCustd()
+	client := fake.Client()
+	t.Cleanup(func() { _ = client.Close(context.Background()) })
+
+	baseStore := NewMemoryTaskStore()
+	store := &stubErrorStore{MemoryTaskStore: baseStore}
+	srv, err := NewServer(client, store)
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	handler := srv.Handler()
+	token, err := fake.MintToken(custdtest.FakePrincipal{
+		Subject:        "user-alpha",
+		OrganisationID: "org-alpha",
+		Role:           "administrator",
+		Roles:          []string{"administrator"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Now().UTC()
+	task, err := baseStore.Create(context.Background(), Task{
+		ID:             "task-attach-1",
+		OrganisationID: "org-alpha",
+		Title:          "Attach file",
+		CreatedBy:      "user-alpha",
+		CreatedAt:      now,
+		UpdatedAt:      now,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Raw attachment > 10 MiB returns 413 (never silently truncates).
+	oversizeRaw := bytes.Repeat([]byte("a"), maxAttachmentBytes+64)
+	rawReq := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID+"/attachment", bytes.NewReader(oversizeRaw))
+	rawReq.Header.Set("Authorization", "Bearer "+token)
+	rawReq.Header.Set("Content-Type", "application/octet-stream")
+	rawReq.Header.Set("X-Filename", "huge.bin")
+	rawRec := httptest.NewRecorder()
+	handler.ServeHTTP(rawRec, rawReq)
+	if rawRec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversize raw attachment status = %d, want 413 (body=%s)", rawRec.Code, rawRec.Body.String())
+	}
+
+	// 2. JSON base64 attachment decoding to > 10 MiB returns 413.
+	oversizeJSON, _ := json.Marshal(map[string]string{
+		"filename":      "huge.bin",
+		"contentType":   "application/octet-stream",
+		"contentBase64": base64.StdEncoding.EncodeToString(bytes.Repeat([]byte("b"), maxAttachmentBytes+3)),
+	})
+	jsonReq := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID+"/attachment", bytes.NewReader(oversizeJSON))
+	jsonReq.Header.Set("Authorization", "Bearer "+token)
+	jsonReq.Header.Set("Content-Type", "application/json")
+	jsonRec := httptest.NewRecorder()
+	handler.ServeHTTP(jsonRec, jsonReq)
+	if jsonRec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversize base64 attachment status = %d, want 413 (body=%s)", jsonRec.Code, jsonRec.Body.String())
+	}
+
+	// 3. Concurrent delete between Get and SetAttachment returns 404.
+	store.setAttachmentErr = errTaskNotFound
+	concurrentReq := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID+"/attachment", strings.NewReader("hello"))
+	concurrentReq.Header.Set("Authorization", "Bearer "+token)
+	concurrentReq.Header.Set("Content-Type", "text/plain")
+	concurrentReq.Header.Set("X-Filename", "hello.txt")
+	concurrentRec := httptest.NewRecorder()
+	handler.ServeHTTP(concurrentRec, concurrentReq)
+	store.setAttachmentErr = nil
+	if concurrentRec.Code != http.StatusNotFound {
+		t.Fatalf("concurrent delete SetAttachment status = %d, want 404 (body=%s)", concurrentRec.Code, concurrentRec.Body.String())
+	}
+
+	// 4. Non-not-found store error in handleDownloadAttachment returns 500 (not 404).
+	store.getErr = errors.New("database unavailable")
+	dlReq := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID+"/attachment", nil)
+	dlReq.Header.Set("Authorization", "Bearer "+token)
+	dlRec := httptest.NewRecorder()
+	handler.ServeHTTP(dlRec, dlReq)
+	store.getErr = nil
+	if dlRec.Code != http.StatusInternalServerError {
+		t.Fatalf("download store error status = %d, want 500 (body=%s)", dlRec.Code, dlRec.Body.String())
+	}
+}
+
+func TestRunDailyDigest(t *testing.T) {
+	fake := custdtest.NewFakeCustd()
+	client := fake.Client()
+	t.Cleanup(func() { _ = client.Close(context.Background()) })
+
+	store := NewMemoryTaskStore()
+	now := time.Now().UTC()
+	for _, item := range []Task{
+		{ID: "t1", OrganisationID: "org-alpha", Title: "Open A1", Completed: false, CreatedBy: "u1", CreatedAt: now, UpdatedAt: now},
+		{ID: "t2", OrganisationID: "org-alpha", Title: "Open A2", Completed: false, CreatedBy: "u1", CreatedAt: now, UpdatedAt: now},
+		{ID: "t3", OrganisationID: "org-alpha", Title: "Done A3", Completed: true, CreatedBy: "u1", CreatedAt: now, UpdatedAt: now},
+		{ID: "t4", OrganisationID: "org-beta", Title: "Open B1", Completed: false, CreatedBy: "u2", CreatedAt: now, UpdatedAt: now},
+	} {
+		if _, err := store.Create(context.Background(), item); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	report, err := RunDailyDigest(context.Background(), store, nil, "")
+	if err != nil {
+		t.Fatalf("RunDailyDigest (no client): %v", err)
+	}
+	if report.Event != "daily_digest" || report.Storage != "memory" || report.TotalTasks != 4 || report.OpenTasks != 3 || report.CompletedTasks != 1 || report.Notified != 0 {
+		t.Fatalf("unexpected digest report: %+v", report)
+	}
+	if len(report.Organisations) != 2 || report.Organisations[0].OrganisationID != "org-alpha" || report.Organisations[0].OpenCount != 2 || report.Organisations[1].OrganisationID != "org-beta" || report.Organisations[1].OpenCount != 1 {
+		t.Fatalf("unexpected org digests: %+v", report.Organisations)
+	}
+
+	notifiedReport, err := RunDailyDigest(context.Background(), store, client, "ops@alpha.test")
+	if err != nil {
+		t.Fatalf("RunDailyDigest (with client): %v", err)
+	}
+	if notifiedReport.Notified != 1 {
+		t.Fatalf("notified = %d, want 1", notifiedReport.Notified)
 	}
 }
 

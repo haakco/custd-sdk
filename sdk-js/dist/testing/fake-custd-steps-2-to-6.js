@@ -43,6 +43,16 @@ export class FakeSteps2To6Router {
     nowIso() {
         return new Date(this.now()).toISOString();
     }
+    jobSigningSecretResponse() {
+        const response = { signingSecret: this.jobSigningSecret };
+        if (this.previousJobSigningSecret &&
+            this.previousJobSigningSecretExpiresAtMs !== undefined &&
+            this.previousJobSigningSecretExpiresAtMs > this.now()) {
+            response.previousSigningSecret = this.previousJobSigningSecret;
+            response.previousSigningSecretExpiresAt = new Date(this.previousJobSigningSecretExpiresAtMs).toISOString();
+        }
+        return response;
+    }
     addOrgMember(orgId, member) {
         let org = this.membersByOrg.get(orgId);
         if (!org) {
@@ -490,15 +500,17 @@ export class FakeSteps2To6Router {
             return json(200, { jobs: [...this.jobs.values()] });
         }
         if (parts.length === 3 && parts[1] === "jobs" && parts[2] === "signing-secret" && request.method === "GET") {
-            return json(200, { signingSecret: this.jobSigningSecret });
+            return json(200, this.jobSigningSecretResponse());
         }
         if (parts.length === 4 &&
             parts[1] === "jobs" &&
             parts[2] === "signing-secret" &&
             parts[3] === "rotate" &&
             request.method === "POST") {
+            this.previousJobSigningSecret = this.jobSigningSecret;
+            this.previousJobSigningSecretExpiresAtMs = this.now() + 24 * 60 * 60 * 1000;
             this.jobSigningSecret = `jobsec_${this.nextId("rotated")}`;
-            return json(200, { signingSecret: this.jobSigningSecret });
+            return json(200, this.jobSigningSecretResponse());
         }
         if (parts.length === 3 && parts[1] === "jobs" && request.method === "GET") {
             const job = this.jobs.get(parts[2]);

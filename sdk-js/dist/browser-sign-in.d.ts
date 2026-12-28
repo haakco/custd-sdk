@@ -130,6 +130,7 @@ export declare class BrowserSignIn {
     private readonly navigate;
     private readonly openAccountSettings;
     private readonly listeners;
+    private readonly ownPendingStates;
     private state;
     private completion;
     private refresh;
@@ -167,12 +168,23 @@ export declare class BrowserSignIn {
     /** Opens settings after the sign-in it asked for; a refusal leaves the person on the app page. */
     private reopenAccountSettings;
     private exchangeRefreshToken;
+    private isLiveSession;
     private wasRefreshedElsewhere;
     private requestTokens;
     private sessionFromTokenResponse;
     /** A redirect back to the app while this tab has a sign-in in progress. */
     private isPendingCallback;
+    private storePending;
     private takePending;
+    private hasAnyPending;
+    private clearPendingSignIns;
+    private clearPendingOnMismatch;
+    private prunePendingSignIns;
+    private allKnownPendingKeys;
+    private enumerablePendingKeys;
+    private pendingKeyPrefix;
+    private pendingStateKey;
+    private stateFromPendingKey;
     private saveSession;
     private clearSession;
     private setState;

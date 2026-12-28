@@ -147,11 +147,14 @@ export const DEFAULT_SIGN_IN_SCOPES: readonly string[] = ["openid", "profile", "
 const STORAGE_PREFIX = "custd:sign-in";
 const EXPIRY_SKEW_MS = 30_000;
 const RANDOM_BYTES = 32;
+const PENDING_TTL_MS = 30 * 60 * 1000;
+const MAX_PENDING_SIGN_INS = 8;
 
 type PendingSignIn = {
   state: string;
   codeVerifier: string;
   returnTo: string;
+  createdAtMs?: number;
   /** Set when hosted settings asked for this sign-in; settings reopens once it completes. */
   openAccountSettings?: boolean;
 };
@@ -211,6 +214,7 @@ export class BrowserSignIn {
   private readonly navigate: (url: string) => void;
   private readonly openAccountSettings: (options: OpenAppAccountSettingsOptions) => Promise<void>;
   private readonly listeners = new Set<() => void>();
+  private readonly ownPendingStates = new Set<string>();
   private state: SignInState;
   private completion: Promise<SignInCompletion> | null = null;
   private refresh: Promise<SignInSession> | null = null;
@@ -283,9 +287,10 @@ export class BrowserSignIn {
       state: randomToken(),
       codeVerifier: randomToken(),
       returnTo: safeReturnTo(options.returnTo ?? currentPath()),
+      createdAtMs: this.now(),
     };
     if (options.openAccountSettings) pending.openAccountSettings = true;
-    this.storage.setItem(this.storageKey("pending"), JSON.stringify(pending));
+    this.storePending(pending);
     const url = new URL(this.config.authorizationEndpoint);
     url.searchParams.set("response_type", "code");
     url.searchParams.set("client_id", this.config.clientId);
@@ -357,7 +362,14 @@ export class BrowserSignIn {
       try {
         await this.refreshSession();
       } catch (error) {
-        this.setState({ status: SIGN_IN_STATUSES.error, error: toSignInError(error) });
+        const latest = this.currentSession();
+        if (latest && !sameSession(session, latest) && this.isLiveSession(latest)) {
+          if (this.state.status !== SIGN_IN_STATUSES.signedIn || !sameSession(this.state.session, latest)) {
+            this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
+          }
+        } else {
+          this.setState({ status: SIGN_IN_STATUSES.error, error: toSignInError(error) });
+        }
       }
     } else if (!session || session.expiresAtMs <= this.now()) {
       this.clearSession();
@@ -371,7 +383,7 @@ export class BrowserSignIn {
    */
   signOut(options: SignOutOptions = {}): SignOutResult {
     const idToken = this.currentSession()?.idToken;
-    this.storage.removeItem(this.storageKey("pending"));
+    this.clearPendingSignIns();
     this.clearSession();
     if (!this.config.endSessionEndpoint) return {};
     const url = new URL(this.config.endSessionEndpoint);
@@ -392,11 +404,19 @@ export class BrowserSignIn {
 
   private async exchangeCallback(callbackUrl: string): Promise<SignInCompletion> {
     const params = new URL(callbackUrl).searchParams;
-    const pending = this.takePending();
+    const callbackState = params.get("state");
+    const pending = this.takePending(callbackState);
     if (!pending) {
+      if (this.hasAnyPending()) {
+        this.clearPendingOnMismatch();
+        throw new SignInError(
+          SIGN_IN_ERROR_CODES.stateMismatch,
+          "sign-in state does not match; the redirect was refused",
+        );
+      }
       throw new SignInError(SIGN_IN_ERROR_CODES.missingPendingSignIn, "no sign-in is in progress in this tab");
     }
-    if (params.get("state") !== pending.state) {
+    if (callbackState !== pending.state) {
       throw new SignInError(
         SIGN_IN_ERROR_CODES.stateMismatch,
         "sign-in state does not match; the redirect was refused",
@@ -456,7 +476,9 @@ export class BrowserSignIn {
         throw new SignInError(SIGN_IN_ERROR_CODES.sessionChanged, "session ended during refresh");
       }
       if (!sameAccountSession(initial, latest)) {
-        this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
+        if (this.isLiveSession(latest)) {
+          this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
+        }
         throw new SignInError(SIGN_IN_ERROR_CODES.sessionChanged, "session account changed during refresh");
       }
       this.saveSession(session);
@@ -471,7 +493,9 @@ export class BrowserSignIn {
         if (!latest) {
           this.setState({ status: SIGN_IN_STATUSES.signedOut });
         } else if (!sameAccountSession(initial, latest)) {
-          this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
+          if (this.isLiveSession(latest)) {
+            this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
+          }
         } else if (latest.refreshToken === refreshToken) {
           this.clearSession();
         }
@@ -480,10 +504,14 @@ export class BrowserSignIn {
     }
   }
 
+  private isLiveSession(session: SignInSession): boolean {
+    return Boolean(session.accessToken) && session.expiresAtMs - EXPIRY_SKEW_MS > this.now();
+  }
+
   private wasRefreshedElsewhere(attempted: SignInSession, latest: SignInSession): boolean {
-    if (!latest.accessToken) return false;
+    if (!this.isLiveSession(latest)) return false;
     if (latest.refreshToken && latest.refreshToken !== attempted.refreshToken) return true;
-    return latest.accessToken !== attempted.accessToken && latest.expiresAtMs - EXPIRY_SKEW_MS > this.now();
+    return latest.accessToken !== attempted.accessToken;
   }
 
   private async requestTokens(
@@ -539,21 +567,130 @@ export class BrowserSignIn {
 
   /** A redirect back to the app while this tab has a sign-in in progress. */
   private isPendingCallback(url: string): boolean {
-    if (this.completion === null && this.storage.getItem(this.storageKey("pending")) === null) return false;
     const current = new URL(url);
     const redirect = new URL(this.config.redirectUri);
-    return (
-      current.origin === redirect.origin &&
-      current.pathname === redirect.pathname &&
-      (current.searchParams.has("code") || current.searchParams.has("error"))
-    );
+    if (
+      current.origin !== redirect.origin ||
+      current.pathname !== redirect.pathname ||
+      (!current.searchParams.has("code") && !current.searchParams.has("error"))
+    ) {
+      return false;
+    }
+    if (this.completion !== null) return true;
+    const callbackState = current.searchParams.get("state");
+    if (callbackState && this.storage.getItem(this.pendingStateKey(callbackState)) !== null) return true;
+    return this.hasAnyPending();
   }
 
-  private takePending(): PendingSignIn | null {
-    const key = this.storageKey("pending");
-    const stored = readJson(this.storage, key);
-    this.storage.removeItem(key);
-    return isPending(stored) ? stored : null;
+  private storePending(pending: PendingSignIn): void {
+    this.prunePendingSignIns(pending.createdAtMs ?? this.now(), MAX_PENDING_SIGN_INS - 1);
+    this.storage.setItem(this.pendingStateKey(pending.state), JSON.stringify(pending));
+    this.ownPendingStates.add(pending.state);
+  }
+
+  private takePending(callbackState: string | null): PendingSignIn | null {
+    if (callbackState) {
+      const key = this.pendingStateKey(callbackState);
+      const stored = readJson(this.storage, key);
+      if (stored !== null) {
+        this.storage.removeItem(key);
+        this.ownPendingStates.delete(callbackState);
+        return isPending(stored) ? stored : null;
+      }
+    }
+    const legacyKey = this.storageKey("pending");
+    const legacy = readJson(this.storage, legacyKey);
+    if (isPending(legacy) && callbackState === legacy.state) {
+      this.storage.removeItem(legacyKey);
+      return legacy;
+    }
+    return null;
+  }
+
+  private hasAnyPending(): boolean {
+    if (this.storage.getItem(this.storageKey("pending")) !== null) return true;
+    for (const state of [...this.ownPendingStates]) {
+      if (this.storage.getItem(this.pendingStateKey(state)) !== null) return true;
+      this.ownPendingStates.delete(state);
+    }
+    return this.enumerablePendingKeys().length > 0;
+  }
+
+  private clearPendingSignIns(): void {
+    this.storage.removeItem(this.storageKey("pending"));
+    for (const key of this.allKnownPendingKeys()) {
+      this.storage.removeItem(key);
+    }
+    this.ownPendingStates.clear();
+  }
+
+  private clearPendingOnMismatch(): void {
+    this.storage.removeItem(this.storageKey("pending"));
+    for (const state of this.ownPendingStates) {
+      this.storage.removeItem(this.pendingStateKey(state));
+    }
+    this.ownPendingStates.clear();
+    if (isEnumerableStorage(this.storage) && !isSharedLocalStorage(this.storage)) {
+      for (const key of this.enumerablePendingKeys()) {
+        this.storage.removeItem(key);
+      }
+    }
+  }
+
+  private prunePendingSignIns(nowMs: number, maxToKeep: number): void {
+    const valid: Array<{ key: string; state: string; createdAtMs: number; order: number }> = [];
+    let order = 0;
+    for (const key of this.allKnownPendingKeys()) {
+      const stored = readJson(this.storage, key);
+      if (!isPending(stored)) {
+        this.storage.removeItem(key);
+        this.ownPendingStates.delete(this.stateFromPendingKey(key));
+        continue;
+      }
+      if (typeof stored.createdAtMs === "number" && nowMs - stored.createdAtMs > PENDING_TTL_MS) {
+        this.storage.removeItem(key);
+        this.ownPendingStates.delete(stored.state);
+        continue;
+      }
+      valid.push({ key, state: stored.state, createdAtMs: stored.createdAtMs ?? 0, order: order++ });
+    }
+    if (valid.length <= maxToKeep) return;
+    valid.sort((a, b) => a.createdAtMs - b.createdAtMs || a.order - b.order);
+    for (const entry of valid.slice(0, valid.length - maxToKeep)) {
+      this.storage.removeItem(entry.key);
+      this.ownPendingStates.delete(entry.state);
+    }
+  }
+
+  private allKnownPendingKeys(): string[] {
+    const keys = new Set<string>(this.enumerablePendingKeys());
+    for (const state of this.ownPendingStates) {
+      keys.add(this.pendingStateKey(state));
+    }
+    return [...keys];
+  }
+
+  private enumerablePendingKeys(): string[] {
+    if (!isEnumerableStorage(this.storage)) return [];
+    const prefix = this.pendingKeyPrefix();
+    const keys: string[] = [];
+    for (let i = 0; i < this.storage.length; i++) {
+      const key = this.storage.key(i);
+      if (key?.startsWith(prefix)) keys.push(key);
+    }
+    return keys;
+  }
+
+  private pendingKeyPrefix(): string {
+    return `${this.storageKey("pending")}:`;
+  }
+
+  private pendingStateKey(state: string): string {
+    return `${this.pendingKeyPrefix()}${state}`;
+  }
+
+  private stateFromPendingKey(key: string): string {
+    return key.slice(this.pendingKeyPrefix().length);
   }
 
   private saveSession(session: SignInSession): void {
@@ -664,6 +801,13 @@ function isSession(value: unknown): value is SignInSession {
   );
 }
 
+type EnumerableSignInStorage = SignInStorage & Pick<Storage, "length" | "key">;
+
+function isEnumerableStorage(storage: SignInStorage): storage is EnumerableSignInStorage {
+  const candidate = storage as Partial<Storage>;
+  return typeof candidate.length === "number" && typeof candidate.key === "function";
+}
+
 function isSharedLocalStorage(storage: SignInStorage): boolean {
   try {
     return typeof localStorage !== "undefined" && storage === localStorage;
@@ -733,9 +877,11 @@ type SessionIdentity = {
 
 function sameAccountSession(a: SignInSession, b: SignInSession): boolean {
   if (sameSession(a, b)) return true;
-  if ((a.idToken === undefined) !== (b.idToken === undefined)) return false;
   const aId = extractSessionIdentity(a);
   const bId = extractSessionIdentity(b);
+  if (aId === null && bId === null) {
+    return Boolean(a.refreshToken && a.refreshToken === b.refreshToken);
+  }
   if (aId === null || bId === null) return false;
   return aId.sub === bId.sub && aId.iss === bId.iss && aId.orgId === bId.orgId && aId.sid === bId.sid;
 }
@@ -784,13 +930,22 @@ function decodeJwtClaims(token: string): Record<string, unknown> | null {
   const parts = token.split(".");
   if (parts.length !== 3 || !parts[1]) return null;
   try {
-    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
-    const claims: unknown = JSON.parse(atob(padded));
+    const claims: unknown = JSON.parse(decodeBase64UrlUtf8(parts[1]));
     return typeof claims === "object" && claims !== null && !Array.isArray(claims)
       ? (claims as Record<string, unknown>)
       : null;
   } catch {
     return null;
   }
+}
+
+function decodeBase64UrlUtf8(segment: string): string {
+  const base64 = segment.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }

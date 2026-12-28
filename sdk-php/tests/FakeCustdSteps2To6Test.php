@@ -66,10 +66,34 @@ final class FakeCustdSteps2To6Test extends TestCase
         $app->entitlements()->upsertOrgPlan('org-1', new UpsertOrgPlanRequest(planKey: 'pro'));
         self::assertSame(409, self::refusedStatus(fn () => $app->entitlements()->deletePlan('pro')));
 
-        $before = $app->jobs()->signingSecret()->signingSecret;
-        $rotated = $app->jobs()->rotateSigningSecret()->signingSecret;
-        self::assertNotSame($before, $rotated);
-        self::assertSame($rotated, $app->jobs()->signingSecret()->signingSecret);
+        $before = $app->jobs()->signingSecret();
+        self::assertNotSame('', $before->signingSecret);
+        self::assertNull($before->previousSigningSecret);
+        self::assertNull($before->previousSigningSecretExpiresAt);
+
+        $rotated = $app->jobs()->rotateSigningSecret();
+        self::assertNotSame($before->signingSecret, $rotated->signingSecret);
+        self::assertSame($before->signingSecret, $rotated->previousSigningSecret);
+        self::assertNotNull($rotated->previousSigningSecretExpiresAt);
+        $expiresAt = strtotime($rotated->previousSigningSecretExpiresAt);
+        self::assertIsInt($expiresAt);
+        self::assertGreaterThanOrEqual(time() + 86300, $expiresAt);
+        self::assertLessThanOrEqual(time() + 86500, $expiresAt);
+
+        $after = $app->jobs()->signingSecret();
+        self::assertSame($rotated->signingSecret, $after->signingSecret);
+        self::assertSame($before->signingSecret, $after->previousSigningSecret);
+        self::assertSame($rotated->previousSigningSecretExpiresAt, $after->previousSigningSecretExpiresAt);
+
+        $debug = print_r($rotated, true);
+        self::assertStringNotContainsString($rotated->signingSecret, $debug);
+        self::assertStringNotContainsString($before->signingSecret, $debug);
+        self::assertSame(2, substr_count($debug, '<redacted>'));
+
+        $rotatedAgain = $app->jobs()->rotateSigningSecret();
+        self::assertNotSame($rotated->signingSecret, $rotatedAgain->signingSecret);
+        self::assertSame($rotated->signingSecret, $rotatedAgain->previousSigningSecret);
+        self::assertNotNull($rotatedAgain->previousSigningSecretExpiresAt);
     }
 
     /** @param \Closure(): mixed $attempt */

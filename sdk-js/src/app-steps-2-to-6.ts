@@ -588,6 +588,7 @@ export class AppJobsClient {
   rotateSigningSecret(options?: RequestOptions): Promise<SigningSecretResponse> {
     return this.notifications.rotateDurableJobSigningSecret(
       requireEnv(this.environmentId, "jobs.rotateSigningSecret"),
+      undefined,
       options,
     );
   }

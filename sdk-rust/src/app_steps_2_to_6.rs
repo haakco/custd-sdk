@@ -571,7 +571,7 @@ impl AppJobsClient {
 
     pub fn rotate_signing_secret(&self) -> Result<SigningSecretResponse> {
         let env_id = require_env(&self.environment_id, "jobs.rotate_signing_secret")?;
-        self.client.rotate_durable_job_signing_secret(env_id)
+        self.client.rotate_durable_job_signing_secret(env_id, None)
     }
 }
 

@@ -19,10 +19,13 @@ export declare class FakeSteps2To6Router {
     private readonly importsByOrg;
     private readonly pdfTemplates;
     private jobSigningSecret;
+    private previousJobSigningSecret?;
+    private previousJobSigningSecretExpiresAtMs?;
     private seq;
     constructor(now: () => number, getAuditEvents: () => FakeRecordedAuditEvent[]);
     private nextId;
     private nowIso;
+    private jobSigningSecretResponse;
     addOrgMember(orgId: string, member: OrgMember): void;
     handleAdminEnvironment(request: FakeCustdRecordedRequest, url: URL): FakeCustdResponse | null;
     /**

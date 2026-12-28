@@ -2082,6 +2082,7 @@ from .app_notifications import (
     NotifyResult,
     PreviewAppNotificationTemplateRequest,
     RenderedAppNotificationTemplate,
+    RotateSigningSecretRequest,
     SendAppNotificationRequest,
     SigningSecretResponse,
     UpdatePreferencesRequest,
@@ -2369,6 +2370,7 @@ from .constants import (
 )
 from .custd_signature import (
     CUSTD_JOB_SIGNATURE_HEADER,
+    CUSTD_JOB_SIGNATURE_PREVIOUS_HEADER,
     CUSTD_WEBHOOK_SIGNATURE_HEADER,
     DEFAULT_SIGNATURE_TOLERANCE_SECONDS,
     verify_custd_signature,
@@ -4153,6 +4155,7 @@ __all__ = [
     "CurrentAppProfileField",
     "CurrentAppProfilePhoto",
     "CUSTD_JOB_SIGNATURE_HEADER",
+    "CUSTD_JOB_SIGNATURE_PREVIOUS_HEADER",
     "CUSTD_WEBHOOK_SIGNATURE_HEADER",
     "CustdClient",
     "CustomerWebhook",
@@ -5209,6 +5212,7 @@ __all__ = [
     "RollupDimension",
     "RollupDimensionProfile",
     "RollupRule",
+    "RotateSigningSecretRequest",
     "RoundingMode",
     "RoundingPolicy",
     "RowPatch",
