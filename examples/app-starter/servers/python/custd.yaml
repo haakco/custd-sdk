@@ -8,7 +8,7 @@ server:
   installCommand: ["python3", "-m", "pip", "install", "--upgrade", "--target", ".hosting-deps", "-r", "requirements.txt"]
   runCommand: ["python3", "server.py"]
   devCommand: ["python3", "server.py"]
-  port: 8080
+  port: 3000
   routes: ["/api/"]
   healthPath: /healthz
   schedules:

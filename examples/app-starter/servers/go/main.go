@@ -98,7 +98,7 @@ func serve(ctx context.Context) error {
 		return err
 	}
 	server := &http.Server{
-		Addr:              os.Getenv("HOST") + ":" + cmp.Or(os.Getenv("PORT"), "8080"),
+		Addr:              os.Getenv("HOST") + ":" + cmp.Or(os.Getenv("PORT"), "3000"),
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       2 * time.Minute,

@@ -9,7 +9,7 @@ server:
   buildCommand: ["go", "build", "-trimpath", "-ldflags=-s", "-o", "bin/server", "."]
   runCommand: ["./bin/server"]
   devCommand: ["./bin/server"]
-  port: 8080
+  port: 3000
   routes: ["/api/"]
   healthPath: /healthz
   schedules:

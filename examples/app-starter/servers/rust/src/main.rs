@@ -72,7 +72,7 @@ async fn serve() -> Outcome {
     let storage = store.name();
     let app = api::router(CustdClient::from_environment()?, store)?;
     let host = setting("HOST").unwrap_or_else(|| "0.0.0.0".to_owned());
-    let port = setting("PORT").unwrap_or_else(|| "8080".to_owned());
+    let port = setting("PORT").unwrap_or_else(|| "3000".to_owned());
     let listener = TcpListener::bind(format!("{host}:{port}")).await?;
     println!("listening on {host}:{port}, storage {storage}");
 
