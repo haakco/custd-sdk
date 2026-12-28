@@ -644,6 +644,18 @@ pub struct RenderedAppNotificationTemplate {
     pub subject: Option<String>,
 }
 
+/// Rotate signing secret request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RotateSigningSecretRequest {
+    /// Overwrite even while a previous secret grace window is active.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub force: Option<bool>,
+    /// Revoke the previous secret immediately (no grace window).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revoke_previous: Option<bool>,
+}
+
 /// Signing secret response.
 #[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -985,12 +997,13 @@ impl CustdClient {
     pub fn rotate_durable_job_signing_secret(
         &self,
         environment_id: &str,
+        request: Option<&RotateSigningSecretRequest>,
     ) -> Result<SigningSecretResponse> {
         let path = format!(
             "/v1/notifications/environments/{}/jobs/signing-secret/rotate",
             path_value(environment_id)?
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call(Method::Post, &path, request)
     }
 
     /// Get a durable job by ID.

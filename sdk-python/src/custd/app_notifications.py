@@ -426,10 +426,19 @@ class RenderedAppNotificationTemplate(TypedDict):
     subject: NotRequired[str]
 
 
+class RotateSigningSecretRequest(TypedDict):
+    """Rotate signing secret request."""
+
+    # Overwrite even while a previous secret grace window is active.
+    force: NotRequired[bool]
+    # Revoke the previous secret immediately (no grace window).
+    revokePrevious: NotRequired[bool]
+
+
 class SigningSecretResponse(TypedDict):
     """Signing secret response."""
 
-    # Verify X-Custd-Job-Signature with this secret. Keep it on your server.
+    # Primary secret for X-Custd-Job-Signature.
     signingSecret: Annotated[str, SECRET]
     # Previous secret during grace window.
     previousSigningSecret: NotRequired[Annotated[str, SECRET]]
@@ -734,7 +743,10 @@ class AppNotificationsClient:
         )
 
     def rotate_durable_job_signing_secret(
-        self, environment_id: str, options: AdminRequestOptions | None = None
+        self,
+        environment_id: str,
+        request: RotateSigningSecretRequest | None = None,
+        options: AdminRequestOptions | None = None,
     ) -> SigningSecretResponse:
         """Replace the durable job signing secret.
 
@@ -746,6 +758,7 @@ class AppNotificationsClient:
                 self._api,
                 "POST",
                 f"/v1/notifications/environments/{segment(environment_id)}/jobs/signing-secret/rotate",
+                body=request,
                 options=options,
             ),
         )

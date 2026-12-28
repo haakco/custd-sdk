@@ -410,7 +410,7 @@ pub fn rows() -> Vec<Row> {
             "notification-api POST /v1/notifications/environments/{environmentId}/jobs/signing-secret/rotate",
             "/v1/notifications/environments/env-1/jobs/signing-secret/rotate",
             |c| {
-                let _ = c.custd.rotate_durable_job_signing_secret("env-1");
+                let _ = c.custd.rotate_durable_job_signing_secret("env-1", None);
             },
             round_trip::<SigningSecretResponse>,
         ),

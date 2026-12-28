@@ -41,9 +41,6 @@ final readonly class SigningSecretResponse
      */
     public function __debugInfo(): array
     {
-        return [
-            'signingSecret' => '<redacted>',
-            'previousSigningSecret' => '<redacted>',
-        ] + get_object_vars($this);
+        return ['signingSecret' => '<redacted>', 'previousSigningSecret' => '<redacted>'] + get_object_vars($this);
     }
 }

@@ -326,9 +326,16 @@ export type RenderedAppNotificationTemplate = {
     html?: string;
     subject?: string;
 };
+/** Rotate signing secret request. */
+export type RotateSigningSecretRequest = {
+    /** Overwrite even while a previous secret grace window is active. */
+    force?: boolean;
+    /** Revoke the previous secret immediately (no grace window). */
+    revokePrevious?: boolean;
+};
 /** Signing secret response. */
 export type SigningSecretResponse = {
-    /** Verify X-Custd-Job-Signature with this secret. Keep it on your server. Secret: never log it. */
+    /** Primary secret for X-Custd-Job-Signature. Secret: never log it. */
     signingSecret: string;
     /** Previous secret during grace window. Secret: never log it. */
     previousSigningSecret?: string;
@@ -493,7 +500,7 @@ export declare class AppNotificationsClient {
      * Replace the durable job signing secret.
      * @param environmentId Project environment UUID.
      */
-    rotateDurableJobSigningSecret(environmentId: string, options?: RequestOptions): Promise<SigningSecretResponse>;
+    rotateDurableJobSigningSecret(environmentId: string, body?: RotateSigningSecretRequest, options?: RequestOptions): Promise<SigningSecretResponse>;
     /**
      * Get a durable job by ID.
      * @param environmentId Project environment UUID.

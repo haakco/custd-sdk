@@ -400,8 +400,15 @@ type RenderedAppNotificationTemplate struct {
 	Subject string `json:"subject,omitempty"`
 }
 
+type RotateSigningSecretRequest struct {
+	// Overwrite even while a previous secret grace window is active.
+	Force *bool `json:"force,omitempty"`
+	// Revoke the previous secret immediately (no grace window).
+	RevokePrevious *bool `json:"revokePrevious,omitempty"`
+}
+
 type SigningSecretResponse struct {
-	// Verify X-Custd-Job-Signature with this secret. Keep it on your server.
+	// Primary secret for X-Custd-Job-Signature.
 	SigningSecret string `json:"signingSecret"`
 	// Previous secret during grace window.
 	PreviousSigningSecret string `json:"previousSigningSecret,omitempty"`

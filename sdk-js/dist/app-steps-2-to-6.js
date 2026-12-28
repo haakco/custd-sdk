@@ -255,7 +255,7 @@ export class AppJobsClient {
         return this.notifications.getDurableJobSigningSecret(requireEnv(this.environmentId, "jobs.signingSecret"), options);
     }
     rotateSigningSecret(options) {
-        return this.notifications.rotateDurableJobSigningSecret(requireEnv(this.environmentId, "jobs.rotateSigningSecret"), options);
+        return this.notifications.rotateDurableJobSigningSecret(requireEnv(this.environmentId, "jobs.rotateSigningSecret"), undefined, options);
     }
 }
 export class AppSearchClient {

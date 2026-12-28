@@ -29,8 +29,6 @@ final class ResponseFieldConformanceTest extends TestCase
     /** DTO properties the server sends that the maximal example cannot show. Keyed by "<DTO>.<property>". */
     private const UNSHOWN_FIELDS = [
         'ProtectedDomainExport.etag' => 'the server sends it as the ETag response header, so no body example can show it',
-        'SigningSecretResponse.previousSigningSecret' => 'dual-key durable-job signing secret rotation added to notification-api; refresh api snapshot',
-        'SigningSecretResponse.previousSigningSecretExpiresAt' => 'dual-key durable-job signing secret rotation added to notification-api; refresh api snapshot',
     ];
 
     /** Operations whose example is not the body the SDK method decodes. */

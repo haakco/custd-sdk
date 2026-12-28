@@ -115,8 +115,8 @@ export class AppNotificationsClient {
      * Replace the durable job signing secret.
      * @param environmentId Project environment UUID.
      */
-    async rotateDurableJobSigningSecret(environmentId, options) {
-        return this.request("POST", apiPath("/v1/notifications/environments/{environmentId}/jobs/signing-secret/rotate", { environmentId }), undefined, options);
+    async rotateDurableJobSigningSecret(environmentId, body, options) {
+        return this.request("POST", apiPath("/v1/notifications/environments/{environmentId}/jobs/signing-secret/rotate", { environmentId }), body, options);
     }
     /**
      * Get a durable job by ID.
