@@ -3,7 +3,8 @@ import { apiPath, fillLists } from "./request.js";
 // Where answers hold lists. The server may send null for one; the caller gets an empty list.
 const siteAiPlatformUsageLists = ["rows"];
 const siteInsightsTaskListLists = ["tasks", "tasks[].backlog"];
-/** Site Insights across the platform: background tasks and AI use. */
+const platformRegionListLists = ["regions"];
+/** Site Insights across the platform: background tasks, AI use and check locations. */
 export class SiteInsightsAdminClient {
     constructor(request) {
         this.request = request;
@@ -18,5 +19,16 @@ export class SiteInsightsAdminClient {
     /** List the Site Insights scheduler tasks with their state and backlog. */
     async listTasks(options) {
         return fillLists(await this.request("GET", "/admin/site-insights/tasks", undefined, options), siteInsightsTaskListLists);
+    }
+    /** List the countries Custd can check websites from. */
+    async listCheckLocations(options) {
+        return fillLists(await this.request("GET", "/admin/check-locations", undefined, options), platformRegionListLists);
+    }
+    /**
+     * Turn checks from one country on or off for every website.
+     * @param region Region code from the check locations list.
+     */
+    async setCheckLocation(region, body, options) {
+        return this.request("PUT", apiPath("/admin/check-locations/{region}", { region }), body, options);
     }
 }

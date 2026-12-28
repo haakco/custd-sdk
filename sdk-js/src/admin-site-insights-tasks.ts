@@ -3,6 +3,37 @@
 import { type ApiRequester, apiPath, fillLists, type RequestOptions } from "./request.js";
 import type { SiteAIUsagePeriod, SiteAIUsageRow } from "./shared-types.js";
 
+/** Platform region. */
+export type PlatformRegion = {
+  /** Region code, for example uk-lhr. */
+  region: string;
+  /** The country, for example United Kingdom. */
+  name: string;
+  /** Whether Custd checks websites from here. A new place starts off. */
+  enabled: boolean;
+  /** Whether each check from here costs money. */
+  metered: boolean;
+  /** The probe's own state. Paused means a spending cap. */
+  status: PlatformRegionStatus;
+  enabledAt?: string;
+  lastAnsweredAt?: string;
+  lastFailure?: string;
+};
+
+/** Platform region list. */
+export type PlatformRegionList = {
+  regions: PlatformRegion[];
+};
+
+/** Platform region request. */
+export type PlatformRegionRequest = {
+  /** True checks websites from here; false stops every call to it. */
+  enabled: boolean;
+};
+
+/** The probe's own state. Paused means a spending cap. */
+export type PlatformRegionStatus = "off" | "ready" | "unavailable" | "paused";
+
 /** Site ai platform usage. */
 export type SiteAIPlatformUsage = {
   samplingMonthlyCapUsdMicros: number;
@@ -43,8 +74,9 @@ export type SiteInsightsTaskStatus = {
 // Where answers hold lists. The server may send null for one; the caller gets an empty list.
 const siteAiPlatformUsageLists = ["rows"];
 const siteInsightsTaskListLists = ["tasks", "tasks[].backlog"];
+const platformRegionListLists = ["regions"];
 
-/** Site Insights across the platform: background tasks and AI use. */
+/** Site Insights across the platform: background tasks, AI use and check locations. */
 export class SiteInsightsAdminClient {
   constructor(private readonly request: ApiRequester) {}
 
@@ -70,5 +102,25 @@ export class SiteInsightsAdminClient {
       await this.request<SiteInsightsTaskList>("GET", "/admin/site-insights/tasks", undefined, options),
       siteInsightsTaskListLists,
     );
+  }
+
+  /** List the countries Custd can check websites from. */
+  async listCheckLocations(options?: RequestOptions): Promise<PlatformRegionList> {
+    return fillLists(
+      await this.request<PlatformRegionList>("GET", "/admin/check-locations", undefined, options),
+      platformRegionListLists,
+    );
+  }
+
+  /**
+   * Turn checks from one country on or off for every website.
+   * @param region Region code from the check locations list.
+   */
+  async setCheckLocation(
+    region: string,
+    body: PlatformRegionRequest,
+    options?: RequestOptions,
+  ): Promise<PlatformRegion> {
+    return this.request<PlatformRegion>("PUT", apiPath("/admin/check-locations/{region}", { region }), body, options);
   }
 }

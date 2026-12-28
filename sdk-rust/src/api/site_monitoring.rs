@@ -461,7 +461,7 @@ pub struct SiteRegion {
     pub name: String,
     /// The probe's own state, never the site's.
     pub status: SiteRegionStatus,
-    /// Whether this domain is checked from here.
+    /// Whether this domain is checked from here. On unless its owner turned it off.
     pub enabled: bool,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub checks: Vec<SiteRegionCheck>,
@@ -1089,7 +1089,8 @@ impl CustdClient {
         self.call(Method::Get, &path, NO_BODY)
     }
 
-    /// Replace the places a domain is checked from; an empty list turns them off.
+    /// Replace the places a domain is checked from; it starts with every place on, and an empty
+    /// list turns them off.
     pub fn set_site_regions(
         &self,
         domain_uuid: &str,
