@@ -14,10 +14,12 @@ final readonly class UpdateSiteDomainSettingsRequest
     /**
      * @param SiteDomainWatch::*|null $watch Checks: website, uptime or records.
      * @param SiteDomainAddressKind::*|null $addressKind Host kind: canonical or temporary.
+     * @param list<string>|null $previousUrls Full old addresses to follow; [] clears them. At most 20 items.
      */
     public function __construct(
         public ?string $watch = null,
         public ?string $addressKind = null,
+        public ?array $previousUrls = null,
     ) {
     }
 
@@ -31,6 +33,9 @@ final readonly class UpdateSiteDomainSettingsRequest
         }
         if ($this->addressKind !== null) {
             $body['addressKind'] = $this->addressKind;
+        }
+        if ($this->previousUrls !== null) {
+            $body['previousUrls'] = $this->previousUrls;
         }
 
         return $body;

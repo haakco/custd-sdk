@@ -460,6 +460,8 @@ pub struct AppHostingPrivateAccessBulkRevoke {
     pub external_owner_id: String,
     pub revoked_device_count: i64,
     pub revoked_grant_count: i64,
+    pub revoked_connector_count: i64,
+    pub cancelled_request_count: i64,
 }
 
 /// App hosting private access connector.
@@ -479,6 +481,10 @@ pub struct AppHostingPrivateAccessConnector {
     pub created_at: String,
     #[serde(default)]
     pub revoked_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_handshake_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub online: Option<bool>,
 }
 
 /// App hosting private access connector list.
@@ -503,6 +509,8 @@ pub struct AppHostingPrivateAccessConnectorTarget {
     pub remote_host: String,
     pub remote_port: i64,
     pub protocol: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service_hostname: Option<String>,
 }
 
 /// App hosting private access connector target list.
@@ -852,6 +860,8 @@ pub struct AppHostingPrivateAccessHistory {
     pub events_dropped: Option<i64>,
     #[serde(default)]
     pub events_last_error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub truncated: Option<bool>,
 }
 
 /// App hosting private access history item.
@@ -1333,9 +1343,6 @@ pub struct AppHostingServer {
     /// Left out, the repository's default branch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
-    /// When GitHub pushes deploy the server; manual waits for an explicit deploy call.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub deploy_trigger: Option<AppHostingServerDeployTrigger>,
     /// The command that builds the server in the source root, such as ["go", "build", "-o",
     /// "bin/server", "."]; a compiled runtime's build must write the executable runCommand names.
     /// 1 to 32 items.
@@ -1345,6 +1352,9 @@ pub struct AppHostingServer {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub build_command: Vec<String>,
+    /// When GitHub pushes deploy the server; manual waits for an explicit deploy call.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deploy_trigger: Option<AppHostingServerDeployTrigger>,
     /// Public values; DATABASE_URL, S3_* and CUSTD_* are reserved.
     #[serde(
         default,
@@ -1496,6 +1506,25 @@ pub struct AppHostingStorageVolume {
 
 /// Export format: csv or json.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ExportAppHostingPrivateAccessCurrentAccessFormat {
+    #[serde(rename = "csv")]
+    Csv,
+    #[serde(rename = "json")]
+    Json,
+}
+
+impl ExportAppHostingPrivateAccessCurrentAccessFormat {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Csv => "csv",
+            Self::Json => "json",
+        }
+    }
+}
+
+/// Export format: csv or json.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ExportAppHostingPrivateAccessHistoryFormat {
     #[serde(rename = "csv")]
     Csv,
@@ -1509,6 +1538,25 @@ impl ExportAppHostingPrivateAccessHistoryFormat {
         match self {
             Self::Csv => "csv",
             Self::Json => "json",
+        }
+    }
+}
+
+/// Include database TLS CA material (default true); false for polling.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum GetAppHostingPrivateAccessIncludeTls {
+    #[serde(rename = "true")]
+    True,
+    #[serde(rename = "false")]
+    False,
+}
+
+impl GetAppHostingPrivateAccessIncludeTls {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::True => "true",
+            Self::False => "false",
         }
     }
 }
@@ -1819,11 +1867,16 @@ impl CustdClient {
     pub fn get_app_hosting_private_access(
         &self,
         env: &AppHostingEnvironment,
+        include_tls: Option<GetAppHostingPrivateAccessIncludeTls>,
     ) -> Result<AppHostingPrivateAccessOverview> {
-        let path = format!(
-            "/api/v1/app-hosting/companies/{}/environments/{}/private-access",
-            path_value(&env.company_slug)?,
-            path_value(&env.project_environment_uuid)?
+        let path = api_path(
+            format!(
+                "/api/v1/app-hosting/companies/{}/environments/{}/private-access",
+                path_value(&env.company_slug)?,
+                path_value(&env.project_environment_uuid)?
+            ),
+            &[("include_tls", include_tls.map(|v| v.as_str().to_owned()))],
+            None,
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -1923,6 +1976,23 @@ impl CustdClient {
             "/api/v1/app-hosting/companies/{}/environments/{}/private-access/current-access",
             path_value(&env.company_slug)?,
             path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Export current private access.
+    pub fn export_app_hosting_private_access_current_access(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingPrivateAccessCurrentAccess> {
+        let path = api_path(
+            format!(
+                "/api/v1/app-hosting/companies/{}/environments/{}/private-access/current-access/export",
+                path_value(&env.company_slug)?,
+                path_value(&env.project_environment_uuid)?
+            ),
+            &[("format", Some("json".to_owned()))],
+            None,
         );
         self.call(Method::Get, &path, NO_BODY)
     }

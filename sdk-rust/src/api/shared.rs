@@ -739,6 +739,62 @@ impl SiteSearchProvider {
     }
 }
 
+/// Dns record.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteDnsRecord {
+    pub record_type: SiteDnsRecordType,
+    pub content: String,
+    /// At least 0.
+    pub ttl_seconds: i64,
+}
+
+/// Dns record record type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteDnsRecordType {
+    #[serde(rename = "A")]
+    A,
+    #[serde(rename = "AAAA")]
+    Aaaa,
+    #[serde(rename = "CNAME")]
+    Cname,
+    #[serde(rename = "MX")]
+    Mx,
+    #[serde(rename = "NS")]
+    Ns,
+    #[serde(rename = "SOA")]
+    Soa,
+    #[serde(rename = "TXT")]
+    Txt,
+    #[serde(rename = "CAA")]
+    Caa,
+    #[serde(rename = "DS")]
+    Ds,
+    #[serde(rename = "DNSKEY")]
+    Dnskey,
+    #[serde(rename = "RRSIG")]
+    Rrsig,
+}
+
+impl SiteDnsRecordType {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::A => "A",
+            Self::Aaaa => "AAAA",
+            Self::Cname => "CNAME",
+            Self::Mx => "MX",
+            Self::Ns => "NS",
+            Self::Soa => "SOA",
+            Self::Txt => "TXT",
+            Self::Caa => "CAA",
+            Self::Ds => "DS",
+            Self::Dnskey => "DNSKEY",
+            Self::Rrsig => "RRSIG",
+        }
+    }
+}
+
 /// Dashboard definition.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -4597,6 +4653,9 @@ pub struct SiteDomain {
     pub host: String,
     pub watch: SiteDomainWatch,
     pub address_kind: SiteDomainAddressKind,
+    /// Addresses the site had before it moved, for the audit to follow.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub previous_urls: Vec<String>,
     pub ownership: SiteDomainOwnership,
     pub audit: SiteDomainAudit,
     pub checks: SiteDomainChecks,
@@ -4741,6 +4800,9 @@ pub struct SiteFinding {
     pub recheckable: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dismissible: Option<bool>,
+    /// What an operational problem does to search.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_effect: Option<String>,
     /// Optional AI explanation for this active finding.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suggestion: Option<SiteFindingSuggestion>,
@@ -4897,6 +4959,13 @@ pub struct SiteIncident {
     pub failed_checks: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub acknowledged_at: Option<String>,
+    /// Whether other countries could reach the site then.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub regions: Vec<SiteIncidentPlace>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolved_at: Option<String>,
 }
@@ -4906,6 +4975,36 @@ pub struct SiteIncident {
 pub struct SiteIncidentListResponse {
     #[serde(default, deserialize_with = "null_as_empty")]
     pub incidents: Vec<SiteIncident>,
+}
+
+/// Site incident place.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SiteIncidentPlace {
+    pub region: String,
+    pub name: String,
+    pub status: SiteIncidentPlaceStatus,
+}
+
+/// Site incident place status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteIncidentPlaceStatus {
+    #[serde(rename = "up")]
+    Up,
+    #[serde(rename = "down")]
+    Down,
+    #[serde(rename = "unknown")]
+    Unknown,
+}
+
+impl SiteIncidentPlaceStatus {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Up => "up",
+            Self::Down => "down",
+            Self::Unknown => "unknown",
+        }
+    }
 }
 
 /// Site ingest target.
@@ -4932,6 +5031,10 @@ pub struct SiteKeywordList {
     pub market_sample_enabled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub market_sample: Option<SiteMarketSample>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publishing_domain: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publishing_domain_uuid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub related: Option<SiteRelatedKeywords>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -5591,6 +5694,9 @@ pub struct SiteUptimeHistory {
     /// When uptime checks started; absent before the first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub monitored_since: Option<String>,
+    /// Where the checks ran from; absent for Custd's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
 }
 
 /// Site uptime window.

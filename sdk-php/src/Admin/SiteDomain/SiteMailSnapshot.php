@@ -15,10 +15,12 @@ final readonly class SiteMailSnapshot
 {
     /**
      * @param list<SiteMailSubject> $subjects
+     * @param SiteMailRecords|null $records What the domain publishes about its mail.
      */
     public function __construct(
         public string $checkedAt,
         public array $subjects,
+        public ?SiteMailRecords $records = null,
     ) {
     }
 
@@ -27,6 +29,7 @@ final readonly class SiteMailSnapshot
         return new self(
             Fields::string($payload, 'checkedAt'),
             array_map(SiteMailSubject::fromPayload(...), Fields::objects($payload, 'subjects')),
+            isset($payload->records) ? SiteMailRecords::fromPayload(Fields::object($payload, 'records')) : null,
         );
     }
 }

@@ -93,6 +93,7 @@ final class AppHostingRows
             [sprintf(self::ROOT, 'POST', '/private-access/requests/{requestUuid}/deny'), 'POST', $values + ['requestUuid' => 'req-1'], fn (CustdClient $c) => $c->appHosting()->denyAppHostingPrivateAccessRequest($env, 'req-1', new AH\AppHostingPrivateAccessDecisionNoteBody('Use staging instead'))],
             [sprintf(self::ROOT, 'POST', '/private-access/requests/{requestUuid}/cancel'), 'POST', $values + ['requestUuid' => 'req-1'], fn (CustdClient $c) => $c->appHosting()->cancelAppHostingPrivateAccessRequest($env, 'req-1', new AH\AppHostingPrivateAccessDecisionNoteBody('No longer needed'))],
             [sprintf(self::ROOT, 'GET', '/private-access/current-access'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->getAppHostingPrivateAccessCurrentAccess($env)],
+            [sprintf(self::ROOT, 'GET', '/private-access/current-access/export'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->exportAppHostingPrivateAccessCurrentAccess($env)],
             [sprintf(self::ROOT, 'GET', '/private-access/history'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->getAppHostingPrivateAccessHistory($env, '2026-12-01T00:00:00Z', '2026-12-31T23:59:59Z', 50)],
             [sprintf(self::ROOT, 'GET', '/private-access/history/export'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->exportAppHostingPrivateAccessHistory($env, '2026-12-01T00:00:00Z', '2026-12-31T23:59:59Z')],
         ];

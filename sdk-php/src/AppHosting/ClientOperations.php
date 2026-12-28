@@ -255,12 +255,18 @@ trait ClientOperations
 
     /**
      * Read private access overview.
+     *
+     * @param GetAppHostingPrivateAccessIncludeTls::*|null $includeTls Include database TLS CA material (default
+     *     true); false for polling.
      */
-    public function getAppHostingPrivateAccess(Environment $environment): AppHostingPrivateAccessOverview
-    {
+    public function getAppHostingPrivateAccess(
+        Environment $environment,
+        ?string $includeTls = null,
+    ): AppHostingPrivateAccessOverview {
         return AppHostingPrivateAccessOverview::fromPayload($this->http->object(
             'GET',
             '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access',
+            ['include_tls' => $includeTls],
         ));
     }
 
@@ -353,6 +359,19 @@ trait ClientOperations
         return AppHostingPrivateAccessCurrentAccess::fromPayload($this->http->object(
             'GET',
             '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/current-access',
+        ));
+    }
+
+    /**
+     * Export current private access.
+     */
+    public function exportAppHostingPrivateAccessCurrentAccess(
+        Environment $environment,
+    ): AppHostingPrivateAccessCurrentAccess {
+        return AppHostingPrivateAccessCurrentAccess::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/current-access/export',
+            ['format' => 'json'],
         ));
     }
 

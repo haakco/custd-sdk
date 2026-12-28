@@ -18,4 +18,18 @@ final class SiteMailCheckKind
     public const FORWARD_DNS = 'forward-dns';
     public const BLOCKLIST_NORDSPAM = 'blocklist-nordspam';
     public const BLOCKLIST_PSBL = 'blocklist-psbl';
+    public const SPF_RECORD = 'spf-record';
+    public const SPF_LOOKUPS = 'spf-lookups';
+    public const SPF_SYNTAX = 'spf-syntax';
+    public const DMARC_POLICY = 'dmarc-policy';
+    public const DMARC_REPORTS = 'dmarc-reports';
+    public const DKIM_KEY = 'dkim-key';
+    public const DKIM_KEY_LENGTH = 'dkim-key-length';
+    public const DKIM_KEY_REVOKED = 'dkim-key-revoked';
+    public const MTA_STS = 'mta-sts';
+    public const MTA_STS_POLICY = 'mta-sts-policy';
+    public const TLS_RPT = 'tls-rpt';
+    public const DANE = 'dane';
+    public const CLIENT_ENCRYPTION = 'client-encryption';
+    public const CLIENT_CLEARTEXT = 'client-cleartext';
 }

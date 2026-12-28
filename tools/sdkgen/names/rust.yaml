@@ -191,6 +191,7 @@ operations:
   getAppHostingUsage: {method: app_hosting_usage}
   getAppHostingUsageLive: {method: app_hosting_usage_live}
   exportAppHostingPrivateAccessHistory: {send: {format: json}}
+  exportAppHostingPrivateAccessCurrentAccess: {send: {format: json}}
   restoreAppHostingBucketObject: {prepare: check_bucket_restore_request(request)}
   listAppHostingBucketVersions: {query: AppHostingBucketVersionQuery, prepare: check_bucket_version_query(query)}
   listAppHostingDatabaseExports: {method: app_hosting_database_exports}
@@ -361,6 +362,30 @@ operations:
   exportOrganisationFiles: {result: AppFileDownload}
 
 types:
+  admin-api:SiteRegionPlaceStatus: SiteRegionStatus
+  admin-api:SiteRegionCheckProtocol: SiteProbeProtocol
+  admin-api:SiteRegionRunCheckProtocol: SiteProbeProtocol
+  admin-api:CertificatePeriod: SiteCertificatePeriod
+  admin-api:DNSOperator: SiteDnsOperator
+  admin-api:DNSOperatorRole: SiteDnsOperatorRole
+  admin-api:EncryptionAdvisoryEndpointService: EncryptionService
+  admin-api:EncryptionAdvisoryReportId: EncryptionAdvisoryId
+  admin-api:EncryptionAdvisoryResultAdvisoryId: EncryptionAdvisoryId
+  admin-api:EncryptionAdvisoryResultVerdict: EncryptionVerdict
+  admin-api:EncryptionOfferAnswer: EncryptionAnswer
+  admin-api:EncryptionRecheckAdvisoryId: EncryptionAdvisoryId
+  admin-api:EncryptionRecheckRequestAdvisoryId: EncryptionAdvisoryId
+  admin-api:EncryptionWeaknessAnswer: EncryptionAnswer
+  admin-api:ListSiteEncryptionAdvisoriesAdvisoryId: EncryptionAdvisoryId
+  admin-api:MailDKIMKey: SiteMailDkimKey
+  admin-api:MailRecords: SiteMailRecords
+  admin-api:MailRecordsMtaStsMode: SiteMailMtaStsMode
+  admin-api:MailRecordsRouting: SiteMailRouting
+  admin-api:PageFile: SitePageFile
+  admin-api:PageFileOutcome: SitePageFileOutcome
+  admin-api:RemoteReply: SiteRemoteReply
+  admin-api:RemoteTLS: SiteRemoteTls
+  admin-api:SiteEncryptionEndpointService: EncryptionService
   admin-api:MCPApprovalSummaryStatus: MCPApprovalStatus
   # A client's own systems and stored metrics.
   analytics-api:ClientSystem: TelemetrySystem
@@ -455,7 +480,6 @@ types:
   admin-api:AppPrincipalAuthorityResponse: {name: AppPrincipalAuthorityDecision, as: {reason: String}}
   admin-api:AppReason: {as: {code: String}}
   admin-api:AppServerCredentialScopeAuditResponse: AppServerCredentialScopeAudit
-  admin-api:ApplicationMembershipChoiceRole: ApplicationPrincipalMembershipViewRole
   admin-api:ApplicationProfileFieldEditableBy: AuthProjectProfileFieldEditableBy
   admin-api:ApplyResponse: TenantManifestApplyResponse
   admin-api:Approval: CleanupApproval

@@ -230,7 +230,7 @@ export const appHostingRows: RowArea = {
     {
       id: `app-delivery GET ${root}/private-access`,
       params,
-      call: (c) => c.custd.appHosting.getAppHostingPrivateAccess(env),
+      call: (c) => c.custd.appHosting.getAppHostingPrivateAccess(env, { include_tls: "false" }),
     },
     {
       id: `app-delivery POST ${root}/private-access/reconcile`,
@@ -409,6 +409,12 @@ export const appHostingRows: RowArea = {
       id: `app-delivery GET ${root}/private-access/current-access`,
       params,
       call: (c) => c.custd.appHosting.getAppHostingPrivateAccessCurrentAccess(env),
+    },
+    {
+      id: `app-delivery GET ${root}/private-access/current-access/export`,
+      params,
+      query: { format: "json" },
+      call: (c) => c.custd.appHosting.exportAppHostingPrivateAccessCurrentAccess(env),
     },
     {
       id: `app-delivery GET ${root}/private-access/history`,

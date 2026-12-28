@@ -17,6 +17,7 @@ final readonly class SiteUptimeHistory
      * @param list<SiteUptimeDay> $days Ninety UTC days, oldest first, ending today.
      * @param list<SiteResponseHour> $hours Each hour with a check in the response window, oldest first.
      * @param string|null $monitoredSince When uptime checks started; absent before the first.
+     * @param string|null $region Where the checks ran from; absent for Custd's own.
      */
     public function __construct(
         public string $domainUuid,
@@ -26,6 +27,7 @@ final readonly class SiteUptimeHistory
         public array $days,
         public array $hours,
         public ?string $monitoredSince = null,
+        public ?string $region = null,
     ) {
     }
 
@@ -39,6 +41,7 @@ final readonly class SiteUptimeHistory
             array_map(SiteUptimeDay::fromPayload(...), Fields::objects($payload, 'days')),
             array_map(SiteResponseHour::fromPayload(...), Fields::objects($payload, 'hours')),
             Fields::optionalString($payload, 'monitoredSince'),
+            Fields::optionalString($payload, 'region'),
         );
     }
 }

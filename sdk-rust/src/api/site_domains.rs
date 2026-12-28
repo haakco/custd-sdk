@@ -37,12 +37,20 @@ pub struct SiteDomainListResponse {
 }
 
 /// Site domain settings request.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteDomainSettingsRequest {
     /// Host kind: canonical or temporary.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub address_kind: Option<SiteDomainAddressKind>,
+    /// Full old addresses to follow; [] clears them.
+    /// At most 20 items.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub previous_urls: Vec<String>,
     /// Checks: website, uptime or records.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watch: Option<SiteDomainWatch>,

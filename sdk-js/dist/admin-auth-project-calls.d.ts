@@ -259,10 +259,8 @@ export type ApplicationMembershipChoice = {
     organisationId: string;
     organisationSlug: string;
     organisationName: string;
-    role: ApplicationMembershipChoiceRole;
+    role: string;
 };
-/** Application membership choice role. */
-export type ApplicationMembershipChoiceRole = "administrator" | "member" | "viewer";
 /** Application membership context. */
 export type ApplicationMembershipContext = {
     projectId: string;

@@ -36,6 +36,15 @@ export type SiteBrowserCollectorRequest = {
     mode: SiteBrowserCollectorMode;
     environment?: string;
 };
+/** Certificate period. */
+export type SiteCertificatePeriod = {
+    validTo: string;
+    fromStart: boolean;
+    startedAt: string;
+    confirmedAt: string;
+    endedAt?: string;
+    issuer?: string;
+};
 /** Dmarc day. */
 export type DMARCDay = {
     date: string;
@@ -127,6 +136,15 @@ export type SiteDNSOutcome = "found" | "missing" | "unknown";
 export type SiteDNSPurpose = "delegation" | "website" | "mail" | "spf" | "dmarc" | "dkim" | "safety";
 /** Dns lookup record type. */
 export type SiteDNSLookupRecordType = "A" | "AAAA" | "MX" | "NS" | "SOA" | "TXT" | "CAA" | "DS" | "DNSKEY" | "RRSIG";
+/** Dns operator. */
+export type SiteDNSOperator = {
+    role: SiteDNSOperatorRole;
+    name: string;
+    /** The nameserver, alias, address or mail server that names it. */
+    evidence: string;
+};
+/** Dns operator role. */
+export type SiteDNSOperatorRole = "dns" | "edge" | "host" | "mail";
 /** Dns period. */
 export type SiteDNSPeriod = {
     host: string;
@@ -160,7 +178,13 @@ export type SiteDNSSnapshot = {
     checkedAt: string;
     lookups: SiteDNSLookup[];
     health?: SiteDNSHealth;
+    /** Who runs the DNS, website edge or host, and mail, where a record shows it. */
+    operators?: SiteDNSOperator[];
+    /** Hidden when an edge answers for the website. */
+    origin?: SiteDNSSnapshotOrigin;
 };
+/** Hidden when an edge answers for the website. */
+export type SiteDNSSnapshotOrigin = "shown" | "hidden" | "unknown";
 /** Delivery cache. */
 export type SiteDeliveryCache = {
     age?: string;
@@ -232,6 +256,99 @@ export type SiteDomainMoveWarning = {
 };
 /** Domain move warning code. */
 export type SiteDomainMoveWarningCode = "high_ttl" | "dropped_record" | "mail_dropped" | "stale_ds" | "regressed";
+/** Encryption advisory endpoint. */
+export type EncryptionAdvisoryEndpoint = {
+    domainUuid: string;
+    domain: string;
+    verdict: EncryptionAdvisoryEndpointVerdict;
+    checkedAt: string;
+    service: EncryptionService;
+    host: string;
+    port: number;
+};
+/** Encryption advisory endpoint service. */
+export type EncryptionService = "https" | "smtp" | "mail";
+/** Encryption advisory endpoint verdict. */
+export type EncryptionAdvisoryEndpointVerdict = "affected" | "unknown";
+/** Encryption advisory report. */
+export type EncryptionAdvisoryReport = {
+    /** Endpoints the advisory applies to. */
+    affected: number;
+    /** Endpoints whose evidence is missing; check them again. */
+    undecided: number;
+    /** Domains whose encryption was not checked yet. */
+    uncheckedDomains: number;
+    /** The affected and undecided endpoints. */
+    endpoints: EncryptionAdvisoryEndpoint[];
+    id: EncryptionAdvisoryID;
+    /** Grows when the question changes. */
+    version: number;
+    title: string;
+    source: string;
+};
+/** Encryption advisory report id. */
+export type EncryptionAdvisoryID = "quantum-key-exchange" | "quantum-authentication" | "legacy-tls";
+/** Encryption advisory report list. */
+export type EncryptionAdvisoryReportList = {
+    advisories: EncryptionAdvisoryReport[];
+};
+/** Encryption advisory result. */
+export type EncryptionAdvisoryResult = {
+    advisoryId: EncryptionAdvisoryID;
+    version: number;
+    verdict: EncryptionVerdict;
+};
+/** Encryption advisory result verdict. */
+export type EncryptionVerdict = "affected" | "not-affected" | "unknown";
+/** Encryption certificate. */
+export type EncryptionCertificate = {
+    authentication: EncryptionCertificateAuthentication;
+    keyType: string;
+    /** How each certificate in the chain is signed, the endpoint's own first. */
+    signatures: string[];
+    issuer: string;
+    expiresAt: string;
+    keyBits?: number;
+    /** Why the certificate is not trusted; absent when it is. */
+    problem?: string;
+};
+/** Encryption certificate authentication. */
+export type EncryptionCertificateAuthentication = "classical" | "post-quantum" | "unknown";
+/** Encryption offer. */
+export type EncryptionOffer = {
+    /** A TLS version, an HTTP version or a key exchange group. */
+    name: string;
+    answer: EncryptionAnswer;
+    evidence?: string;
+};
+/** Encryption offer answer. */
+export type EncryptionAnswer = "accepted" | "refused" | "unknown";
+/** Encryption recheck. */
+export type EncryptionRecheck = {
+    advisoryId: EncryptionAdvisoryID;
+    /** Domains queued; one that is paused or not verified is left out. */
+    domainUuids: string[];
+};
+/** Encryption recheck request. */
+export type EncryptionRecheckRequest = {
+    advisoryId: EncryptionAdvisoryID;
+};
+/** Encryption session. */
+export type EncryptionSession = {
+    tlsVersion: string;
+    cipherSuite: string;
+    /** Absent when the handshake ended before one was agreed. */
+    keyExchange?: string;
+};
+/** Encryption weakness. */
+export type EncryptionWeakness = {
+    /** accepted when any weak choice was. */
+    answer: EncryptionAnswer;
+    /** Suites with a broken cipher. */
+    cipherSuites: string[];
+    /** Suites whose recorded traffic a leaked key would open. */
+    keyExchanges: string[];
+};
 /** Error alert route. */
 export type SiteErrorAlertRoute = {
     source: SiteErrorAlertRouteSource;
@@ -255,6 +372,8 @@ export type SitePageFinding = {
     fix: string;
     source: string;
     remedy: SiteRemedy;
+    /** What an operational problem does to search. */
+    searchEffect?: string;
 };
 /** Finding rule. */
 export declare const SiteRule: {
@@ -362,8 +481,31 @@ export declare const SiteRule: {
     readonly MailForwardDNS: "mail.forward-dns";
     readonly MailBlocklistNordSpam: "mail.blocklist-nordspam";
     readonly MailBlocklistPSBL: "mail.blocklist-psbl";
+    readonly MailSpfRecord: "mail.spf-record";
+    readonly MailSpfLookups: "mail.spf-lookups";
+    readonly MailSpfSyntax: "mail.spf-syntax";
+    readonly MailDmarcPolicy: "mail.dmarc-policy";
+    readonly MailDmarcReports: "mail.dmarc-reports";
+    readonly MailDkimKey: "mail.dkim-key";
+    readonly MailDkimKeyLength: "mail.dkim-key-length";
+    readonly MailDkimKeyRevoked: "mail.dkim-key-revoked";
+    readonly MailMtaSts: "mail.mta-sts";
+    readonly MailMtaStsPolicy: "mail.mta-sts-policy";
+    readonly MailTlsRpt: "mail.tls-rpt";
+    readonly MailDane: "mail.dane";
+    readonly MailClientEncryption: "mail.client-encryption";
+    readonly MailClientCleartext: "mail.client-cleartext";
+    readonly TlsWeakVersion: "tls.weak-version";
+    readonly TlsWeakCipher: "tls.weak-cipher";
+    readonly TlsWeakKeyExchange: "tls.weak-key-exchange";
+    readonly TlsVersionMissing: "tls.version-missing";
+    readonly HttpVersionMissing: "http.version-missing";
     readonly LogsCrawlerNotFound: "logs.crawler-not-found";
     readonly LogsSlowEndpoints: "logs.slow-endpoints";
+    readonly LogsSlowDelivery: "logs.slow-delivery";
+    readonly MoveHomeRedirectsAway: "move.home-redirects-away";
+    readonly MoveSitemapOtherHost: "move.sitemap-other-host";
+    readonly MoveOldAddress: "move.old-address";
     readonly LighthouseDesktopDrop: "lighthouse.desktop-score-drop";
     readonly LighthouseMobileDrop: "lighthouse.mobile-score-drop";
     readonly SearchLowCTR: "search.low-ctr";
@@ -517,11 +659,40 @@ export type MailCheck = {
     since?: string;
 };
 /** Mail check kind. */
-export type SiteMailCheckKind = "address" | "encryption" | "reverse-dns" | "forward-dns" | "blocklist-nordspam" | "blocklist-psbl";
+export type SiteMailCheckKind = "address" | "encryption" | "reverse-dns" | "forward-dns" | "blocklist-nordspam" | "blocklist-psbl" | "spf-record" | "spf-lookups" | "spf-syntax" | "dmarc-policy" | "dmarc-reports" | "dkim-key" | "dkim-key-length" | "dkim-key-revoked" | "mta-sts" | "mta-sts-policy" | "tls-rpt" | "dane" | "client-encryption" | "client-cleartext";
 /** Mail check last result. */
 export type SiteMailCheckLastResult = "passed" | "failed";
 /** Mail check result. */
 export type SiteMailCheckResult = "passed" | "failed" | "unknown";
+/** Mail dkim key. */
+export type SiteMailDKIMKey = {
+    selector: string;
+    keyType: string;
+    /** True when the record is there but its key was withdrawn. */
+    revoked: boolean;
+    /** Absent for a withdrawn key or one that cannot be read. */
+    bits?: number;
+};
+/** Mail records. */
+export type SiteMailRecords = {
+    routing: SiteMailRouting;
+    /** The brand logo record, for information. */
+    bimi?: string;
+    /** Keys at common selectors and those declared as expected records. */
+    dkim?: SiteMailDKIMKey[];
+    dmarc?: string;
+    /** The domain whose DMARC policy applies: this one, or one above it. */
+    dmarcHost?: string;
+    mtaStsMode?: SiteMailMTASTSMode;
+    spf?: string[];
+    /** DNS lookups a receiver makes to read the SPF record; ten are allowed. */
+    spfLookups?: number;
+    tlsReports?: string;
+};
+/** Mail records mta sts mode. */
+export type SiteMailMTASTSMode = "enforce" | "testing" | "none";
+/** Mail records routing. */
+export type SiteMailRouting = "servers" | "no-mail" | "address" | "nowhere" | "unknown";
 /** Mail sender. */
 export type SiteMailSender = {
     /** A public IPv4 or IPv6 address. */
@@ -533,14 +704,33 @@ export type SiteMailSender = {
 export type SiteMailSnapshot = {
     checkedAt: string;
     subjects: SiteMailSubject[];
+    /** What the domain publishes about its mail. */
+    records?: SiteMailRecords;
 };
 /** Mail subject. */
 export type SiteMailSubject = {
     host: string;
     checks: MailCheck[];
-    /** Set for a sending address; absent for a mail server. */
+    /** Set for a sending address; absent for anything else. */
     address?: string;
+    /** Set for a port mail apps use. */
+    port?: number;
+    /** Absent for a mail server or a sending address. */
+    role?: SiteMailSubjectRole;
 };
+/** Absent for a mail server or a sending address. */
+export type SiteMailSubjectRole = "domain" | "client";
+/** Page file. */
+export type SitePageFile = {
+    /** The address without its query, which can carry sign-in tokens. */
+    url: string;
+    outcome: SitePageFileOutcome;
+    bytes: number;
+    totalMs: number;
+    longestGapMs: number;
+};
+/** Page file outcome. */
+export type SitePageFileOutcome = "complete" | "capped" | "stalled" | "cut-off";
 /** Private uptime credential. */
 export type PrivateUptimeCredential = {
     monitor: PrivateUptimeMonitor;
@@ -568,8 +758,12 @@ export type PrivateUptimeStatus = (typeof PRIVATE_UPTIME_STATUSES)[keyof typeof 
 export type SiteProbeDetail = {
     bytesRead?: number;
     cache?: SiteDeliveryCache;
-    /** http/1.1 or h2. */
+    /** What a page probe read in full, the home page first. */
+    files?: SitePageFile[];
+    /** http/1.1 or h2; a page probe's requested protocol. */
     negotiatedProtocol?: string;
+    /** The home page's Alt-Svc header offers HTTP/3; page probes only. */
+    offersHttp3?: boolean;
     /** The address connected to. */
     resolvedIp?: string;
     statusCode?: number;
@@ -618,6 +812,17 @@ export type SiteRegistrationPeriod = {
     expiresAt?: string;
     registrar?: string;
     source?: string;
+};
+/** Remote reply. */
+export type SiteRemoteReply = {
+    status: string;
+    records: SiteDNSRecord[];
+};
+/** Remote tls. */
+export type SiteRemoteTLS = {
+    issuer?: string;
+    problem?: string;
+    validTo?: string;
 };
 /** Saved site report. */
 export type SavedSiteReport = {
@@ -1101,6 +1306,36 @@ export type SiteCampaignLink = {
     createdAt: string;
     archivedAt?: string;
 };
+/** Site campaign link batch item. */
+export type SiteCampaignLinkBatchItem = {
+    /** utm_source, such as linkedin, x or newsletter. */
+    source: string;
+    /** Optional utm_content override. */
+    content?: string;
+    /** Optional utm_medium override; defaults to batch medium or conventional medium for source. */
+    medium?: string;
+    /** Optional utm_term override. */
+    term?: string;
+};
+/** Site campaign link batch request. */
+export type SiteCampaignLinkBatchRequest = {
+    /** The page the links open, on the domain's host. */
+    url: string;
+    /** utm_campaign shared by every link in the batch. */
+    campaign: string;
+    /** 1 to 20 sources to tag for this page and campaign. */
+    sources: SiteCampaignLinkBatchItem[];
+    /** Optional default utm_medium for items that omit medium. */
+    medium?: string;
+};
+/** Site campaign link batch result. */
+export type SiteCampaignLinkBatchResult = {
+    url: string;
+    campaign: string;
+    createdCount: number;
+    existingCount: number;
+    links: SiteCampaignLink[];
+};
 /** Site campaign link list. */
 export type SiteCampaignLinkList = {
     links: SiteCampaignLink[];
@@ -1124,6 +1359,10 @@ export type SiteCampaignLinkRequest = {
     /** utm_term, the paid keyword; optional. */
     term?: string;
 };
+/** Site certificate history. */
+export type SiteCertificateHistory = {
+    periods: SiteCertificatePeriod[];
+};
 /** Site check settings request mode. */
 export type SiteCheckMode = "paused" | "uptime" | "warm";
 /** Site chrome ux. */
@@ -1139,6 +1378,29 @@ export type SiteChromeUXObservation = {
     inpMs?: number;
     lcpMs?: number;
 };
+/** Site cluster brief. */
+export type SiteClusterBrief = {
+    /** Human-readable phrase shared by keywords in the cluster. */
+    label?: string;
+    pageTypeSource?: SiteClusterBriefPageTypeSource;
+    /** Questions people ask in this cluster. */
+    questions?: SiteClusterQuestion[];
+    /** Page formats observed ranking for this cluster. */
+    rankingPageTypes?: SiteRankingPageType[];
+    /** Representative query used for market sampling. */
+    sampleQuery?: string;
+    /** When DeepSeek sampling last observed this cluster. */
+    sampledAt?: string;
+};
+/** Site cluster brief page type source. */
+export type SiteClusterBriefPageTypeSource = "deepseek_search" | "competitor_pages" | "unavailable";
+/** Site cluster question. */
+export type SiteClusterQuestion = {
+    question: string;
+    source: SiteClusterQuestionSource;
+};
+/** Site cluster question source. */
+export type SiteClusterQuestionSource = "search_query" | "bing_related" | "deepseek_search";
 /** Site content gap. */
 export type SiteContentGap = {
     siteUuid: string;
@@ -1225,6 +1487,8 @@ export type SiteDomain = {
     host: string;
     watch: SiteDomainWatch;
     addressKind: SiteDomainAddressKind;
+    /** Addresses the site had before it moved, for the audit to follow. */
+    previousUrls: string[];
     ownership: SiteDomainOwnership;
     audit: SiteDomainAudit;
     checks: SiteDomainChecks;
@@ -1308,6 +1572,8 @@ export type SiteDomainVerifiedBy = "dns" | "file" | "attested" | "parent" | "ope
 export type SiteDomainSettingsRequest = {
     /** Host kind: canonical or temporary. */
     addressKind?: SiteDomainAddressKind;
+    /** Full old addresses to follow; [] clears them. At most 20 items. */
+    previousUrls?: string[];
     /** Checks: website, uptime or records. */
     watch?: SiteDomainWatch;
 };
@@ -1319,6 +1585,34 @@ export type SiteDomainVerification = {
     dnsRecordDomain?: string;
     dnsRecordName?: string;
     dnsRecordValue?: string;
+};
+/** Site encryption check. */
+export type SiteEncryptionCheck = {
+    domainUuid: string;
+    state: SiteEncryptionCheckState;
+    endpoints: SiteEncryptionEndpoint[];
+    /** Absent until the first check completes. */
+    checkedAt?: string;
+    profile?: number;
+};
+/** Site encryption check state. */
+export type SiteEncryptionCheckState = "queued" | "running" | "completed" | "failed";
+/** Site encryption endpoint. */
+export type SiteEncryptionEndpoint = {
+    advisories: EncryptionAdvisoryResult[];
+    service: EncryptionService;
+    host: string;
+    port: number;
+    certificate?: EncryptionCertificate;
+    failure?: string;
+    /** Each HTTP version; for websites only. */
+    http?: EncryptionOffer[];
+    /** The post-quantum hybrid key exchange, offered on its own. */
+    hybrid?: EncryptionOffer;
+    session?: EncryptionSession;
+    /** Each TLS version, offered on its own. */
+    versions?: EncryptionOffer[];
+    weakness?: EncryptionWeakness;
 };
 /** Site external finding input. */
 export type SiteExternalFindingInput = {
@@ -1366,6 +1660,8 @@ export type SiteFinding = {
     /** A one-page recheck decides this rule, so Check again can confirm the fix. */
     recheckable: boolean;
     dismissible?: boolean;
+    /** What an operational problem does to search. */
+    searchEffect?: string;
     /** Optional AI explanation for this active finding. */
     suggestion?: SiteFindingSuggestion;
 };
@@ -1576,12 +1872,22 @@ export type SiteIncident = {
     cause: string;
     failedChecks: number;
     acknowledgedAt?: string;
+    /** Whether other countries could reach the site then. */
+    regions?: SiteIncidentPlace[];
     resolvedAt?: string;
 };
 /** Site incident list response. */
 export type SiteIncidentList = {
     incidents: SiteIncident[];
 };
+/** Site incident place. */
+export type SiteIncidentPlace = {
+    region: string;
+    name: string;
+    status: SiteIncidentPlaceStatus;
+};
+/** Site incident place status. */
+export type SiteIncidentPlaceStatus = "up" | "down" | "unknown";
 /** Site insights export. */
 export type SiteInsightsExport = {
     schema: string;
@@ -1633,6 +1939,8 @@ export type SiteKeywordCluster = {
     avgPosition?: number;
     /** Bing's latest weekly searches, summed. */
     bingWeeklyImpressions?: number;
+    /** Article brief: phrase label, questions, and ranking formats. */
+    brief?: SiteClusterBrief;
     clicks?: number;
     impressions?: number;
 };
@@ -1640,14 +1948,16 @@ export type SiteKeywordCluster = {
 export type SiteKeywordClusters = {
     siteUuid: string;
     name: string;
-    /** Where the numbers come from: the Site's own search imports. */
+    /** Where numbers come from: site_search or publishing_domain. */
     metricsSource: string;
     metricsDays: number;
     totalKeywords: number;
     clusters: SiteKeywordCluster[];
     strikingDistance: SiteStrikingKeyword[];
-    /** Bing keyword research for the list, apart from the Site's own numbers. */
+    /** Bing keyword research for the list, apart from own numbers. */
     demand: SiteKeywordDemandSet;
+    /** Publishing domain and tracked ranks following the list. */
+    publishing?: SiteKeywordPublishing;
 };
 /** Site keyword demand. */
 export type SiteKeywordDemand = {
@@ -1687,6 +1997,8 @@ export type SiteKeywordList = {
     updatedAt: string;
     marketSampleEnabled: boolean;
     marketSample?: SiteMarketSample;
+    publishingDomain?: string;
+    publishingDomainUuid?: string;
     related?: SiteRelatedKeywords;
     seedTerm?: string;
 };
@@ -1696,8 +2008,10 @@ export type SiteKeywordListRequest = {
     name: string;
     /** 1 to 500 keywords; repeats ignoring case and spacing are dropped. */
     keywords: string[];
-    /** Allow DeepSeek sampling of the public seed topic. */
+    /** Allow DeepSeek sampling of the public seed and top clusters. */
     marketSampleEnabled?: boolean;
+    /** Optional host where list articles publish. */
+    publishingDomain?: string;
     /** An optional topic the list is about; its Wikipedia trend is read. */
     seedTerm?: string;
 };
@@ -1706,12 +2020,30 @@ export type SiteKeywordLists = {
     siteUuid: string;
     lists: SiteKeywordList[];
 };
+/** Site keyword publishing. */
+export type SiteKeywordPublishing = {
+    domain?: string;
+    domainUuid?: string;
+    trackedRanks?: SiteKeywordTrackedRank[];
+};
 /** Site keyword striking. */
 export type SiteStrikingKeyword = {
     keyword: string;
     clicks: number;
     impressions: number;
     position: number;
+};
+/** Site keyword tracked rank. */
+export type SiteKeywordTrackedRank = {
+    keyword: string;
+    domain: string;
+    domainUuid: string;
+    clicks?: number;
+    impressions?: number;
+    observedDay?: string;
+    paused?: boolean;
+    position?: number;
+    rankingUrl?: string;
 };
 /** Site link source. */
 export type SitePageLinkSource = {
@@ -2148,15 +2480,18 @@ export type SiteProbe = {
 } | {
     kind: "http-delivery";
     protocol?: SiteProbeProtocol;
+} | {
+    kind: "page";
+    protocol?: SiteProbeProtocol;
 });
 /** Site probe kind. */
-export type SiteProbeKind = "ping" | "tcp" | "http-delivery";
+export type SiteProbeKind = "ping" | "tcp" | "http-delivery" | "page";
 /** Site probe list response. */
 export type SiteProbeList = {
     probes: SiteProbe[];
 };
 /** Site probe protocol. */
-export type SiteProbeProtocol = "http1.1" | "http2";
+export type SiteProbeProtocol = "http1.1" | "http2" | "http3";
 /** Site probe spec. */
 export type SiteProbeSpec = {
     kind: "ping";
@@ -2166,11 +2501,14 @@ export type SiteProbeSpec = {
 } | {
     kind: "http-delivery";
     protocol?: SiteProbeSpecProtocol;
+} | {
+    kind: "page";
+    protocol?: SiteProbeSpecProtocol;
 };
 /** Site probe spec kind. */
-export type SiteProbeSpecKind = "ping" | "tcp" | "http-delivery";
-/** The protocol an http-delivery probe requires. */
-export type SiteProbeSpecProtocol = "http1.1" | "http2";
+export type SiteProbeSpecKind = "ping" | "tcp" | "http-delivery" | "page";
+/** For http-delivery and page; http3 is for page only. */
+export type SiteProbeSpecProtocol = "http1.1" | "http2" | "http3";
 /** Site probe status. */
 export type SiteProbeStatus = "unknown" | "up" | "down" | "paused";
 /** Site project context. */
@@ -2194,6 +2532,17 @@ export type SiteProjectContextRequest = {
     /** Up to 10 markets, each a country and a language. */
     markets?: SiteMarket[];
 };
+/** Site ranking page type. */
+export type SiteRankingPageType = {
+    pageType: SiteRankingPageTypePageType;
+    count: number;
+    /** Percentage of sampled ranking pages matching this format (0 to 100). */
+    share: number;
+    /** Up to two representative ranking URLs. */
+    examples?: string[];
+};
+/** Site ranking page type page type. */
+export type SiteRankingPageTypePageType = "guide" | "comparison" | "pricing" | "docs" | "qa" | "tool" | "product" | "article";
 /** Site rankings. */
 export type SiteRankings = {
     source: SiteRankingsSource;
@@ -2275,6 +2624,78 @@ export declare const SiteWebDomainRole: {
 };
 /** Site referring domains role. */
 export type SiteWebDomainRole = (typeof SiteWebDomainRole)[keyof typeof SiteWebDomainRole];
+/** Site region. */
+export type SiteRegion = {
+    /** Region code, for example uk-lhr. */
+    region: string;
+    /** The country, for example United Kingdom. */
+    name: string;
+    /** The probe's own state, never the site's. */
+    status: SiteRegionStatus;
+    /** Whether this domain is checked from here. */
+    enabled: boolean;
+    checks: SiteRegionCheck[];
+};
+/** Site region check. */
+export type SiteRegionCheck = {
+    kind: SiteRegionCheckKind;
+    status: SiteRegionCheckStatus;
+    detail?: SiteProbeDetail;
+    lastCheckedAt?: string;
+    lastFailure?: string;
+    protocol?: SiteProbeProtocol;
+    responseMs?: number;
+};
+/** Site region check kind. */
+export type SiteRegionCheckKind = "uptime" | "http-delivery" | "page";
+/** Site region check status. */
+export type SiteRegionCheckStatus = "up" | "down" | "paused" | "unknown";
+/** Site region place. */
+export type SiteRegionPlace = {
+    region: string;
+    name: string;
+    status: SiteRegionStatus;
+    checks: SiteRegionRunCheck[];
+};
+/** Site region place status. */
+export type SiteRegionStatus = "ready" | "unavailable" | "paused";
+/** Site region run. */
+export type SiteRegionRun = {
+    domainUuid: string;
+    /** none until the domain is first checked this way. */
+    state: SiteRegionRunState;
+    places: SiteRegionPlace[];
+    finishedAt?: string;
+    reason?: SiteRegionRunReason;
+    requestedAt?: string;
+};
+/** Site region run check. */
+export type SiteRegionRunCheck = {
+    /** Unknown when the probe did not finish the check. */
+    status: SiteRegionRunCheckStatus;
+    responseMs: number;
+    kind: SiteRegionRunCheckKind;
+    host: string;
+    detail?: SiteProbeDetail;
+    dns?: SiteRemoteReply;
+    failure?: string;
+    port?: number;
+    protocol?: SiteProbeProtocol;
+    recordType?: SiteRegionRunCheckRecordType;
+    /** The DNS server asked, by name. */
+    server?: string;
+    tls?: SiteRemoteTLS;
+};
+/** Site region run check kind. */
+export type SiteRegionRunCheckKind = "uptime" | "ping" | "tcp" | "tls" | "mail" | "dns" | "http-delivery";
+/** Site region run check record type. */
+export type SiteRegionRunCheckRecordType = "A" | "MX" | "NS";
+/** Unknown when the probe did not finish the check. */
+export type SiteRegionRunCheckStatus = "up" | "down" | "unknown";
+/** Site region run reason. */
+export type SiteRegionRunReason = "manual" | "move" | "outage";
+/** none until the domain is first checked this way. */
+export type SiteRegionRunState = "none" | "queued" | "running" | "completed";
 /** Site regional trend market. */
 export type SiteRegionalTrendMarket = {
     supported: boolean;
@@ -2311,6 +2732,16 @@ export type SiteRegionalTrends = {
     /** Why no regional or technical trends matched. */
     emptyCause?: SiteTrendEmptyCause;
     technical?: SiteTechnicalTrends;
+};
+/** Site regions. */
+export type SiteRegions = {
+    domainUuid: string;
+    regions: SiteRegion[];
+};
+/** Site regions request. */
+export type SiteRegionsRequest = {
+    /** Region codes from the regions list. */
+    regions: string[];
 };
 /** Site registration history. */
 export type SiteRegistrationHistory = {
@@ -2711,6 +3142,8 @@ export type SiteUptimeHistory = {
     hours: SiteResponseHour[];
     /** When uptime checks started; absent before the first. */
     monitoredSince?: string;
+    /** Where the checks ran from; absent for Custd's own. */
+    region?: string;
 };
 /** Site warm page. */
 export type SiteWarmPage = {
@@ -2892,6 +3325,11 @@ export type SiteLighthouseRequestOptions = CompanyRequestOptions & {
     /** An extra page whose runs to return; the home page when omitted. */
     url?: string;
 };
+/** The options of `getUptimeHistory`. */
+export type SiteUptimeRequestOptions = CompanyRequestOptions & {
+    /** A region code from the regions list; empty is Custd's own checks. */
+    region?: string;
+};
 /** The options of `getReport`. */
 export type SiteReportRequestOptions = CompanyRequestOptions & {
     /** Report template; default full. */
@@ -3054,6 +3492,11 @@ export declare class SiteDomainCalls {
      */
     listCampaignLinks(domainUuid: string, archived?: boolean, options?: CompanyRequestOptions): Promise<SiteCampaignLinkList>;
     /**
+     * Create or return tagged UTM links for one page across multiple sources.
+     * @param domainUuid Site domain UUID.
+     */
+    createCampaignLinksBatch(domainUuid: string, body: SiteCampaignLinkBatchRequest, options?: CompanyRequestOptions): Promise<SiteCampaignLinkBatchResult>;
+    /**
      * Archive a campaign link, keeping it listed.
      * @param domainUuid Site domain UUID.
      * @param linkUuid Campaign link UUID.
@@ -3066,6 +3509,19 @@ export declare class SiteDomainCalls {
      * @param to Last UTC day, YYYY-MM-DD, no later than today; default today. At most 400 days.
      */
     getTraffic(domainUuid: string, from?: string, to?: string, options?: CompanyRequestOptions): Promise<SiteTraffic>;
+    /**
+     * List encryption advisories and the endpoints of every domain each one affects, from the latest checks.
+     * @param advisoryId Only this advisory; every one when absent.
+     */
+    listEncryptionAdvisories(advisoryId?: EncryptionAdvisoryID, options?: CompanyRequestOptions): Promise<EncryptionAdvisoryReportList>;
+    /** Check again only the domains one encryption advisory affects or could not be decided for. */
+    recheckEncryption(body: EncryptionRecheckRequest, options?: CompanyRequestOptions): Promise<EncryptionRecheck>;
+    /**
+     * Get what a domain's website and mail servers accept when a connection is encrypted; a mail check
+     * refreshes it.
+     * @param domainUuid Site domain UUID.
+     */
+    getEncryptionCheck(domainUuid: string, options?: CompanyRequestOptions): Promise<SiteEncryptionCheck>;
     /**
      * Pause a domain's checks, check its uptime and certificate, or also keep its home page and top pages warm.
      * @param domainUuid Site domain UUID.
@@ -3232,12 +3688,12 @@ export declare class SiteDomainCalls {
      */
     getRegistrationHistory(domainUuid: string, options?: CompanyRequestOptions): Promise<SiteRegistrationHistory>;
     /**
-     * Check a domain's mail servers and sending addresses now; no mail is sent.
+     * Check a domain's mail, and the encryption of its website and mail servers, now; no mail is sent.
      * @param domainUuid Site domain UUID.
      */
     requestMailCheck(domainUuid: string, options?: CompanyRequestOptions): Promise<SiteMailCheck>;
     /**
-     * Get a domain's sending addresses and the latest check of them and its mail servers.
+     * Get a domain's sending addresses and the latest check of its mail records, servers and mail app ports.
      * @param domainUuid Site domain UUID.
      */
     getMailCheck(domainUuid: string, options?: CompanyRequestOptions): Promise<SiteMailCheck>;
@@ -3286,7 +3742,7 @@ export declare class SiteDomainCalls {
      * @param domainUuid Site domain UUID.
      * @param responseDays Days of hourly response times; default 7. 1 to 90.
      */
-    getUptimeHistory(domainUuid: string, responseDays?: number, options?: CompanyRequestOptions): Promise<SiteUptimeHistory>;
+    getUptimeHistory(domainUuid: string, responseDays?: number, options?: SiteUptimeRequestOptions): Promise<SiteUptimeHistory>;
     /**
      * List a domain's recent outages, newest first.
      * @param domainUuid Site domain UUID.
@@ -3358,7 +3814,7 @@ export declare class SiteDomainCalls {
      */
     rotatePrivateUptime(domainUuid: string, monitorUuid: string, options?: CompanyRequestOptions): Promise<PrivateUptimeCredential>;
     /**
-     * List a domain's network probes (ping, tcp, http-delivery) and their latest results.
+     * List a domain's network probes (ping, tcp, http-delivery, page) and their latest results.
      * @param domainUuid Site domain UUID.
      */
     listProbes(domainUuid: string, options?: CompanyRequestOptions): Promise<SiteProbeList>;
@@ -3367,6 +3823,32 @@ export declare class SiteDomainCalls {
      * @param domainUuid Site domain UUID.
      */
     setProbes(domainUuid: string, probes?: SiteProbeSpec[], options?: CompanyRequestOptions): Promise<SiteProbeList>;
+    /**
+     * List the places a domain can be checked from and the latest results of those turned on.
+     * @param domainUuid Site domain UUID.
+     */
+    listRegions(domainUuid: string, options?: CompanyRequestOptions): Promise<SiteRegions>;
+    /**
+     * Replace the places a domain is checked from; an empty list turns them off.
+     * @param domainUuid Site domain UUID.
+     */
+    setRegions(domainUuid: string, body: SiteRegionsRequest, options?: CompanyRequestOptions): Promise<SiteRegions>;
+    /**
+     * Queue a one-off check of a verified domain from every country.
+     * @param domainUuid Site domain UUID.
+     */
+    requestRegionCheck(domainUuid: string, options?: CompanyRequestOptions): Promise<SiteRegionRun>;
+    /**
+     * Get a domain's latest one-off check of its website, DNS and mail ports from every country Custd checks
+     * from.
+     * @param domainUuid Site domain UUID.
+     */
+    getRegionCheck(domainUuid: string, options?: CompanyRequestOptions): Promise<SiteRegionRun>;
+    /**
+     * List the certificates a domain has served, newest first.
+     * @param domainUuid Site domain UUID.
+     */
+    getCertificateHistory(domainUuid: string, options?: CompanyRequestOptions): Promise<SiteCertificateHistory>;
     /**
      * Read the Site's private status page configuration and publication state.
      * @param domainUuid Site domain UUID.

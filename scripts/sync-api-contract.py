@@ -98,6 +98,8 @@ def exclusion(method: str, path: str, router_mount: bool = False) -> str | None:
         return "OAuth 2.0 dynamic client registration protocol endpoint"
     if path.startswith("/.well-known/oauth"):
         return "OAuth discovery protocol"
+    if path == "/api/v1/public-domain-lookups":
+        return "lookup page for visitors without a login; a tenant reads its own domains' checks and history"
     if path == "/api/v1/github/webhooks":
         return "signed GitHub App webhook delivery; GitHub is its only caller"
     if path.startswith("/v1/webhooks/sms/bulksms"):
