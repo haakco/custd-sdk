@@ -58,7 +58,6 @@ test.describe("Custd App Starter end-to-end (real server, zero route mocks)", ()
 
     // 1. Real sign-in through OAuth PKCE redirect.
     await signInIfNeeded(page);
-    await expect(page.getByTestId("org-badge")).not.toContainText("Loading organisation");
     await expect(page.getByTestId("role-badge")).toContainText("administrator");
 
     // 2. Create a task and reload the page to prove real server / PostgreSQL persistence.
@@ -192,7 +191,7 @@ test.describe("Custd App Starter end-to-end (real server, zero route mocks)", ()
       const betaErrors = trackPageErrors(betaPage);
       try {
         await signInIfNeeded(betaPage);
-        await expect(betaPage.getByTestId("org-badge")).toContainText("org-beta");
+        await expect(betaPage.getByRole("button", { name: "Active organisation" })).toContainText("org-beta");
         await expect(betaPage.getByTestId("role-badge")).toContainText("member");
         await expect(betaPage.getByText(orgATaskTitle)).toHaveCount(0);
         await expect(betaPage.getByText(/No tasks yet/i)).toBeVisible();

@@ -90,4 +90,23 @@ describe("CustdBillingPlanScreen", () => {
     expect(notice.textContent).toContain("Trial active");
     expect(notice.textContent).toContain("2027-01-10");
   });
+
+  it("says there is no plan, without an error, when the app answers 404", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ message: "Not found." }), { status: 404 })),
+    );
+    render(<CustdBillingPlanScreen />);
+    expect(await screen.findByText("No subscription plan is configured for this organisation.")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows other failures as an error", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ message: "Billing is unavailable." }), { status: 503 })),
+    );
+    render(<CustdBillingPlanScreen />);
+    expect((await screen.findByRole("alert")).textContent).toBe("Billing is unavailable.");
+  });
 });

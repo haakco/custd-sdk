@@ -33,6 +33,8 @@ async function loadManifest() {
 const { server: SERVER, web: WEB, database: DATABASE, dev: DEV } = await loadManifest();
 const WEB_DIST_DIR = path.join(ROOT, WEB.dir, WEB.distDir || "dist");
 const ORIGIN = process.env.STARTER_BASE_URL || `http://${HARNESS_HOST}:${DEV.port}`;
+/** STARTER_SERVER_PORT runs the server on another port when something else on this machine has the declared one. */
+const SERVER_PORT = Number(process.env.STARTER_SERVER_PORT || SERVER.port);
 const AUDIENCE = "starter-app-api";
 
 const PERSONAS = {
@@ -284,7 +286,7 @@ async function main() {
   seedFakeCustd(fake);
 
   const authCodes = new Map();
-  const backendBaseUrl = `http://${HARNESS_HOST}:${SERVER.port}`;
+  const backendBaseUrl = `http://${HARNESS_HOST}:${SERVER_PORT}`;
   let backendHealth = { ok: false };
 
   const server = http.createServer(async (req, res) => {
@@ -404,7 +406,7 @@ async function main() {
   const child = start(SERVER.dir, SERVER.devCommand, {
     ...storage,
     HOST: HARNESS_HOST,
-    PORT: String(SERVER.port),
+    PORT: String(SERVER_PORT),
     CUSTD_API_URL: `${ORIGIN}/__custd`,
     CUSTD_TOKEN_URL: `${ORIGIN}/__custd/oauth/token`,
     CUSTD_API_AUDIENCE: "custd-api",
