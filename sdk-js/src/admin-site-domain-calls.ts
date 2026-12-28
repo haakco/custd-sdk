@@ -3029,7 +3029,7 @@ export type SiteRegion = {
   name: string;
   /** The probe's own state, never the site's. */
   status: SiteRegionStatus;
-  /** Whether this domain is checked from here. */
+  /** Whether this domain is checked from here. On unless its owner turned it off. */
   enabled: boolean;
   checks: SiteRegionCheck[];
 };
@@ -5858,7 +5858,8 @@ export class SiteDomainCalls {
   }
 
   /**
-   * Replace the places a domain is checked from; an empty list turns them off.
+   * Replace the places a domain is checked from; it starts with every place on, and an empty list turns them
+   * off.
    * @param domainUuid Site domain UUID.
    */
   async setRegions(

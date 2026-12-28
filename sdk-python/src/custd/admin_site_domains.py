@@ -468,6 +468,9 @@ SiteMailSubjectRole = Literal["domain", "client"]
 # Page file outcome.
 SitePageFileOutcome = Literal["complete", "capped", "stalled", "cut-off"]
 
+# The probe's own state. Paused means a spending cap.
+PlatformRegionStatus = Literal["off", "ready", "unavailable", "paused"]
+
 # Private uptime monitor status.
 PrivateUptimeStatus = Literal["unknown", "up", "down"]
 
@@ -1741,6 +1744,37 @@ class SitePageFile(TypedDict):
     bytes: int
     totalMs: int
     longestGapMs: int
+
+
+class PlatformRegion(TypedDict):
+    """Platform region."""
+
+    # Region code, for example uk-lhr.
+    region: str
+    # The country, for example United Kingdom.
+    name: str
+    # Whether Custd checks websites from here. A new place starts off.
+    enabled: bool
+    # Whether each check from here costs money.
+    metered: bool
+    # The probe's own state. Paused means a spending cap.
+    status: PlatformRegionStatus
+    enabledAt: NotRequired[str]
+    lastAnsweredAt: NotRequired[str]
+    lastFailure: NotRequired[str]
+
+
+class PlatformRegionList(TypedDict):
+    """Platform region list."""
+
+    regions: list[PlatformRegion]
+
+
+class PlatformRegionRequest(TypedDict):
+    """Platform region request."""
+
+    # True checks websites from here; false stops every call to it.
+    enabled: bool
 
 
 class PrivateUptimeMonitor(TypedDict):
@@ -4065,7 +4099,7 @@ class SiteRegion(TypedDict):
     name: str
     # The probe's own state, never the site's.
     status: SiteRegionStatus
-    # Whether this domain is checked from here.
+    # Whether this domain is checked from here. On unless its owner turned it off.
     enabled: bool
     checks: list[SiteRegionCheck]
 
@@ -4811,6 +4845,19 @@ class SiteDomainAdminClient:
     def list_site_insights_tasks(self) -> SiteInsightsTaskList:
         """List the Site Insights scheduler tasks with their state and backlog."""
         return decode(SiteInsightsTaskList, send(self._api, "GET", "/api/v1/admin/site-insights/tasks"))
+
+    def list_check_locations(self) -> PlatformRegionList:
+        """List the countries Custd can check websites from."""
+        return decode(PlatformRegionList, send(self._api, "GET", "/api/v1/admin/check-locations"))
+
+    def set_check_location(self, region: str, body: PlatformRegionRequest) -> PlatformRegion:
+        """Turn checks from one country on or off for every website.
+
+        ``region``: Region code from the check locations list.
+        """
+        return decode(
+            PlatformRegion, send(self._api, "PUT", f"/api/v1/admin/check-locations/{segment(region)}", body=body)
+        )
 
     def get_alert_destination(
         self, site_uuid: str | None = None, *, company_slug: str | None = None
@@ -6184,7 +6231,8 @@ class SiteDomainAdminClient:
     def set_regions(
         self, domain_uuid: str, request: SiteRegionsRequest, *, company_slug: str | None = None
     ) -> SiteRegions:
-        """Replace the places a domain is checked from; an empty list turns them off.
+        """Replace the places a domain is checked from; it starts with every place on, and an empty list turns
+        them off.
 
         ``domain_uuid``: Site domain UUID.
         ``company_slug``: Tenant override for system administrators.

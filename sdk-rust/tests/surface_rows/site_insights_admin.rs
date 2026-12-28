@@ -1,6 +1,6 @@
 use custd_sdk::{
-    AccessLogHourReplay, AccessLogHourReplayRequest, SiteAIPlatformUsage,
-    SiteAIPlatformUsagePeriod, SiteInsightsTaskList,
+    AccessLogHourReplay, AccessLogHourReplayRequest, PlatformRegion, PlatformRegionList,
+    PlatformRegionRequest, SiteAIPlatformUsage, SiteAIPlatformUsagePeriod, SiteInsightsTaskList,
 };
 
 use super::{body, round_trip};
@@ -18,6 +18,23 @@ pub fn rows() -> Vec<Row> {
                 )
             },
             round_trip::<SiteAIPlatformUsage>,
+        ),
+        row(
+            "admin-api GET /api/v1/admin/check-locations",
+            "/api/v1/admin/check-locations",
+            |c| drop(c.custd.list_check_locations()),
+            round_trip::<PlatformRegionList>,
+        ),
+        row(
+            "admin-api PUT /api/v1/admin/check-locations/{region}",
+            "/api/v1/admin/check-locations/r-1",
+            |c| {
+                drop(c.custd.set_check_location(
+                    "r-1",
+                    &body::<PlatformRegionRequest>(r#"{"enabled":true}"#),
+                ))
+            },
+            round_trip::<PlatformRegion>,
         ),
         row(
             "admin-api GET /api/v1/admin/site-insights/tasks",

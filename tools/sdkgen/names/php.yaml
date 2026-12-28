@@ -593,6 +593,8 @@ operations:
   getSiteAIVisibility: {method: getAIVisibility, client: Admin\SiteAccessLogClient}
   getSiteAIPlatformUsage: {method: getPlatformUsage}
   listSiteInsightsTasks: {method: getSiteInsightsTasks, client: Admin\SiteDomainClient}
+  listCheckLocations: {method: listCheckLocations, client: Admin\SiteDomainClient}
+  setCheckLocation: {method: setCheckLocation, client: Admin\SiteDomainClient}
   getSiteAlertDestination: {method: getAlertDestination}
   setSiteAlertDestination: {method: setAlertDestination, args: [siteUuid, request, companySlug]}
   listSiteAlertDestinations: {method: listAlertDestinations}

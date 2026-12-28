@@ -12,6 +12,9 @@ use HaakCo\Custd\Admin\SiteDomain\EncryptionAdvisoryReportList;
 use HaakCo\Custd\Admin\SiteDomain\EncryptionRecheck;
 use HaakCo\Custd\Admin\SiteDomain\EncryptionRecheckRequest;
 use HaakCo\Custd\Admin\SiteDomain\ExtendSiteDomainMoveRequest;
+use HaakCo\Custd\Admin\SiteDomain\PlatformRegion;
+use HaakCo\Custd\Admin\SiteDomain\PlatformRegionList;
+use HaakCo\Custd\Admin\SiteDomain\PlatformRegionRequest;
 use HaakCo\Custd\Admin\SiteDomain\SavedSiteReport;
 use HaakCo\Custd\Admin\SiteDomain\SavedSiteReportList;
 use HaakCo\Custd\Admin\SiteDomain\SavedSiteReportRequest;
@@ -268,6 +271,28 @@ trait SiteDomainClientOperations
     public function getSiteInsightsTasks(): SiteInsightsTasks
     {
         return SiteInsightsTasks::fromPayload($this->http->object('GET', '/api/v1/admin/site-insights/tasks'));
+    }
+
+    /**
+     * List the countries Custd can check websites from.
+     */
+    public function listCheckLocations(): PlatformRegionList
+    {
+        return PlatformRegionList::fromPayload($this->http->object('GET', '/api/v1/admin/check-locations'));
+    }
+
+    /**
+     * Turn checks from one country on or off for every website.
+     *
+     * @param string $region Region code from the check locations list.
+     */
+    public function setCheckLocation(string $region, PlatformRegionRequest $request): PlatformRegion
+    {
+        return PlatformRegion::fromPayload($this->http->object(
+            'PUT',
+            '/api/v1/admin/check-locations/' . Path::segment($region),
+            body: $request->serialise(),
+        ));
     }
 
     /**
@@ -1215,7 +1240,8 @@ trait SiteDomainClientOperations
     }
 
     /**
-     * Replace the places a domain is checked from; an empty list turns them off.
+     * Replace the places a domain is checked from; it starts with every place on, and an empty list turns
+     * them off.
      *
      * @param string $domainUuid Site domain UUID.
      * @param string|null $companySlug Tenant override for system administrators.

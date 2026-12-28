@@ -363,6 +363,8 @@ final class SurfaceConformanceTest extends TestCase
             ['billing GET /api/v1/storefronts/{storefront}/purchases/{invoice}', 'GET', ['storefront' => 'shop', 'invoice' => 'invoice-1'], fn (CustdClient $c) => $c->storefronts()->getPurchase('shop', 'invoice-1')],
             ['billing POST /api/v1/storefronts/{storefront}/purchases/{invoice}/payment', 'POST', ['storefront' => 'shop', 'invoice' => 'invoice-1'], fn (CustdClient $c) => $c->storefronts()->startPayment('shop', 'invoice-1')],
             ['billing POST /api/v1/storefronts/{storefront}/invoices/{invoice}/credit-note', 'POST', ['storefront' => 'shop', 'invoice' => 'invoice-1'], fn (CustdClient $c) => $c->storefronts()->issueCreditNote('shop', 'invoice-1', new SF\AdjustmentRequest('Duplicate sale'))],
+            ['admin-api GET /api/v1/admin/check-locations', 'GET', [], fn (CustdClient $c) => $c->adminSiteDomains()->listCheckLocations()],
+            ['admin-api PUT /api/v1/admin/check-locations/{region}', 'PUT', ['region' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->setCheckLocation(self::A, new SD\PlatformRegionRequest(true))],
             ['admin-api GET /api/v1/admin/site-insights/tasks', 'GET', [], fn (CustdClient $c) => $c->adminSiteDomains()->getSiteInsightsTasks()],
             ['admin-api GET /api/v1/site-domains', 'GET', [], fn (CustdClient $c) => $c->adminSiteDomains()->list()],
             ['admin-api GET /api/v1/site-domains/{domainUuid}', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->get(self::A)],

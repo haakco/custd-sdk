@@ -5066,6 +5066,22 @@
     "lastResult",
     "since"
   ],
+  "Admin\\SiteDomain\\PlatformRegion": [
+    "enabled",
+    "metered",
+    "name",
+    "region",
+    "status",
+    "enabledAt",
+    "lastAnsweredAt",
+    "lastFailure"
+  ],
+  "Admin\\SiteDomain\\PlatformRegionList": [
+    "regions"
+  ],
+  "Admin\\SiteDomain\\PlatformRegionRequest": [
+    "enabled"
+  ],
   "Admin\\SiteDomain\\PrivateUptimeCredential": [
     "monitor",
     "token",
