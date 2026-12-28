@@ -7,7 +7,14 @@ import { CustdClient } from "@haakco/custd-sdk";
 import { FakeCustd } from "@haakco/custd-sdk/testing";
 import pg from "pg";
 import { describe, expect, it } from "vitest";
-import { createTaskHandler, MemoryTaskStore, PostgresTaskStore, type Task } from "./server.js";
+import {
+  createTaskHandler,
+  hasDigestFlag,
+  MemoryTaskStore,
+  PostgresTaskStore,
+  runDailyDigest,
+  type Task,
+} from "./server.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -223,6 +230,182 @@ describe("Node starter server with FakeCustd", () => {
     } finally {
       await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
     }
+  });
+
+  it("enforces 10 MiB limits on attachments and /api/custd/*, validates string fields, and returns 404 on concurrent delete", async () => {
+    const fake = new FakeCustd({ audience: "starter-api" });
+    const baseStore = new MemoryTaskStore();
+    let failSetAttachment = false;
+    const store: MemoryTaskStore = Object.assign(Object.create(Object.getPrototypeOf(baseStore)), baseStore, {
+      async setAttachment(orgId: string, taskId: string, fileId: string, filename: string) {
+        if (failSetAttachment) return null;
+        return baseStore.setAttachment(orgId, taskId, fileId, filename);
+      },
+    });
+    const server = createServer(createTaskHandler(clientOf(fake), store));
+    await new Promise<void>((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
+    const { port } = server.address() as AddressInfo;
+    const base = `http://127.0.0.1:${port}`;
+    const adminToken = fake.mintToken({
+      subject: "user-alpha",
+      organisationId: "org-alpha",
+      role: "administrator",
+      roles: ["administrator"],
+    });
+    const jsonHeaders = { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" };
+
+    try {
+      const createRes = await fetch(`${base}/api/tasks`, {
+        method: "POST",
+        headers: jsonHeaders,
+        body: JSON.stringify({ title: "Hardening task" }),
+      });
+      expect(createRes.status).toBe(201);
+      const { task } = (await createRes.json()) as { task: Task };
+
+      // 1. Attachment > 1 MiB (e.g. 1.5 MiB) succeeds (both raw and base64 JSON).
+      const mediumBytes = Buffer.alloc(1536 * 1024, 0x61);
+      const rawOk = await fetch(`${base}/api/tasks/${task.id}/attachment`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+          "Content-Type": "application/octet-stream",
+          "X-Filename": "medium.bin",
+        },
+        body: mediumBytes,
+      });
+      expect(rawOk.status).toBe(200);
+
+      const jsonOk = await fetch(`${base}/api/tasks/${task.id}/attachment`, {
+        method: "POST",
+        headers: jsonHeaders,
+        body: JSON.stringify({
+          filename: "medium-b64.bin",
+          contentType: "application/octet-stream",
+          contentBase64: mediumBytes.toString("base64"),
+        }),
+      });
+      expect(jsonOk.status).toBe(200);
+
+      // 2. Attachment > 10 MiB returns 413.
+      const oversizeRaw = await fetch(`${base}/api/tasks/${task.id}/attachment`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+          "Content-Type": "application/octet-stream",
+          "X-Filename": "too-big.bin",
+        },
+        body: Buffer.alloc(10 * 1024 * 1024 + 64, 0x62),
+      });
+      expect(oversizeRaw.status).toBe(413);
+
+      // 3. /api/custd/* accepts > 1 MiB body (up to 10 MiB).
+      const bigCsv = `title\n${`${"Task ".repeat(1200)}\n`.repeat(200)}`;
+      expect(Buffer.byteLength(bigCsv)).toBeGreaterThan(1024 * 1024);
+      const bigImport = await fetch(`${base}/api/custd/csv-imports`, {
+        method: "POST",
+        headers: jsonHeaders,
+        body: JSON.stringify({ filename: "big.csv", csvContent: bigCsv }),
+      });
+      expect(bigImport.status).toBeLessThan(400);
+
+      // 4. Non-string fields return 400 (never coerced with String(...) or 500 TypeError).
+      for (const badVal of [null, 123, true, {}, []]) {
+        const postBad = await fetch(`${base}/api/tasks`, {
+          method: "POST",
+          headers: jsonHeaders,
+          body: JSON.stringify({ title: badVal }),
+        });
+        expect(postBad.status).toBe(400);
+
+        const patchBad = await fetch(`${base}/api/tasks/${task.id}`, {
+          method: "PATCH",
+          headers: jsonHeaders,
+          body: JSON.stringify({ title: badVal }),
+        });
+        expect(patchBad.status).toBe(400);
+
+        const remindBad = await fetch(`${base}/api/tasks/${task.id}/remind`, {
+          method: "POST",
+          headers: jsonHeaders,
+          body: JSON.stringify({ recipientEmail: badVal }),
+        });
+        expect(remindBad.status).toBe(400);
+
+        const notifyBad = await fetch(`${base}/api/tasks/${task.id}/notify`, {
+          method: "POST",
+          headers: jsonHeaders,
+          body: JSON.stringify({ recipientEmail: badVal }),
+        });
+        expect(notifyBad.status).toBe(400);
+      }
+
+      const badFilename = await fetch(`${base}/api/tasks/${task.id}/attachment`, {
+        method: "POST",
+        headers: jsonHeaders,
+        body: JSON.stringify({
+          filename: 123,
+          contentBase64: Buffer.from("ok").toString("base64"),
+        }),
+      });
+      expect(badFilename.status).toBe(400);
+
+      const badContentType = await fetch(`${base}/api/tasks/${task.id}/attachment`, {
+        method: "POST",
+        headers: jsonHeaders,
+        body: JSON.stringify({
+          contentType: { mime: "text/plain" },
+          contentBase64: Buffer.from("ok").toString("base64"),
+        }),
+      });
+      expect(badContentType.status).toBe(400);
+
+      // 5. Concurrent deletion between get() and setAttachment() returns 404.
+      failSetAttachment = true;
+      const concurrentRes = await fetch(`${base}/api/tasks/${task.id}/attachment`, {
+        method: "POST",
+        headers: jsonHeaders,
+        body: JSON.stringify({
+          filename: "race.txt",
+          contentBase64: Buffer.from("race").toString("base64"),
+        }),
+      });
+      failSetAttachment = false;
+      expect(concurrentRes.status).toBe(404);
+      expect(await concurrentRes.json()).toEqual({ error: "not_found" });
+    } finally {
+      await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+    }
+  });
+
+  it("runs daily digest across organisations and supports --digest and --run-digest flags", async () => {
+    const fake = new FakeCustd({ audience: "starter-api" });
+    const store = new MemoryTaskStore();
+    const now = new Date().toISOString();
+    await store.create({ id: "t1", organisationId: "org-alpha", title: "Open 1", completed: false, createdBy: "u1", createdAt: now, updatedAt: now });
+    await store.create({ id: "t2", organisationId: "org-alpha", title: "Done 1", completed: true, createdBy: "u1", createdAt: now, updatedAt: now });
+    await store.create({ id: "t3", organisationId: "org-beta", title: "Open 2", completed: false, createdBy: "u2", createdAt: now, updatedAt: now });
+
+    expect(hasDigestFlag(["node", "dist/server.js", "--digest"])).toBe(true);
+    expect(hasDigestFlag(["node", "dist/server.js", "--run-digest"])).toBe(true);
+    expect(hasDigestFlag(["node", "dist/server.js"])).toBe(false);
+
+    const summaryOnly = await runDailyDigest(store);
+    expect(summaryOnly).toMatchObject({
+      event: "daily_digest",
+      storage: "memory",
+      totalTasks: 3,
+      openTasks: 2,
+      completedTasks: 1,
+      notified: 0,
+      organisations: [
+        { organisationId: "org-alpha", openCount: 1, completedCount: 1, totalCount: 2 },
+        { organisationId: "org-beta", openCount: 1, completedCount: 0, totalCount: 1 },
+      ],
+    });
+
+    const withNotify = await runDailyDigest(store, { client: clientOf(fake), recipientEmail: "ops@alpha.test" });
+    expect(withNotify.notified).toBe(1);
   });
 
   const testDbUrl = process.env.TEST_DATABASE_URL?.trim();

@@ -14,6 +14,9 @@ interface TaskStore
     /** @return list<TaskRecord> */
     public function listForOrganisation(string $organisationId): array;
 
+    /** @return list<OrgDigest> */
+    public function summarizeByOrganisation(): array;
+
     public function get(string $organisationId, string $taskId): ?TaskRecord;
 
     public function create(TaskRecord $task): TaskRecord;

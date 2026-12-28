@@ -27,8 +27,9 @@ import (
 )
 
 const (
-	maxJSONBodyBytes   = 1 << 20
-	maxAttachmentBytes = 10 << 20
+	maxJSONBodyBytes       = 1 << 20
+	maxAttachmentBytes     = 10 << 20
+	maxAttachmentJSONBytes = 14 << 20
 )
 
 // Task is one organisation-scoped task row from migrations/001_tasks.sql.
@@ -50,10 +51,31 @@ type TaskPatch struct {
 	Completed *bool   `json:"completed,omitempty"`
 }
 
+// OrgDigest summarizes open and completed tasks for one organisation.
+type OrgDigest struct {
+	OrganisationID string `json:"organisationId"`
+	OpenCount      int    `json:"openCount"`
+	CompletedCount int    `json:"completedCount"`
+	TotalCount     int    `json:"totalCount"`
+}
+
+// DigestReport is the structured summary emitted by the scheduled daily digest.
+type DigestReport struct {
+	Event          string      `json:"event"`
+	Storage        string      `json:"storage"`
+	Organisations  []OrgDigest `json:"organisations"`
+	TotalTasks     int         `json:"totalTasks"`
+	OpenTasks      int         `json:"openTasks"`
+	CompletedTasks int         `json:"completedTasks"`
+	Notified       int         `json:"notified"`
+	GeneratedAt    time.Time   `json:"generatedAt"`
+}
+
 // TaskStore persists tasks strictly scoped by organisation_id.
 type TaskStore interface {
 	StorageName() string
 	List(ctx context.Context, orgID string) ([]Task, error)
+	SummarizeByOrganisation(ctx context.Context) ([]OrgDigest, error)
 	Create(ctx context.Context, task Task) (Task, error)
 	// CreateMissing stores the tasks whose ID is not stored yet, so a repeated import changes nothing.
 	CreateMissing(ctx context.Context, tasks []Task) error
@@ -65,7 +87,10 @@ type TaskStore interface {
 	Delete(ctx context.Context, orgID, taskID string) error
 }
 
-var errTaskNotFound = errors.New("task not found")
+var (
+	errTaskNotFound    = errors.New("task not found")
+	errPayloadTooLarge = errors.New("payload too large")
+)
 
 // PostgresTaskStore implements TaskStore against the shared tasks table.
 type PostgresTaskStore struct{ db *sql.DB }
@@ -119,6 +144,30 @@ func (s *PostgresTaskStore) List(ctx context.Context, orgID string) ([]Task, err
 			return nil, err
 		}
 		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+func (s *PostgresTaskStore) SummarizeByOrganisation(ctx context.Context) ([]OrgDigest, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT organisation_id,
+		       COUNT(*) FILTER (WHERE NOT completed) AS open_count,
+		       COUNT(*) FILTER (WHERE completed) AS completed_count
+		FROM tasks
+		GROUP BY organisation_id
+		ORDER BY organisation_id ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []OrgDigest{}
+	for rows.Next() {
+		var item OrgDigest
+		if err := rows.Scan(&item.OrganisationID, &item.OpenCount, &item.CompletedCount); err != nil {
+			return nil, err
+		}
+		item.TotalCount = item.OpenCount + item.CompletedCount
+		out = append(out, item)
 	}
 	return out, rows.Err()
 }
@@ -249,6 +298,31 @@ func (m *MemoryTaskStore) List(_ context.Context, orgID string) ([]Task, error) 
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	return out, nil
+}
+
+func (m *MemoryTaskStore) SummarizeByOrganisation(_ context.Context) ([]OrgDigest, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	byOrg := map[string]*OrgDigest{}
+	for _, t := range m.tasks {
+		entry, ok := byOrg[t.OrganisationID]
+		if !ok {
+			entry = &OrgDigest{OrganisationID: t.OrganisationID}
+			byOrg[t.OrganisationID] = entry
+		}
+		if t.Completed {
+			entry.CompletedCount++
+		} else {
+			entry.OpenCount++
+		}
+		entry.TotalCount++
+	}
+	out := make([]OrgDigest, 0, len(byOrg))
+	for _, entry := range byOrg {
+		out = append(out, *entry)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].OrganisationID < out[j].OrganisationID })
 	return out, nil
 }
 
@@ -575,12 +649,17 @@ func (s *Server) handleDeleteTask(w http.ResponseWriter, r *http.Request, p cust
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func parseAttachmentPayload(r *http.Request) (filename, contentType string, data []byte, err error) {
-	raw, err := io.ReadAll(io.LimitReader(r.Body, maxAttachmentBytes))
+func parseAttachmentPayload(w http.ResponseWriter, r *http.Request) (filename, contentType string, data []byte, err error) {
+	reqCT := strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]))
+	limit := int64(maxAttachmentBytes)
+	if reqCT == "application/json" {
+		limit = maxAttachmentJSONBytes
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
+	raw, err := io.ReadAll(r.Body)
 	if err != nil {
 		return "", "", nil, err
 	}
-	reqCT := strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]))
 	if reqCT == "application/json" {
 		var body struct {
 			Filename      string `json:"filename"`
@@ -593,6 +672,9 @@ func parseAttachmentPayload(r *http.Request) (filename, contentType string, data
 		decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(body.ContentBase64))
 		if err != nil {
 			return "", "", nil, errors.New("invalid_attachment")
+		}
+		if len(decoded) > maxAttachmentBytes {
+			return "", "", nil, errPayloadTooLarge
 		}
 		filename = strings.TrimSpace(body.Filename)
 		contentType = strings.TrimSpace(body.ContentType)
@@ -620,8 +702,13 @@ func (s *Server) handleUploadAttachment(w http.ResponseWriter, r *http.Request, 
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "store_error"})
 		return
 	}
-	filename, contentType, data, err := parseAttachmentPayload(r)
+	filename, contentType, data, err := parseAttachmentPayload(w, r)
 	if err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) || errors.Is(err, errPayloadTooLarge) {
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "payload_too_large"})
+			return
+		}
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_attachment"})
 		return
 	}
@@ -635,6 +722,10 @@ func (s *Server) handleUploadAttachment(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	task, err := s.store.SetAttachment(r.Context(), p.OrganisationID, taskID, uploaded.FileID, uploaded.OriginalFilename)
+	if errors.Is(err, errTaskNotFound) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
+		return
+	}
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "store_error"})
 		return
@@ -644,12 +735,16 @@ func (s *Server) handleUploadAttachment(w http.ResponseWriter, r *http.Request, 
 
 func (s *Server) handleDownloadAttachment(w http.ResponseWriter, r *http.Request, p custd.ApplicationPrincipal) {
 	task, err := s.store.Get(r.Context(), p.OrganisationID, r.PathValue("id"))
-	if errors.Is(err, errTaskNotFound) || task.AttachmentFileID == "" {
+	if errors.Is(err, errTaskNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
 		return
 	}
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "store_error"})
+		return
+	}
+	if task.AttachmentFileID == "" {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
 		return
 	}
 	grant, err := s.custd.App.Files.CreateDownloadGrant(r.Context(), p.OrganisationID, task.AttachmentFileID, custd.CreateDownloadGrantRequest{
@@ -732,8 +827,52 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 	_ = json.NewEncoder(w).Encode(payload)
 }
 
+// RunDailyDigest counts open and completed tasks across organisations and optionally sends a Custd digest notification.
+func RunDailyDigest(ctx context.Context, store TaskStore, client *custd.CustdClient, recipientEmail string) (DigestReport, error) {
+	orgs, err := store.SummarizeByOrganisation(ctx)
+	if err != nil {
+		return DigestReport{}, fmt.Errorf("summarize tasks: %w", err)
+	}
+	now := time.Now().UTC()
+	report := DigestReport{
+		Event:         "daily_digest",
+		Storage:       store.StorageName(),
+		Organisations: orgs,
+		GeneratedAt:   now,
+	}
+	for _, org := range orgs {
+		report.OpenTasks += org.OpenCount
+		report.CompletedTasks += org.CompletedCount
+		report.TotalTasks += org.TotalCount
+	}
+	recipient := strings.TrimSpace(recipientEmail)
+	if client != nil && recipient != "" {
+		result, err := client.App.Inbox.Notify(ctx, custd.NotifyRequest{
+			SourceKey:         fmt.Sprintf("daily-digest:%s:%s", now.Format("2006-01-02"), recipient),
+			EventKey:          "task.daily_digest",
+			RecipientSubject:  recipient,
+			RecipientEmail:    recipient,
+			PreferredChannels: []string{"email"},
+			Title:             fmt.Sprintf("Daily task digest: %d open tasks", report.OpenTasks),
+			Body: fmt.Sprintf(
+				"Daily digest across %d organisations: %d open, %d completed (%d total).",
+				len(orgs), report.OpenTasks, report.CompletedTasks, report.TotalTasks,
+			),
+		})
+		if err != nil {
+			return DigestReport{}, fmt.Errorf("send digest notification: %w", err)
+		}
+		if result.ChosenChannel != "email" {
+			return DigestReport{}, fmt.Errorf("digest notification was not sent: %s", result.Status)
+		}
+		report.Notified = 1
+	}
+	return report, nil
+}
+
 func main() {
 	runDigest := flag.Bool("run-digest", false, "run scheduled task digest and exit")
+	digestFlag := flag.Bool("digest", false, "run scheduled task digest and exit")
 	flag.Parse()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -749,8 +888,26 @@ func main() {
 		store = pgStore
 	}
 
-	if *runDigest {
-		log.Printf("app-starter Go digest complete (storage=%s)", store.StorageName())
+	if *runDigest || *digestFlag {
+		var client *custd.CustdClient
+		recipient := strings.TrimSpace(os.Getenv("DIGEST_RECIPIENT_EMAIL"))
+		if recipient != "" {
+			c, err := custd.FromEnvironment()
+			if err != nil {
+				log.Fatalf("custd.FromEnvironment: %v", err)
+			}
+			defer func() { _ = c.Close(context.Background()) }()
+			client = c
+		}
+		report, err := RunDailyDigest(ctx, store, client, recipient)
+		if err != nil {
+			log.Fatalf("RunDailyDigest: %v", err)
+		}
+		encoded, err := json.Marshal(report)
+		if err != nil {
+			log.Fatalf("marshal digest report: %v", err)
+		}
+		fmt.Println(string(encoded))
 		return
 	}
 

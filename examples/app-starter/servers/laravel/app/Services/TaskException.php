@@ -34,4 +34,9 @@ final class TaskException extends \RuntimeException
     {
         return new self(400, $errorCode, $errorCode);
     }
+
+    public static function payloadTooLarge(string $errorCode = 'payload_too_large'): self
+    {
+        return new self(413, $errorCode, $errorCode);
+    }
 }

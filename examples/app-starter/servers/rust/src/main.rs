@@ -1,9 +1,20 @@
+use std::collections::BTreeMap;
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
 use std::io::Read;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, mpsc};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+const MAX_JSON_BODY_BYTES: usize = 1 << 20;
+const MAX_ATTACHMENT_BYTES: usize = 10 << 20;
+const MAX_ATTACHMENT_JSON_BYTES: usize = 14 << 20;
+const MAX_CUSTD_BODY_BYTES: usize = 10 << 20;
+const WORKER_POOL_SIZE: usize = 16;
+
+fn lock_or_recover<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|err| err.into_inner())
+}
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
@@ -39,9 +50,32 @@ pub struct TaskPatch {
     pub completed: Option<bool>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OrgDigest {
+    pub organisation_id: String,
+    pub open_count: usize,
+    pub completed_count: usize,
+    pub total_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DigestReport {
+    pub event: String,
+    pub storage: String,
+    pub organisations: Vec<OrgDigest>,
+    pub total_tasks: usize,
+    pub open_tasks: usize,
+    pub completed_tasks: usize,
+    pub notified: usize,
+    pub generated_at: String,
+}
+
 pub trait TaskStore: Send + Sync {
     fn storage_name(&self) -> &'static str;
     fn list(&self, org_id: &str) -> Result<Vec<Task>, String>;
+    fn summarize_by_organisation(&self) -> Result<Vec<OrgDigest>, String>;
     fn create(&self, task: Task) -> Result<Task, String>;
     /// Stores the tasks whose ID is not stored yet, so a repeated import changes nothing.
     fn create_missing(&self, tasks: Vec<Task>) -> Result<(), String>;
@@ -71,19 +105,56 @@ fn imported_task_prefix(import_id: &str) -> String {
 }
 
 pub struct PostgresTaskStore {
-    client: Mutex<postgres::Client>,
+    dsn: String,
+    client: Mutex<Option<postgres::Client>>,
 }
 
 impl PostgresTaskStore {
     pub fn connect(dsn: &str) -> Result<Self, String> {
+        let client = Self::open_client(dsn)?;
+        Ok(Self {
+            dsn: dsn.to_owned(),
+            client: Mutex::new(Some(client)),
+        })
+    }
+
+    fn open_client(dsn: &str) -> Result<postgres::Client, String> {
         let mut client = postgres::Client::connect(dsn, postgres::NoTls)
             .map_err(|e| format!("postgres connect: {e}"))?;
         client
             .simple_query("SELECT 1")
             .map_err(|e| format!("postgres ping: {e}"))?;
-        Ok(Self {
-            client: Mutex::new(client),
-        })
+        Ok(client)
+    }
+
+    fn with_client<T, F>(&self, mut op: F) -> Result<T, String>
+    where
+        F: FnMut(&mut postgres::Client) -> Result<T, postgres::Error>,
+    {
+        let mut guard = lock_or_recover(&self.client);
+        let needs_connect = guard
+            .as_ref()
+            .is_none_or(postgres::Client::is_closed);
+        if needs_connect {
+            *guard = Some(Self::open_client(&self.dsn)?);
+        }
+        let attempt = {
+            let client = guard.as_mut().expect("postgres client initialized");
+            op(client)
+        };
+        match attempt {
+            Ok(val) => Ok(val),
+            Err(err) => {
+                let is_connection_err = err.as_db_error().is_none()
+                    || guard.as_ref().is_none_or(postgres::Client::is_closed);
+                if !is_connection_err {
+                    return Err(err.to_string());
+                }
+                *guard = Some(Self::open_client(&self.dsn)?);
+                let client = guard.as_mut().expect("postgres client reconnected");
+                op(client).map_err(|e| e.to_string())
+            }
+        }
     }
 
     fn row_to_task(row: &postgres::Row) -> Task {
@@ -117,13 +188,36 @@ impl TaskStore for PostgresTaskStore {
         let sql = format!(
             "SELECT {SELECT_TASK_COLS} FROM tasks WHERE organisation_id = $1 ORDER BY created_at DESC"
         );
-        let rows = self
-            .client
-            .lock()
-            .unwrap()
-            .query(&sql, &[&org_id])
-            .map_err(|e| e.to_string())?;
-        Ok(rows.iter().map(Self::row_to_task).collect())
+        self.with_client(|client| {
+            let rows = client.query(&sql, &[&org_id])?;
+            Ok(rows.iter().map(Self::row_to_task).collect())
+        })
+    }
+
+    fn summarize_by_organisation(&self) -> Result<Vec<OrgDigest>, String> {
+        let sql = "\
+            SELECT organisation_id, \
+                   COUNT(*) FILTER (WHERE NOT completed) AS open_count, \
+                   COUNT(*) FILTER (WHERE completed) AS completed_count \
+            FROM tasks \
+            GROUP BY organisation_id \
+            ORDER BY organisation_id ASC";
+        self.with_client(|client| {
+            let rows = client.query(sql, &[])?;
+            Ok(rows
+                .iter()
+                .map(|row| {
+                    let open_count = usize::try_from(row.get::<_, i64>(1)).unwrap_or(0);
+                    let completed_count = usize::try_from(row.get::<_, i64>(2)).unwrap_or(0);
+                    OrgDigest {
+                        organisation_id: row.get(0),
+                        open_count,
+                        completed_count,
+                        total_count: open_count + completed_count,
+                    }
+                })
+                .collect())
+        })
     }
 
     fn create(&self, task: Task) -> Result<Task, String> {
@@ -132,11 +226,8 @@ impl TaskStore for PostgresTaskStore {
             "INSERT INTO tasks (id, organisation_id, title, completed, created_by, created_at, updated_at) \
              VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING {SELECT_TASK_COLS}"
         );
-        let row = self
-            .client
-            .lock()
-            .unwrap()
-            .query_one(
+        self.with_client(|client| {
+            let row = client.query_one(
                 &sql,
                 &[
                     &task.id,
@@ -147,43 +238,42 @@ impl TaskStore for PostgresTaskStore {
                     &now,
                     &now,
                 ],
-            )
-            .map_err(|e| e.to_string())?;
-        Ok(Self::row_to_task(&row))
+            )?;
+            Ok(Self::row_to_task(&row))
+        })
     }
 
     fn create_missing(&self, tasks: Vec<Task>) -> Result<(), String> {
         let now = SystemTime::now();
-        let mut client = self.client.lock().unwrap();
-        let mut tx = client.transaction().map_err(|e| e.to_string())?;
-        for task in &tasks {
-            tx.execute(
-                "INSERT INTO tasks (id, organisation_id, title, completed, created_by, created_at, updated_at) \
-                 VALUES ($1, $2, $3, $4, $5, $6, $6) ON CONFLICT (id) DO NOTHING",
-                &[
-                    &task.id,
-                    &task.organisation_id,
-                    &task.title,
-                    &task.completed,
-                    &task.created_by,
-                    &now,
-                ],
-            )
-            .map_err(|e| e.to_string())?;
-        }
-        tx.commit().map_err(|e| e.to_string())
+        self.with_client(|client| {
+            let mut tx = client.transaction()?;
+            for task in &tasks {
+                tx.execute(
+                    "INSERT INTO tasks (id, organisation_id, title, completed, created_by, created_at, updated_at) \
+                     VALUES ($1, $2, $3, $4, $5, $6, $6) ON CONFLICT (id) DO NOTHING",
+                    &[
+                        &task.id,
+                        &task.organisation_id,
+                        &task.title,
+                        &task.completed,
+                        &task.created_by,
+                        &now,
+                    ],
+                )?;
+            }
+            tx.commit()
+        })
     }
 
     fn delete_imported(&self, org_id: &str, import_id: &str) -> Result<(), String> {
-        self.client
-            .lock()
-            .unwrap()
-            .execute(
+        let prefix = imported_task_prefix(import_id);
+        self.with_client(|client| {
+            client.execute(
                 "DELETE FROM tasks WHERE organisation_id = $1 AND starts_with(id, $2)",
-                &[&org_id, &imported_task_prefix(import_id)],
-            )
-            .map(|_| ())
-            .map_err(|e| e.to_string())
+                &[&org_id, &prefix],
+            )?;
+            Ok(())
+        })
     }
 
     fn update(
@@ -198,16 +288,13 @@ impl TaskStore for PostgresTaskStore {
              SET title = COALESCE($3, title), completed = COALESCE($4, completed), updated_at = $5 \
              WHERE id = $1 AND organisation_id = $2 RETURNING {SELECT_TASK_COLS}"
         );
-        let row = self
-            .client
-            .lock()
-            .unwrap()
-            .query_opt(
+        self.with_client(|client| {
+            let row = client.query_opt(
                 &sql,
                 &[&task_id, &org_id, &patch.title, &patch.completed, &now],
-            )
-            .map_err(|e| e.to_string())?;
-        Ok(row.as_ref().map(Self::row_to_task))
+            )?;
+            Ok(row.as_ref().map(Self::row_to_task))
+        })
     }
 
     fn toggle_complete(&self, org_id: &str, task_id: &str) -> Result<Option<Task>, String> {
@@ -216,13 +303,10 @@ impl TaskStore for PostgresTaskStore {
             "UPDATE tasks SET completed = NOT completed, updated_at = $3 \
              WHERE id = $1 AND organisation_id = $2 RETURNING {SELECT_TASK_COLS}"
         );
-        let row = self
-            .client
-            .lock()
-            .unwrap()
-            .query_opt(&sql, &[&task_id, &org_id, &now])
-            .map_err(|e| e.to_string())?;
-        Ok(row.as_ref().map(Self::row_to_task))
+        self.with_client(|client| {
+            let row = client.query_opt(&sql, &[&task_id, &org_id, &now])?;
+            Ok(row.as_ref().map(Self::row_to_task))
+        })
     }
 
     fn set_attachment(
@@ -237,38 +321,30 @@ impl TaskStore for PostgresTaskStore {
             "UPDATE tasks SET attachment_file_id = $3, attachment_filename = $4, updated_at = $5 \
              WHERE id = $1 AND organisation_id = $2 RETURNING {SELECT_TASK_COLS}"
         );
-        let row = self
-            .client
-            .lock()
-            .unwrap()
-            .query_opt(&sql, &[&task_id, &org_id, &file_id, &filename, &now])
-            .map_err(|e| e.to_string())?;
-        Ok(row.as_ref().map(Self::row_to_task))
+        self.with_client(|client| {
+            let row =
+                client.query_opt(&sql, &[&task_id, &org_id, &file_id, &filename, &now])?;
+            Ok(row.as_ref().map(Self::row_to_task))
+        })
     }
 
     fn get(&self, org_id: &str, task_id: &str) -> Result<Option<Task>, String> {
         let sql =
             format!("SELECT {SELECT_TASK_COLS} FROM tasks WHERE id = $1 AND organisation_id = $2");
-        let row = self
-            .client
-            .lock()
-            .unwrap()
-            .query_opt(&sql, &[&task_id, &org_id])
-            .map_err(|e| e.to_string())?;
-        Ok(row.as_ref().map(Self::row_to_task))
+        self.with_client(|client| {
+            let row = client.query_opt(&sql, &[&task_id, &org_id])?;
+            Ok(row.as_ref().map(Self::row_to_task))
+        })
     }
 
     fn delete(&self, org_id: &str, task_id: &str) -> Result<bool, String> {
-        let affected = self
-            .client
-            .lock()
-            .unwrap()
-            .execute(
+        self.with_client(|client| {
+            let affected = client.execute(
                 "DELETE FROM tasks WHERE id = $1 AND organisation_id = $2",
                 &[&task_id, &org_id],
-            )
-            .map_err(|e| e.to_string())?;
-        Ok(affected > 0)
+            )?;
+            Ok(affected > 0)
+        })
     }
 }
 
@@ -296,10 +372,7 @@ impl TaskStore for MemoryTaskStore {
     }
 
     fn list(&self, org_id: &str) -> Result<Vec<Task>, String> {
-        let mut out: Vec<Task> = self
-            .tasks
-            .lock()
-            .unwrap()
+        let mut out: Vec<Task> = lock_or_recover(&self.tasks)
             .iter()
             .filter(|t| t.organisation_id == org_id)
             .cloned()
@@ -308,13 +381,35 @@ impl TaskStore for MemoryTaskStore {
         Ok(out)
     }
 
+    fn summarize_by_organisation(&self) -> Result<Vec<OrgDigest>, String> {
+        let guard = lock_or_recover(&self.tasks);
+        let mut by_org: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+        for task in guard.iter() {
+            let entry = by_org.entry(task.organisation_id.clone()).or_insert((0, 0));
+            if task.completed {
+                entry.1 += 1;
+            } else {
+                entry.0 += 1;
+            }
+        }
+        Ok(by_org
+            .into_iter()
+            .map(|(organisation_id, (open_count, completed_count))| OrgDigest {
+                organisation_id,
+                open_count,
+                completed_count,
+                total_count: open_count + completed_count,
+            })
+            .collect())
+    }
+
     fn create(&self, task: Task) -> Result<Task, String> {
-        self.tasks.lock().unwrap().push(task.clone());
+        lock_or_recover(&self.tasks).push(task.clone());
         Ok(task)
     }
 
     fn create_missing(&self, tasks: Vec<Task>) -> Result<(), String> {
-        let mut guard = self.tasks.lock().unwrap();
+        let mut guard = lock_or_recover(&self.tasks);
         for task in tasks {
             if !guard.iter().any(|stored| stored.id == task.id) {
                 guard.push(task);
@@ -325,9 +420,7 @@ impl TaskStore for MemoryTaskStore {
 
     fn delete_imported(&self, org_id: &str, import_id: &str) -> Result<(), String> {
         let prefix = imported_task_prefix(import_id);
-        self.tasks
-            .lock()
-            .unwrap()
+        lock_or_recover(&self.tasks)
             .retain(|t| t.organisation_id != org_id || !t.id.starts_with(&prefix));
         Ok(())
     }
@@ -338,7 +431,7 @@ impl TaskStore for MemoryTaskStore {
         task_id: &str,
         patch: &TaskPatch,
     ) -> Result<Option<Task>, String> {
-        let mut guard = self.tasks.lock().unwrap();
+        let mut guard = lock_or_recover(&self.tasks);
         let Some(task) = guard
             .iter_mut()
             .find(|t| t.id == task_id && t.organisation_id == org_id)
@@ -356,7 +449,7 @@ impl TaskStore for MemoryTaskStore {
     }
 
     fn toggle_complete(&self, org_id: &str, task_id: &str) -> Result<Option<Task>, String> {
-        let mut guard = self.tasks.lock().unwrap();
+        let mut guard = lock_or_recover(&self.tasks);
         let Some(task) = guard
             .iter_mut()
             .find(|t| t.id == task_id && t.organisation_id == org_id)
@@ -375,7 +468,7 @@ impl TaskStore for MemoryTaskStore {
         file_id: &str,
         filename: &str,
     ) -> Result<Option<Task>, String> {
-        let mut guard = self.tasks.lock().unwrap();
+        let mut guard = lock_or_recover(&self.tasks);
         let Some(task) = guard
             .iter_mut()
             .find(|t| t.id == task_id && t.organisation_id == org_id)
@@ -389,17 +482,14 @@ impl TaskStore for MemoryTaskStore {
     }
 
     fn get(&self, org_id: &str, task_id: &str) -> Result<Option<Task>, String> {
-        Ok(self
-            .tasks
-            .lock()
-            .unwrap()
+        Ok(lock_or_recover(&self.tasks)
             .iter()
             .find(|t| t.id == task_id && t.organisation_id == org_id)
             .cloned())
     }
 
     fn delete(&self, org_id: &str, task_id: &str) -> Result<bool, String> {
-        let mut guard = self.tasks.lock().unwrap();
+        let mut guard = lock_or_recover(&self.tasks);
         let before = guard.len();
         guard.retain(|t| !(t.id == task_id && t.organisation_id == org_id));
         Ok(guard.len() < before)
@@ -516,13 +606,17 @@ fn bearer_token(auth_header: &str) -> &str {
         .map_or("", |_| auth_header[7..].trim())
 }
 
+fn create_store_from_env() -> Result<Arc<dyn TaskStore>, String> {
+    match std::env::var("DATABASE_URL") {
+        Ok(dsn) if !dsn.trim().is_empty() => Ok(Arc::new(PostgresTaskStore::connect(dsn.trim())?)),
+        _ => Ok(Arc::new(MemoryTaskStore::new())),
+    }
+}
+
 impl TaskApp {
     pub fn from_environment() -> Result<Self, String> {
         let client = CustdClient::from_environment().map_err(|e| format!("custd env: {e}"))?;
-        let store: Arc<dyn TaskStore> = match std::env::var("DATABASE_URL") {
-            Ok(dsn) if !dsn.trim().is_empty() => Arc::new(PostgresTaskStore::connect(dsn.trim())?),
-            _ => Arc::new(MemoryTaskStore::new()),
-        };
+        let store = create_store_from_env()?;
         Self::new(client, store)
     }
 
@@ -647,35 +741,32 @@ impl TaskApp {
             return (404, Some(json!({ "error": "not_found" })));
         };
         let parts: Vec<&str> = rest.split('/').collect();
-        match (method, parts.as_slice()) {
-            ("PATCH", [task_id]) if !task_id.is_empty() => {
-                self.handle_patch_task(&principal, task_id, body)
+        let Some(&raw_task_id) = parts.first() else {
+            return (404, Some(json!({ "error": "not_found" })));
+        };
+        if raw_task_id.is_empty() || parts.len() > 2 {
+            return (404, Some(json!({ "error": "not_found" })));
+        }
+        let Ok(task_id) = decode_path_segment(raw_task_id) else {
+            return (400, Some(json!({ "error": "invalid_path_encoding" })));
+        };
+        match (method, parts.get(1).copied()) {
+            ("PATCH", None) => self.handle_patch_task(&principal, &task_id, body),
+            ("DELETE", None) => self.handle_delete_task(&principal, &task_id),
+            ("POST", Some("complete")) => match self
+                .store
+                .toggle_complete(&principal.organisation_id, &task_id)
+            {
+                Ok(Some(task)) => (200, Some(json!({ "task": task }))),
+                Ok(None) => (404, Some(json!({ "error": "not_found" }))),
+                Err(_) => (500, Some(json!({ "error": "store_error" }))),
+            },
+            ("POST", Some("attachment")) => {
+                self.handle_upload_attachment(&principal, &task_id, headers, body)
             }
-            ("DELETE", [task_id]) if !task_id.is_empty() => {
-                self.handle_delete_task(&principal, task_id)
-            }
-            ("POST", [task_id, "complete"]) if !task_id.is_empty() => {
-                match self
-                    .store
-                    .toggle_complete(&principal.organisation_id, task_id)
-                {
-                    Ok(Some(task)) => (200, Some(json!({ "task": task }))),
-                    Ok(None) => (404, Some(json!({ "error": "not_found" }))),
-                    Err(_) => (500, Some(json!({ "error": "store_error" }))),
-                }
-            }
-            ("POST", [task_id, "attachment"]) if !task_id.is_empty() => {
-                self.handle_upload_attachment(&principal, task_id, headers, body)
-            }
-            ("GET", [task_id, "attachment"]) if !task_id.is_empty() => {
-                self.handle_download_attachment(&principal, task_id)
-            }
-            ("POST", [task_id, "remind"]) if !task_id.is_empty() => {
-                self.handle_remind_task(&principal, task_id, body)
-            }
-            ("POST", [task_id, "notify"]) if !task_id.is_empty() => {
-                self.handle_notify_task(&principal, task_id, body)
-            }
+            ("GET", Some("attachment")) => self.handle_download_attachment(&principal, &task_id),
+            ("POST", Some("remind")) => self.handle_remind_task(&principal, &task_id, body),
+            ("POST", Some("notify")) => self.handle_notify_task(&principal, &task_id, body),
             _ => (404, Some(json!({ "error": "not_found" }))),
         }
     }
@@ -685,6 +776,9 @@ impl TaskApp {
         principal: &ApplicationPrincipal,
         body: &[u8],
     ) -> (u16, Option<Value>) {
+        if body.len() > MAX_JSON_BODY_BYTES {
+            return (413, Some(json!({ "error": "payload_too_large" })));
+        }
         #[derive(Deserialize)]
         struct CreateBody {
             title: Option<String>,
@@ -720,6 +814,9 @@ impl TaskApp {
         task_id: &str,
         body: &[u8],
     ) -> (u16, Option<Value>) {
+        if body.len() > MAX_JSON_BODY_BYTES {
+            return (413, Some(json!({ "error": "payload_too_large" })));
+        }
         let Ok(mut patch) = serde_json::from_slice::<TaskPatch>(body) else {
             return (400, Some(json!({ "error": "invalid_json" })));
         };
@@ -770,6 +867,9 @@ impl TaskApp {
         let Ok((filename, content_type, data)) = parse_attachment(headers, body) else {
             return (400, Some(json!({ "error": "invalid_attachment" })));
         };
+        if data.len() > MAX_ATTACHMENT_BYTES {
+            return (413, Some(json!({ "error": "payload_too_large" })));
+        }
         let uploaded = match self.client.app().files().upload(
             &principal.organisation_id,
             &data,
@@ -828,6 +928,9 @@ impl TaskApp {
         task_id: &str,
         body: &[u8],
     ) -> (u16, Option<Value>) {
+        if body.len() > MAX_JSON_BODY_BYTES {
+            return (413, Some(json!({ "error": "payload_too_large" })));
+        }
         let task = match self.store.get(&principal.organisation_id, task_id) {
             Ok(Some(t)) => t,
             Ok(None) => return (404, Some(json!({ "error": "not_found" }))),
@@ -848,6 +951,9 @@ impl TaskApp {
         task_id: &str,
         body: &[u8],
     ) -> (u16, Option<Value>) {
+        if body.len() > MAX_JSON_BODY_BYTES {
+            return (413, Some(json!({ "error": "payload_too_large" })));
+        }
         if !is_admin(principal) {
             return (403, Some(json!({ "error": "administrator_required" })));
         }
@@ -960,6 +1066,78 @@ fn parse_attachment(
     }
 }
 
+fn decode_path_segment(input: &str) -> Result<String, ()> {
+    let bytes = input.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            if i + 2 >= bytes.len() {
+                return Err(());
+            }
+            let hi = hex_nibble(bytes[i + 1]).ok_or(())?;
+            let lo = hex_nibble(bytes[i + 2]).ok_or(())?;
+            decoded.push((hi << 4) | lo);
+            i += 3;
+        } else {
+            decoded.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(decoded).map_err(|_| ())
+}
+
+fn hex_nibble(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
+fn max_body_bytes(method: &str, url: &str, headers: &[(String, String)]) -> usize {
+    let path = url.split('?').next().unwrap_or(url);
+    if path
+        .strip_prefix(APP_USER_GATEWAY_PREFIX)
+        .is_some_and(|rest| rest.starts_with('/'))
+    {
+        return MAX_CUSTD_BODY_BYTES;
+    }
+    if method == "POST"
+        && let Some(rest) = path.strip_prefix("/api/tasks/")
+        && let Some(id) = rest.strip_suffix("/attachment")
+        && !id.is_empty()
+        && !id.contains('/')
+    {
+        let req_ct = header_value(headers, "content-type")
+            .unwrap_or("")
+            .split(';')
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase();
+        if req_ct == "application/json" {
+            return MAX_ATTACHMENT_JSON_BYTES;
+        }
+        return MAX_ATTACHMENT_BYTES;
+    }
+    MAX_JSON_BODY_BYTES
+}
+
+fn respond_json(req: tiny_http::Request, status: u16, val: &Value) {
+    let json_bytes = serde_json::to_vec(val).unwrap_or_else(|_| b"{}".to_vec());
+    let ct = tiny_http::Header::from_bytes("Content-Type", "application/json").unwrap();
+    let mut response = tiny_http::Response::from_data(json_bytes)
+        .with_status_code(status)
+        .with_header(ct);
+    if status == 413 {
+        let close = tiny_http::Header::from_bytes("Connection", "close").unwrap();
+        response.add_header(close);
+    }
+    let _ = req.respond(response);
+}
+
 fn serve_request(app: &TaskApp, mut req: tiny_http::Request) {
     let method = req.method().as_str().to_owned();
     let url = req.url().to_owned();
@@ -973,9 +1151,34 @@ fn serve_request(app: &TaskApp, mut req: tiny_http::Request) {
             )
         })
         .collect();
+    let limit = max_body_bytes(&method, &url, &headers);
+    if let Some(raw_len) = header_value(&headers, "content-length") {
+        let trimmed = raw_len.trim();
+        if !trimmed.is_empty() {
+            match trimmed.parse::<usize>() {
+                Ok(declared) if declared > limit => {
+                    respond_json(req, 413, &json!({ "error": "payload_too_large" }));
+                    return;
+                }
+                Err(_) => {
+                    respond_json(req, 400, &json!({ "error": "invalid_content_length" }));
+                    return;
+                }
+                Ok(_) => {}
+            }
+        }
+    }
+
     let mut body = Vec::new();
-    // One byte past the largest import, so the gateway can refuse a body that is too large.
-    let _ = req.as_reader().take((10 << 20) + 1).read_to_end(&mut body);
+    let read_limit = (limit as u64) + 1;
+    if req.as_reader().take(read_limit).read_to_end(&mut body).is_err() {
+        respond_json(req, 400, &json!({ "error": "invalid_body" }));
+        return;
+    }
+    if body.len() > limit {
+        respond_json(req, 413, &json!({ "error": "payload_too_large" }));
+        return;
+    }
 
     if let Some(answer) = app.handle_custd(&method, &url, &headers, &body) {
         let mut response =
@@ -989,22 +1192,126 @@ fn serve_request(app: &TaskApp, mut req: tiny_http::Request) {
 
     let (status, payload) = app.handle_request(&method, &url, &headers, &body);
     match payload {
-        Some(val) => {
-            let json_bytes = serde_json::to_vec(&val).unwrap_or_else(|_| b"{}".to_vec());
-            let ct = tiny_http::Header::from_bytes("Content-Type", "application/json").unwrap();
-            let _ = req.respond(
-                tiny_http::Response::from_data(json_bytes)
-                    .with_status_code(status)
-                    .with_header(ct),
-            );
-        }
+        Some(val) => respond_json(req, status, &val),
         None => {
             let _ = req.respond(tiny_http::Response::empty(status));
         }
     }
 }
 
+fn serve_with_pool(server: &tiny_http::Server, app: Arc<TaskApp>, num_workers: usize) {
+    let workers = num_workers.max(1);
+    let (tx, rx) = mpsc::sync_channel::<tiny_http::Request>(workers * 4);
+    let rx = Arc::new(Mutex::new(rx));
+    let mut handles = Vec::with_capacity(workers);
+    for _ in 0..workers {
+        let rx = Arc::clone(&rx);
+        let app = Arc::clone(&app);
+        handles.push(std::thread::spawn(move || {
+            loop {
+                let next_req = {
+                    let guard = lock_or_recover(&rx);
+                    guard.recv()
+                };
+                match next_req {
+                    Ok(request) => serve_request(&app, request),
+                    Err(_) => break,
+                }
+            }
+        }));
+    }
+
+    for request in server.incoming_requests() {
+        if tx.send(request).is_err() {
+            break;
+        }
+    }
+    drop(tx);
+    for handle in handles {
+        let _ = handle.join();
+    }
+}
+
+pub fn has_digest_flag(args: &[String]) -> bool {
+    args.iter().any(|arg| arg == "--digest" || arg == "--run-digest")
+}
+
+pub fn run_daily_digest(
+    store: &dyn TaskStore,
+    client: Option<&CustdClient>,
+    recipient_email: Option<&str>,
+) -> Result<DigestReport, String> {
+    let organisations = store.summarize_by_organisation()?;
+    let generated_at = now_rfc3339();
+    let mut total_tasks = 0;
+    let mut open_tasks = 0;
+    let mut completed_tasks = 0;
+    for org in &organisations {
+        total_tasks += org.total_count;
+        open_tasks += org.open_count;
+        completed_tasks += org.completed_count;
+    }
+    let mut notified = 0;
+    let recipient = recipient_email.map(str::trim).unwrap_or("");
+    if let Some(custd_client) = client
+        && !recipient.is_empty()
+    {
+        let date_part = generated_at.get(..10).unwrap_or("today");
+        let sent = custd_client
+            .app()
+            .inbox()
+            .notify(&NotifyRequest {
+                source_key: format!("daily-digest:{date_part}:{recipient}"),
+                event_key: "task.daily_digest".to_owned(),
+                recipient_subject: recipient.to_owned(),
+                recipient_email: Some(recipient.to_owned()),
+                preferred_channels: vec!["email".to_owned()],
+                title: format!("Daily task digest: {open_tasks} open tasks"),
+                body: format!(
+                    "Daily digest across {} organisations: {open_tasks} open, {completed_tasks} completed ({total_tasks} total).",
+                    organisations.len()
+                ),
+                ..NotifyRequest::default()
+            })
+            .map_err(|e| format!("send digest notification: {e}"))?;
+        if sent.chosen_channel.as_deref() != Some("email") {
+            return Err(format!("digest notification was not sent: {}", sent.status));
+        }
+        notified = 1;
+    }
+    Ok(DigestReport {
+        event: "daily_digest".to_owned(),
+        storage: store.storage_name().to_owned(),
+        organisations,
+        total_tasks,
+        open_tasks,
+        completed_tasks,
+        notified,
+        generated_at,
+    })
+}
+
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if has_digest_flag(&args) {
+        let store = create_store_from_env().expect("failed to initialize task store");
+        let recipient = std::env::var("DIGEST_RECIPIENT_EMAIL")
+            .ok()
+            .map(|v| v.trim().to_owned())
+            .filter(|v| !v.is_empty());
+        let client = recipient.as_ref().map(|_| {
+            CustdClient::from_environment()
+                .expect("failed to initialize Custd client for digest delivery")
+        });
+        let report = run_daily_digest(store.as_ref(), client.as_ref(), recipient.as_deref())
+            .expect("failed to run daily digest");
+        println!(
+            "{}",
+            serde_json::to_string(&report).expect("failed to serialize digest report")
+        );
+        return;
+    }
+
     let app = Arc::new(
         TaskApp::from_environment().expect("failed to initialize app-starter Rust server"),
     );
@@ -1018,10 +1325,7 @@ fn main() {
         "app-starter Rust server listening on {addr} (storage={})",
         app.storage_name()
     );
-    for request in server.incoming_requests() {
-        let app = Arc::clone(&app);
-        std::thread::spawn(move || serve_request(&app, request));
-    }
+    serve_with_pool(&server, app, WORKER_POOL_SIZE);
 }
 
 #[cfg(test)]
@@ -1332,5 +1636,132 @@ mod tests {
         assert!(store.get("org-pg-rust-a", &imported.id).unwrap().is_some());
         store.delete_imported("org-pg-rust-a", "pg-rust").unwrap();
         assert!(store.get("org-pg-rust-a", &imported.id).unwrap().is_none());
+    }
+
+    #[test]
+    fn percent_decoding_and_body_limits_and_worker_pool_and_poison_recovery_and_digest() {
+        let fake = FakeCustd::new();
+        let store = Arc::new(MemoryTaskStore::new());
+        let now = now_rfc3339();
+        store
+            .create(Task {
+                id: "task-alpha 1".to_owned(),
+                organisation_id: "org-alpha".to_owned(),
+                title: "Encoded ID task".to_owned(),
+                completed: false,
+                attachment_file_id: None,
+                attachment_filename: None,
+                created_by: "user-alpha".to_owned(),
+                created_at: now.clone(),
+                updated_at: now.clone(),
+            })
+            .unwrap();
+        let app = Arc::new(TaskApp::new(fake.client(), store.clone()).unwrap());
+        let server = Arc::new(tiny_http::Server::http("127.0.0.1:0").unwrap());
+        let port = server.server_addr().to_ip().unwrap().port();
+        let server_bg = Arc::clone(&server);
+        let app_bg = Arc::clone(&app);
+        let pool_handle = std::thread::spawn(move || serve_with_pool(&server_bg, app_bg, 4));
+
+        let admin = fake.mint_token(&FakeTokenOptions {
+            subject: "user-alpha".to_owned(),
+            organisation_id: "org-alpha".to_owned(),
+            role: "administrator".to_owned(),
+            roles: vec!["administrator".to_owned()],
+            ..FakeTokenOptions::default()
+        });
+        let auth = format!("Bearer {admin}");
+
+        // 1. Valid percent-encoded task_id decodes cleanly.
+        let (ok_status, ok_body) = send_http(
+            port,
+            "POST",
+            "/api/tasks/task-alpha%201/complete",
+            &[("Authorization", &auth)],
+            None,
+        );
+        assert_eq!(ok_status, 200, "body={ok_body}");
+
+        // 2. Invalid percent-encoding returns 400.
+        for bad_path in [
+            "/api/tasks/%ZZ/complete",
+            "/api/tasks/%E0%A4%A/complete",
+            "/api/tasks/bad%2",
+        ] {
+            let method = if bad_path.ends_with("/complete") { "POST" } else { "DELETE" };
+            let (status, _) = send_http(port, method, bad_path, &[("Authorization", &auth)], None);
+            assert_eq!(status, 400, "path={bad_path}");
+        }
+
+        // 3. Oversized JSON (> 1 MiB) returns 413 without truncation.
+        let big_json = format!(r#"{{"title":"{}"}}"#, "a".repeat((1 << 20) + 64));
+        let (json_413, _) = send_http(
+            port,
+            "POST",
+            "/api/tasks",
+            &[("Authorization", &auth), ("Content-Type", "application/json")],
+            Some(&big_json),
+        );
+        assert_eq!(json_413, 413);
+
+        // 4. Raw attachment > 10 MiB returns 413 without truncation.
+        let big_raw = "b".repeat((10 << 20) + 64);
+        let (att_413, _) = send_http(
+            port,
+            "POST",
+            "/api/tasks/task-alpha%201/attachment",
+            &[
+                ("Authorization", &auth),
+                ("Content-Type", "application/octet-stream"),
+                ("X-Filename", "huge.bin"),
+            ],
+            Some(&big_raw),
+        );
+        assert_eq!(att_413, 413);
+
+        // 5. Poisoned Mutex recovers instead of panicking.
+        let poison_store = Arc::new(MemoryTaskStore::new());
+        let poison_clone = Arc::clone(&poison_store);
+        let _ = std::thread::spawn(move || {
+            let _guard = poison_clone.tasks.lock().unwrap();
+            panic!("intentional poison");
+        })
+        .join();
+        assert!(poison_store.list("org-alpha").is_ok());
+
+        // 6. Daily digest summarizes open/completed tasks and supports CLI flags.
+        assert!(has_digest_flag(&["server".to_owned(), "--digest".to_owned()]));
+        assert!(has_digest_flag(&["server".to_owned(), "--run-digest".to_owned()]));
+        assert!(!has_digest_flag(&["server".to_owned()]));
+
+        store
+            .create(Task {
+                id: "task-beta-1".to_owned(),
+                organisation_id: "org-beta".to_owned(),
+                title: "Open beta".to_owned(),
+                completed: false,
+                attachment_file_id: None,
+                attachment_filename: None,
+                created_by: "user-beta".to_owned(),
+                created_at: now.clone(),
+                updated_at: now,
+            })
+            .unwrap();
+
+        let report = run_daily_digest(store.as_ref(), None, None).unwrap();
+        assert_eq!(report.event, "daily_digest");
+        assert_eq!(report.storage, "memory");
+        assert_eq!(report.total_tasks, 2);
+        assert_eq!(report.open_tasks, 1);
+        assert_eq!(report.completed_tasks, 1);
+        assert_eq!(report.notified, 0);
+        assert_eq!(report.organisations.len(), 2);
+
+        let notified =
+            run_daily_digest(store.as_ref(), Some(&fake.client()), Some("ops@alpha.test")).unwrap();
+        assert_eq!(notified.notified, 1);
+
+        server.unblock();
+        pool_handle.join().unwrap();
     }
 }

@@ -29,9 +29,28 @@ export type TaskPatch = {
   completed?: boolean;
 };
 
+export type OrgDigest = {
+  organisationId: string;
+  openCount: number;
+  completedCount: number;
+  totalCount: number;
+};
+
+export type DigestReport = {
+  event: "daily_digest";
+  storage: "postgres" | "memory";
+  organisations: OrgDigest[];
+  totalTasks: number;
+  openTasks: number;
+  completedTasks: number;
+  notified: number;
+  generatedAt: string;
+};
+
 export interface TaskStore {
   readonly storageName: "postgres" | "memory";
   list(orgId: string): Promise<Task[]>;
+  summarizeByOrganisation(): Promise<OrgDigest[]>;
   create(task: Task): Promise<Task>;
   /** Stores the tasks whose ID is not stored yet, so a repeated import changes nothing. */
   createMissing(tasks: Task[]): Promise<void>;
@@ -107,6 +126,27 @@ export class PostgresTaskStore implements TaskStore {
       [orgId],
     );
     return res.rows.map(rowToTask);
+  }
+
+  async summarizeByOrganisation(): Promise<OrgDigest[]> {
+    const res = await this.pool.query<{ organisation_id: string; open_count: string; completed_count: string }>(
+      `SELECT organisation_id,
+              COUNT(*) FILTER (WHERE NOT completed)::text AS open_count,
+              COUNT(*) FILTER (WHERE completed)::text AS completed_count
+       FROM tasks
+       GROUP BY organisation_id
+       ORDER BY organisation_id ASC`,
+    );
+    return res.rows.map((row) => {
+      const openCount = Number(row.open_count);
+      const completedCount = Number(row.completed_count);
+      return {
+        organisationId: row.organisation_id,
+        openCount,
+        completedCount,
+        totalCount: openCount + completedCount,
+      };
+    });
   }
 
   async create(task: Task): Promise<Task> {
@@ -203,6 +243,22 @@ export class MemoryTaskStore implements TaskStore {
       .filter((t) => t.organisationId === orgId)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
+  async summarizeByOrganisation(): Promise<OrgDigest[]> {
+    const byOrg = new Map<string, OrgDigest>();
+    for (const task of this.rows.values()) {
+      const entry = byOrg.get(task.organisationId) ?? {
+        organisationId: task.organisationId,
+        openCount: 0,
+        completedCount: 0,
+        totalCount: 0,
+      };
+      if (task.completed) entry.completedCount += 1;
+      else entry.openCount += 1;
+      entry.totalCount += 1;
+      byOrg.set(task.organisationId, entry);
+    }
+    return [...byOrg.values()].sort((a, b) => a.organisationId.localeCompare(b.organisationId));
+  }
   async create(task: Task): Promise<Task> {
     this.rows.set(task.id, task);
     return task;
@@ -283,10 +339,11 @@ function createGateway(client: CustdClient, store: TaskStore): AppUserGateway {
 
 function importedTask(principal: ApplicationPrincipal, importId: string, row: AppUserImportedRow): Task {
   const now = new Date().toISOString();
+  const rawTitle = row.values.title;
   return {
     id: `${importedTaskPrefix(importId)}${row.rowNumber}`,
     organisationId: principal.organisationId,
-    title: String(row.values.title ?? "").trim(),
+    title: typeof rawTitle === "string" ? rawTitle.trim() : "",
     completed: false,
     createdBy: principal.subject,
     createdAt: now,
@@ -299,6 +356,9 @@ function isAdmin(principal: ApplicationPrincipal): boolean {
 }
 
 const MAX_BODY_BYTES = 1024 * 1024;
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const MAX_ATTACHMENT_JSON_BYTES = 14 * 1024 * 1024;
+const MAX_CUSTD_BODY_BYTES = 10 * 1024 * 1024;
 
 class RequestError extends Error {
   constructor(
@@ -310,11 +370,21 @@ class RequestError extends Error {
 }
 
 function writeJson(res: ServerResponse, status: number, body: unknown) {
-  res.writeHead(status, { "content-type": "application/json" });
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (status === 413) headers.connection = "close";
+  res.writeHead(status, headers);
   res.end(JSON.stringify(body));
 }
 
 async function readBody(req: IncomingMessage, maxBytes = MAX_BODY_BYTES): Promise<Buffer> {
+  const rawLength = req.headers["content-length"];
+  if (typeof rawLength === "string" && rawLength.trim() !== "") {
+    const declared = Number(rawLength.trim());
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      req.resume();
+      throw new RequestError(413, "payload_too_large");
+    }
+  }
   const chunks: Buffer[] = [];
   let total = 0;
   for await (const chunk of req) {
@@ -354,30 +424,46 @@ function extractBearerToken(header: string | undefined): string {
   return header.slice(0, 7).toLowerCase() === "bearer " ? header.slice(7).trim() : "";
 }
 
+function requestMediaType(req: IncomingMessage): string {
+  return typeof req.headers["content-type"] === "string"
+    ? req.headers["content-type"].split(";")[0].trim().toLowerCase()
+    : "";
+}
+
 function parseAttachment(
   req: IncomingMessage,
   raw: Buffer,
 ): { filename: string; contentType: string; bytes: Buffer } | null {
-  const reqCT = String(req.headers["content-type"] ?? "")
-    .split(";")[0]
-    .trim()
-    .toLowerCase();
-  if (reqCT === "application/json") {
-    const parsed = parseJsonBody<{ filename?: string; contentType?: string; contentBase64?: string }>(raw);
+  if (requestMediaType(req) === "application/json") {
+    const parsed = parseJsonBody<{ filename?: unknown; contentType?: unknown; contentBase64?: unknown }>(raw);
     if (!parsed.ok || typeof parsed.value.contentBase64 !== "string" || !parsed.value.contentBase64.trim()) {
+      return null;
+    }
+    if (parsed.value.filename !== undefined && typeof parsed.value.filename !== "string") {
+      return null;
+    }
+    if (parsed.value.contentType !== undefined && typeof parsed.value.contentType !== "string") {
       return null;
     }
     const b64 = parsed.value.contentBase64.trim();
     if (!/^[A-Za-z0-9+/]*={0,2}$/.test(b64) || b64.length % 4 !== 0) return null;
+    const bytes = Buffer.from(b64, "base64");
+    if (bytes.length > MAX_ATTACHMENT_BYTES) {
+      throw new RequestError(413, "payload_too_large");
+    }
+    const filename = typeof parsed.value.filename === "string" ? parsed.value.filename.trim() : "";
+    const contentType = typeof parsed.value.contentType === "string" ? parsed.value.contentType.trim() : "";
     return {
-      filename: (parsed.value.filename ?? "").trim() || "attachment.bin",
-      contentType: (parsed.value.contentType ?? "").trim() || "application/octet-stream",
-      bytes: Buffer.from(b64, "base64"),
+      filename: filename || "attachment.bin",
+      contentType: contentType || "application/octet-stream",
+      bytes,
     };
   }
+  const rawFilename = typeof req.headers["x-filename"] === "string" ? req.headers["x-filename"].trim() : "";
+  const rawContentType = typeof req.headers["content-type"] === "string" ? req.headers["content-type"].trim() : "";
   return {
-    filename: String(req.headers["x-filename"] ?? "").trim() || "attachment.bin",
-    contentType: String(req.headers["content-type"] ?? "").trim() || "application/octet-stream",
+    filename: rawFilename || "attachment.bin",
+    contentType: rawContentType || "application/octet-stream",
     bytes: raw,
   };
 }
@@ -401,7 +487,7 @@ export function createTaskHandler(client: CustdClient, store: TaskStore) {
           method,
           path: url.pathname.slice(APP_USER_GATEWAY_PREFIX.length),
           query: url.searchParams,
-          body: await readBody(req),
+          body: await readBody(req, MAX_CUSTD_BODY_BYTES),
           bearerToken: token,
         });
         res.writeHead(answer.status, answer.headers);
@@ -430,8 +516,8 @@ export function createTaskHandler(client: CustdClient, store: TaskStore) {
       }
 
       if (url.pathname === "/api/tasks" && method === "POST") {
-        const parsed = parseJsonBody<{ title?: string }>(await readBody(req));
-        const title = parsed.ok ? String(parsed.value.title ?? "").trim() : "";
+        const parsed = parseJsonBody<{ title?: unknown }>(await readBody(req));
+        const title = parsed.ok && typeof parsed.value.title === "string" ? parsed.value.title.trim() : "";
         if (!title) return writeJson(res, 400, { error: "title_required" });
         const now = new Date().toISOString();
         const created = await store.create({
@@ -457,7 +543,9 @@ export function createTaskHandler(client: CustdClient, store: TaskStore) {
         const taskId = decodePathParam(attachment[1]);
         const existing = await store.get(principal.organisationId, taskId);
         if (!existing) return writeJson(res, 404, { error: "not_found" });
-        const parsed = parseAttachment(req, await readBody(req));
+        const bodyLimit =
+          requestMediaType(req) === "application/json" ? MAX_ATTACHMENT_JSON_BYTES : MAX_ATTACHMENT_BYTES;
+        const parsed = parseAttachment(req, await readBody(req, bodyLimit));
         if (!parsed) return writeJson(res, 400, { error: "invalid_attachment" });
         const uploaded = await client.app.files.uploadFile(principal.organisationId, parsed.bytes, {
           profile: "document",
@@ -470,6 +558,7 @@ export function createTaskHandler(client: CustdClient, store: TaskStore) {
           uploaded.fileId,
           uploaded.originalFilename,
         );
+        if (!updated) return writeJson(res, 404, { error: "not_found" });
         return writeJson(res, 200, { task: updated });
       }
 
@@ -487,8 +576,9 @@ export function createTaskHandler(client: CustdClient, store: TaskStore) {
       if (remind && method === "POST") {
         const existing = await store.get(principal.organisationId, decodePathParam(remind[1]));
         if (!existing) return writeJson(res, 404, { error: "not_found" });
-        const parsed = parseJsonBody<{ recipientEmail?: string }>(await readBody(req));
-        const recipient = parsed.ok ? String(parsed.value.recipientEmail ?? "").trim() : "";
+        const parsed = parseJsonBody<{ recipientEmail?: unknown }>(await readBody(req));
+        const recipient =
+          parsed.ok && typeof parsed.value.recipientEmail === "string" ? parsed.value.recipientEmail.trim() : "";
         if (!recipient) return writeJson(res, 400, { error: "recipient_email_required" });
         const sent = await sendTaskReminder(client, existing, recipient);
         return writeJson(res, 200, { notificationId: sent.notificationId });
@@ -499,8 +589,9 @@ export function createTaskHandler(client: CustdClient, store: TaskStore) {
         if (!isAdmin(principal)) return writeJson(res, 403, { error: "administrator_required" });
         const existing = await store.get(principal.organisationId, decodePathParam(notify[1]));
         if (!existing) return writeJson(res, 404, { error: "not_found" });
-        const parsed = parseJsonBody<{ recipientEmail?: string }>(await readBody(req));
-        const recipient = parsed.ok ? String(parsed.value.recipientEmail ?? "").trim() : "";
+        const parsed = parseJsonBody<{ recipientEmail?: unknown }>(await readBody(req));
+        const recipient =
+          parsed.ok && typeof parsed.value.recipientEmail === "string" ? parsed.value.recipientEmail.trim() : "";
         if (!recipient) return writeJson(res, 400, { error: "recipient_email_required" });
         const sent = await sendTaskReminder(client, existing, recipient);
         return writeJson(res, 202, {
@@ -516,7 +607,10 @@ export function createTaskHandler(client: CustdClient, store: TaskStore) {
         if (!parsed.ok) return writeJson(res, 400, { error: "invalid_json" });
         const patch: TaskPatch = {};
         if (parsed.value.title !== undefined) {
-          const title = String(parsed.value.title).trim();
+          if (typeof parsed.value.title !== "string") {
+            return writeJson(res, 400, { error: "invalid_title" });
+          }
+          const title = parsed.value.title.trim();
           if (!title) return writeJson(res, 400, { error: "title_required" });
           patch.title = title;
         }
@@ -552,6 +646,51 @@ export function createTaskHandler(client: CustdClient, store: TaskStore) {
   };
 }
 
+export function hasDigestFlag(argv: readonly string[]): boolean {
+  return argv.includes("--digest") || argv.includes("--run-digest");
+}
+
+export async function runDailyDigest(
+  store: TaskStore,
+  options?: { client?: CustdClient; recipientEmail?: string },
+): Promise<DigestReport> {
+  const organisations = await store.summarizeByOrganisation();
+  const generatedAt = new Date().toISOString();
+  let totalTasks = 0;
+  let openTasks = 0;
+  let completedTasks = 0;
+  for (const org of organisations) {
+    totalTasks += org.totalCount;
+    openTasks += org.openCount;
+    completedTasks += org.completedCount;
+  }
+  let notified = 0;
+  const recipient = typeof options?.recipientEmail === "string" ? options.recipientEmail.trim() : "";
+  if (options?.client && recipient) {
+    const sent = await options.client.app.inbox.notify({
+      sourceKey: `daily-digest:${generatedAt.slice(0, 10)}:${recipient}`,
+      eventKey: "task.daily_digest",
+      recipientSubject: recipient,
+      recipientEmail: recipient,
+      preferredChannels: ["email"],
+      title: `Daily task digest: ${openTasks} open tasks`,
+      body: `Daily digest across ${organisations.length} organisations: ${openTasks} open, ${completedTasks} completed (${totalTasks} total).`,
+    });
+    if (sent.chosenChannel !== "email") throw new Error(`digest was not sent: ${sent.status}`);
+    notified = 1;
+  }
+  return {
+    event: "daily_digest",
+    storage: store.storageName,
+    organisations,
+    totalTasks,
+    openTasks,
+    completedTasks,
+    notified,
+    generatedAt,
+  };
+}
+
 export async function createStoreFromEnv(env: NodeJS.ProcessEnv = process.env): Promise<TaskStore> {
   const dsn = (env.DATABASE_URL ?? "").trim();
   if (dsn) {
@@ -562,8 +701,19 @@ export async function createStoreFromEnv(env: NodeJS.ProcessEnv = process.env): 
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
-  const client = CustdClient.fromEnvironment();
   const store = await createStoreFromEnv();
+  if (hasDigestFlag(process.argv)) {
+    try {
+      const recipientEmail = (process.env.DIGEST_RECIPIENT_EMAIL ?? "").trim();
+      const client = recipientEmail ? CustdClient.fromEnvironment() : undefined;
+      const report = await runDailyDigest(store, { client, recipientEmail });
+      console.log(JSON.stringify(report));
+    } finally {
+      await store.close?.();
+    }
+    process.exit(0);
+  }
+  const client = CustdClient.fromEnvironment();
   const port = Number(process.env.PORT ?? 8080);
   const server = createServer(createTaskHandler(client, store));
   server.listen(port, "0.0.0.0", () => {
