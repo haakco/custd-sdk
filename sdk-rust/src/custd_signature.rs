@@ -8,6 +8,8 @@ use ring::hmac;
 pub const CUSTD_WEBHOOK_SIGNATURE_HEADER: &str = "X-Custd-Webhook-Signature";
 /// Carries the signature on a durable job call to your app.
 pub const CUSTD_JOB_SIGNATURE_HEADER: &str = "X-Custd-Job-Signature";
+/// Carries the signature made with the previous durable job secret during rotation.
+pub const CUSTD_JOB_SIGNATURE_PREVIOUS_HEADER: &str = "X-Custd-Job-Signature-Previous";
 /// How far a signed time may be from now, either way, unless you choose another tolerance.
 pub const DEFAULT_SIGNATURE_TOLERANCE: Duration = Duration::from_secs(300);
 
@@ -23,6 +25,54 @@ pub fn verify_custd_signature(secret: &str, header: &str, body: &[u8]) -> bool {
         DEFAULT_SIGNATURE_TOLERANCE,
         SystemTime::now(),
     )
+}
+
+/// Reports whether Custd signed this body recently using either the primary or previous secret
+/// and either the primary or previous signature header. False for anything malformed.
+pub fn verify_custd_signature_with_previous(
+    secret: &str,
+    previous_secret: Option<&str>,
+    header: &str,
+    previous_header: Option<&str>,
+    body: &[u8],
+) -> bool {
+    verify_custd_signature_with_previous_at(
+        secret,
+        previous_secret,
+        header,
+        previous_header,
+        body,
+        DEFAULT_SIGNATURE_TOLERANCE,
+        SystemTime::now(),
+    )
+}
+
+/// [`verify_custd_signature_with_previous`] with your own tolerance and clock.
+pub fn verify_custd_signature_with_previous_at(
+    secret: &str,
+    previous_secret: Option<&str>,
+    header: &str,
+    previous_header: Option<&str>,
+    body: &[u8],
+    tolerance: Duration,
+    now: SystemTime,
+) -> bool {
+    let secrets = [
+        (!secret.is_empty()).then_some(secret),
+        previous_secret.filter(|s| !s.is_empty()),
+    ];
+    let headers = [
+        (!header.is_empty()).then_some(header),
+        previous_header.filter(|h| !h.is_empty()),
+    ];
+    for candidate_header in headers.into_iter().flatten() {
+        for candidate_secret in secrets.into_iter().flatten() {
+            if verify_custd_signature_at(candidate_secret, candidate_header, body, tolerance, now) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// [`verify_custd_signature`] with your own tolerance and clock.

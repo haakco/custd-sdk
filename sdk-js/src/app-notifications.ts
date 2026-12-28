@@ -370,6 +370,10 @@ export type RenderedAppNotificationTemplate = {
 export type SigningSecretResponse = {
   /** Verify X-Custd-Job-Signature with this secret. Keep it on your server. Secret: never log it. */
   signingSecret: string;
+  /** Previous secret during grace window. Secret: never log it. */
+  previousSigningSecret?: string;
+  /** UTC expiry of previous secret. */
+  previousSigningSecretExpiresAt?: string;
 };
 
 /** Update preferences request. */

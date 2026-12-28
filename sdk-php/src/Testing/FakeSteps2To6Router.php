@@ -51,6 +51,10 @@ final class FakeSteps2To6Router
 
     private string $jobSigningSecret = 'jobsec_fake';
 
+    private ?string $previousJobSigningSecret = null;
+
+    private ?string $previousJobSigningSecretExpiresAt = null;
+
     /** @var array<string, array<string, array<string, mixed>>> */
     private array $searchDocsByOrg = [];
 
@@ -760,12 +764,14 @@ final class FakeSteps2To6Router
             }
         }
         if ($method === 'GET' && preg_match('#^/v1/notifications/environments/[^/]+/jobs/signing-secret$#', $path) === 1) {
-            return self::json(200, ['signingSecret' => $this->jobSigningSecret]);
+            return self::json(200, $this->jobSigningSecretPayload());
         }
         if ($method === 'POST' && preg_match('#^/v1/notifications/environments/[^/]+/jobs/signing-secret/rotate$#', $path) === 1) {
+            $this->previousJobSigningSecret = $this->jobSigningSecret;
+            $this->previousJobSigningSecretExpiresAt = gmdate('Y-m-d\TH:i:s\Z', time() + 86400);
             $this->jobSigningSecret = 'jobsec_' . $this->nextId('rotated');
 
-            return self::json(200, ['signingSecret' => $this->jobSigningSecret]);
+            return self::json(200, $this->jobSigningSecretPayload());
         }
         if ($method === 'GET' && preg_match('#^/v1/notifications/environments/([^/]+)/jobs/([^/]+)$#', $path, $m) === 1) {
             $job = $this->jobs[rawurldecode($m[2])] ?? null;
@@ -1506,5 +1512,17 @@ final class FakeSteps2To6Router
         }
 
         return ['active' => false, 'delayedUntil' => ''];
+    }
+
+    /** @return array<string, string> */
+    private function jobSigningSecretPayload(): array
+    {
+        $payload = ['signingSecret' => $this->jobSigningSecret];
+        if ($this->previousJobSigningSecret !== null && $this->previousJobSigningSecretExpiresAt !== null) {
+            $payload['previousSigningSecret'] = $this->previousJobSigningSecret;
+            $payload['previousSigningSecretExpiresAt'] = $this->previousJobSigningSecretExpiresAt;
+        }
+
+        return $payload;
     }
 }

@@ -403,12 +403,17 @@ type RenderedAppNotificationTemplate struct {
 type SigningSecretResponse struct {
 	// Verify X-Custd-Job-Signature with this secret. Keep it on your server.
 	SigningSecret string `json:"signingSecret"`
+	// Previous secret during grace window.
+	PreviousSigningSecret string `json:"previousSigningSecret,omitempty"`
+	// UTC expiry of previous secret.
+	PreviousSigningSecretExpiresAt *time.Time `json:"previousSigningSecretExpiresAt,omitempty"`
 }
 
 // String hides the secrets the value holds.
 func (v SigningSecretResponse) String() string {
 	type plain SigningSecretResponse
 	v.SigningSecret = hiddenSecret
+	v.PreviousSigningSecret = hiddenSecret
 	return fmt.Sprintf("%+v", plain(v))
 }
 

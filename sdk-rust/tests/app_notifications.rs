@@ -6,7 +6,7 @@ mod support;
 use custd_sdk::{
     AppNotificationCancelRequest, AppNotificationSendRequest,
     AppNotificationTemplatePreviewRequest, CreateAppNotificationTemplateRequest, CustdClient,
-    UpsertAppSMSProviderRequest,
+    SigningSecretResponse, UpsertAppSMSProviderRequest,
 };
 use serde_json::{Value, json};
 use support::{Answer, FakeServer, answer};
@@ -183,4 +183,31 @@ fn app_notifications_routes_hit_server_root_and_decode_fixtures() {
             assert!(req.body.is_empty());
         }
     }
+}
+
+#[test]
+fn signing_secret_response_deserializes_previous_fields_and_redacts_debug() {
+    let single: SigningSecretResponse =
+        serde_json::from_str(r#"{"signingSecret":"jobsec_only"}"#).unwrap();
+    assert_eq!(single.signing_secret, "jobsec_only");
+    assert_eq!(single.previous_signing_secret, None);
+    assert_eq!(single.previous_signing_secret_expires_at, None);
+    let single_json = serde_json::to_string(&single).unwrap();
+    assert_eq!(single_json, r#"{"signingSecret":"jobsec_only"}"#);
+
+    let dual: SigningSecretResponse = serde_json::from_str(
+        r#"{"signingSecret":"jobsec_new","previousSigningSecret":"jobsec_old","previousSigningSecretExpiresAt":"2026-12-29T12:00:00Z"}"#,
+    )
+    .unwrap();
+    assert_eq!(dual.signing_secret, "jobsec_new");
+    assert_eq!(dual.previous_signing_secret.as_deref(), Some("jobsec_old"));
+    assert_eq!(
+        dual.previous_signing_secret_expires_at.as_deref(),
+        Some("2026-12-29T12:00:00Z")
+    );
+    let dbg = format!("{dual:?}");
+    assert!(!dbg.contains("jobsec_new"));
+    assert!(!dbg.contains("jobsec_old"));
+    assert_eq!(dbg.matches("<redacted>").count(), 2, "got: {dbg}");
+    assert!(dbg.contains("2026-12-29T12:00:00Z"));
 }

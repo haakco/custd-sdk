@@ -160,8 +160,10 @@ pub use company_domains::{
     TAKEOVER_REFUSAL_RECORD_PUBLISHED, TAKEOVER_REFUSAL_RESOLVER_UNAVAILABLE,
 };
 pub use custd_signature::{
-    CUSTD_JOB_SIGNATURE_HEADER, CUSTD_WEBHOOK_SIGNATURE_HEADER, DEFAULT_SIGNATURE_TOLERANCE,
-    verify_custd_signature, verify_custd_signature_at,
+    CUSTD_JOB_SIGNATURE_HEADER, CUSTD_JOB_SIGNATURE_PREVIOUS_HEADER,
+    CUSTD_WEBHOOK_SIGNATURE_HEADER, DEFAULT_SIGNATURE_TOLERANCE, verify_custd_signature,
+    verify_custd_signature_at, verify_custd_signature_with_previous,
+    verify_custd_signature_with_previous_at,
 };
 pub use device::{
     DeviceInstructions, DeviceLogin, DeviceLoginError, DeviceRefreshError, DeviceToken,

@@ -37,6 +37,7 @@ import type {
   NotifyAttempt,
   NotifyRequest,
   NotifyResult,
+  SigningSecretResponse,
   UpdatePreferencesRequest,
   UpdateWebhookRequest,
   WebhookDelivery,
@@ -90,6 +91,8 @@ export class FakeSteps2To6Router {
   private readonly importsByOrg = new Map<string, Map<string, ImportDetail>>();
   private readonly pdfTemplates: TemplateRecord[] = [];
   private jobSigningSecret = "jobsec_fake";
+  private previousJobSigningSecret?: string;
+  private previousJobSigningSecretExpiresAtMs?: number;
   private seq = 0;
 
   constructor(
@@ -104,6 +107,19 @@ export class FakeSteps2To6Router {
 
   private nowIso(): string {
     return new Date(this.now()).toISOString();
+  }
+
+  private jobSigningSecretResponse(): SigningSecretResponse {
+    const response: SigningSecretResponse = { signingSecret: this.jobSigningSecret };
+    if (
+      this.previousJobSigningSecret &&
+      this.previousJobSigningSecretExpiresAtMs !== undefined &&
+      this.previousJobSigningSecretExpiresAtMs > this.now()
+    ) {
+      response.previousSigningSecret = this.previousJobSigningSecret;
+      response.previousSigningSecretExpiresAt = new Date(this.previousJobSigningSecretExpiresAtMs).toISOString();
+    }
+    return response;
   }
 
   addOrgMember(orgId: string, member: OrgMember): void {
@@ -597,7 +613,7 @@ export class FakeSteps2To6Router {
       return json(200, { jobs: [...this.jobs.values()] });
     }
     if (parts.length === 3 && parts[1] === "jobs" && parts[2] === "signing-secret" && request.method === "GET") {
-      return json(200, { signingSecret: this.jobSigningSecret });
+      return json(200, this.jobSigningSecretResponse());
     }
     if (
       parts.length === 4 &&
@@ -606,8 +622,10 @@ export class FakeSteps2To6Router {
       parts[3] === "rotate" &&
       request.method === "POST"
     ) {
+      this.previousJobSigningSecret = this.jobSigningSecret;
+      this.previousJobSigningSecretExpiresAtMs = this.now() + 24 * 60 * 60 * 1000;
       this.jobSigningSecret = `jobsec_${this.nextId("rotated")}`;
-      return json(200, { signingSecret: this.jobSigningSecret });
+      return json(200, this.jobSigningSecretResponse());
     }
     if (parts.length === 3 && parts[1] === "jobs" && request.method === "GET") {
       const job = this.jobs.get(parts[2]);

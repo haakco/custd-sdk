@@ -3,18 +3,54 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 export const CUSTD_WEBHOOK_SIGNATURE_HEADER = "X-Custd-Webhook-Signature";
 /** Header carrying the signature on a durable job call to your app. */
 export const CUSTD_JOB_SIGNATURE_HEADER = "X-Custd-Job-Signature";
+/** Header carrying the signature signed with the previous durable job secret during rotation. */
+export const CUSTD_JOB_SIGNATURE_PREVIOUS_HEADER = "X-Custd-Job-Signature-Previous";
 const DEFAULT_TOLERANCE_SECONDS = 300;
 const SIGNATURE_PATTERN = /^t=(\d{1,15}),v1=([0-9a-f]{64})$/;
-/** Whether Custd signed this body recently. False for anything malformed; never throws. */
-export function verifyCustdSignature(input) {
-    const match = SIGNATURE_PATTERN.exec(input.header ?? "");
-    if (!match || !input.secret)
+function verifySingleHeader(header, secrets, body, now, tolerance) {
+    if (typeof header !== "string")
+        return false;
+    const match = SIGNATURE_PATTERN.exec(header);
+    if (!match)
         return false;
     const [, signedAt, signature] = match;
-    const now = input.nowUnix ?? Math.floor(Date.now() / 1000);
-    if (Math.abs(now - Number(signedAt)) > (input.toleranceSeconds ?? DEFAULT_TOLERANCE_SECONDS))
+    if (Math.abs(now - Number(signedAt)) > tolerance)
         return false;
-    const expected = createHmac("sha256", input.secret).update(`${signedAt}.`).update(input.body).digest("hex");
     const encoder = new TextEncoder();
-    return timingSafeEqual(encoder.encode(expected), encoder.encode(signature));
+    const received = encoder.encode(signature);
+    const prefix = `${signedAt}.`;
+    for (const secret of secrets) {
+        const expected = encoder.encode(createHmac("sha256", secret).update(prefix).update(body).digest("hex"));
+        if (expected.length === received.length && timingSafeEqual(expected, received)) {
+            return true;
+        }
+    }
+    return false;
+}
+/** Whether Custd signed this body recently. False for anything malformed; never throws. */
+export function verifyCustdSignature(input) {
+    if (input == null || typeof input !== "object")
+        return false;
+    if (typeof input.secret !== "string")
+        return false;
+    if (input.previousSecret !== undefined && typeof input.previousSecret !== "string")
+        return false;
+    if (!(input.body instanceof Uint8Array))
+        return false;
+    const tolerance = input.toleranceSeconds === undefined ? DEFAULT_TOLERANCE_SECONDS : input.toleranceSeconds;
+    const now = input.nowUnix === undefined ? Math.floor(Date.now() / 1000) : input.nowUnix;
+    if (typeof tolerance !== "number" || !Number.isFinite(tolerance) || tolerance < 0)
+        return false;
+    if (typeof now !== "number" || !Number.isFinite(now))
+        return false;
+    const secrets = [];
+    if (input.secret.length > 0)
+        secrets.push(input.secret);
+    if (typeof input.previousSecret === "string" && input.previousSecret.length > 0) {
+        secrets.push(input.previousSecret);
+    }
+    if (secrets.length === 0)
+        return false;
+    return (verifySingleHeader(input.header, secrets, input.body, now, tolerance) ||
+        verifySingleHeader(input.previousHeader, secrets, input.body, now, tolerance));
 }

@@ -385,6 +385,7 @@ export {
 } from "./browser-sign-in.js";
 export {
   CUSTD_JOB_SIGNATURE_HEADER,
+  CUSTD_JOB_SIGNATURE_PREVIOUS_HEADER,
   CUSTD_WEBHOOK_SIGNATURE_HEADER,
   type CustdSignatureInput,
   verifyCustdSignature,

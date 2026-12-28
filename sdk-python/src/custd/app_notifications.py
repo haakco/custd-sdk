@@ -431,6 +431,10 @@ class SigningSecretResponse(TypedDict):
 
     # Verify X-Custd-Job-Signature with this secret. Keep it on your server.
     signingSecret: Annotated[str, SECRET]
+    # Previous secret during grace window.
+    previousSigningSecret: NotRequired[Annotated[str, SECRET]]
+    # UTC expiry of previous secret.
+    previousSigningSecretExpiresAt: NotRequired[str]
 
 
 class UpdatePreferencesRequest(TypedDict):

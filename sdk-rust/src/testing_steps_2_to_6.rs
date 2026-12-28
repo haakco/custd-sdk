@@ -24,7 +24,7 @@ use crate::{
     OrgMemberRolesUpdateRequest, OrgPlanView, OrgSubscription, PatchCSVRowsRequest,
     PrincipalOrganisation, PrincipalOrganisationsResponse, ProcessingCsvExportRequest,
     PublishPDFTemplateRequest, QueryResult, RenderPDFRequest, RenderPDFResponse, RowRecord,
-    SearchQueryRequest, TemplateRecord, UndoResult, UpdateCSVMappingRequest,
+    SearchQueryRequest, SigningSecretResponse, TemplateRecord, UndoResult, UpdateCSVMappingRequest,
     UpdatePreferencesRequest, UpdateWebhookRequest, UpdateWebhookResponse,
     UpsertFeatureFlagRequest, UpsertOrgPlanRequest, UpsertPlanRequest, VerifyKeyRequest,
     VerifyKeyResponse, WebhookDelivery,
@@ -60,6 +60,8 @@ pub(crate) struct FakeSteps2To6State {
     pdf_templates: Vec<TemplateRecord>,
     /// Set once rotated.
     job_signing_secret: Option<String>,
+    previous_job_signing_secret: Option<String>,
+    previous_job_signing_secret_expires_at: Option<String>,
 }
 
 const NOW_ISO: &str = "2026-01-01T00:00:00Z";
@@ -72,8 +74,20 @@ impl FakeSteps2To6State {
     }
 
     fn job_secret_resp(&self) -> std::result::Result<HttpResponse, TransportError> {
-        let secret = self.job_signing_secret.as_deref().unwrap_or("jobsec_fake");
-        json_resp(200, &json!({ "signingSecret": secret }))
+        let secret = self
+            .job_signing_secret
+            .clone()
+            .unwrap_or_else(|| "jobsec_fake".to_owned());
+        json_resp(
+            200,
+            &SigningSecretResponse {
+                signing_secret: secret,
+                previous_signing_secret: self.previous_job_signing_secret.clone(),
+                previous_signing_secret_expires_at: self
+                    .previous_job_signing_secret_expires_at
+                    .clone(),
+            },
+        )
     }
 
     pub(crate) fn add_org_member(&mut self, org_id: &str, mut member: OrgMember) {
@@ -980,6 +994,15 @@ impl FakeSteps2To6State {
                     "rotate",
                 ],
             ) => {
+                let current = self
+                    .job_signing_secret
+                    .clone()
+                    .unwrap_or_else(|| "jobsec_fake".to_owned());
+                self.previous_job_signing_secret = Some(current);
+                self.previous_job_signing_secret_expires_at =
+                    Some(crate::rfc3339::format_rfc3339_utc(
+                        std::time::SystemTime::now() + std::time::Duration::from_secs(86_400),
+                    ));
                 self.job_signing_secret = Some(format!("jobsec_{}", self.next_id("rotated")));
                 Some(self.job_secret_resp())
             }

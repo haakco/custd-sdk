@@ -46,7 +46,14 @@ FREE_FORM: dict[str, str] = {
 
 # DTO fields the server sends that the maximal example cannot show. Each is reported to the
 # coordinator so the snapshot can be refreshed or the server contract corrected.
-UNSHOWN_FIELDS: dict[str, str] = {}
+UNSHOWN_FIELDS: dict[str, str] = {
+    "SigningSecretResponse.previousSigningSecret": (
+        "dual-key durable-job signing secret rotation added to notification-api; refresh api snapshot"
+    ),
+    "SigningSecretResponse.previousSigningSecretExpiresAt": (
+        "dual-key durable-job signing secret rotation added to notification-api; refresh api snapshot"
+    ),
+}
 
 # Literal fields whose example value the SDK rightly does not admit. Keyed by "<DTO>.<field>".
 LITERAL_EXAMPLES: dict[str, str] = {}

@@ -644,17 +644,47 @@ fn a_plan_in_use_stays_and_the_job_secret_rotates() {
         .expect("assign plan");
     assert_eq!(refused_status(entitlements.delete_plan("pro")), 409);
 
-    let before = app.jobs().signing_secret().expect("secret").signing_secret;
-    let rotated = app
-        .jobs()
-        .rotate_signing_secret()
-        .expect("rotate")
-        .signing_secret;
-    assert_ne!(before, rotated);
+    let before = app.jobs().signing_secret().expect("secret");
+    assert!(!before.signing_secret.is_empty());
+    assert_eq!(before.previous_signing_secret, None);
+    assert_eq!(before.previous_signing_secret_expires_at, None);
+
+    let rotated = app.jobs().rotate_signing_secret().expect("rotate");
+    assert_ne!(before.signing_secret, rotated.signing_secret);
     assert_eq!(
-        app.jobs().signing_secret().expect("secret").signing_secret,
-        rotated
+        rotated.previous_signing_secret.as_deref(),
+        Some(before.signing_secret.as_str())
     );
+    let expires_at = rotated
+        .previous_signing_secret_expires_at
+        .as_deref()
+        .expect("previous_signing_secret_expires_at");
+    assert!(
+        expires_at.ends_with('Z'),
+        "expected UTC RFC3339: {expires_at}"
+    );
+    assert_eq!(
+        expires_at.len(),
+        20,
+        "expected YYYY-MM-DDTHH:MM:SSZ: {expires_at}"
+    );
+
+    let after = app.jobs().signing_secret().expect("secret after rotate");
+    assert_eq!(after, rotated);
+
+    let dbg = format!("{rotated:?}");
+    assert!(!dbg.contains(&rotated.signing_secret));
+    assert!(!dbg.contains(&before.signing_secret));
+    assert_eq!(dbg.matches("<redacted>").count(), 2, "got: {dbg}");
+    assert!(dbg.contains(expires_at), "got: {dbg}");
+
+    let rotated_again = app.jobs().rotate_signing_secret().expect("rotate again");
+    assert_ne!(rotated.signing_secret, rotated_again.signing_secret);
+    assert_eq!(
+        rotated_again.previous_signing_secret.as_deref(),
+        Some(rotated.signing_secret.as_str())
+    );
+    assert!(rotated_again.previous_signing_secret_expires_at.is_some());
 }
 
 fn assert_privilege_refused<T: std::fmt::Debug>(result: custd_sdk::Result<T>, context: &str) {

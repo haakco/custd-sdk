@@ -648,14 +648,25 @@ pub struct RenderedAppNotificationTemplate {
 #[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SigningSecretResponse {
-    /// Verify X-Custd-Job-Signature with this secret. Keep it on your server.
+    /// Primary secret for X-Custd-Job-Signature.
     pub signing_secret: String,
+    /// Previous secret during grace window.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_signing_secret: Option<String>,
+    /// UTC expiry of previous secret.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_signing_secret_expires_at: Option<String>,
 }
 
 impl fmt::Debug for SigningSecretResponse {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SigningSecretResponse")
             .field("signing_secret", &"<redacted>")
+            .field("previous_signing_secret", &"<redacted>")
+            .field(
+                "previous_signing_secret_expires_at",
+                &self.previous_signing_secret_expires_at,
+            )
             .finish()
     }
 }

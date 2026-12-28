@@ -114,4 +114,29 @@ describe("AppNotificationsClient", () => {
       expect(url).not.toContain("/api/v1/v1/");
     }
   });
+
+  it("decodes dual-key durable job signing secret responses", async () => {
+    const dualKeyResponse = {
+      signingSecret: "jobsec_current",
+      previousSigningSecret: "jobsec_previous",
+      previousSigningSecretExpiresAt: "2026-12-29T10:00:00Z",
+    };
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(dualKeyResponse, 200))
+      .mockResolvedValueOnce(jsonResponse(dualKeyResponse, 200));
+    const client = new CustdClient({
+      baseUrl: "http://localhost:8080",
+      getToken: () => "app-server-token",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+
+    const fetched = await client.appNotifications.getDurableJobSigningSecret("env-1");
+    expect(fetched.signingSecret).toBe("jobsec_current");
+    expect(fetched.previousSigningSecret).toBe("jobsec_previous");
+    expect(fetched.previousSigningSecretExpiresAt).toBe("2026-12-29T10:00:00Z");
+
+    const rotated = await client.appNotifications.rotateDurableJobSigningSecret("env-1");
+    expect(rotated).toEqual(dualKeyResponse);
+  });
 });

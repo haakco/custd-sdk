@@ -14,10 +14,14 @@ use HaakCo\Custd\Fields;
 final readonly class SigningSecretResponse
 {
     /**
-     * @param string $signingSecret Verify X-Custd-Job-Signature with this secret. Keep it on your server.
+     * @param string $signingSecret Primary secret for X-Custd-Job-Signature.
+     * @param string|null $previousSigningSecret Previous secret during grace window.
+     * @param string|null $previousSigningSecretExpiresAt UTC expiry of previous secret.
      */
     public function __construct(
         #[\SensitiveParameter] public string $signingSecret,
+        #[\SensitiveParameter] public ?string $previousSigningSecret = null,
+        public ?string $previousSigningSecretExpiresAt = null,
     ) {
     }
 
@@ -25,6 +29,8 @@ final readonly class SigningSecretResponse
     {
         return new self(
             Fields::string($payload, 'signingSecret'),
+            Fields::optionalString($payload, 'previousSigningSecret'),
+            Fields::optionalString($payload, 'previousSigningSecretExpiresAt'),
         );
     }
 
@@ -35,6 +41,9 @@ final readonly class SigningSecretResponse
      */
     public function __debugInfo(): array
     {
-        return ['signingSecret' => '<redacted>'] + get_object_vars($this);
+        return [
+            'signingSecret' => '<redacted>',
+            'previousSigningSecret' => '<redacted>',
+        ] + get_object_vars($this);
     }
 }
