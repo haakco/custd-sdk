@@ -115,6 +115,7 @@ describe("AppClient Steps 2–6 with FakeCustd", () => {
     const job = await client.app.jobs.enqueue({ jobKey: "sync", targetUrl: "https://app.example/jobs/sync" });
     expect(job.status).toBe("queued");
     expect((await client.app.jobs.cancel(job.id)).status).toBe("cancelled");
+    fake.setJobStatus(job.id, "needs_attention");
     expect((await client.app.jobs.retry(job.id)).status).toBe("queued");
 
     // Step 5: Plans, Entitlements, Feature Flags

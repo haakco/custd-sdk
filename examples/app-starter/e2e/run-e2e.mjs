@@ -1,34 +1,38 @@
 #!/usr/bin/env node
 /**
- * Self-contained real E2E harness server for examples/app-starter.
+ * Runs the whole app on one local address for the browser tests, as `custd.yaml` declares it:
+ *   - /.well-known/custd.json and /__auth/* -> sign-in that answers for a few made-up people
+ *   - /__custd/*                            -> FakeCustd, the SDK's copy of Custd in memory
+ *   - /api/* and /healthz                   -> this app's real server
+ *   - everything else                       -> the built web app
  *
- * Serves on a single local origin (default http://127.0.0.1:4300):
- *   - /.well-known/custd.json -> real hosted-app discovery pointing at this origin
- *   - /__auth/*               -> real OAuth 2.0 PKCE authorize + token issuing RS256 JWTs
- *   - /__custd/*              -> real FakeCustd APIs (JWKS, files, notifications, teams, inbox, prefs, plans, CSV imports)
- *   - /api/* and /healthz     -> proxied directly to a REAL starter server subprocess (STARTER_SERVER=laravel|node|go|python|rust)
- *   - /*                      -> real built Vite web app from web/dist with SPA fallback
- *
- * Zero Playwright page.route() stubs are used.
+ * It installs and builds the server and the web app first. With DATABASE_URL set it migrates and uses that database.
  */
 
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import http from "node:http";
+import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
+import { FakeCustd } from "@haakco/custd-sdk/testing";
+import { parse } from "yaml";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const STARTER_DIR = path.resolve(__dirname, "..");
-const WEB_DIST_DIR = path.join(STARTER_DIR, "web", "dist");
-
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HARNESS_HOST = "127.0.0.1";
-const HARNESS_PORT = Number(process.env.STARTER_HARNESS_PORT || "4300");
-const BACKEND_PORT = Number(process.env.STARTER_BACKEND_PORT || String(HARNESS_PORT + 1));
-const STARTER_SERVER = (process.env.STARTER_SERVER || "laravel").toLowerCase();
-const ORIGIN = `http://${HARNESS_HOST}:${HARNESS_PORT}`;
+
+/** Reads custd.yaml. The SDK's example has one for each of its five servers, and STARTER_SERVER picks one. */
+async function loadManifest() {
+  const own = path.join(ROOT, "custd.yaml");
+  const example = path.join(ROOT, "servers", process.env.STARTER_SERVER || "node", "custd.yaml");
+  return parse(await readFile(existsSync(own) ? own : example, "utf8"));
+}
+
+const { server: SERVER, web: WEB, database: DATABASE, dev: DEV } = await loadManifest();
+const WEB_DIST_DIR = path.join(ROOT, WEB.dir, WEB.distDir || "dist");
+const ORIGIN = process.env.STARTER_BASE_URL || `http://${HARNESS_HOST}:${DEV.port}`;
 const AUDIENCE = "starter-app-api";
 
 const PERSONAS = {
@@ -62,22 +66,6 @@ const MIME_TYPES = {
   ".txt": "text/plain; charset=utf-8",
   ".woff2": "font/woff2",
 };
-
-async function loadFakeCustdClass() {
-  const candidates = [
-    path.resolve(STARTER_DIR, "..", "..", "sdk-js", "dist", "testing.js"),
-    path.join(STARTER_DIR, "web", "node_modules", "@haakco", "custd-sdk", "dist", "testing.js"),
-  ];
-  for (const candidate of candidates) {
-    if (existsSync(candidate)) {
-      const mod = await import(pathToFileURL(candidate).href);
-      if (mod.FakeCustd) return mod.FakeCustd;
-    }
-  }
-  throw new Error(
-    `Could not locate @haakco/custd-sdk/testing. Run "npm install && npm run build" in examples/app-starter/web first.`,
-  );
-}
 
 function parseCookies(header) {
   const out = {};
@@ -197,43 +185,16 @@ function seedFakeCustd(fake) {
   });
 }
 
-function backendCommand(serverName, port) {
-  switch (serverName) {
-    case "laravel":
-      return {
-        cwd: path.join(STARTER_DIR, "servers", "laravel"),
-        cmd: "php",
-        args: ["-d", "display_errors=0", "-S", `127.0.0.1:${port}`, "-t", "public", "public/index.php"],
-      };
-    case "node": {
-      const nodeDir = path.join(STARTER_DIR, "servers", "node");
-      const distEntry = path.join(nodeDir, "dist", "server.js");
-      if (existsSync(distEntry)) {
-        return { cwd: nodeDir, cmd: "node", args: [distEntry] };
-      }
-      return { cwd: nodeDir, cmd: "npx", args: ["tsx", "src/server.ts"] };
-    }
-    case "go":
-      return {
-        cwd: path.join(STARTER_DIR, "servers", "go"),
-        cmd: "go",
-        args: ["run", "."],
-      };
-    case "python":
-      return {
-        cwd: path.join(STARTER_DIR, "servers", "python"),
-        cmd: "python3",
-        args: ["server.py"],
-      };
-    case "rust":
-      return {
-        cwd: path.join(STARTER_DIR, "servers", "rust"),
-        cmd: "cargo",
-        args: ["run"],
-      };
-    default:
-      throw new Error(`Unsupported STARTER_SERVER="${serverName}". Expected laravel|node|go|python|rust.`);
-  }
+function start(dir, [program, ...args], env) {
+  return spawn(program, args, { cwd: path.join(ROOT, dir), env: { ...process.env, ...env }, stdio: "inherit" });
+}
+
+/** Runs a command from custd.yaml to its end, if there is one. */
+async function run(dir, command, env) {
+  if (!command?.length) return;
+  const child = start(dir, command, env);
+  const code = await new Promise((resolve, reject) => child.on("error", reject).on("exit", resolve));
+  if (code !== 0) throw new Error(`${command.join(" ")} failed in ${dir}`);
 }
 
 async function waitForHealthz(url, timeoutMs = 30_000) {
@@ -302,11 +263,19 @@ async function proxyToBackend(req, res, backendBaseUrl) {
 }
 
 async function main() {
-  if (!existsSync(path.join(WEB_DIST_DIR, "index.html"))) {
-    throw new Error(`Missing built web app at ${WEB_DIST_DIR}. Run "npm run build" in examples/app-starter/web first.`);
+  for (const part of [SERVER, WEB]) {
+    await run(part.dir, part.installCommand);
+    await run(part.dir, part.buildCommand);
   }
+  // Without DATABASE_URL the server keeps tasks in memory. PHP forgets that after each request, so Laravel gets SQLite.
+  const storage = {};
+  if (SERVER.runtime === "laravel" && !process.env.DATABASE_URL) {
+    storage.DB_CONNECTION = "sqlite";
+    storage.DB_DATABASE = path.join(await mkdtemp(path.join(tmpdir(), "starter-e2e-")), "tasks.sqlite");
+    await writeFile(storage.DB_DATABASE, "");
+  }
+  if (process.env.DATABASE_URL || storage.DB_DATABASE) await run(SERVER.dir, DATABASE.migrationCommand, storage);
 
-  const FakeCustd = await loadFakeCustdClass();
   const fake = new FakeCustd({
     origin: ORIGIN,
     audience: AUDIENCE,
@@ -315,7 +284,7 @@ async function main() {
   seedFakeCustd(fake);
 
   const authCodes = new Map();
-  const backendBaseUrl = `http://${HARNESS_HOST}:${BACKEND_PORT}`;
+  const backendBaseUrl = `http://${HARNESS_HOST}:${SERVER.port}`;
   let backendHealth = { ok: false };
 
   const server = http.createServer(async (req, res) => {
@@ -333,7 +302,7 @@ async function main() {
         res.writeHead(200, { "content-type": "application/json" });
         res.end(
           JSON.stringify({
-            server: STARTER_SERVER,
+            server: SERVER.runtime,
             environmentId: fake.environmentId,
             backendHealth,
             reminders: fake.requests
@@ -430,14 +399,12 @@ async function main() {
     }
   });
 
-  await new Promise((resolve) => server.listen(HARNESS_PORT, HARNESS_HOST, resolve));
+  await new Promise((resolve) => server.listen(new URL(ORIGIN).port, HARNESS_HOST, resolve));
 
-  const spec = backendCommand(STARTER_SERVER, BACKEND_PORT);
-  const backendEnv = {
-    ...process.env,
-    PORT: String(BACKEND_PORT),
-    APP_ENV: "local",
-    APP_DEBUG: "false",
+  const child = start(SERVER.dir, SERVER.devCommand, {
+    ...storage,
+    HOST: HARNESS_HOST,
+    PORT: String(SERVER.port),
     CUSTD_API_URL: `${ORIGIN}/__custd`,
     CUSTD_TOKEN_URL: `${ORIGIN}/__custd/oauth/token`,
     CUSTD_API_AUDIENCE: "custd-api",
@@ -447,16 +414,7 @@ async function main() {
     CUSTD_ISSUER: ORIGIN,
     CUSTD_JWKS_URL: `${ORIGIN}/__custd/.well-known/jwks.json`,
     CUSTD_APPLICATION_AUDIENCE: AUDIENCE,
-  };
-
-  const child = spawn(spec.cmd, spec.args, {
-    cwd: spec.cwd,
-    env: backendEnv,
-    stdio: ["ignore", "pipe", "pipe"],
   });
-
-  child.stdout?.on("data", (chunk) => process.stdout.write(`[${STARTER_SERVER}] ${chunk}`));
-  child.stderr?.on("data", (chunk) => process.stderr.write(`[${STARTER_SERVER}] ${chunk}`));
 
   const shutdown = () => {
     if (!child.killed) {
@@ -470,15 +428,13 @@ async function main() {
 
   child.on("exit", (code) => {
     if (code !== null && code !== 0) {
-      console.error(`[harness] Starter server (${STARTER_SERVER}) exited early with code ${code}`);
+      console.error(`[harness] the server exited early with code ${code}`);
       process.exit(code);
     }
   });
 
   backendHealth = await waitForHealthz(`${backendBaseUrl}/healthz`);
-  console.log(
-    `[harness] Ready at ${ORIGIN} -> ${STARTER_SERVER} (${backendBaseUrl}, health=${JSON.stringify(backendHealth)})`,
-  );
+  console.log(`[harness] ready at ${ORIGIN}`);
 }
 
 main().catch((err) => {

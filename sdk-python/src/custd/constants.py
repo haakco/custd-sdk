@@ -21,6 +21,10 @@ from .admin_site_domains import (
 )
 
 __all__ = [
+    "DURABLE_JOB_IDEMPOTENCY_CONFLICT_CODE",
+    "DURABLE_JOB_NOT_RETRYABLE_CODE",
+    "DURABLE_JOB_NOT_CANCELLABLE_CODE",
+    "SIGNING_SECRET_ROTATION_IN_PROGRESS_CODE",
     "ACCESS_LOG_HOUR_INVALID_CODE",
     "ADMIN_USER_ROLE_TENANT_ADMIN",
     "ADMIN_USER_ROLE_TENANT_ANALYST",
@@ -516,6 +520,17 @@ AUTH_DOMAIN_IMAGE_OVERRIDE_NOT_FOUND_CODE = "auth_domain_image_override_not_foun
 """The realm holds no image override to clear."""
 AUTH_DOMAIN_IMAGE_OVERRIDE_INVALID_CODE = "auth_domain_image_override_invalid"
 """An override that does not name one component, one exact image and an expiry within 24 hours."""
+
+# Durable jobs
+# Codes on a durable job call Custd refuses with 409.
+DURABLE_JOB_IDEMPOTENCY_CONFLICT_CODE = "durable_job_idempotency_conflict"
+"""An idempotency key already used in this environment for a job with other details."""
+DURABLE_JOB_NOT_RETRYABLE_CODE = "durable_job_not_retryable"
+"""A retry of a job that does not need attention."""
+DURABLE_JOB_NOT_CANCELLABLE_CODE = "durable_job_not_cancellable"
+"""A cancel of a job that is running or completed."""
+SIGNING_SECRET_ROTATION_IN_PROGRESS_CODE = "signing_secret_rotation_in_progress"
+"""A rotation within 24 hours of the last one, without force or revokePrevious."""
 
 # App hosting
 # Problem codes app hosting answers with, beyond the generic ones.

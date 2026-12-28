@@ -540,3 +540,41 @@ fn fake_custd_covers_auth_files_notifications_realtime_audit_usage_and_unsupport
     assert!(route.to_string().contains("GET"));
     assert!(route.to_string().contains("/api/v1/admin/machine-access"));
 }
+
+#[test]
+fn a_fake_download_names_the_file_as_custd_does() {
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../contract-fixtures/file-download-disposition.json"
+    ))
+    .unwrap();
+    let files = FakeCustd::new().client().app().files();
+    for case in fixture["cases"].as_array().unwrap() {
+        let uploaded = files
+            .upload(
+                "org-1",
+                b"%PDF-1.7",
+                &AppFileUploadOptions {
+                    filename: case["filename"].as_str(),
+                    ..AppFileUploadOptions::default()
+                },
+            )
+            .unwrap();
+        let grant = files
+            .create_download_grant(
+                "org-1",
+                &uploaded.file_id,
+                &AppFileGrantRequest {
+                    disposition: "attachment".to_owned(),
+                    ttl_seconds: 300,
+                },
+            )
+            .unwrap();
+        let downloaded = files
+            .download(&grant.grant_token, &AppFileDownloadQuery::default())
+            .unwrap();
+        assert_eq!(
+            downloaded.content_disposition.as_deref(),
+            case["header"].as_str()
+        );
+    }
+}

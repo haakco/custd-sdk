@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { CurrentAppProfile, CurrentAppProfileField } from "@haakco/custd-sdk/browser";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { notifyManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CustdAccountMenu, currentAppProfileIdentity } from "./account-menu.js";
 
@@ -18,6 +18,22 @@ function field(fieldKey: string, value: string | undefined, present = value !== 
 }
 
 const profile = (...fields: CurrentAppProfileField[]): CurrentAppProfile => ({ fields, phoneNumberVerified: false });
+
+/**
+ * Waits until every read has been drawn. A time-limited `findBy` also counts its own first role lookup, which
+ * can use up the whole limit on a busy machine.
+ */
+const readsDrawn = (queries: QueryClient) =>
+  act(
+    () =>
+      new Promise<void>((resolve) => {
+        const check = () => {
+          if (queries.isFetching() === 0) notifyManager.schedule(resolve);
+        };
+        queries.getQueryCache().subscribe(check);
+        check();
+      }),
+  );
 
 afterEach(() => {
   cleanup();
@@ -61,8 +77,9 @@ describe("CustdAccountMenu", () => {
       vi.fn(async () => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })),
     );
     const onSignOut = vi.fn();
+    const queries = new QueryClient();
     render(
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={queries}>
         <CustdAccountMenu
           issuer="https://auth.example.com"
           apiBaseUrl="https://api.example.com"
@@ -71,7 +88,8 @@ describe("CustdAccountMenu", () => {
         />
       </QueryClientProvider>,
     );
-    const button = await screen.findByRole("button", { name: "Account: Ada Lovelace" });
+    await readsDrawn(queries);
+    const button = screen.getByRole("button", { name: "Account: Ada Lovelace" });
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(screen.getByText("AL")).toBeTruthy();
 
@@ -112,8 +130,8 @@ describe("CustdAccountMenu", () => {
       ),
     );
     const token = (claims: object) => `e30.${btoa(JSON.stringify({ sub: "s", ...claims })).replace(/=+$/, "")}.sig`;
-    const menu = (idToken: string) => (
-      <QueryClientProvider client={new QueryClient()}>
+    const menu = (queries: QueryClient, idToken: string) => (
+      <QueryClientProvider client={queries}>
         <CustdAccountMenu
           issuer="https://auth.example.com"
           apiBaseUrl="https://api.example.com"
@@ -123,12 +141,16 @@ describe("CustdAccountMenu", () => {
         />
       </QueryClientProvider>
     );
-    const view = render(menu(token({ email: "ada@sign.in", email_verified: true })));
-    fireEvent.click(await screen.findByRole("button", { name: "Account: Ada" }));
+    const verified = new QueryClient();
+    const view = render(menu(verified, token({ email: "ada@sign.in", email_verified: true })));
+    await readsDrawn(verified);
+    fireEvent.click(screen.getByRole("button", { name: "Account: Ada" }));
     expect(screen.getByText("ada@sign.in")).toBeTruthy();
     view.unmount();
-    render(menu(token({ email: "ada@sign.in", email_verified: false })));
-    fireEvent.click(await screen.findByRole("button", { name: "Account: Ada" }));
+    const unverified = new QueryClient();
+    render(menu(unverified, token({ email: "ada@sign.in", email_verified: false })));
+    await readsDrawn(unverified);
+    fireEvent.click(screen.getByRole("button", { name: "Account: Ada" }));
     expect(screen.queryByText("ada@sign.in")).toBeNull();
   });
 });

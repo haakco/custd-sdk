@@ -256,7 +256,7 @@ impl DeviceLogin {
         let response = match transport.send(&request) {
             Ok(response) => response,
             Err(TransportError::PreSend(_)) => return Err(DeviceRefreshError::Unavailable),
-            Err(TransportError::Failed(_) | TransportError::UnsupportedFakeRoute { .. }) => {
+            Err(_) => {
                 return Err(DeviceRefreshError::Unconfirmed);
             }
         };
@@ -435,7 +435,7 @@ fn redeem(transport: &dyn Transport, token_endpoint: &str, form: &[u8]) -> Resul
         Ok(response) => response,
         // A failed connect proves the code was not sent, so polling again is safe.
         Err(TransportError::PreSend(_)) => return Ok(PollOutcome::SlowDown),
-        Err(TransportError::Failed(_) | TransportError::UnsupportedFakeRoute { .. }) => {
+        Err(_) => {
             return Err(device_error(DeviceLoginError::Unconfirmed));
         }
     };

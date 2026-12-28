@@ -65,6 +65,7 @@ created by the subtree split inherit that same tag.
 - Admins can force a merge only through a pull request (`gh pr merge <n> --merge --admin`), for an emergency. Agents run under an admin account, so they never use that override unless the operator asks for that merge in so many words.
 - A pull request pushed with `GITHUB_TOKEN` starts no CI run. Give it one with `gh workflow run ci.yml --ref <topic>`; `api-contract-sync.yml` already does this for its own branch.
 - A release is a merge that raises `VERSION`: bump it with `scripts/bump-version.sh` in the pull request. Once that merge is proven (its pull request's CI run on the same tree, or CI on `main`, which the tagger starts), `.github/workflows/tag-on-merge.yml` tags `v<VERSION>` on it and starts `release-mirrors.yml`. A merge that leaves `VERSION` alone releases nothing. Tagging `v<VERSION>` on the merged commit by hand stays the fallback; its push starts Release Mirrors itself.
+- After a release is published, `just update-app-starter-sdk v<VERSION>` moves every SDK pin and lock file in `examples/app-starter`, from the public registries only. Custd's `just update-custd-sdk v<VERSION>` then refreshes `custdctl`'s templates from that example.
 
 ## Required Checks
 

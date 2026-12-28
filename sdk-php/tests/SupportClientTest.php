@@ -20,6 +20,7 @@ use HaakCo\Custd\Support\CreateDownloadLinkRequest;
 use HaakCo\Custd\Support\CreateMailboxRequest;
 use HaakCo\Custd\Support\CreateTicketLinkRequest;
 use HaakCo\Custd\Support\EnvironmentNoticeStaff;
+use HaakCo\Custd\Support\HeldMailFailure;
 use HaakCo\Custd\Support\LinkTicketAccountRequest;
 use HaakCo\Custd\Support\ListQueueQuery;
 use HaakCo\Custd\Support\ListTicketsQuery;
@@ -385,7 +386,7 @@ final class SupportClientTest extends TestCase
             ['status' => 201, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($sourceNoUpdated)],
             ['status' => 204, 'headers' => [], 'body' => ''],
             ['status' => 202, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode(['messageId' => 'msg-test-1', 'sentAt' => '2026-12-21T00:00:00Z', 'sentTo' => 'ops@example.com', 'sourceUuid' => 'src-1'])],
-            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode(['openedCount' => 1, 'tickets' => [$staff['staffTicket']]])],
+            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode(['openedCount' => 1, 'failedCount' => 2, 'failures' => [['inboundUuid' => 'in-1', 'code' => 'rate_limited', 'message' => 'Too many emails'], ['inboundUuid' => 'in-2', 'message' => 'Try again']], 'tickets' => [$staff['staffTicket']]])],
             ['status' => 201, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($ticketLink)],
             ['status' => 204, 'headers' => [], 'body' => ''],
             ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($staff['listQueueResponse'])],
@@ -423,7 +424,12 @@ final class SupportClientTest extends TestCase
         self::assertNull($src->updatedAt);
         $support->deleteMailboxSource($d, 'src-1');
         self::assertSame('msg-test-1', $support->testMailboxSource($d, 'src-1', new SendSourceTestRequest('ops@example.com'))->messageId);
-        self::assertSame(1, $support->openHeldMailboxMail($d, 'src-1')->openedCount);
+        $opened = $support->openHeldMailboxMail($d, 'src-1');
+        self::assertSame([1, 2], [$opened->openedCount, $opened->failedCount]);
+        self::assertEquals([
+            new HeldMailFailure('in-1', 'Too many emails', 'rate_limited'),
+            new HeldMailFailure('in-2', 'Try again'),
+        ], $opened->failures);
 
         $link = $support->addStaffTicketLink($d, $t, new CreateTicketLinkRequest('error_issue', 'iss-1'));
         self::assertNull($link->url);

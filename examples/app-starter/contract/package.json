@@ -1,0 +1,13 @@
+{
+  "name": "app-starter-contract",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-timeout=90000 --test-reporter=spec contract.test.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.14.1",
+    "yaml": "^2.8.0"
+  }
+}

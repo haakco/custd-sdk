@@ -154,6 +154,7 @@ class TestFakeCustdSteps2To6(unittest.TestCase):
         job = client.app.jobs.enqueue({"jobKey": "sync", "targetUrl": "https://app.example/jobs/sync"})
         self.assertEqual(job["status"], "queued")
         self.assertEqual(client.app.jobs.cancel(job["id"])["status"], "cancelled")
+        fake.set_job_status(job["id"], "needs_attention")
         self.assertEqual(client.app.jobs.retry(job["id"])["status"], "queued")
 
         # Step 5: Plans, Entitlements, Feature Flags

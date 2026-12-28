@@ -971,6 +971,9 @@ Webhook and durable job URLs that target `localhost` are tunneled over the open 
 public URL is needed locally. The request path comes from your declared `localhost` URL and the port comes from
 `apps dev`. If multiple developers share a dev environment, the last-connected developer wins.
 
+Alert and app notification webhooks carry `X-Custd-Signature` and `X-Custd-Timestamp` instead: check those with
+`verifyCustdNotificationSignature`.
+
 Verify the raw request body with `verifyCustdSignature` before parsing JSON:
 
 ```ts

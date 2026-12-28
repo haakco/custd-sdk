@@ -26,6 +26,7 @@ use HaakCo\Custd\App\AppEntitlementsClient;
 use HaakCo\Custd\AppNotifications\CreateWebhookRequest;
 use HaakCo\Custd\AppNotifications\EmitWebhookRequest;
 use HaakCo\Custd\AppNotifications\EnqueueJobRequest;
+use HaakCo\Custd\AppNotifications\RotateSigningSecretRequest;
 use HaakCo\Custd\AppNotifications\NotifyRequest;
 use HaakCo\Custd\AppNotifications\UpdatePreferencesRequest;
 use HaakCo\Custd\CustdClient;
@@ -90,7 +91,7 @@ final class FakeCustdSteps2To6Test extends TestCase
         self::assertStringNotContainsString($before->signingSecret, $debug);
         self::assertSame(2, substr_count($debug, '<redacted>'));
 
-        $rotatedAgain = $app->jobs()->rotateSigningSecret();
+        $rotatedAgain = $app->jobs()->rotateSigningSecret(new RotateSigningSecretRequest(force: true));
         self::assertNotSame($rotated->signingSecret, $rotatedAgain->signingSecret);
         self::assertSame($rotated->signingSecret, $rotatedAgain->previousSigningSecret);
         self::assertNotNull($rotatedAgain->previousSigningSecretExpiresAt);
@@ -354,6 +355,7 @@ final class FakeCustdSteps2To6Test extends TestCase
         $job = $app->jobs()->enqueue(new EnqueueJobRequest(jobKey: 'sync', targetUrl: 'https://app.example/jobs/sync'));
         self::assertSame('queued', $job->status);
         self::assertSame('cancelled', $app->jobs()->cancel($job->id)->status);
+        $fake->setJobStatus($job->id, 'needs_attention');
         self::assertSame('queued', $app->jobs()->retry($job->id)->status);
 
         // Step 5: Plans, Entitlements, Feature Flags

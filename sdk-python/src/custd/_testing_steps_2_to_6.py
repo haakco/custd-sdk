@@ -8,10 +8,17 @@ import io
 import json
 import re
 import urllib.parse
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from .constants import (
+    DURABLE_JOB_IDEMPOTENCY_CONFLICT_CODE,
+    DURABLE_JOB_NOT_CANCELLABLE_CODE,
+    DURABLE_JOB_NOT_RETRYABLE_CODE,
+    SIGNING_SECRET_ROTATION_IN_PROGRESS_CODE,
+)
 from .transport import TransportResult
 
 
@@ -29,6 +36,25 @@ def _problem(status: int, code: str, detail: str) -> TransportResult:
         "body": json.dumps({"status": status, "code": code, "title": code, "detail": detail}),
         "headers": {"content-type": "application/problem+json"},
     }
+
+
+def _invalid(detail: str) -> TransportResult:
+    """Answer a job or webhook request Custd's notification service cannot accept."""
+    return _json_response(422, {"success": False, "detail": detail})
+
+
+def _has_nul(value: Any) -> bool:
+    """Report whether a string, or any string or object key inside a JSON value, holds a NUL."""
+    if isinstance(value, str):
+        return "\0" in value
+    if isinstance(value, dict):
+        return any(_has_nul(key) or _has_nul(item) for key, item in value.items())
+    return isinstance(value, list) and any(map(_has_nul, value))
+
+
+def _job_conflict(code: str, detail: str) -> TransportResult:
+    """Answer a refused durable job call as Custd's notification service does."""
+    return _json_response(409, {"success": False, "code": code, "detail": detail})
 
 
 _BUILT_IN_ROLE_RANK: dict[str, int] = {
@@ -91,9 +117,10 @@ def _first_query(query: dict[str, list[str]], key: str) -> str:
 class FakeSteps2To6Router:
     """In-memory state and HTTP handlers for Steps 2–6 routes."""
 
-    def __init__(self, audit_events: list[dict[str, Any]]) -> None:
+    def __init__(self, audit_events: list[dict[str, Any]], clock: Callable[[], datetime]) -> None:
         self._audit_events = audit_events
         self._seq = 0
+        self.clock = clock
         self.members_by_org: dict[str, dict[str, dict[str, Any]]] = {}
         self.invites_by_org: dict[str, dict[str, dict[str, Any]]] = {}
         self.api_keys_by_org: dict[str, dict[str, dict[str, Any]]] = {}
@@ -119,7 +146,7 @@ class FakeSteps2To6Router:
 
     def add_org_member(self, org_id: str, member: dict[str, Any]) -> None:
         entry = dict(member)
-        entry.setdefault("joinedAt", _iso_utc(datetime.now(UTC)))
+        entry.setdefault("joinedAt", _iso_utc(self.clock()))
         entry.setdefault("roles", [entry.get("role", "member")])
         entry.setdefault("permissions", [])
         entry.setdefault("emailVerified", False)
@@ -143,7 +170,7 @@ class FakeSteps2To6Router:
     def _handle_admin(
         self, method: str, path: str, query: dict[str, list[str]], body: dict[str, Any]
     ) -> TransportResult | None:
-        now_iso = _iso_utc(datetime.now(UTC))
+        now_iso = _iso_utc(self.clock())
         if m := re.fullmatch(r"/api/v1/admin/environments/([^/]+)/api-keys/verify", path):
             if method == "POST":
                 raw = str(body.get("key") or "")
@@ -333,7 +360,7 @@ class FakeSteps2To6Router:
             )
         if rest == "invitations" and method == "POST":
             inv_id = self._next_id("01950000-0000-7000-8500")
-            exp = _iso_utc(datetime.now(UTC) + timedelta(hours=72))
+            exp = _iso_utc(self.clock() + timedelta(hours=72))
             roles = list(body.get("roles") or ([body["role"]] if body.get("role") else ["member"]))
             role = str(body.get("role") or (roles[0] if roles else "member"))
             inv = {
@@ -471,7 +498,7 @@ class FakeSteps2To6Router:
     def _handle_notifications(
         self, method: str, path: str, query: dict[str, list[str]], body: dict[str, Any]
     ) -> TransportResult | None:
-        now_iso = _iso_utc(datetime.now(UTC))
+        now_iso = _iso_utc(self.clock())
         if m := re.fullmatch(r"/v1/notifications/environments/([^/]+)/notify", path):
             if method == "POST":
                 env_id = urllib.parse.unquote(m.group(1))
@@ -532,41 +559,12 @@ class FakeSteps2To6Router:
         if m := re.fullmatch(r"/v1/notifications/environments/([^/]+)/jobs", path):
             env_id = urllib.parse.unquote(m.group(1))
             if method == "POST":
-                jid = self._next_id("01950000-0000-7000-8a00")
-                job = {
-                    "id": jid,
-                    "environmentId": env_id,
-                    "jobKey": str(body.get("jobKey") or ""),
-                    "targetUrl": str(body.get("targetUrl") or ""),
-                    "status": "queued",
-                    "attempts": 0,
-                    "maxAttempts": int(body.get("maxAttempts") or 5),
-                    "runAfter": str(body.get("runAfter") or now_iso),
-                    "createdAt": now_iso,
-                    "updatedAt": now_iso,
-                }
-                self.jobs[jid] = job
-                return _json_response(201, job)
+                return self._enqueue_job(env_id, body, now_iso)
             if method == "GET":
                 return _json_response(200, {"jobs": list(self.jobs.values())})
         if m := re.fullmatch(r"/v1/notifications/environments/[^/]+/jobs/signing-secret(/rotate)?", path):
             if method == ("POST" if m.group(1) else "GET"):
-                now_dt = datetime.now(UTC)
-                if m.group(1):
-                    self.previous_job_signing_secret = self.job_signing_secret
-                    self.previous_job_signing_secret_expires_at = now_dt + timedelta(hours=24)
-                    self.job_signing_secret = f"jobsec_{self._next_id('rotated')}"
-                payload_out: dict[str, Any] = {"signingSecret": self.job_signing_secret}
-                if (
-                    self.previous_job_signing_secret
-                    and self.previous_job_signing_secret_expires_at is not None
-                    and self.previous_job_signing_secret_expires_at > now_dt
-                ):
-                    payload_out["previousSigningSecret"] = self.previous_job_signing_secret
-                    payload_out["previousSigningSecretExpiresAt"] = _iso_utc(
-                        self.previous_job_signing_secret_expires_at
-                    )
-                return _json_response(200, payload_out)
+                return self._rotate_job_signing_secret(body) if m.group(1) else self._job_signing_secret_response()
         if m := re.fullmatch(r"/v1/notifications/environments/([^/]+)/jobs/([^/]+)", path):
             if method == "GET":
                 job_opt = self.jobs.get(urllib.parse.unquote(m.group(2)))
@@ -577,13 +575,90 @@ class FakeSteps2To6Router:
                 job_opt = self.jobs.get(jid)
                 if not job_opt:
                     return _problem(404, "not_found", "job not found")
-                job_opt["status"] = "cancelled" if action == "cancel" else "queued"
-                job_opt["updatedAt"] = now_iso
-                return _json_response(200, job_opt)
+                return self._cancel_job(job_opt, now_iso) if action == "cancel" else self._retry_job(job_opt, now_iso)
         if m := re.fullmatch(r"/v1/notifications/environments/([^/]+)/organisations/([^/]+)/webhooks(?:/(.*))?", path):
             env_id, org_id, rest = urllib.parse.unquote(m.group(1)), urllib.parse.unquote(m.group(2)), m.group(3) or ""
             return self._handle_webhooks(method, env_id, org_id, rest, body, now_iso)
         return None
+
+    def set_job_status(self, job_id: str, status: str) -> None:
+        self.jobs[job_id].update(status=status, updatedAt=_iso_utc(self.clock()))
+
+    def _enqueue_job(self, env_id: str, body: dict[str, Any], now_iso: str) -> TransportResult:
+        if _has_nul(body.get("idempotencyKey")) or _has_nul(body.get("payload")):
+            return _invalid("invalid durable job request: idempotencyKey and payload must not contain a NUL character")
+        job: dict[str, Any] = {
+            "environmentId": env_id,
+            "jobKey": str(body.get("jobKey") or "").strip(),
+            "targetUrl": str(body.get("targetUrl") or "").strip(),
+            "status": "queued",
+            "attempts": 0,
+            "maxAttempts": int(body.get("maxAttempts") or 5),
+            "runAfter": str(body.get("runAfter") or now_iso),
+            "createdAt": now_iso,
+            "updatedAt": now_iso,
+        }
+        for field in ("organisationId", "idempotencyKey"):
+            if text := str(body.get(field) or "").strip():
+                job[field] = text
+        if payload := body.get("payload"):
+            job["payload"] = payload
+        if key := job.get("idempotencyKey"):
+            for existing in self.jobs.values():
+                if existing["environmentId"] == env_id and existing.get("idempotencyKey") == key:
+                    fields = ("jobKey", "targetUrl", "organisationId", "payload")
+                    if any(existing.get(field) != job.get(field) for field in fields):
+                        return _job_conflict(
+                            DURABLE_JOB_IDEMPOTENCY_CONFLICT_CODE, "durable job idempotency key conflict"
+                        )
+                    return _json_response(200, existing)
+        job["id"] = self._next_id("01950000-0000-7000-8a00")
+        self.jobs[job["id"]] = job
+        return _json_response(201, job)
+
+    def _cancel_job(self, job: dict[str, Any], now_iso: str) -> TransportResult:
+        status = job["status"]
+        if status not in ("queued", "needs_attention", "cancelled"):
+            return _job_conflict(
+                DURABLE_JOB_NOT_CANCELLABLE_CODE,
+                f'durable job state conflict: job in status "{status}" cannot be cancelled',
+            )
+        if status != "cancelled":
+            job.update(status="cancelled", updatedAt=now_iso)
+        return _json_response(200, job)
+
+    def _retry_job(self, job: dict[str, Any], now_iso: str) -> TransportResult:
+        if job["status"] != "needs_attention":
+            return _job_conflict(
+                DURABLE_JOB_NOT_RETRYABLE_CODE, "durable job state conflict: only needs_attention jobs can be retried"
+            )
+        job.update(status="queued", attempts=0, runAfter=now_iso, updatedAt=now_iso)
+        return _json_response(200, job)
+
+    def _in_job_secret_grace(self) -> bool:
+        expires_at = self.previous_job_signing_secret_expires_at
+        return expires_at is not None and expires_at > self.clock()
+
+    def _rotate_job_signing_secret(self, body: dict[str, Any]) -> TransportResult:
+        revoke = bool(body.get("revokePrevious"))
+        if self._in_job_secret_grace() and not revoke and not body.get("force"):
+            return _job_conflict(
+                SIGNING_SECRET_ROTATION_IN_PROGRESS_CODE,
+                "signing_secret_rotation_in_progress: previous secret grace window is active; "
+                "pass force=true to overwrite or revokePrevious=true to revoke",
+            )
+        self.previous_job_signing_secret = None if revoke else self.job_signing_secret
+        self.previous_job_signing_secret_expires_at = None if revoke else self.clock() + timedelta(hours=24)
+        self.job_signing_secret = f"jobsec_{self._next_id('rotated')}"
+        return self._job_signing_secret_response()
+
+    def _job_signing_secret_response(self) -> TransportResult:
+        payload = {"signingSecret": self.job_signing_secret}
+        expires_at = self.previous_job_signing_secret_expires_at
+        if self.previous_job_signing_secret and expires_at is not None and self._in_job_secret_grace():
+            payload["previousSigningSecret"] = self.previous_job_signing_secret
+            payload["previousSigningSecretExpiresAt"] = _iso_utc(expires_at)
+        return _json_response(200, payload)
 
     def _handle_webhooks(
         self, method: str, env_id: str, org_id: str, rest: str, body: dict[str, Any], now_iso: str
@@ -608,6 +683,10 @@ class FakeSteps2To6Router:
                 200, {"webhooks": [e["webhook"] for e in self.webhooks_by_org.get(org_id, {}).values()]}
             )
         if rest == "emit" and method == "POST":
+            if _has_nul(body.get("eventId")):
+                return _invalid("invalid customer webhook request: eventId must not contain a NUL character")
+            if _has_nul(body.get("payload")):
+                return _invalid("invalid customer webhook request: payload must not contain a NUL character")
             ev_id = str(body.get("eventId") or self._next_id("01950000-0000-7000-8c00"))
             ev_type = str(body.get("eventType") or "")
             dels = []
@@ -669,7 +748,7 @@ class FakeSteps2To6Router:
     def _handle_processing(
         self, method: str, path: str, query: dict[str, list[str]], body: dict[str, Any]
     ) -> TransportResult | None:
-        now_iso = _iso_utc(datetime.now(UTC))
+        now_iso = _iso_utc(self.clock())
         if re.fullmatch(r"/api/v1/processing/environments/([^/]+)/pdf/templates", path):
             if method == "POST":
                 key = str(body.get("templateKey") or "")
@@ -829,7 +908,7 @@ class FakeSteps2To6Router:
         return None
 
     def _route_notify(self, env_id: str, body: dict[str, Any]) -> dict[str, Any]:
-        now = datetime.now(UTC)
+        now = self.clock()
         channels = _resolve_candidate_channels(body.get("preferredChannels"))
         sub = str(body.get("recipientSubject") or "")
         prefs = self.prefs_by_sub.get(sub)

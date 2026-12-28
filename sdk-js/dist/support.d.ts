@@ -216,9 +216,18 @@ export type SupportSourceTestResponse = {
     messageId: string;
     sentAt: string;
 };
+/** Why one held email could not be opened; `code` is absent when Custd was at fault. */
+export type SupportHeldMailFailure = {
+    inboundUuid: string;
+    code?: string;
+    message: string;
+};
 export type SupportOpenHeldMailResponse = {
     openedCount: number;
     tickets: SupportStaffTicket[];
+    /** Every held email that did not become a ticket. */
+    failedCount: number;
+    failures: SupportHeldMailFailure[] | null;
 };
 export type CreateSupportTicketLinkRequest = {
     kind: string;

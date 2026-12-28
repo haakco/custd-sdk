@@ -91,6 +91,7 @@ __all__ = [
     "SupportDeskStatus",
     "SupportDeskUsage",
     "SupportFairUseCaps",
+    "SupportHeldMailFailure",
     "SupportHeldReason",
     "SupportDownloadLink",
     "SupportEnvironmentClient",
@@ -464,9 +465,19 @@ class TestSupportMailboxSourceResponse(TypedDict):
     sourceUuid: str
 
 
+class SupportHeldMailFailure(TypedDict):
+    """Why one held email could not be opened; ``code`` is absent when Custd was at fault."""
+
+    inboundUuid: str
+    code: NotRequired[str]
+    message: str
+
+
 class OpenHeldSupportMailboxMailResponse(TypedDict):
     openedCount: int
     tickets: list[SupportStaffTicket]
+    failedCount: int
+    failures: list[SupportHeldMailFailure] | None
 
 
 class AddSupportTicketLinkRequest(TypedDict):

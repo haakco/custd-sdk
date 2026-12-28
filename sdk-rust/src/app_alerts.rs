@@ -64,7 +64,8 @@ pub struct AppAlertWebhook {
 }
 
 /// A new webhook and its signing secret, shown only this once. Each delivery carries
-/// `X-Custd-Signature: v1=<hex HMAC-SHA256 of "<timestamp>.<body>">` under the secret.
+/// `X-Custd-Signature: v1=<hex HMAC-SHA256 of "<timestamp>.<body>">` under the secret, which
+/// [`verify_custd_notification_signature`](crate::verify_custd_notification_signature) checks.
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppAlertWebhookCreated {

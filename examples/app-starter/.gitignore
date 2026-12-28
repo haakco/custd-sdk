@@ -1,0 +1,17 @@
+# Installed or built from the lock files, which belong in Git.
+node_modules/
+vendor/
+.hosting-deps/
+__pycache__/
+bin/
+dist/
+target/
+.crates.toml
+.crates2.json
+
+# Test results
+playwright-report/
+test-results/
+
+# Secrets for this machine only
+.env

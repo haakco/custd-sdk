@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Testing;
 
+use HaakCo\Custd\Problem;
+
 /**
  * In-memory Steps 2–6 route handlers for FakeCustd.
  *
@@ -53,7 +55,7 @@ final class FakeSteps2To6Router
 
     private ?string $previousJobSigningSecret = null;
 
-    private ?string $previousJobSigningSecretExpiresAt = null;
+    private int $previousJobSigningSecretExpiresAt = 0;
 
     /** @var array<string, array<string, array<string, mixed>>> */
     private array $searchDocsByOrg = [];
@@ -63,6 +65,11 @@ final class FakeSteps2To6Router
 
     /** @var list<array<string, mixed>> */
     private array $pdfTemplates = [];
+
+    /** @param \Closure(): int $clock The current Unix time. */
+    public function __construct(private readonly \Closure $clock)
+    {
+    }
 
     /** @param array<string, mixed> $member */
     public function addOrgMember(string $orgId, array $member): void
@@ -74,7 +81,7 @@ final class FakeSteps2To6Router
         $member['roles'] = is_array($member['roles'] ?? null) ? $member['roles'] : [$role];
         $member['permissions'] = is_array($member['permissions'] ?? null) ? $member['permissions'] : [];
         $member['emailVerified'] = ($member['emailVerified'] ?? false) === true;
-        $member['joinedAt'] = is_string($member['joinedAt'] ?? null) ? $member['joinedAt'] : gmdate('Y-m-d\TH:i:s\Z');
+        $member['joinedAt'] = is_string($member['joinedAt'] ?? null) ? $member['joinedAt'] : $this->isoTime();
         $this->membersByOrg[$orgId][$id] = $member;
     }
 
@@ -111,7 +118,7 @@ final class FakeSteps2To6Router
         array $payload,
         array $auditEvents,
     ): ?array {
-        $now = gmdate('Y-m-d\TH:i:s\Z');
+        $now = $this->isoTime();
 
         if ($method === 'POST' && preg_match('#^/api/v1/admin/environments/([^/]+)/api-keys/verify$#', $path) === 1) {
             $raw = is_string($payload['key'] ?? null) ? $payload['key'] : '';
@@ -498,7 +505,7 @@ final class FakeSteps2To6Router
         }
         if ($rest === 'invitations' && $method === 'POST') {
             $invId = $this->nextId('01950000-0000-7000-8500');
-            $exp = gmdate('Y-m-d\TH:i:s\Z', time() + 72 * 3600);
+            $exp = $this->isoTime(72 * 3600);
             $roles = is_array($payload['roles'] ?? null) ? array_values($payload['roles']) : [];
             $role = is_string($payload['role'] ?? null) ? $payload['role'] : (is_string($roles[0] ?? null) ? $roles[0] : 'member');
             if ($roles === []) {
@@ -665,7 +672,7 @@ final class FakeSteps2To6Router
      */
     private function handleNotifications(string $method, string $path, array $query, array $payload): ?array
     {
-        $now = gmdate('Y-m-d\TH:i:s\Z');
+        $now = $this->isoTime();
 
         if ($method === 'POST' && preg_match('#^/v1/notifications/environments/([^/]+)/notify$#', $path, $m) === 1) {
             return self::json(200, $this->routeNotify(rawurldecode($m[1]), $payload, $now));
@@ -742,36 +749,17 @@ final class FakeSteps2To6Router
         if (preg_match('#^/v1/notifications/environments/([^/]+)/jobs$#', $path, $m) === 1) {
             $envId = rawurldecode($m[1]);
             if ($method === 'POST') {
-                $jid = $this->nextId('01950000-0000-7000-8a00');
-                $job = [
-                    'id' => $jid,
-                    'environmentId' => $envId,
-                    'jobKey' => is_string($payload['jobKey'] ?? null) ? $payload['jobKey'] : '',
-                    'targetUrl' => is_string($payload['targetUrl'] ?? null) ? $payload['targetUrl'] : '',
-                    'status' => 'queued',
-                    'attempts' => 0,
-                    'maxAttempts' => is_int($payload['maxAttempts'] ?? null) ? $payload['maxAttempts'] : 5,
-                    'runAfter' => is_string($payload['runAfter'] ?? null) ? $payload['runAfter'] : $now,
-                    'createdAt' => $now,
-                    'updatedAt' => $now,
-                ];
-                $this->jobs[$jid] = $job;
-
-                return self::json(201, $job);
+                return $this->enqueueJob($envId, $payload, $now);
             }
             if ($method === 'GET') {
                 return self::json(200, ['jobs' => array_values($this->jobs)]);
             }
         }
         if ($method === 'GET' && preg_match('#^/v1/notifications/environments/[^/]+/jobs/signing-secret$#', $path) === 1) {
-            return self::json(200, $this->jobSigningSecretPayload());
+            return $this->jobSigningSecretResponse();
         }
         if ($method === 'POST' && preg_match('#^/v1/notifications/environments/[^/]+/jobs/signing-secret/rotate$#', $path) === 1) {
-            $this->previousJobSigningSecret = $this->jobSigningSecret;
-            $this->previousJobSigningSecretExpiresAt = gmdate('Y-m-d\TH:i:s\Z', time() + 86400);
-            $this->jobSigningSecret = 'jobsec_' . $this->nextId('rotated');
-
-            return self::json(200, $this->jobSigningSecretPayload());
+            return $this->rotateJobSigningSecret($payload);
         }
         if ($method === 'GET' && preg_match('#^/v1/notifications/environments/([^/]+)/jobs/([^/]+)$#', $path, $m) === 1) {
             $job = $this->jobs[rawurldecode($m[2])] ?? null;
@@ -783,10 +771,8 @@ final class FakeSteps2To6Router
             if (!isset($this->jobs[$jid])) {
                 return self::notFound('job not found');
             }
-            $this->jobs[$jid]['status'] = $m[3] === 'cancel' ? 'cancelled' : 'queued';
-            $this->jobs[$jid]['updatedAt'] = $now;
 
-            return self::json(200, $this->jobs[$jid]);
+            return $m[3] === 'cancel' ? $this->cancelJob($jid, $now) : $this->retryJob($jid, $now);
         }
         if (preg_match('#^/v1/notifications/environments/([^/]+)/organisations/([^/]+)/webhooks(?:/(.*))?$#', $path, $m) === 1) {
             return $this->handleWebhooks($method, rawurldecode($m[1]), rawurldecode($m[2]), $m[3] ?? '', $payload, $now);
@@ -824,6 +810,12 @@ final class FakeSteps2To6Router
             return self::json(200, ['webhooks' => $list]);
         }
         if ($rest === 'emit' && $method === 'POST') {
+            if (self::hasNul($payload['eventId'] ?? null)) {
+                return self::invalid('invalid customer webhook request: eventId must not contain a NUL character');
+            }
+            if (self::hasNul($payload['payload'] ?? null)) {
+                return self::invalid('invalid customer webhook request: payload must not contain a NUL character');
+            }
             $evId = is_string($payload['eventId'] ?? null) ? $payload['eventId'] : $this->nextId('01950000-0000-7000-8c00');
             $evType = is_string($payload['eventType'] ?? null) ? $payload['eventType'] : '';
             $dels = [];
@@ -908,7 +900,7 @@ final class FakeSteps2To6Router
      */
     private function handleProcessing(string $method, string $path, array $query, array $payload): ?array
     {
-        $now = gmdate('Y-m-d\TH:i:s\Z');
+        $now = $this->isoTime();
 
         if (preg_match('#^/api/v1/processing/environments/([^/]+)/pdf/templates$#', $path) === 1) {
             if ($method === 'POST') {
@@ -1202,7 +1194,7 @@ final class FakeSteps2To6Router
         $sub = is_string($payload['recipientSubject'] ?? null) ? $payload['recipientSubject'] : '';
         $prefs = $this->prefsBySub[$sub] ?? null;
         $urgent = (bool) ($payload['urgent'] ?? false);
-        $quiet = self::quietHoursWindow($prefs);
+        $quiet = $this->quietHoursWindow($prefs);
         if ($quiet['active'] && !$urgent && self::hasExternalChannel($channels)) {
             return $this->deferNotifyForQuietHours($envId, $payload, $prefs, $channels, $now, $quiet['delayedUntil']);
         }
@@ -1462,14 +1454,14 @@ final class FakeSteps2To6Router
      * @param array<string, mixed>|null $prefs
      * @return array{active:bool, delayedUntil:string}
      */
-    private static function quietHoursWindow(?array $prefs): array
+    private function quietHoursWindow(?array $prefs): array
     {
         if ($prefs === null || !((bool) ($prefs['quietHoursEnabled'] ?? false))) {
             return ['active' => false, 'delayedUntil' => ''];
         }
         $startRaw = is_string($prefs['quietHoursStart'] ?? null) ? trim($prefs['quietHoursStart']) : '';
         $endRaw = is_string($prefs['quietHoursEnd'] ?? null) ? trim($prefs['quietHoursEnd']) : '';
-        $nowUtc = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        $nowUtc = (new \DateTimeImmutable('@' . ($this->clock)()))->setTimezone(new \DateTimeZone('UTC'));
         if ($startRaw === '' || $endRaw === '') {
             return ['active' => true, 'delayedUntil' => $nowUtc->modify('+8 hours')->format('Y-m-d\TH:i:s\Z')];
         }
@@ -1514,15 +1506,174 @@ final class FakeSteps2To6Router
         return ['active' => false, 'delayedUntil' => ''];
     }
 
-    /** @return array<string, string> */
-    private function jobSigningSecretPayload(): array
+    /** Puts a durable job in a status that only Custd's runner sets. */
+    public function setJobStatus(string $jobId, string $status): void
     {
-        $payload = ['signingSecret' => $this->jobSigningSecret];
-        if ($this->previousJobSigningSecret !== null && $this->previousJobSigningSecretExpiresAt !== null) {
-            $payload['previousSigningSecret'] = $this->previousJobSigningSecret;
-            $payload['previousSigningSecretExpiresAt'] = $this->previousJobSigningSecretExpiresAt;
+        if (!isset($this->jobs[$jobId])) {
+            throw new \InvalidArgumentException("fake custd has no durable job {$jobId}");
+        }
+        $this->jobs[$jobId]['status'] = $status;
+        $this->jobs[$jobId]['updatedAt'] = $this->isoTime();
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @return array{status:int, body:string, headers:array<string, string>}
+     */
+    private function enqueueJob(string $envId, array $payload, string $now): array
+    {
+        if (self::hasNul($payload['idempotencyKey'] ?? null) || self::hasNul($payload['payload'] ?? null)) {
+            return self::invalid('invalid durable job request: idempotencyKey and payload must not contain a NUL character');
+        }
+        $text = static fn (string $field): string => is_string($payload[$field] ?? null) ? trim($payload[$field]) : '';
+        $jobPayload = is_array($payload['payload'] ?? null) ? self::sortKeys($payload['payload']) : [];
+        $maxAttempts = $payload['maxAttempts'] ?? null;
+        $job = array_filter([
+            'environmentId' => $envId,
+            'organisationId' => $text('organisationId'),
+            'jobKey' => $text('jobKey'),
+            'targetUrl' => $text('targetUrl'),
+            'idempotencyKey' => $text('idempotencyKey'),
+            'payload' => $jobPayload,
+        ], static fn (string|array $value): bool => $value !== '' && $value !== []) + [
+            'jobKey' => '',
+            'targetUrl' => '',
+            'status' => 'queued',
+            'attempts' => 0,
+            'maxAttempts' => is_int($maxAttempts) && $maxAttempts > 0 ? $maxAttempts : 5,
+            'runAfter' => $text('runAfter') !== '' ? $text('runAfter') : $now,
+            'createdAt' => $now,
+            'updatedAt' => $now,
+        ];
+        foreach (isset($job['idempotencyKey']) ? $this->jobs : [] as $existing) {
+            if ($existing['environmentId'] !== $envId || ($existing['idempotencyKey'] ?? null) !== $job['idempotencyKey']) {
+                continue;
+            }
+            foreach (['jobKey', 'targetUrl', 'organisationId', 'payload'] as $field) {
+                if (($existing[$field] ?? null) !== ($job[$field] ?? null)) {
+                    return self::jobConflict(Problem::DURABLE_JOB_IDEMPOTENCY_CONFLICT_CODE, 'durable job idempotency key conflict');
+                }
+            }
+
+            return self::json(200, $existing);
+        }
+        $job['id'] = $this->nextId('01950000-0000-7000-8a00');
+        $this->jobs[$job['id']] = $job;
+
+        return self::json(201, $job);
+    }
+
+    /**
+     * Object keys in one order, so two payloads with the same content are identical.
+     *
+     * @param array<array-key, mixed> $value
+     * @return array<array-key, mixed>
+     */
+    private static function sortKeys(array $value): array
+    {
+        ksort($value);
+
+        return array_map(static fn (mixed $item): mixed => is_array($item) ? self::sortKeys($item) : $item, $value);
+    }
+
+    /** @return array{status:int, body:string, headers:array<string, string>} */
+    private function cancelJob(string $jobId, string $now): array
+    {
+        $status = $this->jobs[$jobId]['status'];
+        if (!in_array($status, ['queued', 'needs_attention', 'cancelled'], true)) {
+            return self::jobConflict(Problem::DURABLE_JOB_NOT_CANCELLABLE_CODE, "durable job state conflict: job in status \"{$status}\" cannot be cancelled");
+        }
+        if ($status !== 'cancelled') {
+            $this->jobs[$jobId] = ['status' => 'cancelled', 'updatedAt' => $now] + $this->jobs[$jobId];
         }
 
-        return $payload;
+        return self::json(200, $this->jobs[$jobId]);
+    }
+
+    /** @return array{status:int, body:string, headers:array<string, string>} */
+    private function retryJob(string $jobId, string $now): array
+    {
+        if ($this->jobs[$jobId]['status'] !== 'needs_attention') {
+            return self::jobConflict(Problem::DURABLE_JOB_NOT_RETRYABLE_CODE, 'durable job state conflict: only needs_attention jobs can be retried');
+        }
+        $this->jobs[$jobId] = ['status' => 'queued', 'attempts' => 0, 'runAfter' => $now, 'updatedAt' => $now]
+            + $this->jobs[$jobId];
+
+        return self::json(200, $this->jobs[$jobId]);
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @return array{status:int, body:string, headers:array<string, string>}
+     */
+    private function rotateJobSigningSecret(array $payload): array
+    {
+        $revoke = ($payload['revokePrevious'] ?? false) === true;
+        if ($this->previousSecretIsActive() && !$revoke && ($payload['force'] ?? false) !== true) {
+            return self::jobConflict(Problem::SIGNING_SECRET_ROTATION_IN_PROGRESS_CODE, 'signing_secret_rotation_in_progress: previous secret grace window is active; '
+                . 'pass force=true to overwrite or revokePrevious=true to revoke');
+        }
+        $this->previousJobSigningSecret = $revoke ? null : $this->jobSigningSecret;
+        $this->previousJobSigningSecretExpiresAt = $revoke ? 0 : ($this->clock)() + 86400;
+        $this->jobSigningSecret = 'jobsec_' . $this->nextId('rotated');
+
+        return $this->jobSigningSecretResponse();
+    }
+
+    private function previousSecretIsActive(): bool
+    {
+        return $this->previousJobSigningSecretExpiresAt > ($this->clock)();
+    }
+
+    /** @return array{status:int, body:string, headers:array<string, string>} */
+    private function jobSigningSecretResponse(): array
+    {
+        $payload = ['signingSecret' => $this->jobSigningSecret];
+        if ($this->previousSecretIsActive()) {
+            $payload['previousSigningSecret'] = $this->previousJobSigningSecret;
+            $payload['previousSigningSecretExpiresAt'] = gmdate('Y-m-d\TH:i:s\Z', $this->previousJobSigningSecretExpiresAt);
+        }
+
+        return self::json(200, $payload);
+    }
+
+    private function isoTime(int $secondsAhead = 0): string
+    {
+        return gmdate('Y-m-d\TH:i:s\Z', ($this->clock)() + $secondsAhead);
+    }
+
+    /**
+     * A job or webhook request Custd's notification service cannot accept.
+     *
+     * @return array{status:int, body:string, headers:array<string, string>}
+     */
+    private static function invalid(string $detail): array
+    {
+        return self::json(422, ['success' => false, 'detail' => $detail]);
+    }
+
+    /** Whether a string, or any string or object key inside a decoded JSON value, holds a NUL. */
+    private static function hasNul(mixed $value): bool
+    {
+        if (!is_array($value)) {
+            return is_string($value) && str_contains($value, "\0");
+        }
+        foreach ($value as $key => $item) {
+            if (self::hasNul($key) || self::hasNul($item)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * A refused durable job call, as Custd's notification service answers it.
+     *
+     * @return array{status:int, body:string, headers:array<string, string>}
+     */
+    private static function jobConflict(string $code, string $detail): array
+    {
+        return self::json(409, ['success' => false, 'code' => $code, 'detail' => $detail]);
     }
 }

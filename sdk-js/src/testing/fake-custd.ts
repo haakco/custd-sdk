@@ -227,6 +227,19 @@ export function memorySignInStorage(): SignInStorage {
   };
 }
 
+/** The header as Custd's files API writes it (RFC 6266): plain, quoted, or percent-encoded UTF-8. */
+function contentDisposition(disposition: string, filename: string): string {
+  if (/[^\t -~]/.test(filename)) {
+    const encoded = Array.from(new TextEncoder().encode(filename), (byte) => {
+      const char = String.fromCharCode(byte);
+      return /[\w!#$&+.^`{|}~-]/.test(char) ? char : `%${byte.toString(16).toUpperCase().padStart(2, "0")}`;
+    });
+    return `${disposition}; filename*=utf-8''${encoded.join("")}`;
+  }
+  const isToken = /^[\w!#$%&'*+.^`{|}~-]+$/.test(filename);
+  return `${disposition}; filename=${isToken ? filename : `"${filename.replace(/["\\]/g, "\\$&")}"`}`;
+}
+
 /** Signs `user` in through the real PKCE flow of `signIn`, against the fake's authorize and token endpoints. */
 export async function signInWithFake(fake: FakeCustd, signIn: BrowserSignIn, user?: string): Promise<SignInSession> {
   const start = await signIn.startSignIn();
@@ -306,6 +319,14 @@ export class FakeCustd {
   /** Seeds an organisation member for Steps 2–6 team tests. */
   addOrgMember(orgId: string, member: OrgMember): void {
     this.steps2To6.addOrgMember(orgId, member);
+  }
+
+  /**
+   * Puts a durable job in a status that only Custd's runner sets, such as `needs_attention`, so a
+   * test can retry it.
+   */
+  setJobStatus(jobId: string, status: string): void {
+    this.steps2To6.setJobStatus(jobId, status);
   }
 
   discovery(): HostedAppDiscovery {
@@ -850,7 +871,7 @@ export class FakeCustd {
       status: 200,
       headers: {
         "content-type": stored.record.detectedContentType,
-        "content-disposition": `${grant.disposition}; filename="${stored.record.originalFilename}"`,
+        "content-disposition": contentDisposition(grant.disposition, stored.record.originalFilename),
       },
       bodyBytes: new Uint8Array(stored.content),
     };

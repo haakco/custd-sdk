@@ -98,10 +98,11 @@ export async function deleteTask(auth: ApiAuth, taskId: string): Promise<void> {
 export async function uploadTaskAttachment(auth: ApiAuth, taskId: string, file: File): Promise<TaskItem> {
   const res = await readJson<TaskEnvelope>(
     await fetch(`/api/tasks/${encodeURIComponent(taskId)}/attachment`, {
-      method: "POST",
+      method: "PUT",
       headers: authHeaders(auth.accessToken, {
         "Content-Type": file.type || "application/octet-stream",
-        "X-Filename": file.name,
+        // A header cannot carry every letter, so the server decodes this.
+        "X-Filename": encodeURIComponent(file.name),
       }),
       body: file,
     }),

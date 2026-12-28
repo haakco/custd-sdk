@@ -35,7 +35,7 @@ final class FakeCustd
     /** @var array<string, FakeStoredFile> keyed by "$orgId\0$fileId" */
     private array $files = [];
 
-    /** @var array<string, string> grantToken => "$orgId\0$fileId" */
+    /** @var array<string, array{file: string, disposition: string}> By grant token; file is "$orgId\0$fileId". */
     private array $downloadGrants = [];
 
     /** @var array<string, int> */
@@ -69,18 +69,32 @@ final class FakeCustd
     private int $sequence = 0;
     private readonly FakeSteps2To6Router $steps2To6;
 
+    /** @var \Closure(): int */
+    private readonly \Closure $clock;
+
     public function __construct(?FakeCustdConfig $config = null)
     {
         $this->config = $config ?? new FakeCustdConfig();
         $this->activeKid = 'fake-key-1';
         $this->keys[$this->activeKid] = self::generateRsaKey();
-        $this->steps2To6 = new FakeSteps2To6Router();
+        $clock = $this->config->clock ?? static fn (): float => microtime(true);
+        $this->clock = static fn (): int => (int) $clock();
+        $this->steps2To6 = new FakeSteps2To6Router($this->clock);
     }
 
     /** @param array<string, mixed> $member */
     public function addOrgMember(string $organisationId, array $member): void
     {
         $this->steps2To6->addOrgMember($organisationId, $member);
+    }
+
+    /**
+     * Puts a durable job in a status that only Custd's runner sets, such as `needs_attention`, so a
+     * test can retry it.
+     */
+    public function setJobStatus(string $jobId, string $status): void
+    {
+        $this->steps2To6->setJobStatus($jobId, $status);
     }
 
     public function config(): FakeCustdConfig
@@ -179,7 +193,7 @@ final class FakeCustd
     /** Sign a real RS256 application access token verifiable by ApplicationTokenVerifier. */
     public function mintToken(FakeTokenOptions $options = new FakeTokenOptions()): string
     {
-        $ts = $options->now ?? time();
+        $ts = $options->now ?? ($this->clock)();
         $resolvedEnv = $options->environmentId ?? $this->config->environmentId;
         $resolvedIssuer = $options->issuer ?? rtrim($this->config->issuer, '/');
         $resolvedAud = $options->audience ?? [$this->config->audience];
@@ -503,7 +517,7 @@ final class FakeCustd
     ): ?array {
         if ($method === 'GET' && preg_match('#^/api/v1/files/downloads/([^/]+)\z#', $path, $m) === 1) {
             $grantToken = rawurldecode($m[1]);
-            $compositeKey = $this->downloadGrants[$grantToken] ?? null;
+            ['file' => $compositeKey, 'disposition' => $disposition] = $this->downloadGrants[$grantToken] ?? ['file' => null, 'disposition' => ''];
             if ($compositeKey === null || !isset($this->files[$compositeKey])) {
                 return self::problemResponse(404, 'not_found', 'download grant not found');
             }
@@ -512,7 +526,10 @@ final class FakeCustd
             return [
                 'status' => 200,
                 'body' => $stored->bytes,
-                'headers' => ['content-type' => (string) $stored->record['declaredContentType']],
+                'headers' => [
+                    'content-type' => (string) $stored->record['declaredContentType'],
+                    'content-disposition' => self::contentDisposition($disposition, (string) $stored->record['originalFilename']),
+                ],
             ];
         }
 
@@ -529,7 +546,7 @@ final class FakeCustd
                     }
                 }
                 $fileId = self::uuidV4();
-                $nowIso = self::isoNow();
+                $nowIso = $this->isoTime();
                 $filename = is_string($query['filename'] ?? null) && $query['filename'] !== ''
                     ? $query['filename']
                     : 'file-' . $this->nextSeq() . '.bin';
@@ -607,7 +624,7 @@ final class FakeCustd
             $stored->record['byteSize'] = strlen($bytes);
             $stored->record['sha256Hex'] = hash('sha256', $bytes);
             $stored->record['currentVersionId'] = self::uuidV4();
-            $stored->record['updatedAt'] = self::isoNow();
+            $stored->record['updatedAt'] = $this->isoTime();
 
             return self::jsonResponse(200, $stored->record);
         }
@@ -618,11 +635,11 @@ final class FakeCustd
                 return self::problemResponse(404, 'not_found', 'file not found');
             }
             $grantToken = 'fake-grant-' . $this->nextSeq() . '-' . bin2hex(random_bytes(8));
-            $this->downloadGrants[$grantToken] = $compositeKey;
             $disposition = is_array($body) && is_string($body['disposition'] ?? null)
                 ? $body['disposition']
                 : 'attachment';
-            $expiresAt = (new \DateTimeImmutable('+5 minutes', new \DateTimeZone('UTC')))->format('Y-m-d\TH:i:s\Z');
+            $this->downloadGrants[$grantToken] = ['file' => $compositeKey, 'disposition' => $disposition];
+            $expiresAt = $this->isoTime(300);
 
             return self::jsonResponse(201, [
                 'grantToken' => $grantToken,
@@ -703,7 +720,7 @@ final class FakeCustd
             $state = $scheduledAt !== null ? 'scheduled' : 'queued';
             $messageUuid = self::uuidV4();
             $deliveryUuid = self::uuidV4();
-            $nowIso = self::isoNow();
+            $nowIso = $this->isoTime();
 
             $result = [
                 'messageUuid' => $messageUuid,
@@ -762,7 +779,7 @@ final class FakeCustd
                 return self::problemResponse(404, 'not_found', 'notification delivery not found');
             }
             $this->notificationDeliveries[$key]['state'] = 'cancelled';
-            $cancelledAt = self::isoNow();
+            $cancelledAt = $this->isoTime();
             $this->notificationDeliveries[$key]['cancelledAt'] = $cancelledAt;
 
             return self::jsonResponse(200, [
@@ -778,8 +795,8 @@ final class FakeCustd
             $envId = rawurldecode($m[1]);
             if ($method === 'GET') {
                 $messages = [];
-                $nowIso = self::isoNow();
-                $expiresIso = (new \DateTimeImmutable('+24 hours', new \DateTimeZone('UTC')))->format('Y-m-d\TH:i:s\Z');
+                $nowIso = $this->isoTime();
+                $expiresIso = $this->isoTime(86400);
                 foreach ($this->sentNotifications as $item) {
                     if ($item->slug !== $envId) {
                         continue;
@@ -833,8 +850,8 @@ final class FakeCustd
                         'recipient' => $recipient,
                         'templateKey' => $item->templateKey,
                         'sourceKey' => $item->sourceKey,
-                        'createdAt' => self::isoNow(),
-                        'expiresAt' => (new \DateTimeImmutable('+24 hours', new \DateTimeZone('UTC')))->format('Y-m-d\TH:i:s\Z'),
+                        'createdAt' => $this->isoTime(),
+                        'expiresAt' => $this->isoTime(86400),
                     ]);
                 }
             }
@@ -857,7 +874,7 @@ final class FakeCustd
                     'bodyTemplate' => is_string($body['bodyTemplate'] ?? null) ? $body['bodyTemplate'] : '',
                     'declaredVariables' => is_array($body['declaredVariables'] ?? null) ? $body['declaredVariables'] : [],
                     'digestSha256' => str_repeat('0', 64),
-                    'createdAt' => self::isoNow(),
+                    'createdAt' => $this->isoTime(),
                 ];
                 $this->notificationTemplates[$envId . "\0" . $templateKey] = $tpl;
 
@@ -907,7 +924,7 @@ final class FakeCustd
             $ttl = is_int($body['ttlSeconds'] ?? null) ? $body['ttlSeconds'] : 300;
             $grant = [
                 'token' => 'fake-rt-grant-' . $this->nextSeq() . '-' . bin2hex(random_bytes(8)),
-                'expiresAt' => (new \DateTimeImmutable("+{$ttl} seconds", new \DateTimeZone('UTC')))->format('Y-m-d\TH:i:s\Z'),
+                'expiresAt' => $this->isoTime($ttl),
             ];
             $this->realtimeGrants[] = array_merge(['slug' => $envId, 'channels' => $body['channels'] ?? []], $grant);
 
@@ -1040,7 +1057,7 @@ final class FakeCustd
                 ]);
             }
             if ($method === 'POST' && is_array($body)) {
-                $nowIso = self::isoNow();
+                $nowIso = $this->isoTime();
                 $entry = [
                     'id' => self::uuidV4(),
                     'environmentId' => $envId,
@@ -1093,9 +1110,9 @@ final class FakeCustd
         return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
     }
 
-    private static function isoNow(): string
+    private function isoTime(int $secondsAhead = 0): string
     {
-        return (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d\TH:i:s\Z');
+        return gmdate('Y-m-d\TH:i:s\Z', ($this->clock)() + $secondsAhead);
     }
 
     private static function uuidV4(): string
@@ -1142,5 +1159,23 @@ final class FakeCustd
             ], JSON_THROW_ON_ERROR),
             'headers' => ['content-type' => 'application/problem+json'],
         ];
+    }
+
+    /** The header as Custd's files API writes it (RFC 6266): plain, quoted, or percent-encoded UTF-8. */
+    private static function contentDisposition(string $disposition, string $filename): string
+    {
+        if (preg_match('/[^\t -~]/', $filename) === 1) {
+            $encoded = strtr(rawurlencode($filename), [
+                '%21' => '!', '%23' => '#', '%24' => '$', '%26' => '&', '%2B' => '+',
+                '%5E' => '^', '%60' => '`', '%7B' => '{', '%7C' => '|', '%7D' => '}',
+            ]);
+
+            return "{$disposition}; filename*=utf-8''{$encoded}";
+        }
+        if (preg_match('/^[\w!#$%&\'*+.^`{|}~-]+\z/', $filename) !== 1) {
+            $filename = '"' . addcslashes($filename, '"\\') . '"';
+        }
+
+        return "{$disposition}; filename={$filename}";
     }
 }

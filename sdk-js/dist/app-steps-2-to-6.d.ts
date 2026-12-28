@@ -1,6 +1,6 @@
 import type { AppPlan, AppPlanListResponse, CommitCSVImportRequest, CommitResult, CreateCSVImportRequest, CreatedKeyResponse, CreateKeyRequest, EntitlementCheckRequest, EntitlementCheckResponse, FeatureFlag, FeatureFlagListResponse, GetProcessingCsvImportQuery, ImportDetail, ImportSummary, IndexSearchDocumentsRequest, IndexSearchDocumentsResponse, KeyListResponse, ListPDFTemplatesResponse, OrgFeatureFlagsResponse, OrgInvitationCreated, OrgInvitationCreateRequest, OrgMemberListResponse, OrgMemberRolesResponse, OrgMemberRolesUpdateRequest, OrgPlanView, PatchCSVRowsRequest, PrincipalOrganisationsResponse, PublishPDFTemplateRequest, QueryResult, RenderPDFRequest, RenderPDFResponse, SearchQueryRequest, TemplateRecord, UndoResult, UpdateCSVMappingRequest, UpsertFeatureFlagRequest, UpsertOrgPlanRequest, UpsertPlanRequest, VerifyKeyResponse } from "./admin-auth-project-calls.js";
 import type { AuthProjectAdminClient, ProcessingCsvExportRequest, ProcessingCsvExportResult } from "./admin-auth-projects.js";
-import type { AppNotificationsClient, CreateWebhookRequest, CreateWebhookResponse, DurableJob, EmitWebhookRequest, EmitWebhookResponse, EnqueueJobRequest, InboxResponse, ListDeliveriesResponse, ListDurableJobsQuery, ListJobsResponse, ListRecipientInboxQuery, ListWebhooksResponse, MarkAllReadRequest, MarkAllReadResult, MarkReadResult, NotificationPreferences, NotifyRequest, NotifyResult, SigningSecretResponse, UpdatePreferencesRequest, UpdateWebhookRequest, UpdateWebhookResponse, WebhookDelivery } from "./app-notifications.js";
+import type { AppNotificationsClient, CreateWebhookRequest, CreateWebhookResponse, DurableJob, EmitWebhookRequest, EmitWebhookResponse, EnqueueJobRequest, InboxResponse, ListDeliveriesResponse, ListDurableJobsQuery, ListJobsResponse, ListRecipientInboxQuery, ListWebhooksResponse, MarkAllReadRequest, MarkAllReadResult, MarkReadResult, NotificationPreferences, NotifyRequest, NotifyResult, RotateSigningSecretRequest, SigningSecretResponse, UpdatePreferencesRequest, UpdateWebhookRequest, UpdateWebhookResponse, WebhookDelivery } from "./app-notifications.js";
 import type { RequestOptions } from "./request.js";
 export declare class AppTeamsClient {
     private readonly environmentId;
@@ -84,6 +84,18 @@ export declare class AppWebhooksClient {
     listDeliveries(organisationId: string, webhookId: string, limit?: number, options?: RequestOptions): Promise<ListDeliveriesResponse>;
     replayDelivery(organisationId: string, deliveryId: string, options?: RequestOptions): Promise<WebhookDelivery>;
 }
+/** Codes on a durable job call Custd refuses with 409. */
+export declare const DURABLE_JOB_PROBLEM_CODES: {
+    /** An idempotency key already used in this environment for a job with other details. */
+    readonly idempotencyConflict: "durable_job_idempotency_conflict";
+    /** A retry of a job that does not need attention. */
+    readonly notRetryable: "durable_job_not_retryable";
+    /** A cancel of a job that is running or completed. */
+    readonly notCancellable: "durable_job_not_cancellable";
+    /** A rotation within 24 hours of the last one, without force or revokePrevious. */
+    readonly signingSecretRotationInProgress: "signing_secret_rotation_in_progress";
+};
+export type DurableJobProblemCode = (typeof DURABLE_JOB_PROBLEM_CODES)[keyof typeof DURABLE_JOB_PROBLEM_CODES];
 export declare class AppJobsClient {
     private readonly environmentId;
     private readonly notifications;
@@ -95,7 +107,11 @@ export declare class AppJobsClient {
     retry(jobId: string, options?: RequestOptions): Promise<DurableJob>;
     /** The secret that signs X-Custd-Job-Signature. Keep it on your server. */
     signingSecret(options?: RequestOptions): Promise<SigningSecretResponse>;
-    rotateSigningSecret(options?: RequestOptions): Promise<SigningSecretResponse>;
+    /**
+     * Replaces the signing secret. The old one keeps signing X-Custd-Job-Signature-Previous for 24
+     * hours, and rotating again in that time is refused (409) unless `force` or `revokePrevious` is set.
+     */
+    rotateSigningSecret(body?: RotateSigningSecretRequest, options?: RequestOptions): Promise<SigningSecretResponse>;
 }
 export declare class AppSearchClient {
     private readonly environmentId;

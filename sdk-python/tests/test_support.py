@@ -398,6 +398,14 @@ class SupportDeskTests(unittest.TestCase):
             **FIXTURE["addMessageResponse"],
             "attachments": [FIXTURE["uploadAttachmentResponse"]],
         }
+        held_mail = {
+            "openedCount": 1,
+            "failedCount": 2,
+            "failures": [
+                {"inboundUuid": "in-1", "code": "rate_limited", "message": "Too many emails"},
+                {"inboundUuid": "in-2", "message": "Try again"},
+            ],
+        }
         responses: list[dict[str, Any]] = [
             {"status": 200, "body": json.dumps({"items": [desk_env]})},
             {"status": 200, "body": json.dumps(desk_env)},
@@ -415,7 +423,7 @@ class SupportDeskTests(unittest.TestCase):
                     }
                 ),
             },
-            {"status": 200, "body": json.dumps({"openedCount": 1, "tickets": [staff["staffTicket"]]})},
+            {"status": 200, "body": json.dumps({**held_mail, "tickets": [staff["staffTicket"]]})},
             {"status": 200, "body": json.dumps(staff["listQueueResponse"])},
             {"status": 201, "body": json.dumps(ticket_link)},
             {"status": 204, "body": ""},
@@ -463,7 +471,8 @@ class SupportDeskTests(unittest.TestCase):
             client.support.test_mailbox_source(d, "src-1", {"forwardEmail": "ops@example.com"})["messageId"],
             "msg-test-1",
         )
-        self.assertEqual(client.support.open_held_mailbox_mail(d, "src-1")["openedCount"], 1)
+        opened = client.support.open_held_mailbox_mail(d, "src-1")
+        self.assertEqual((opened["failedCount"], opened["failures"]), (2, held_mail["failures"]))
         self.assertEqual(len(client.support.list_queue(error_uuid="err-1")["items"]), 1)
         self.assertEqual(
             client.support.add_ticket_link(d, t, {"kind": "error_issue", "targetUuid": "err-1"})["linkUuid"],

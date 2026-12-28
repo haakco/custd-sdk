@@ -4,247 +4,118 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Services\TaskException;
-use App\Services\TaskRecord;
-use App\Services\TaskService;
-use HaakCo\Custd\Auth\ApplicationPrincipal;
+use App\Custd\Email;
+use App\Models\Task;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final class TaskController
 {
-    private const int MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
-    private const int MAX_ATTACHMENT_JSON_BYTES = 14 * 1024 * 1024;
-
-    public function __construct(private readonly TaskService $tasks)
+    /** @return array<string, mixed> */
+    public function me(Request $request): array
     {
+        $person = $request->user();
+
+        return [
+            'subject' => $person->subject,
+            'organisationId' => $person->organisationId,
+            'role' => $person->role,
+            'roles' => $person->roles,
+        ];
     }
 
-    public function healthz(): JsonResponse
+    /** @return array<string, mixed> */
+    public function index(Request $request): array
     {
-        return new JsonResponse([
-            'ok' => true,
-            'storage' => $this->tasks->storageDriver(),
-        ]);
-    }
-
-    public function me(Request $request): JsonResponse
-    {
-        return $this->withPrincipal($request, static fn (ApplicationPrincipal $principal): JsonResponse => new JsonResponse([
-            'subject' => $principal->subject,
-            'organisationId' => $principal->organisationId,
-            'environmentId' => $principal->environmentId,
-            'role' => $principal->role,
-            'roles' => $principal->roles,
-        ]));
-    }
-
-    public function index(Request $request): JsonResponse
-    {
-        return $this->withPrincipal($request, function (ApplicationPrincipal $principal): JsonResponse {
-            $items = array_map(
-                static fn (TaskRecord $task): array => $task->toArray(),
-                $this->tasks->listTasks($principal),
-            );
-
-            return new JsonResponse(['tasks' => $items]);
-        });
+        return ['tasks' => Task::of($request->user())->orderByDesc('created_at')->get()];
     }
 
     public function store(Request $request): JsonResponse
     {
-        return $this->withPrincipal($request, function (ApplicationPrincipal $principal) use ($request): JsonResponse {
-            $title = is_string($request->input('title')) ? $request->input('title') : '';
-            $task = $this->tasks->createTask($principal, $title);
+        $title = self::changes($request)['title'] ?? abort(400, 'title_required');
+        $task = Task::create([
+            'id' => 'task-' . Str::uuid(),
+            'organisation_id' => $request->user()->organisationId,
+            'title' => $title,
+            'completed' => false,
+            'created_by' => $request->user()->subject,
+        ]);
 
-            return new JsonResponse(['task' => $task->toArray()], 201);
-        });
-    }
-
-    public function toggleComplete(Request $request, string $id): JsonResponse
-    {
-        return $this->withPrincipal($request, function (ApplicationPrincipal $principal) use ($id): JsonResponse {
-            $task = $this->tasks->toggleComplete($principal, $id);
-
-            return new JsonResponse(['task' => $task->toArray()]);
-        });
-    }
-
-    public function update(Request $request, string $id): JsonResponse
-    {
-        return $this->withPrincipal($request, function (ApplicationPrincipal $principal) use ($request, $id): JsonResponse {
-            $payload = $this->decodeJsonObject($request, 'invalid_json');
-            $title = null;
-            if (array_key_exists('title', $payload)) {
-                if (!is_string($payload['title'])) {
-                    throw TaskException::badRequest('invalid_title');
-                }
-                $title = $payload['title'];
-            }
-            $completed = null;
-            if (array_key_exists('completed', $payload)) {
-                if (!is_bool($payload['completed'])) {
-                    throw TaskException::badRequest('invalid_completed');
-                }
-                $completed = $payload['completed'];
-            }
-            $task = $this->tasks->updateTask($principal, $id, $title, $completed);
-
-            return new JsonResponse(['task' => $task->toArray()]);
-        });
-    }
-
-    public function destroy(Request $request, string $id): JsonResponse|Response
-    {
-        return $this->withPrincipal($request, function (ApplicationPrincipal $principal) use ($id): Response {
-            $this->tasks->deleteTask($principal, $id);
-
-            return new Response('', 204);
-        });
-    }
-
-    public function uploadAttachment(Request $request, string $id): JsonResponse
-    {
-        return $this->withPrincipal($request, function (ApplicationPrincipal $principal) use ($request, $id): JsonResponse {
-            [$filename, $contentType, $bytes] = $this->parseAttachment($request);
-            $task = $this->tasks->attachFile($principal, $id, $filename, $contentType, $bytes);
-
-            return new JsonResponse(['task' => $task->toArray()]);
-        });
-    }
-
-    public function downloadAttachment(Request $request, string $id): JsonResponse
-    {
-        return $this->withPrincipal($request, function (ApplicationPrincipal $principal) use ($id): JsonResponse {
-            return new JsonResponse(['downloadUrl' => $this->tasks->downloadUrl($principal, $id)]);
-        });
-    }
-
-    public function remind(Request $request, string $id): JsonResponse
-    {
-        return $this->withPrincipal($request, function (ApplicationPrincipal $principal) use ($request, $id): JsonResponse {
-            $recipient = is_string($request->input('recipientEmail')) ? $request->input('recipientEmail') : '';
-            $sent = $this->tasks->sendTaskReminder($principal, $id, $recipient, requireAdmin: false);
-
-            return new JsonResponse(['notificationId' => $sent->notificationId]);
-        });
-    }
-
-    public function notify(Request $request, string $id): JsonResponse
-    {
-        return $this->withPrincipal($request, function (ApplicationPrincipal $principal) use ($request, $id): JsonResponse {
-            $recipient = is_string($request->input('recipientEmail')) ? $request->input('recipientEmail') : '';
-            $sent = $this->tasks->sendTaskReminder($principal, $id, $recipient, requireAdmin: true);
-
-            return new JsonResponse([
-                'status' => $sent->status,
-                'notificationId' => $sent->notificationId,
-            ], 202);
-        });
+        return new JsonResponse(['task' => $task], 201);
     }
 
     /** @return array<string, mixed> */
-    private function decodeJsonObject(Request $request, string $errorCode): array
+    public function update(Request $request, string $id): array
     {
-        $raw = $request->getContent();
-        if (trim($raw) === '') {
-            return [];
-        }
-        try {
-            $decoded = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
-        } catch (\JsonException) {
-            throw TaskException::badRequest($errorCode);
-        }
-        if (!is_array($decoded) || ($decoded !== [] && array_is_list($decoded))) {
-            throw TaskException::badRequest($errorCode);
-        }
-
-        return $decoded;
+        return self::change($request, $id, self::changes($request));
     }
 
-    /** @return array{0:string, 1:string, 2:string} */
-    private function parseAttachment(Request $request): array
+    /** @return array<string, mixed> */
+    public function toggleComplete(Request $request, string $id): array
     {
-        $uploadedFile = $request->file('file');
-        if ($uploadedFile !== null && $uploadedFile->isValid()) {
-            $size = $uploadedFile->getSize();
-            if ($size !== false && $size > self::MAX_ATTACHMENT_BYTES) {
-                throw TaskException::payloadTooLarge();
-            }
-            $bytes = (string) file_get_contents($uploadedFile->getRealPath());
-            if (strlen($bytes) > self::MAX_ATTACHMENT_BYTES) {
-                throw TaskException::payloadTooLarge();
-            }
+        return self::change($request, $id, ['completed' => DB::raw('NOT completed')]);
+    }
 
-            return [
-                $uploadedFile->getClientOriginalName(),
-                $uploadedFile->getClientMimeType() ?: 'application/octet-stream',
-                $bytes,
-            ];
-        }
+    public function destroy(Request $request, string $id): Response
+    {
+        abort_if(Task::of($request->user())->whereKey($id)->delete() === 0, 404);
 
-        $raw = $request->getContent();
-        $headerCt = strtolower(trim(explode(';', (string) $request->header('Content-Type', ''))[0]));
-        if ($headerCt === 'application/json') {
-            if (strlen($raw) > self::MAX_ATTACHMENT_JSON_BYTES) {
-                throw TaskException::payloadTooLarge();
-            }
-            $payload = $this->decodeJsonObject($request, 'invalid_attachment');
-            if (array_key_exists('filename', $payload) && $payload['filename'] !== null && !is_string($payload['filename'])) {
-                throw TaskException::badRequest('invalid_attachment');
-            }
-            if (array_key_exists('contentType', $payload) && $payload['contentType'] !== null && !is_string($payload['contentType'])) {
-                throw TaskException::badRequest('invalid_attachment');
-            }
-            $encoded = is_string($payload['contentBase64'] ?? null) ? trim($payload['contentBase64']) : '';
-            $decoded = $encoded !== '' ? base64_decode($encoded, true) : false;
-            if ($decoded === false) {
-                throw TaskException::badRequest('invalid_attachment');
-            }
-            if (strlen($decoded) > self::MAX_ATTACHMENT_BYTES) {
-                throw TaskException::payloadTooLarge();
-            }
+        return new Response(status: 204);
+    }
 
-            return [
-                is_string($payload['filename'] ?? null) && trim($payload['filename']) !== ''
-                    ? trim($payload['filename'])
-                    : 'attachment.bin',
-                is_string($payload['contentType'] ?? null) && trim($payload['contentType']) !== ''
-                    ? trim($payload['contentType'])
-                    : 'application/octet-stream',
-                $decoded,
-            ];
-        }
+    /** Emails a reminder. It is for administrators: the email goes to any address they type. */
+    public function notify(Request $request, string $id, Email $email): JsonResponse
+    {
+        $task = Task::of($request->user())->findOrFail($id);
+        $recipient = Body::json($request)['recipientEmail'] ?? null;
+        abort_unless(is_string($recipient) && trim($recipient) !== '', 400, 'recipient_email_required');
+        // Leaves room for "Reminder: " in the 255 bytes Custd allows for a title, and never splits a character.
+        $title = mb_strcut($task->title, 0, 245);
+        $sent = $email->send(
+            sourceKey: "task-reminder:{$task->id}:" . Str::uuid(),
+            eventKey: 'task.reminder',
+            recipient: trim($recipient),
+            title: "Reminder: {$title}",
+            body: "The task \"{$title}\" is waiting for you.",
+        );
 
-        $declaredLength = $request->header('Content-Length');
-        if (is_string($declaredLength) && ctype_digit(trim($declaredLength)) && (int) trim($declaredLength) > self::MAX_ATTACHMENT_BYTES) {
-            throw TaskException::payloadTooLarge();
-        }
-        if (strlen($raw) > self::MAX_ATTACHMENT_BYTES) {
-            throw TaskException::payloadTooLarge();
-        }
-
-        return [
-            (string) $request->header('X-Filename', 'attachment.bin'),
-            (string) $request->header('Content-Type', 'application/octet-stream'),
-            $raw,
-        ];
+        return new JsonResponse(['status' => $sent->status, 'notificationId' => $sent->notificationId], 202);
     }
 
     /**
-     * @template T of JsonResponse|Response
-     * @param callable(ApplicationPrincipal):T $handler
-     * @return T|JsonResponse
+     * Writes only the given columns, so two people changing different things both keep their change.
+     *
+     * @param array<string, mixed> $columns
+     * @return array<string, mixed>
      */
-    private function withPrincipal(Request $request, callable $handler): JsonResponse|Response
+    private static function change(Request $request, string $id, array $columns): array
     {
-        try {
-            $principal = $this->tasks->verifyBearer($request->header('Authorization'));
+        Task::of($request->user())->whereKey($id)->update($columns);
 
-            return $handler($principal);
-        } catch (TaskException $e) {
-            return new JsonResponse(['error' => $e->errorCode], $e->statusCode);
+        return ['task' => Task::of($request->user())->findOrFail($id)];
+    }
+
+    /**
+     * Reads {"title", "completed"}; both may be left out.
+     *
+     * @return array{title?: string, completed?: bool}
+     */
+    private static function changes(Request $request): array
+    {
+        $changes = array_intersect_key(Body::json($request), ['title' => 1, 'completed' => 1]);
+        if (array_key_exists('title', $changes)) {
+            $title = $changes['title'];
+            abort_unless(is_string($title) && !str_contains($title, "\0"), 400, 'invalid_title');
+            $changes['title'] = trim($title);
+            abort_if($changes['title'] === '', 400, 'title_required');
         }
+        if (array_key_exists('completed', $changes)) {
+            abort_unless(is_bool($changes['completed']), 400, 'invalid_completed');
+        }
+
+        return $changes;
     }
 }

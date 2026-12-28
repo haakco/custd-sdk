@@ -11,24 +11,15 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          version: 10
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
+          node-version: "24"
 
       - name: Build web assets
-        run: |
-          if [ -f web/pnpm-lock.yaml ]; then
-            pnpm -C web install --frozen-lockfile
-          else
-            pnpm -C web install
-          fi
-          pnpm -C web build
+        working-directory: web
+        run: npm ci && npm run build
 
       - name: Install custdctl
         run: |
@@ -36,11 +27,12 @@ jobs:
             https://github.com/haakco/custd-downloads/releases/latest/download/custdctl-linux-amd64
           chmod +x custdctl
 
-      - name: Deploy to Custd
+      # This publishes the web build. Custd deploys the server itself on each push to main, once
+      # `custdctl apps deploy` has been run by hand to register the app and connect GitHub.
+      - name: Deploy web build to Custd
         env:
           CUSTD_DEPLOY_CLIENT_ID: ${{ secrets.CUSTD_DEPLOY_CLIENT_ID }}
           CUSTD_DEPLOY_CLIENT_SECRET: ${{ secrets.CUSTD_DEPLOY_CLIENT_SECRET }}
-          CUSTD_APP_NAME: ${{ vars.CUSTD_APP_NAME }}
         run: |
           ./custdctl config init --profile ci \
             --api-url "https://custd.com" \
@@ -49,7 +41,4 @@ jobs:
             --audience "custd" \
             --scope "apps.releases.write"
           ./custdctl auth token --profile ci --client-secret-env CUSTD_DEPLOY_CLIENT_SECRET
-          # First-time setup: run `custdctl apps deploy` once locally to register the app and
-          # connect server hosting to GitHub. After that, this workflow publishes `./web/dist`
-          # while Custd automatically deploys the server on each push to `main`.
-          ./custdctl apps deploy ./web/dist --profile ci --app "$CUSTD_APP_NAME"
+          ./custdctl apps deploy ./web/dist --profile ci --app app-starter

@@ -1,6 +1,6 @@
 set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
 
-test: infisical-test test-sdkgen test-go test-js test-python test-php test-rust test-release-mirrors test-tag-on-merge
+test: infisical-test test-lockfile-hosts test-update-app-starter-sdk test-sdkgen test-go test-js test-python test-php test-rust test-release-mirrors test-tag-on-merge
 
 check: test sdk-version-identity surface-check lint-workflows lint-markdown diff-check
 
@@ -95,8 +95,23 @@ test-php:
 test-rust:
   cd sdk-rust && cargo fmt --check
   cd sdk-rust && cargo clippy --all-targets --all-features -- -D warnings
+  # The crate as a released app builds it, without the testing feature.
+  cd sdk-rust && cargo clippy --lib -- -D warnings
   cd sdk-rust && cargo test
   cd sdk-rust && cargo test --features realtime --test realtime_subscriber
+
+# A machine-wide mirror setting must not reach a tracked lockfile, where nobody outside that network can use it.
+test-lockfile-hosts:
+  bash scripts/test-check-lockfile-hosts.sh
+  python3 scripts/check-lockfile-hosts.py
+
+# Move every SDK pin and lock file in examples/app-starter to a published release. Then run
+# `just update-custd-sdk <version>` in a Custd checkout, which refreshes custdctl's templates from here.
+update-app-starter-sdk version:
+  bash scripts/update-app-starter-sdk.sh {{quote(version)}}
+
+test-update-app-starter-sdk:
+  bash scripts/test-update-app-starter-sdk.sh
 
 test-release-mirrors:
   bash scripts/test-publish-release-mirror.sh
