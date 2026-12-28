@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { type AppEndpointOptions, fetchAppJson, formatComponentError } from "./app-endpoint.js";
+import { AppEndpointError, type AppEndpointOptions, fetchAppJson, formatComponentError } from "./app-endpoint.js";
 
 export type CustdBillingPlan = {
   id?: string;
@@ -40,16 +40,24 @@ export type CustdBillingPlanData = {
   usage?: Record<string, number> | CustdBillingUsageMetric[];
 };
 
+/** Loads the organisation's plan. Null means it has none: an app without paid plans answers 404. */
 export function createBillingPlanFetcher(
   endpoint = "/api/custd/billing/plan",
   options?: AppEndpointOptions,
-): () => Promise<CustdBillingPlanData> {
-  return () => fetchAppJson<CustdBillingPlanData>(endpoint, { method: "GET" }, options);
+): () => Promise<CustdBillingPlanData | null> {
+  return async () => {
+    try {
+      return await fetchAppJson<CustdBillingPlanData>(endpoint, { method: "GET" }, options);
+    } catch (error) {
+      if (error instanceof AppEndpointError && error.status === 404) return null;
+      throw error;
+    }
+  };
 }
 
 export type CustdBillingPlanScreenProps = {
   data?: CustdBillingPlanData;
-  loadPlan?: () => Promise<CustdBillingPlanData>;
+  loadPlan?: () => Promise<CustdBillingPlanData | null>;
   endpoint?: string;
   endpointOptions?: AppEndpointOptions;
   /** Optional usage override when usage is queried separately from the plan endpoint. */

@@ -3,7 +3,6 @@ export type AppRole = "administrator" | "member";
 export type PrincipalProfile = {
   subject: string;
   organisationId: string;
-  organisationName?: string;
   environmentId?: string;
   role: AppRole;
   roles: AppRole[];

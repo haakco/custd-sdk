@@ -4,6 +4,17 @@ export type AppEndpointOptions = {
   headers?: () => Record<string, string> | Promise<Record<string, string>>;
 };
 
+/** An app endpoint's refusal, with the HTTP status that tells "nothing here" apart from a failure. */
+export class AppEndpointError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "AppEndpointError";
+  }
+}
+
 export async function fetchAppJson<T>(url: string, init?: RequestInit, options?: AppEndpointOptions): Promise<T> {
   const extraHeaders = options?.headers ? await options.headers() : undefined;
   const headers = new Headers(extraHeaders);
@@ -17,7 +28,8 @@ export async function fetchAppJson<T>(url: string, init?: RequestInit, options?:
   }
   const response = await fetch(url, { ...init, headers });
   if (!response.ok) {
-    throw new Error(errorDetail(await response.text()) || `Request failed (${response.status})`);
+    const detail = errorDetail(await response.text());
+    throw new AppEndpointError(detail || `Request failed (${response.status})`, response.status);
   }
   if (response.status === 204) {
     return undefined as T;

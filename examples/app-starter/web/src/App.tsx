@@ -222,9 +222,6 @@ export function App() {
         <div>
           <h1>Shared Tasks</h1>
           <div className="badges">
-            <span className="badge" data-testid="org-badge">
-              {profile?.organisationName || profile?.organisationId || "Loading organisation…"}
-            </span>
             <span className="badge badge-role" data-testid="role-badge">
               {profile?.role ?? "member"}
             </span>

@@ -1,8 +1,18 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useEffect, useMemo, useState } from "react";
-import { fetchAppJson, formatComponentError } from "./app-endpoint.js";
+import { AppEndpointError, fetchAppJson, formatComponentError } from "./app-endpoint.js";
+/** Loads the organisation's plan. Null means it has none: an app without paid plans answers 404. */
 export function createBillingPlanFetcher(endpoint = "/api/custd/billing/plan", options) {
-    return () => fetchAppJson(endpoint, { method: "GET" }, options);
+    return async () => {
+        try {
+            return await fetchAppJson(endpoint, { method: "GET" }, options);
+        }
+        catch (error) {
+            if (error instanceof AppEndpointError && error.status === 404)
+                return null;
+            throw error;
+        }
+    };
 }
 function formatPrice(cents, currency = "USD") {
     if (cents === undefined)

@@ -145,6 +145,6 @@ it("uses gateway routes for the inbox, preferences and plan", async () => {
   await inbox.markRead(page.items[0].id);
   await inbox.markAllRead();
   await preferences.savePreferences(await preferences.loadPreferences());
-  expect((await createBillingPlanFetcher()()).plan?.name).toBe("Starter");
+  expect((await createBillingPlanFetcher()())?.plan?.name).toBe("Starter");
   expect(calls).toHaveLength(6);
 });
