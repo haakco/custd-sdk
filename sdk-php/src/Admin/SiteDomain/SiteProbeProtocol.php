@@ -14,4 +14,5 @@ final class SiteProbeProtocol
 {
     public const HTTP1_1 = 'http1.1';
     public const HTTP2 = 'http2';
+    public const HTTP3 = 'http3';
 }

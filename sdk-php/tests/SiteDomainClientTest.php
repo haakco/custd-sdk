@@ -634,7 +634,7 @@ final class SiteDomainClientTest extends TestCase
     public function testSiteRuleNamesEveryCatalogueRuleAndTheFixtureFindings(): void
     {
         $rules = (new \ReflectionClass(SiteRule::class))->getConstants();
-        self::assertCount(110, $rules);
+        self::assertCount(133, $rules);
         $fixture = json_decode(
             (string) file_get_contents(__DIR__ . "/../../contract-fixtures/site-insights.json"),
             true,
@@ -673,6 +673,7 @@ final class SiteDomainClientTest extends TestCase
             "domainUuid" => "d-1",
             "siteUuid" => "s-1",
             "host" => "www.example.com",
+            "previousUrls" => ["https://old.example.com/"],
             "ownership" => [
                 "verified" => true,
                 "verifiedAt" => "2026-11-10T08:00:00Z",

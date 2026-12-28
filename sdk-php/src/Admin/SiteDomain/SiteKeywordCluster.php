@@ -18,6 +18,7 @@ final readonly class SiteKeywordCluster
      * @param list<string> $keywords
      * @param int $measuredKeywords How many of the keywords have search numbers.
      * @param int|null $bingWeeklyImpressions Bing's latest weekly searches, summed.
+     * @param SiteClusterBrief|null $brief Article brief: phrase label, questions, and ranking formats.
      */
     public function __construct(
         public string $cluster,
@@ -28,6 +29,7 @@ final readonly class SiteKeywordCluster
         public ?int $impressions = null,
         public ?float $avgPosition = null,
         public ?int $bingWeeklyImpressions = null,
+        public ?SiteClusterBrief $brief = null,
     ) {
     }
 
@@ -42,6 +44,7 @@ final readonly class SiteKeywordCluster
             Fields::optionalInteger($payload, 'impressions'),
             Fields::optionalNumber($payload, 'avgPosition'),
             Fields::optionalInteger($payload, 'bingWeeklyImpressions'),
+            isset($payload->brief) ? SiteClusterBrief::fromPayload(Fields::object($payload, 'brief')) : null,
         );
     }
 }

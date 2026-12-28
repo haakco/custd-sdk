@@ -14,6 +14,7 @@ use HaakCo\Custd\Fields;
 final readonly class SiteDomain
 {
     /**
+     * @param list<string> $previousUrls Addresses the site had before it moved, for the audit to follow.
      * @param SiteDomainWatch::*|null $watch
      * @param SiteDomainAddressKind::*|null $addressKind
      */
@@ -25,6 +26,7 @@ final readonly class SiteDomain
         public SiteDomainAudit $audit,
         public SiteDomainChecks $checks,
         public string $createdAt,
+        public array $previousUrls,
         public ?string $watch = null,
         public ?string $addressKind = null,
     ) {
@@ -40,6 +42,7 @@ final readonly class SiteDomain
             SiteDomainAudit::fromPayload(Fields::object($payload, 'audit')),
             SiteDomainChecks::fromPayload(Fields::object($payload, 'checks')),
             Fields::string($payload, 'createdAt'),
+            Fields::strings($payload, 'previousUrls'),
             Fields::optionalString($payload, 'watch'),
             Fields::optionalString($payload, 'addressKind'),
         );

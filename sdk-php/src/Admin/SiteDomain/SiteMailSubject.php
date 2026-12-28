@@ -15,12 +15,16 @@ final readonly class SiteMailSubject
 {
     /**
      * @param list<MailCheck> $checks
-     * @param string|null $address Set for a sending address; absent for a mail server.
+     * @param string|null $address Set for a sending address; absent for anything else.
+     * @param int|null $port Set for a port mail apps use.
+     * @param MailSubjectRole::*|null $role Absent for a mail server or a sending address.
      */
     public function __construct(
         public string $host,
         public array $checks,
         public ?string $address = null,
+        public ?int $port = null,
+        public ?string $role = null,
     ) {
     }
 
@@ -30,6 +34,8 @@ final readonly class SiteMailSubject
             Fields::string($payload, 'host'),
             array_map(MailCheck::fromPayload(...), Fields::objects($payload, 'checks')),
             Fields::optionalString($payload, 'address'),
+            Fields::optionalInteger($payload, 'port'),
+            Fields::optionalString($payload, 'role'),
         );
     }
 }

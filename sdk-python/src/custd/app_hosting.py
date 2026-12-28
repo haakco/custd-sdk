@@ -133,7 +133,13 @@ AppHostingStatusReasonCode = Literal[
 AppHostingStatusState = Literal["provisioning", "applying", "ready", "failed", "removing", "removed"]
 
 # Export format: csv or json.
+ExportAppHostingPrivateAccessCurrentAccessFormat = Literal["csv", "json"]
+
+# Export format: csv or json.
 ExportAppHostingPrivateAccessHistoryFormat = Literal["csv", "json"]
+
+# Include database TLS CA material (default true); false for polling.
+GetAppHostingPrivateAccessIncludeTls = Literal["true", "false"]
 
 # Optional request status filter.
 ListAppHostingPrivateAccessRequestsStatus = Literal["pending", "approved", "denied", "cancelled", "lapsed"]
@@ -379,11 +385,11 @@ class AppHostingServer(TypedDict):
     port: int
     # Left out, the repository's default branch.
     branch: NotRequired[str]
-    # When GitHub pushes deploy the server; manual waits for an explicit deploy call.
-    deployTrigger: NotRequired[AppHostingServerDeployTrigger]
     # The command that builds the server in the source root, such as ["go", "build", "-o", "bin/server", "."];
     # a compiled runtime's build must write the executable runCommand names. 1 to 32 items.
     buildCommand: NotRequired[list[str]]
+    # When GitHub pushes deploy the server; manual waits for an explicit deploy call.
+    deployTrigger: NotRequired[AppHostingServerDeployTrigger]
     # Public values; DATABASE_URL, S3_* and CUSTD_* are reserved.
     env: NotRequired[list[AppHostingEnvVar]]
     # Extra two-copy NVMe storage added on top of the package's included storage, in whole GiB (rounded up to
@@ -781,6 +787,8 @@ class AppHostingPrivateAccessBulkRevoke(TypedDict):
     externalOwnerId: str
     revokedDeviceCount: int
     revokedGrantCount: int
+    revokedConnectorCount: int
+    cancelledRequestCount: int
 
 
 class AppHostingPrivateAccessConnector(TypedDict):
@@ -796,6 +804,8 @@ class AppHostingPrivateAccessConnector(TypedDict):
     externalOwnerLabel: str | None
     createdAt: str
     revokedAt: str | None
+    lastHandshakeAt: NotRequired[str]
+    online: NotRequired[bool]
 
 
 class AppHostingPrivateAccessConnectorList(TypedDict):
@@ -818,6 +828,7 @@ class AppHostingPrivateAccessConnectorTarget(TypedDict):
     remoteHost: str
     remotePort: int
     protocol: str
+    serviceHostname: NotRequired[str]
 
 
 class AppHostingPrivateAccessConnectorTargetList(TypedDict):
@@ -1036,6 +1047,7 @@ class AppHostingPrivateAccessHistory(TypedDict):
     eventsSent: int | None
     eventsDropped: int | None
     eventsLastError: str | None
+    truncated: NotRequired[bool]
 
 
 class AppHostingPrivateAccessTarget(TypedDict):
@@ -1516,14 +1528,20 @@ class AppHostingClient:
             ),
         )
 
-    def get_app_hosting_private_access(self, env: AppHostingEnvironment) -> AppHostingPrivateAccessOverview:
-        """Read private access overview."""
+    def get_app_hosting_private_access(
+        self, env: AppHostingEnvironment, include_tls: GetAppHostingPrivateAccessIncludeTls | None = None
+    ) -> AppHostingPrivateAccessOverview:
+        """Read private access overview.
+
+        ``include_tls``: Include database TLS CA material (default true); false for polling.
+        """
         return decode(
             AppHostingPrivateAccessOverview,
             send(
                 self._api,
                 "GET",
                 f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access",
+                query={"include_tls": include_tls},
             ),
         )
 
@@ -1615,6 +1633,23 @@ class AppHostingClient:
                 self._api,
                 "GET",
                 f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/current-access",
+            ),
+        )
+
+    def export_app_hosting_private_access_current_access(
+        self, env: AppHostingEnvironment, *, format: ExportAppHostingPrivateAccessCurrentAccessFormat | None = None
+    ) -> AppHostingPrivateAccessCurrentAccess:
+        """Export current private access.
+
+        ``format``: Export format: csv or json. Default csv.
+        """
+        return decode(
+            AppHostingPrivateAccessCurrentAccess,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/current-access/export",
+                query={"format": format},
             ),
         )
 

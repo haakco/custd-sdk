@@ -22,6 +22,7 @@ final readonly class AppHostingPrivateAccessHistory
         public ?int $eventsQueued,
         public ?int $eventsSent,
         public array $items,
+        public ?bool $truncated = null,
     ) {
     }
 
@@ -33,6 +34,7 @@ final readonly class AppHostingPrivateAccessHistory
             Fields::optionalInteger($payload, 'eventsQueued'),
             Fields::optionalInteger($payload, 'eventsSent'),
             array_map(AppHostingPrivateAccessHistoryItem::fromPayload(...), Fields::objects($payload, 'items')),
+            Fields::optionalBoolean($payload, 'truncated'),
         );
     }
 }

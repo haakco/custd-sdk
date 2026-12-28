@@ -119,8 +119,31 @@ export const SiteRule = {
     MailForwardDNS: "mail.forward-dns",
     MailBlocklistNordSpam: "mail.blocklist-nordspam",
     MailBlocklistPSBL: "mail.blocklist-psbl",
+    MailSpfRecord: "mail.spf-record",
+    MailSpfLookups: "mail.spf-lookups",
+    MailSpfSyntax: "mail.spf-syntax",
+    MailDmarcPolicy: "mail.dmarc-policy",
+    MailDmarcReports: "mail.dmarc-reports",
+    MailDkimKey: "mail.dkim-key",
+    MailDkimKeyLength: "mail.dkim-key-length",
+    MailDkimKeyRevoked: "mail.dkim-key-revoked",
+    MailMtaSts: "mail.mta-sts",
+    MailMtaStsPolicy: "mail.mta-sts-policy",
+    MailTlsRpt: "mail.tls-rpt",
+    MailDane: "mail.dane",
+    MailClientEncryption: "mail.client-encryption",
+    MailClientCleartext: "mail.client-cleartext",
+    TlsWeakVersion: "tls.weak-version",
+    TlsWeakCipher: "tls.weak-cipher",
+    TlsWeakKeyExchange: "tls.weak-key-exchange",
+    TlsVersionMissing: "tls.version-missing",
+    HttpVersionMissing: "http.version-missing",
     LogsCrawlerNotFound: "logs.crawler-not-found",
     LogsSlowEndpoints: "logs.slow-endpoints",
+    LogsSlowDelivery: "logs.slow-delivery",
+    MoveHomeRedirectsAway: "move.home-redirects-away",
+    MoveSitemapOtherHost: "move.sitemap-other-host",
+    MoveOldAddress: "move.old-address",
     LighthouseDesktopDrop: "lighthouse.desktop-score-drop",
     LighthouseMobileDrop: "lighthouse.mobile-score-drop",
     SearchLowCTR: "search.low-ctr",
@@ -358,10 +381,18 @@ export const SiteTrackedKeywordStatus = {
     Paused: "paused",
 };
 // Where answers hold lists. The server may send null for one; the caller gets an empty list.
-const siteDomainLists = ["checks.warming.pages", "checks.registration.nameservers", "checks.registration.statuses"];
+const siteDomainLists = [
+    "previousUrls",
+    "checks.warming.pages",
+    "checks.openIncident.regions",
+    "checks.registration.nameservers",
+    "checks.registration.statuses",
+];
 const siteDomainListLists = [
     "domains",
+    "domains[].previousUrls",
     "domains[].checks.warming.pages",
+    "domains[].checks.openIncident.regions",
     "domains[].checks.registration.nameservers",
     "domains[].checks.registration.statuses",
 ];
@@ -374,6 +405,7 @@ const siteAlertDestinationLists = ["recipients"];
 const siteAlertDestinationListLists = ["destinations", "destinations[].recipients"];
 const siteAnalyticsReportLists = ["landingPages", "keyEvents", "channels", "unavailable"];
 const siteCampaignLinkListLists = ["links", "suggestedSources", "suggestedMediums"];
+const siteCampaignLinkBatchResultLists = ["links"];
 const siteTrafficLists = [
     "days",
     "statusClasses",
@@ -384,6 +416,17 @@ const siteTrafficLists = [
     "referrerClasses",
     "referrers",
     "crawlers",
+];
+const encryptionAdvisoryReportListLists = ["advisories", "advisories[].endpoints"];
+const encryptionRecheckLists = ["domainUuids"];
+const siteEncryptionCheckLists = [
+    "endpoints",
+    "endpoints[].advisories",
+    "endpoints[].certificate.signatures",
+    "endpoints[].http",
+    "endpoints[].versions",
+    "endpoints[].weakness.cipherSuites",
+    "endpoints[].weakness.keyExchanges",
 ];
 const siteAuditDeltaLists = ["new", "reopened", "fixed"];
 const siteAuditPageListLists = ["pages"];
@@ -414,6 +457,7 @@ const siteDnsCheckLists = [
     "snapshot.health.openRecursion",
     "snapshot.health.parentNameservers",
     "snapshot.health.zoneNameservers",
+    "snapshot.operators",
 ];
 const siteDnsExpectationListLists = ["expectations", "expectations[].observed", "expectations[].values"];
 const siteDnsHistoryLists = ["periods", "periods[].contents"];
@@ -432,6 +476,7 @@ const siteDomainMoveLists = [
     "afterSnapshot.health.openRecursion",
     "afterSnapshot.health.parentNameservers",
     "afterSnapshot.health.zoneNameservers",
+    "afterSnapshot.operators",
     "beforeSnapshot.lookups",
     "beforeSnapshot.lookups[].records",
     "beforeSnapshot.lookups[].answers",
@@ -442,6 +487,7 @@ const siteDomainMoveLists = [
     "beforeSnapshot.health.openRecursion",
     "beforeSnapshot.health.parentNameservers",
     "beforeSnapshot.health.zoneNameservers",
+    "beforeSnapshot.operators",
     "diff",
     "diff[].before",
     "diff[].after",
@@ -462,6 +508,7 @@ const siteDomainMoveListLists = [
     "moves[].afterSnapshot.health.openRecursion",
     "moves[].afterSnapshot.health.parentNameservers",
     "moves[].afterSnapshot.health.zoneNameservers",
+    "moves[].afterSnapshot.operators",
     "moves[].beforeSnapshot.lookups",
     "moves[].beforeSnapshot.lookups[].records",
     "moves[].beforeSnapshot.lookups[].answers",
@@ -472,20 +519,36 @@ const siteDomainMoveListLists = [
     "moves[].beforeSnapshot.health.openRecursion",
     "moves[].beforeSnapshot.health.parentNameservers",
     "moves[].beforeSnapshot.health.zoneNameservers",
+    "moves[].beforeSnapshot.operators",
     "moves[].diff",
     "moves[].diff[].before",
     "moves[].diff[].after",
 ];
 const siteRegistrationHistoryLists = ["periods", "periods[].statuses", "periods[].nameservers"];
-const siteMailCheckLists = ["senders", "snapshot.subjects", "snapshot.subjects[].checks"];
+const siteMailCheckLists = [
+    "senders",
+    "snapshot.subjects",
+    "snapshot.subjects[].checks",
+    "snapshot.records.dkim",
+    "snapshot.records.spf",
+];
 const siteMailComplaintsLists = ["days", "recent", "recent[].reportedDomains"];
 const sitePostmasterSummaryLists = ["days"];
 const siteDmarcReportsLists = ["days", "sources"];
 const siteUptimeHistoryLists = ["days", "hours"];
-const siteIncidentListLists = ["incidents"];
+const siteIncidentListLists = ["incidents", "incidents[].regions"];
+const siteIncidentLists = ["regions"];
 const siteHeartbeatListLists = ["monitors"];
 const siteMaintenanceWindowsLists = ["windows"];
-const siteProbeListLists = ["probes"];
+const siteProbeListLists = ["probes", "probes[].detail.files"];
+const siteRegionsLists = ["regions", "regions[].checks", "regions[].checks[].detail.files"];
+const siteRegionRunLists = [
+    "places",
+    "places[].checks",
+    "places[].checks[].detail.files",
+    "places[].checks[].dns.records",
+];
+const siteCertificateHistoryLists = ["periods"];
 const siteStatusPageSettingsLists = ["draft.components"];
 const siteStatusPageLists = ["components", "updates"];
 const siteStatusUpdateHistoryLists = ["updates"];
@@ -514,11 +577,14 @@ const savedSiteReportLists = [
 ];
 const savedSiteReportListLists = ["reports"];
 const siteInsightsExportLists = [
+    "domain.previousUrls",
     "domain.checks.warming.pages",
+    "domain.checks.openIncident.regions",
     "domain.checks.registration.nameservers",
     "domain.checks.registration.statuses",
     "monitoring.findings.findings",
     "monitoring.incidents.incidents",
+    "monitoring.incidents.incidents[].regions",
     "monitoring.uptime.days",
     "monitoring.uptime.hours",
     "monitoring.lighthouse",
@@ -580,7 +646,16 @@ const siteContentGapLists = [
     "topics[].pages",
     "topics[].pages[].sources",
 ];
-const siteKeywordClustersLists = ["clusters", "clusters[].keywords", "strikingDistance", "demand.keywords"];
+const siteKeywordClustersLists = [
+    "clusters",
+    "clusters[].keywords",
+    "clusters[].brief.questions",
+    "clusters[].brief.rankingPageTypes",
+    "clusters[].brief.rankingPageTypes[].examples",
+    "strikingDistance",
+    "demand.keywords",
+    "publishing.trackedRanks",
+];
 const siteKeywordListsLists = ["lists", "lists[].keywords", "lists[].marketSample.hits", "lists[].related.keywords"];
 const siteKeywordListLists = ["keywords", "marketSample.hits", "related.keywords"];
 const siteTopicTrendsLists = ["trends", "trends[].months"];
@@ -768,6 +843,13 @@ export class SiteDomainCalls {
         return fillLists(await this.request("GET", apiPath("/site-domains/{domainUuid}/campaign-links", { domainUuid }, { archived, companySlug: options?.companySlug }), undefined, options), siteCampaignLinkListLists);
     }
     /**
+     * Create or return tagged UTM links for one page across multiple sources.
+     * @param domainUuid Site domain UUID.
+     */
+    async createCampaignLinksBatch(domainUuid, body, options) {
+        return fillLists(await this.request("POST", apiPath("/site-domains/{domainUuid}/campaign-links/batch", { domainUuid }, { companySlug: options?.companySlug }), body, options), siteCampaignLinkBatchResultLists);
+    }
+    /**
      * Archive a campaign link, keeping it listed.
      * @param domainUuid Site domain UUID.
      * @param linkUuid Campaign link UUID.
@@ -783,6 +865,25 @@ export class SiteDomainCalls {
      */
     async getTraffic(domainUuid, from, to, options) {
         return fillLists(await this.request("GET", apiPath("/site-domains/{domainUuid}/traffic", { domainUuid }, { from, to, companySlug: options?.companySlug }), undefined, options), siteTrafficLists);
+    }
+    /**
+     * List encryption advisories and the endpoints of every domain each one affects, from the latest checks.
+     * @param advisoryId Only this advisory; every one when absent.
+     */
+    async listEncryptionAdvisories(advisoryId, options) {
+        return fillLists(await this.request("GET", apiPath("/site-domains/encryption-advisories", {}, { advisoryId, companySlug: options?.companySlug }), undefined, options), encryptionAdvisoryReportListLists);
+    }
+    /** Check again only the domains one encryption advisory affects or could not be decided for. */
+    async recheckEncryption(body, options) {
+        return fillLists(await this.request("POST", apiPath("/site-domains/encryption-recheck", {}, { companySlug: options?.companySlug }), body, options), encryptionRecheckLists);
+    }
+    /**
+     * Get what a domain's website and mail servers accept when a connection is encrypted; a mail check
+     * refreshes it.
+     * @param domainUuid Site domain UUID.
+     */
+    async getEncryptionCheck(domainUuid, options) {
+        return fillLists(await this.request("GET", apiPath("/site-domains/{domainUuid}/encryption-check", { domainUuid }, { companySlug: options?.companySlug }), undefined, options), siteEncryptionCheckLists);
     }
     /**
      * Pause a domain's checks, check its uptime and certificate, or also keep its home page and top pages warm.
@@ -1016,14 +1117,14 @@ export class SiteDomainCalls {
         return fillLists(await this.request("GET", apiPath("/site-domains/{domainUuid}/registration-history", { domainUuid }, { companySlug: options?.companySlug }), undefined, options), siteRegistrationHistoryLists);
     }
     /**
-     * Check a domain's mail servers and sending addresses now; no mail is sent.
+     * Check a domain's mail, and the encryption of its website and mail servers, now; no mail is sent.
      * @param domainUuid Site domain UUID.
      */
     async requestMailCheck(domainUuid, options) {
         return fillLists(await this.request("POST", apiPath("/site-domains/{domainUuid}/mail-check", { domainUuid }, { companySlug: options?.companySlug }), undefined, options), siteMailCheckLists);
     }
     /**
-     * Get a domain's sending addresses and the latest check of them and its mail servers.
+     * Get a domain's sending addresses and the latest check of its mail records, servers and mail app ports.
      * @param domainUuid Site domain UUID.
      */
     async getMailCheck(domainUuid, options) {
@@ -1091,7 +1192,7 @@ export class SiteDomainCalls {
      * @param responseDays Days of hourly response times; default 7. 1 to 90.
      */
     async getUptimeHistory(domainUuid, responseDays, options) {
-        return fillLists(await this.request("GET", apiPath("/site-domains/{domainUuid}/uptime-history", { domainUuid }, { responseDays, companySlug: options?.companySlug }), undefined, options), siteUptimeHistoryLists);
+        return fillLists(await this.request("GET", apiPath("/site-domains/{domainUuid}/uptime-history", { domainUuid }, { responseDays, region: options?.region, companySlug: options?.companySlug }), undefined, options), siteUptimeHistoryLists);
     }
     /**
      * List a domain's recent outages, newest first.
@@ -1105,7 +1206,7 @@ export class SiteDomainCalls {
      * @param domainUuid Site domain UUID.
      */
     async acknowledgeIncident(domainUuid, incidentUuid, options) {
-        return this.request("POST", apiPath("/site-domains/{domainUuid}/incidents/{incidentUuid}/acknowledgment", { domainUuid, incidentUuid }, { companySlug: options?.companySlug }), undefined, options);
+        return fillLists(await this.request("POST", apiPath("/site-domains/{domainUuid}/incidents/{incidentUuid}/acknowledgment", { domainUuid, incidentUuid }, { companySlug: options?.companySlug }), undefined, options), siteIncidentLists);
     }
     /**
      * Create a job monitor and return its one-time write credential.
@@ -1192,7 +1293,7 @@ export class SiteDomainCalls {
         return this.request("POST", apiPath("/site-domains/{domainUuid}/private-uptime/{monitorUuid}/credential", { domainUuid, monitorUuid }, { companySlug: options?.companySlug }), undefined, options);
     }
     /**
-     * List a domain's network probes (ping, tcp, http-delivery) and their latest results.
+     * List a domain's network probes (ping, tcp, http-delivery, page) and their latest results.
      * @param domainUuid Site domain UUID.
      */
     async listProbes(domainUuid, options) {
@@ -1204,6 +1305,42 @@ export class SiteDomainCalls {
      */
     async setProbes(domainUuid, probes, options) {
         return fillLists(await this.request("PUT", apiPath("/site-domains/{domainUuid}/probes", { domainUuid }, { companySlug: options?.companySlug }), { probes }, options), siteProbeListLists);
+    }
+    /**
+     * List the places a domain can be checked from and the latest results of those turned on.
+     * @param domainUuid Site domain UUID.
+     */
+    async listRegions(domainUuid, options) {
+        return fillLists(await this.request("GET", apiPath("/site-domains/{domainUuid}/regions", { domainUuid }, { companySlug: options?.companySlug }), undefined, options), siteRegionsLists);
+    }
+    /**
+     * Replace the places a domain is checked from; an empty list turns them off.
+     * @param domainUuid Site domain UUID.
+     */
+    async setRegions(domainUuid, body, options) {
+        return fillLists(await this.request("PUT", apiPath("/site-domains/{domainUuid}/regions", { domainUuid }, { companySlug: options?.companySlug }), body, options), siteRegionsLists);
+    }
+    /**
+     * Queue a one-off check of a verified domain from every country.
+     * @param domainUuid Site domain UUID.
+     */
+    async requestRegionCheck(domainUuid, options) {
+        return fillLists(await this.request("POST", apiPath("/site-domains/{domainUuid}/region-check", { domainUuid }, { companySlug: options?.companySlug }), undefined, options), siteRegionRunLists);
+    }
+    /**
+     * Get a domain's latest one-off check of its website, DNS and mail ports from every country Custd checks
+     * from.
+     * @param domainUuid Site domain UUID.
+     */
+    async getRegionCheck(domainUuid, options) {
+        return fillLists(await this.request("GET", apiPath("/site-domains/{domainUuid}/region-check", { domainUuid }, { companySlug: options?.companySlug }), undefined, options), siteRegionRunLists);
+    }
+    /**
+     * List the certificates a domain has served, newest first.
+     * @param domainUuid Site domain UUID.
+     */
+    async getCertificateHistory(domainUuid, options) {
+        return fillLists(await this.request("GET", apiPath("/site-domains/{domainUuid}/certificate-history", { domainUuid }, { companySlug: options?.companySlug }), undefined, options), siteCertificateHistoryLists);
     }
     /**
      * Read the Site's private status page configuration and publication state.

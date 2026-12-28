@@ -24,6 +24,8 @@ final readonly class AppHostingPrivateAccessConnector
         public ?string $revokedAt,
         public int $tunnelPort,
         public string $uuid,
+        public ?string $lastHandshakeAt = null,
+        public ?bool $online = null,
     ) {
     }
 
@@ -40,6 +42,8 @@ final readonly class AppHostingPrivateAccessConnector
             Fields::optionalString($payload, 'revokedAt'),
             Fields::integer($payload, 'tunnelPort'),
             Fields::string($payload, 'uuid'),
+            Fields::optionalString($payload, 'lastHandshakeAt'),
+            Fields::optionalBoolean($payload, 'online'),
         );
     }
 }

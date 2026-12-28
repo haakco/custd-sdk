@@ -19,8 +19,8 @@ use HaakCo\Custd\Admin\SiteDomain\SiteMaintenanceWindowRequest;
 use HaakCo\Custd\Path;
 
 /**
- * Uptime, incidents, heartbeats and maintenance of a site. A monitor token is returned only when it is
- * issued: store it and never log it.
+ * Uptime, checks from other countries, incidents, heartbeats and maintenance of a site. A monitor token is
+ * returned only when it is issued: store it and never log it.
  *
  * @internal
  */

@@ -1044,6 +1044,57 @@ const baselineRows: Row[] = [
       ),
   },
   {
+    id: "admin-api GET /api/v1/site-domains/{domainUuid}/regions",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.listRegions("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api PUT /api/v1/site-domains/{domainUuid}/regions",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.setRegions("domainUuid-1", { regions: ["uk"] }, { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api POST /api/v1/site-domains/{domainUuid}/region-check",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.requestRegionCheck("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api GET /api/v1/site-domains/{domainUuid}/region-check",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.getRegionCheck("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api GET /api/v1/site-domains/{domainUuid}/certificate-history",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.getCertificateHistory("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api GET /api/v1/site-domains/{domainUuid}/encryption-check",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.getEncryptionCheck("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api POST /api/v1/site-domains/{domainUuid}/campaign-links/batch",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) =>
+      c.custd.admin.siteDomains.createCampaignLinksBatch(
+        "domainUuid-1",
+        { url: "https://example.com/", campaign: "launch", sources: [{ source: "news" }] },
+        { companySlug: "acme" },
+      ),
+  },
+  {
+    id: "admin-api GET /api/v1/site-domains/encryption-advisories",
+    params: {},
+    query: { advisoryId: "legacy-tls" },
+    call: (c) => c.custd.admin.siteDomains.listEncryptionAdvisories("legacy-tls", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api POST /api/v1/site-domains/encryption-recheck",
+    params: {},
+    call: (c) => c.custd.admin.siteDomains.recheckEncryption({ advisoryId: "legacy-tls" }, { companySlug: "acme" }),
+  },
+  {
     id: "admin-api GET /api/v1/site-domains/{domainUuid}/probes",
     params: { domainUuid: "domainUuid-1" },
     call: (c) => c.custd.admin.siteDomains.listProbes("domainUuid-1", { companySlug: "acme" }),
@@ -1117,7 +1168,7 @@ const baselineRows: Row[] = [
   {
     id: "admin-api GET /api/v1/site-domains/{domainUuid}/uptime-history",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.getUptimeHistory("domainUuid-1", 7, { companySlug: "acme" }),
+    call: (c) => c.custd.admin.siteDomains.getUptimeHistory("domainUuid-1", 7, { companySlug: "acme", region: "uk" }),
   },
   { id: "admin-api GET /api/v1/tenant-storage-locations", call: (c) => c.custd.admin.tenantStorage.list() },
   {

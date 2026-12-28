@@ -18,6 +18,8 @@ final readonly class AppHostingPrivateAccessBulkRevoke
         public string $externalOwnerId,
         public int $revokedDeviceCount,
         public int $revokedGrantCount,
+        public int $cancelledRequestCount,
+        public int $revokedConnectorCount,
     ) {
     }
 
@@ -28,6 +30,8 @@ final readonly class AppHostingPrivateAccessBulkRevoke
             Fields::string($payload, 'externalOwnerId'),
             Fields::integer($payload, 'revokedDeviceCount'),
             Fields::integer($payload, 'revokedGrantCount'),
+            Fields::integer($payload, 'cancelledRequestCount'),
+            Fields::integer($payload, 'revokedConnectorCount'),
         );
     }
 }

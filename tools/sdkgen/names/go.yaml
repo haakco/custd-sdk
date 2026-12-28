@@ -383,7 +383,7 @@ operations:
   getAppHostingStatus: {method: Status, args: [AppHostingEnvironment]}
   getAppHostingUsage: {method: Usage, args: [AppHostingEnvironment, range]}
   getAppHostingUsageLive: {method: UsageLive, args: [AppHostingEnvironment, speed]}
-  getAppHostingPrivateAccess: {args: [AppHostingEnvironment]}
+  getAppHostingPrivateAccess: {args: [AppHostingEnvironment, include_tls]}
   reconcileAppHostingPrivateAccess: {args: [AppHostingEnvironment]}
   listAppHostingPrivateAccessDevices: {args: [AppHostingEnvironment, externalOwnerId]}
   enrollAppHostingPrivateAccessDevice: {args: [AppHostingEnvironment, body]}
@@ -794,6 +794,15 @@ operations:
   cancelSiteMaintenance: {method: CancelMaintenance}
   createPrivateUptime: {args: [domainUuid, body.networkLabel]}
   listSiteProbes: {method: ListProbes}
+  listSiteRegions: {method: ListRegions}
+  setSiteRegions: {method: SetRegions}
+  requestSiteRegionCheck: {method: RequestRegionCheck}
+  getSiteRegionCheck: {method: RegionCheck}
+  getSiteCertificateHistory: {method: CertificateHistory}
+  createSiteCampaignLinksBatch: {method: CreateCampaignLinksBatch}
+  getSiteEncryptionCheck: {method: EncryptionCheck}
+  listSiteEncryptionAdvisories: {method: ListEncryptionAdvisories}
+  recheckSiteEncryption: {method: RecheckEncryption}
   setSiteProbes: {method: SetProbes, args: [domainUuid, body.probes]}
   # site_status_page
   getSiteStatusPageSettings: {method: GetStatusPageSettings}
@@ -1146,6 +1155,31 @@ operations:
   deleteParser: {method: Delete}
 
 types:
+  admin-api:SiteRegionPlaceStatus: SiteRegionStatus
+  admin-api:SiteRegionCheckProtocol: AdminSiteProbeProtocol
+  admin-api:SiteRegionRunCheckProtocol: AdminSiteProbeProtocol
+  admin-api:CertificatePeriod: SiteCertificatePeriod
+  admin-api:DNSOperator: SiteDNSOperator
+  admin-api:DNSOperatorRole: SiteDNSOperatorRole
+  admin-api:EncryptionAdvisoryEndpointService: EncryptionService
+  admin-api:EncryptionAdvisoryReportId: EncryptionAdvisoryID
+  admin-api:EncryptionAdvisoryResultAdvisoryId: EncryptionAdvisoryID
+  admin-api:EncryptionAdvisoryResultVerdict: EncryptionVerdict
+  admin-api:EncryptionOfferAnswer: EncryptionAnswer
+  admin-api:EncryptionRecheckAdvisoryId: EncryptionAdvisoryID
+  admin-api:EncryptionRecheckRequestAdvisoryId: EncryptionAdvisoryID
+  admin-api:EncryptionWeaknessAnswer: EncryptionAnswer
+  admin-api:ListSiteEncryptionAdvisoriesAdvisoryId: EncryptionAdvisoryID
+  admin-api:MailDKIMKey: SiteMailDKIMKey
+  admin-api:MailRecords: SiteMailRecords
+  admin-api:MailRecordsMtaStsMode: SiteMailMTASTSMode
+  admin-api:MailRecordsRouting: SiteMailRouting
+  admin-api:PageFile: SitePageFile
+  admin-api:PageFileOutcome: SitePageFileOutcome
+  admin-api:RemoteReply: SiteRemoteReply
+  admin-api:RemoteTLS: SiteRemoteTLS
+  admin-api:SiteEncryptionEndpointService: EncryptionService
+  admin-api:GetAppHostingPrivateAccessIncludeTls: AppHostingPrivateAccessIncludeTLS
   admin-api:MCPApprovalSummaryStatus: MCPApprovalStatus
   # A client's own systems and stored metrics.
   analytics-api:ClientSystem: TelemetrySystem
@@ -1235,7 +1269,6 @@ types:
   admin-api:AppServerCredentialScopeAuditResponse: AppServerCredentialScopeAudit
   admin-api:AppSignInRequestMode: AppSignInMode
   admin-api:AppSummaryStatus: AppStatus
-  admin-api:ApplicationMembershipChoiceRole: ApplicationMembershipRole
   admin-api:ApplicationPrincipalIdentityExportTraitsStatus:
     name: ApplicationIdentityTraitsStatus
     prefix: ApplicationIdentityTraits
@@ -2948,6 +2981,7 @@ handwritten:
   downloadOffboarding: streamed download with checksum or size check
   exportUsage: streamed download
   exportAppHostingPrivateAccessHistory: streamed CSV or JSON download with Content-Disposition header
+  exportAppHostingPrivateAccessCurrentAccess: streamed CSV or JSON download with Content-Disposition header
   downloadErrorIssueExport: streamed download
   exportCampaignEmailContacts: CSV download with its next cursor in a header
   exportCampaignMessageArchives: streamed download

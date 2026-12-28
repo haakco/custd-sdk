@@ -1503,6 +1503,38 @@ ROUTES: dict[str, RouteCase] = {
         f"/api/v1/site-domains/{U}/page-wording",
         lambda c: c.admin.site_domains.compare_page_wording(U, "sample", "sample"),
     ),
+    "admin-api GET /api/v1/site-domains/{domainUuid}/regions": RouteCase(
+        f"/api/v1/site-domains/{U}/regions", lambda c: c.admin.site_domains.list_regions(U)
+    ),
+    "admin-api PUT /api/v1/site-domains/{domainUuid}/regions": RouteCase(
+        f"/api/v1/site-domains/{U}/regions", lambda c: c.admin.site_domains.set_regions(U, {"regions": ["uk"]})
+    ),
+    "admin-api POST /api/v1/site-domains/{domainUuid}/region-check": RouteCase(
+        f"/api/v1/site-domains/{U}/region-check", lambda c: c.admin.site_domains.request_region_check(U)
+    ),
+    "admin-api GET /api/v1/site-domains/{domainUuid}/region-check": RouteCase(
+        f"/api/v1/site-domains/{U}/region-check", lambda c: c.admin.site_domains.get_region_check(U)
+    ),
+    "admin-api GET /api/v1/site-domains/{domainUuid}/certificate-history": RouteCase(
+        f"/api/v1/site-domains/{U}/certificate-history", lambda c: c.admin.site_domains.get_certificate_history(U)
+    ),
+    "admin-api GET /api/v1/site-domains/{domainUuid}/encryption-check": RouteCase(
+        f"/api/v1/site-domains/{U}/encryption-check", lambda c: c.admin.site_domains.get_encryption_check(U)
+    ),
+    "admin-api POST /api/v1/site-domains/{domainUuid}/campaign-links/batch": RouteCase(
+        f"/api/v1/site-domains/{U}/campaign-links/batch",
+        lambda c: c.admin.site_domains.create_campaign_links_batch(
+            U, {"url": "https://example.com/", "campaign": "launch", "sources": [{"source": "news"}]}
+        ),
+    ),
+    "admin-api GET /api/v1/site-domains/encryption-advisories": RouteCase(
+        "/api/v1/site-domains/encryption-advisories",
+        lambda c: c.admin.site_domains.list_encryption_advisories(advisory_id="legacy-tls"),
+    ),
+    "admin-api POST /api/v1/site-domains/encryption-recheck": RouteCase(
+        "/api/v1/site-domains/encryption-recheck",
+        lambda c: c.admin.site_domains.recheck_encryption({"advisoryId": "legacy-tls"}),
+    ),
     "admin-api GET /api/v1/site-domains/{domainUuid}/probes": RouteCase(
         f"/api/v1/site-domains/{U}/probes", lambda c: c.admin.site_domains.list_probes(U)
     ),
@@ -1522,7 +1554,7 @@ ROUTES: dict[str, RouteCase] = {
         f"/api/v1/site-domains/{U}/traffic", lambda c: c.admin.site_domains.get_traffic(U)
     ),
     "admin-api GET /api/v1/site-domains/{domainUuid}/uptime-history": RouteCase(
-        f"/api/v1/site-domains/{U}/uptime-history", lambda c: c.admin.site_domains.get_uptime_history(U)
+        f"/api/v1/site-domains/{U}/uptime-history", lambda c: c.admin.site_domains.get_uptime_history(U, region="uk")
     ),
     "admin-api GET /api/v1/site-domains/{domainUuid}": RouteCase(
         f"/api/v1/site-domains/{U}", lambda c: c.admin.site_domains.get(U)
@@ -4254,7 +4286,7 @@ ROUTES: dict[str, RouteCase] = {
     ),
     f"app-delivery GET {APP_HOSTING_ROUTE}/private-access": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/private-access",
-        lambda c: c.app_hosting.get_app_hosting_private_access(APP_HOSTING_ENV),
+        lambda c: c.app_hosting.get_app_hosting_private_access(APP_HOSTING_ENV, "false"),
     ),
     f"app-delivery POST {APP_HOSTING_ROUTE}/private-access/reconcile": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/reconcile",
@@ -4410,6 +4442,10 @@ ROUTES: dict[str, RouteCase] = {
     f"app-delivery GET {APP_HOSTING_ROUTE}/private-access/current-access": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/current-access",
         lambda c: c.app_hosting.get_app_hosting_private_access_current_access(APP_HOSTING_ENV),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/private-access/current-access/export": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/current-access/export",
+        lambda c: c.app_hosting.export_app_hosting_private_access_current_access(APP_HOSTING_ENV, format="json"),
     ),
     f"app-delivery GET {APP_HOSTING_ROUTE}/private-access/history": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/history",
