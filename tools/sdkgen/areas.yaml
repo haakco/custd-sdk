@@ -460,8 +460,8 @@ areas:
     paths: [/api/v1/site-ai-owner]
   site_insights:
     service: admin-api
-    title: "Site Insights across the platform: background tasks and AI use."
-    paths: [/api/v1/admin/site-insights]
+    title: "Site Insights across the platform: background tasks, AI use and check locations."
+    paths: [/api/v1/admin/site-insights, /api/v1/admin/check-locations]
   site_alerts:
     service: admin-api
     title: Where Site Insights sends its alerts.

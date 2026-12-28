@@ -15,7 +15,7 @@ final readonly class SiteRegion
 {
     /**
      * @param list<SiteRegionCheck> $checks
-     * @param bool $enabled Whether this domain is checked from here.
+     * @param bool $enabled Whether this domain is checked from here. On unless its owner turned it off.
      * @param string $name The country, for example United Kingdom.
      * @param string $region Region code, for example uk-lhr.
      * @param SiteRegionStatus::* $status The probe's own state, never the site's.

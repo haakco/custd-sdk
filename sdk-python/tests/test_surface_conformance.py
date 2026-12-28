@@ -1201,6 +1201,12 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api GET /api/v1/admin/site-insights/ai-usage": RouteCase(
         "/api/v1/admin/site-insights/ai-usage", lambda c: c.admin.site_domains.get_platform_ai_usage()
     ),
+    "admin-api GET /api/v1/admin/check-locations": RouteCase(
+        "/api/v1/admin/check-locations", lambda c: c.admin.site_domains.list_check_locations()
+    ),
+    "admin-api PUT /api/v1/admin/check-locations/{region}": RouteCase(
+        f"/api/v1/admin/check-locations/{U}", lambda c: c.admin.site_domains.set_check_location(U, {"enabled": True})
+    ),
     "admin-api GET /api/v1/admin/site-insights/tasks": RouteCase(
         "/api/v1/admin/site-insights/tasks", lambda c: c.admin.site_domains.list_site_insights_tasks()
     ),

@@ -620,6 +620,12 @@ const baselineRows: Row[] = [
     id: "admin-api GET /api/v1/admin/site-insights/ai-usage",
     call: (c) => c.custd.admin.siteInsights.getAIUsage("previous-month"),
   },
+  { id: "admin-api GET /api/v1/admin/check-locations", call: (c) => c.custd.admin.siteInsights.listCheckLocations() },
+  {
+    id: "admin-api PUT /api/v1/admin/check-locations/{region}",
+    params: { region: "region-1" },
+    call: (c) => c.custd.admin.siteInsights.setCheckLocation("region-1", { enabled: true }),
+  },
   { id: "admin-api GET /api/v1/admin/site-insights/tasks", call: (c) => c.custd.admin.siteInsights.listTasks() },
   { id: "admin-api GET /api/v1/admin/sites", call: (c) => c.custd.admin.sites.list() },
   {
