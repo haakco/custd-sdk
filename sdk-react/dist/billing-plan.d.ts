@@ -33,10 +33,11 @@ export type CustdBillingPlanData = {
     subscription: CustdBillingSubscription;
     usage?: Record<string, number> | CustdBillingUsageMetric[];
 };
-export declare function createBillingPlanFetcher(endpoint?: string, options?: AppEndpointOptions): () => Promise<CustdBillingPlanData>;
+/** Loads the organisation's plan. Null means it has none: an app without paid plans answers 404. */
+export declare function createBillingPlanFetcher(endpoint?: string, options?: AppEndpointOptions): () => Promise<CustdBillingPlanData | null>;
 export type CustdBillingPlanScreenProps = {
     data?: CustdBillingPlanData;
-    loadPlan?: () => Promise<CustdBillingPlanData>;
+    loadPlan?: () => Promise<CustdBillingPlanData | null>;
     endpoint?: string;
     endpointOptions?: AppEndpointOptions;
     /** Optional usage override when usage is queried separately from the plan endpoint. */
