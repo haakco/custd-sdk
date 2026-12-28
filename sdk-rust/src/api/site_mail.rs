@@ -98,6 +98,34 @@ pub enum SiteMailCheckKind {
     BlocklistNordspam,
     #[serde(rename = "blocklist-psbl")]
     BlocklistPsbl,
+    #[serde(rename = "spf-record")]
+    SpfRecord,
+    #[serde(rename = "spf-lookups")]
+    SpfLookups,
+    #[serde(rename = "spf-syntax")]
+    SpfSyntax,
+    #[serde(rename = "dmarc-policy")]
+    DmarcPolicy,
+    #[serde(rename = "dmarc-reports")]
+    DmarcReports,
+    #[serde(rename = "dkim-key")]
+    DkimKey,
+    #[serde(rename = "dkim-key-length")]
+    DkimKeyLength,
+    #[serde(rename = "dkim-key-revoked")]
+    DkimKeyRevoked,
+    #[serde(rename = "mta-sts")]
+    MtaSts,
+    #[serde(rename = "mta-sts-policy")]
+    MtaStsPolicy,
+    #[serde(rename = "tls-rpt")]
+    TlsRpt,
+    #[serde(rename = "dane")]
+    Dane,
+    #[serde(rename = "client-encryption")]
+    ClientEncryption,
+    #[serde(rename = "client-cleartext")]
+    ClientCleartext,
 }
 
 impl SiteMailCheckKind {
@@ -110,6 +138,20 @@ impl SiteMailCheckKind {
             Self::ForwardDns => "forward-dns",
             Self::BlocklistNordspam => "blocklist-nordspam",
             Self::BlocklistPsbl => "blocklist-psbl",
+            Self::SpfRecord => "spf-record",
+            Self::SpfLookups => "spf-lookups",
+            Self::SpfSyntax => "spf-syntax",
+            Self::DmarcPolicy => "dmarc-policy",
+            Self::DmarcReports => "dmarc-reports",
+            Self::DkimKey => "dkim-key",
+            Self::DkimKeyLength => "dkim-key-length",
+            Self::DkimKeyRevoked => "dkim-key-revoked",
+            Self::MtaSts => "mta-sts",
+            Self::MtaStsPolicy => "mta-sts-policy",
+            Self::TlsRpt => "tls-rpt",
+            Self::Dane => "dane",
+            Self::ClientEncryption => "client-encryption",
+            Self::ClientCleartext => "client-cleartext",
         }
     }
 }
@@ -136,6 +178,104 @@ impl SiteMailCheckResult {
     }
 }
 
+/// Mail dkim key.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteMailDkimKey {
+    pub selector: String,
+    pub key_type: String,
+    /// True when the record is there but its key was withdrawn.
+    pub revoked: bool,
+    /// Absent for a withdrawn key or one that cannot be read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bits: Option<i64>,
+}
+
+/// Mail records.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteMailRecords {
+    pub routing: SiteMailRouting,
+    /// The brand logo record, for information.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bimi: Option<String>,
+    /// Keys at common selectors and those declared as expected records.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub dkim: Vec<SiteMailDkimKey>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dmarc: Option<String>,
+    /// The domain whose DMARC policy applies: this one, or one above it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dmarc_host: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mta_sts_mode: Option<SiteMailMtaStsMode>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub spf: Vec<String>,
+    /// DNS lookups a receiver makes to read the SPF record; ten are allowed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spf_lookups: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tls_reports: Option<String>,
+}
+
+/// Mail records mta sts mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteMailMtaStsMode {
+    #[serde(rename = "enforce")]
+    Enforce,
+    #[serde(rename = "testing")]
+    Testing,
+    #[serde(rename = "none")]
+    None,
+}
+
+impl SiteMailMtaStsMode {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Enforce => "enforce",
+            Self::Testing => "testing",
+            Self::None => "none",
+        }
+    }
+}
+
+/// Mail records routing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteMailRouting {
+    #[serde(rename = "servers")]
+    Servers,
+    #[serde(rename = "no-mail")]
+    NoMail,
+    #[serde(rename = "address")]
+    Address,
+    #[serde(rename = "nowhere")]
+    Nowhere,
+    #[serde(rename = "unknown")]
+    Unknown,
+}
+
+impl SiteMailRouting {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Servers => "servers",
+            Self::NoMail => "no-mail",
+            Self::Address => "address",
+            Self::Nowhere => "nowhere",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
 /// Mail sender.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SiteMailSender {
@@ -152,6 +292,9 @@ pub struct SiteMailSnapshot {
     pub checked_at: String,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub subjects: Vec<SiteMailSubject>,
+    /// What the domain publishes about its mail.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub records: Option<SiteMailRecords>,
 }
 
 /// Mail subject.
@@ -160,9 +303,34 @@ pub struct SiteMailSubject {
     pub host: String,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub checks: Vec<MailCheck>,
-    /// Set for a sending address; absent for a mail server.
+    /// Set for a sending address; absent for anything else.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub address: Option<String>,
+    /// Set for a port mail apps use.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub port: Option<i64>,
+    /// Absent for a mail server or a sending address.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<SiteMailSubjectRole>,
+}
+
+/// Absent for a mail server or a sending address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteMailSubjectRole {
+    #[serde(rename = "domain")]
+    Domain,
+    #[serde(rename = "client")]
+    Client,
+}
+
+impl SiteMailSubjectRole {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Domain => "domain",
+            Self::Client => "client",
+        }
+    }
 }
 
 /// Site dmarc report request.
@@ -373,7 +541,8 @@ impl SitePostmasterStatus {
 }
 
 impl CustdClient {
-    /// Check a domain's mail servers and sending addresses now; no mail is sent.
+    /// Check a domain's mail, and the encryption of its website and mail servers, now; no mail is
+    /// sent.
     pub fn request_site_mail_check(
         &self,
         domain_uuid: &str,
@@ -390,7 +559,8 @@ impl CustdClient {
         self.call(Method::Post, &path, NO_BODY)
     }
 
-    /// Get a domain's sending addresses and the latest check of them and its mail servers.
+    /// Get a domain's sending addresses and the latest check of its mail records, servers and mail
+    /// app ports.
     pub fn get_site_mail_check(
         &self,
         domain_uuid: &str,

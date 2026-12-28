@@ -1,13 +1,16 @@
 use custd_sdk::{
-    SiteAlertDestination, SiteAlertDestinationList, SiteAlertDestinationRequest,
-    SiteDmarcReportRequest, SiteDmarcReports, SiteDnsCheck, SiteDnsExpectationList,
-    SiteDnsExpectationsRequest, SiteDnsHistory, SiteDomain, SiteHeartbeatCreate,
-    SiteHeartbeatCredential, SiteHeartbeatList, SiteIncident, SiteIncidentListResponse,
-    SiteMailCheck, SiteMailComplaintRequest, SiteMailComplaints, SiteMailSendersRequest,
-    SiteMaintenanceWindow, SiteMaintenanceWindowRequest, SiteMaintenanceWindows,
-    SitePostmasterReadingRequest, SitePostmasterSummary, SitePrivateUptimeCredential,
-    SitePrivateUptimeMonitor, SitePrivateUptimeMonitorCreate, SitePrivateUptimeWork,
-    SiteProbeListResponse, SiteProbesRequest, SiteUptimeHistory,
+    EncryptionAdvisoryId, EncryptionAdvisoryReportList, EncryptionRecheck,
+    EncryptionRecheckRequest, SiteAlertDestination, SiteAlertDestinationList,
+    SiteAlertDestinationRequest, SiteCampaignLinkBatchRequest, SiteCampaignLinkBatchResult,
+    SiteCertificateHistory, SiteDmarcReportRequest, SiteDmarcReports, SiteDnsCheck,
+    SiteDnsExpectationList, SiteDnsExpectationsRequest, SiteDnsHistory, SiteDomain,
+    SiteEncryptionCheck, SiteHeartbeatCreate, SiteHeartbeatCredential, SiteHeartbeatList,
+    SiteIncident, SiteIncidentListResponse, SiteMailCheck, SiteMailComplaintRequest,
+    SiteMailComplaints, SiteMailSendersRequest, SiteMaintenanceWindow,
+    SiteMaintenanceWindowRequest, SiteMaintenanceWindows, SitePostmasterReadingRequest,
+    SitePostmasterSummary, SitePrivateUptimeCredential, SitePrivateUptimeMonitor,
+    SitePrivateUptimeMonitorCreate, SitePrivateUptimeWork, SiteProbeListResponse,
+    SiteProbesRequest, SiteRegionRun, SiteRegions, SiteRegionsRequest, SiteUptimeHistory,
 };
 
 use super::{body, round_trip};
@@ -150,11 +153,11 @@ pub fn rows() -> Vec<Row> {
         ),
         row(
             "admin-api GET /api/v1/site-domains/{domainUuid}/uptime-history",
-            "/api/v1/site-domains/d-1/uptime-history?responseDays=7&companySlug=acme",
+            "/api/v1/site-domains/d-1/uptime-history?responseDays=7&region=uk&companySlug=acme",
             |c| {
                 drop(
                     c.custd
-                        .get_site_uptime_history("d-1", Some(7), Some("acme")),
+                        .get_site_uptime_history("d-1", Some(7), Some("uk"), Some("acme")),
                 )
             },
             round_trip::<SiteUptimeHistory>,
@@ -205,6 +208,84 @@ pub fn rows() -> Vec<Row> {
                 ))
             },
             round_trip::<SiteDnsExpectationList>,
+        ),
+        row(
+            "admin-api GET /api/v1/site-domains/{domainUuid}/regions",
+            "/api/v1/site-domains/d-1/regions?companySlug=acme",
+            |c| drop(c.custd.list_site_regions("d-1", Some("acme"))),
+            round_trip::<SiteRegions>,
+        ),
+        row(
+            "admin-api PUT /api/v1/site-domains/{domainUuid}/regions",
+            "/api/v1/site-domains/d-1/regions?companySlug=acme",
+            |c| {
+                drop(c.custd.set_site_regions(
+                    "d-1",
+                    &body::<SiteRegionsRequest>(r#"{"regions":["uk"]}"#),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<SiteRegions>,
+        ),
+        row(
+            "admin-api POST /api/v1/site-domains/{domainUuid}/region-check",
+            "/api/v1/site-domains/d-1/region-check?companySlug=acme",
+            |c| drop(c.custd.request_site_region_check("d-1", Some("acme"))),
+            round_trip::<SiteRegionRun>,
+        ),
+        row(
+            "admin-api GET /api/v1/site-domains/{domainUuid}/region-check",
+            "/api/v1/site-domains/d-1/region-check?companySlug=acme",
+            |c| drop(c.custd.get_site_region_check("d-1", Some("acme"))),
+            round_trip::<SiteRegionRun>,
+        ),
+        row(
+            "admin-api GET /api/v1/site-domains/{domainUuid}/certificate-history",
+            "/api/v1/site-domains/d-1/certificate-history?companySlug=acme",
+            |c| drop(c.custd.get_site_certificate_history("d-1", Some("acme"))),
+            round_trip::<SiteCertificateHistory>,
+        ),
+        row(
+            "admin-api GET /api/v1/site-domains/{domainUuid}/encryption-check",
+            "/api/v1/site-domains/d-1/encryption-check?companySlug=acme",
+            |c| drop(c.custd.get_site_encryption_check("d-1", Some("acme"))),
+            round_trip::<SiteEncryptionCheck>,
+        ),
+        row(
+            "admin-api POST /api/v1/site-domains/{domainUuid}/campaign-links/batch",
+            "/api/v1/site-domains/d-1/campaign-links/batch?companySlug=acme",
+            |c| {
+                drop(c.custd.create_site_campaign_links_batch(
+                    "d-1",
+                    &body::<SiteCampaignLinkBatchRequest>(
+                        r#"{"campaign":"x","sources":[{"source":"x"}],"url":"x"}"#,
+                    ),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<SiteCampaignLinkBatchResult>,
+        ),
+        row(
+            "admin-api GET /api/v1/site-domains/encryption-advisories",
+            "/api/v1/site-domains/encryption-advisories?advisoryId=legacy-tls&companySlug=acme",
+            |c| {
+                drop(c.custd.list_site_encryption_advisories(
+                    Some(EncryptionAdvisoryId::LegacyTls),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<EncryptionAdvisoryReportList>,
+        ),
+        row(
+            "admin-api POST /api/v1/site-domains/encryption-recheck",
+            "/api/v1/site-domains/encryption-recheck?companySlug=acme",
+            |c| {
+                drop(c.custd.recheck_site_encryption(
+                    &body::<EncryptionRecheckRequest>(r#"{"advisoryId":"legacy-tls"}"#),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<EncryptionRecheck>,
         ),
         row(
             "admin-api GET /api/v1/site-domains/{domainUuid}/dns-history",

@@ -15,13 +15,15 @@ final readonly class SiteKeywordListRequest
      * @param string $name The list's name, unique within the Site.
      * @param list<string> $keywords 1 to 500 keywords; repeats ignoring case and spacing are dropped.
      * @param string|null $seedTerm An optional topic the list is about; its Wikipedia trend is read.
-     * @param bool|null $marketSampleEnabled Allow DeepSeek sampling of the public seed topic.
+     * @param bool|null $marketSampleEnabled Allow DeepSeek sampling of the public seed and top clusters.
+     * @param string|null $publishingDomain Optional host where list articles publish.
      */
     public function __construct(
         public string $name,
         public array $keywords,
         public ?string $seedTerm = null,
         public ?bool $marketSampleEnabled = null,
+        public ?string $publishingDomain = null,
     ) {
     }
 
@@ -37,6 +39,9 @@ final readonly class SiteKeywordListRequest
         }
         if ($this->marketSampleEnabled !== null) {
             $body['marketSampleEnabled'] = $this->marketSampleEnabled;
+        }
+        if ($this->publishingDomain !== null) {
+            $body['publishingDomain'] = $this->publishingDomain;
         }
 
         return $body;

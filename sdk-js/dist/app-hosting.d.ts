@@ -455,6 +455,8 @@ export type AppHostingPrivateAccessBulkRevoke = {
     externalOwnerId: string;
     revokedDeviceCount: number;
     revokedGrantCount: number;
+    revokedConnectorCount: number;
+    cancelledRequestCount: number;
 };
 /** App hosting private access connector. */
 export type AppHostingPrivateAccessConnector = {
@@ -468,6 +470,8 @@ export type AppHostingPrivateAccessConnector = {
     externalOwnerLabel: string | null;
     createdAt: string;
     revokedAt: string | null;
+    lastHandshakeAt?: string;
+    online?: boolean;
 };
 /** App hosting private access connector list. */
 export type AppHostingPrivateAccessConnectorList = {
@@ -486,6 +490,7 @@ export type AppHostingPrivateAccessConnectorTarget = {
     remoteHost: string;
     remotePort: number;
     protocol: string;
+    serviceHostname?: string;
 };
 /** App hosting private access connector target list. */
 export type AppHostingPrivateAccessConnectorTargetList = {
@@ -646,6 +651,7 @@ export type AppHostingPrivateAccessHistory = {
     eventsSent: number | null;
     eventsDropped: number | null;
     eventsLastError: string | null;
+    truncated?: boolean;
 };
 /** App hosting private access history item. */
 export type AppHostingPrivateAccessHistoryItem = {
@@ -872,13 +878,13 @@ export type AppHostingServer = {
     port: number;
     /** Left out, the repository's default branch. */
     branch?: string;
-    /** When GitHub pushes deploy the server; manual waits for an explicit deploy call. */
-    deployTrigger?: AppHostingServerDeployTrigger;
     /**
      * The command that builds the server in the source root, such as ["go", "build", "-o", "bin/server", "."];
      * a compiled runtime's build must write the executable runCommand names. 1 to 32 items.
      */
     buildCommand?: string[];
+    /** When GitHub pushes deploy the server; manual waits for an explicit deploy call. */
+    deployTrigger?: AppHostingServerDeployTrigger;
     /** Public values; DATABASE_URL, S3_* and CUSTD_* are reserved. */
     env?: AppHostingEnvVar[];
     /**
@@ -966,6 +972,8 @@ export type AppHostingStorageVolume = {
     /** 1 to 1048576. */
     sizeMib: number;
 };
+/** Include database TLS CA material (default true); false for polling. */
+export type GetAppHostingPrivateAccessIncludeTls = "true" | "false";
 /** Optional request status filter. */
 export type ListAppHostingPrivateAccessRequestsStatus = "pending" | "approved" | "denied" | "cancelled" | "lapsed";
 /** The company and app environment a hosting call acts on. */
@@ -983,6 +991,11 @@ export type AppHostingLogHistoryQuery = {
     end?: string;
     /** Maximum entries, at most 200. Defaults to Hosting's 100 when zero. */
     limit?: number;
+};
+/** The options of `getAppHostingPrivateAccess`. */
+export type AppHostingPrivateAccessRequestOptions = RequestOptions & {
+    /** Include database TLS CA material (default true); false for polling. */
+    include_tls?: GetAppHostingPrivateAccessIncludeTls;
 };
 /** What `getAppHostingPrivateAccessHistory` asks for. */
 export type GetAppHostingPrivateAccessHistoryQuery = {
@@ -1066,7 +1079,7 @@ export declare class AppHostingClient {
     /** Read the app's recent output. */
     logs(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingLogs>;
     /** Read private access overview. */
-    getAppHostingPrivateAccess(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingPrivateAccessOverview>;
+    getAppHostingPrivateAccess(env: AppHostingEnvironment, options?: AppHostingPrivateAccessRequestOptions): Promise<AppHostingPrivateAccessOverview>;
     /** Create a site connector target. */
     createAppHostingPrivateAccessConnectorTarget(env: AppHostingEnvironment, body: AppHostingPrivateAccessCreateConnectorTargetRequest, options?: RequestOptions): Promise<AppHostingPrivateAccessConnectorTarget>;
     /** List site connector targets. */
@@ -1087,6 +1100,8 @@ export declare class AppHostingClient {
     deleteAppHostingPrivateAccessConnector(env: AppHostingEnvironment, connectorUuid: string, options?: RequestOptions): Promise<void>;
     /** Read current private access. */
     getAppHostingPrivateAccessCurrentAccess(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingPrivateAccessCurrentAccess>;
+    /** Export current private access. */
+    exportAppHostingPrivateAccessCurrentAccess(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingPrivateAccessCurrentAccess>;
     /** Enroll a private access device. */
     enrollAppHostingPrivateAccessDevice(env: AppHostingEnvironment, body: AppHostingPrivateAccessEnrollDeviceRequest, options?: RequestOptions): Promise<AppHostingPrivateAccessDevice>;
     /**

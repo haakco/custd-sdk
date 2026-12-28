@@ -157,6 +157,49 @@ impl SiteAnalyticsUnavailableReport {
     }
 }
 
+/// Site campaign link batch item.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct SiteCampaignLinkBatchItem {
+    /// utm_source, such as linkedin, x or newsletter.
+    pub source: String,
+    /// Optional utm_content override.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
+    /// Optional utm_medium override; defaults to batch medium or conventional medium for source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub medium: Option<String>,
+    /// Optional utm_term override.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub term: Option<String>,
+}
+
+/// Site campaign link batch request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct SiteCampaignLinkBatchRequest {
+    /// The page the links open, on the domain's host.
+    pub url: String,
+    /// utm_campaign shared by every link in the batch.
+    pub campaign: String,
+    /// 1 to 20 sources to tag for this page and campaign.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub sources: Vec<SiteCampaignLinkBatchItem>,
+    /// Optional default utm_medium for items that omit medium.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub medium: Option<String>,
+}
+
+/// Site campaign link batch result.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteCampaignLinkBatchResult {
+    pub url: String,
+    pub campaign: String,
+    pub created_count: i64,
+    pub existing_count: i64,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub links: Vec<SiteCampaignLink>,
+}
+
 /// Site campaign link request.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SiteCampaignLinkRequest {
@@ -471,6 +514,24 @@ impl CustdClient {
             company_slug,
         );
         self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Create or return tagged UTM links for one page across multiple sources.
+    pub fn create_site_campaign_links_batch(
+        &self,
+        domain_uuid: &str,
+        request: &SiteCampaignLinkBatchRequest,
+        company_slug: Option<&str>,
+    ) -> Result<SiteCampaignLinkBatchResult> {
+        let path = api_path(
+            format!(
+                "/api/v1/site-domains/{}/campaign-links/batch",
+                path_value(domain_uuid)?
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Post, &path, Some(request))
     }
 
     /// Archive a campaign link, keeping it listed.

@@ -7,7 +7,7 @@ use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
-use crate::{Result, SiteDnsCheckState};
+use crate::{Result, SiteDnsCheckState, SiteDnsRecord, SiteDnsRecordType};
 
 /// Dns answer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -193,6 +193,40 @@ impl SiteDnsPurpose {
     }
 }
 
+/// Dns operator.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SiteDnsOperator {
+    pub role: SiteDnsOperatorRole,
+    pub name: String,
+    /// The nameserver, alias, address or mail server that names it.
+    pub evidence: String,
+}
+
+/// Dns operator role.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteDnsOperatorRole {
+    #[serde(rename = "dns")]
+    Dns,
+    #[serde(rename = "edge")]
+    Edge,
+    #[serde(rename = "host")]
+    Host,
+    #[serde(rename = "mail")]
+    Mail,
+}
+
+impl SiteDnsOperatorRole {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Dns => "dns",
+            Self::Edge => "edge",
+            Self::Host => "host",
+            Self::Mail => "mail",
+        }
+    }
+}
+
 /// Dns period.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -281,62 +315,6 @@ impl SiteDnsAnswerState {
     }
 }
 
-/// Dns record.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SiteDnsRecord {
-    pub record_type: SiteDnsRecordType,
-    pub content: String,
-    /// At least 0.
-    pub ttl_seconds: i64,
-}
-
-/// Dns record record type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum SiteDnsRecordType {
-    #[serde(rename = "A")]
-    A,
-    #[serde(rename = "AAAA")]
-    Aaaa,
-    #[serde(rename = "CNAME")]
-    Cname,
-    #[serde(rename = "MX")]
-    Mx,
-    #[serde(rename = "NS")]
-    Ns,
-    #[serde(rename = "SOA")]
-    Soa,
-    #[serde(rename = "TXT")]
-    Txt,
-    #[serde(rename = "CAA")]
-    Caa,
-    #[serde(rename = "DS")]
-    Ds,
-    #[serde(rename = "DNSKEY")]
-    Dnskey,
-    #[serde(rename = "RRSIG")]
-    Rrsig,
-}
-
-impl SiteDnsRecordType {
-    /// The wire value.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::A => "A",
-            Self::Aaaa => "AAAA",
-            Self::Cname => "CNAME",
-            Self::Mx => "MX",
-            Self::Ns => "NS",
-            Self::Soa => "SOA",
-            Self::Txt => "TXT",
-            Self::Caa => "CAA",
-            Self::Ds => "DS",
-            Self::Dnskey => "DNSKEY",
-            Self::Rrsig => "RRSIG",
-        }
-    }
-}
-
 /// Dns snapshot.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -346,6 +324,38 @@ pub struct SiteDnsSnapshot {
     pub lookups: Vec<SiteDnsLookup>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub health: Option<SiteDnsHealth>,
+    /// Who runs the DNS, website edge or host, and mail, where a record shows it.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub operators: Vec<SiteDnsOperator>,
+    /// Hidden when an edge answers for the website.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<SiteDnsSnapshotOrigin>,
+}
+
+/// Hidden when an edge answers for the website.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteDnsSnapshotOrigin {
+    #[serde(rename = "shown")]
+    Shown,
+    #[serde(rename = "hidden")]
+    Hidden,
+    #[serde(rename = "unknown")]
+    Unknown,
+}
+
+impl SiteDnsSnapshotOrigin {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Shown => "shown",
+            Self::Hidden => "hidden",
+            Self::Unknown => "unknown",
+        }
+    }
 }
 
 /// Domain move.

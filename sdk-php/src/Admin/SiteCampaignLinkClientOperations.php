@@ -7,6 +7,8 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Admin;
 
 use HaakCo\Custd\Admin\SiteDomain\SiteCampaignLink;
+use HaakCo\Custd\Admin\SiteDomain\SiteCampaignLinkBatchRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteCampaignLinkBatchResult;
 use HaakCo\Custd\Admin\SiteDomain\SiteCampaignLinkList;
 use HaakCo\Custd\Admin\SiteDomain\SiteCampaignLinkRequest;
 use HaakCo\Custd\Path;
@@ -53,6 +55,25 @@ trait SiteCampaignLinkClientOperations
             'GET',
             '/api/v1/site-domains/' . Path::segment($domainUuid) . '/campaign-links',
             ['archived' => $includeArchived, 'companySlug' => $companySlug],
+        ));
+    }
+
+    /**
+     * Create or return tagged UTM links for one page across multiple sources.
+     *
+     * @param string $domainUuid Site domain UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function createCampaignLinksBatch(
+        string $domainUuid,
+        SiteCampaignLinkBatchRequest $request,
+        ?string $companySlug = null,
+    ): SiteCampaignLinkBatchResult {
+        return SiteCampaignLinkBatchResult::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . '/campaign-links/batch',
+            ['companySlug' => $companySlug],
+            $request->serialise(),
         ));
     }
 

@@ -7,7 +7,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Admin\AuthProject;
 
 /**
- * Application membership choice role.
+ * Application principal membership view role.
  * A value Custd adds later still decodes as a plain string.
  */
 final class ApplicationMembershipRole

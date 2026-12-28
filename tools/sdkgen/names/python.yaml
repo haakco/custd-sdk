@@ -351,7 +351,7 @@ operations:
   getAppHostingStatus: {method: status, args: [env]}
   getAppHostingUsage: {method: usage, args: [env, range]}
   getAppHostingUsageLive: {method: usage_live, args: [env, speed]}
-  getAppHostingPrivateAccess: {args: [env]}
+  getAppHostingPrivateAccess: {args: [env, include_tls]}
   reconcileAppHostingPrivateAccess: {args: [env]}
   listAppHostingPrivateAccessDevices: {args: [env, '*', external_owner_id]}
   enrollAppHostingPrivateAccessDevice: {args: [env, request=body]}
@@ -378,6 +378,7 @@ operations:
   getAppHostingPrivateAccessCurrentAccess: {args: [env]}
   getAppHostingPrivateAccessHistory: {args: [env, '*', since, until, limit]}
   exportAppHostingPrivateAccessHistory: {args: [env, '*', format, since, until]}
+  exportAppHostingPrivateAccessCurrentAccess: {args: [env, '*', format]}
   restoreAppHostingBucketObject: {method: restore_bucket_object, args: [env, request=body], prepare: no_blank_text}
   listAppHostingBucketVersions: {method: list_bucket_versions, group: {argument: query, type: AppHostingBucketVersionQuery}, args: [env, query], prepare: positive_limit}
   listAppHostingDatabaseBackupSources: {method: database_backup_sources, args: [env]}
@@ -681,9 +682,18 @@ operations:
   scheduleSiteMaintenance: {method: schedule_maintenance}
   cancelSiteMaintenance: {method: cancel_maintenance}
   listSiteProbes: {method: list_probes}
+  listSiteRegions: {method: list_regions}
+  setSiteRegions: {method: set_regions}
+  requestSiteRegionCheck: {method: request_region_check}
+  getSiteRegionCheck: {method: get_region_check}
+  getSiteCertificateHistory: {method: get_certificate_history}
+  createSiteCampaignLinksBatch: {method: create_campaign_links_batch}
+  getSiteEncryptionCheck: {method: get_encryption_check}
+  listSiteEncryptionAdvisories: {method: list_encryption_advisories}
+  recheckSiteEncryption: {method: recheck_encryption}
   setSiteProbes: {method: set_probes, args: [domain_uuid, probes, '*', company_slug]}
   requestSiteUptimeCheck: {method: request_uptime_check}
-  getSiteUptimeHistory: {method: get_uptime_history, args: [domain_uuid, response_days, '*', company_slug]}
+  getSiteUptimeHistory: {method: get_uptime_history, args: [domain_uuid, response_days, '*', company_slug, region]}
   unpublishSiteStatusPage: {method: unpublish_status_page}
   getSiteStatusPageSettings: {method: get_status_page_settings}
   publishSiteStatusPage: {method: publish_status_page}
@@ -1006,6 +1016,30 @@ operations:
   rotateSiteMobileErrorKey: {args: [site_uuid, key_uuid, 'body=body?', '*', company_slug], prepare: key_overlap}
 
 types:
+  admin-api:SiteRegionPlaceStatus: SiteRegionStatus
+  admin-api:SiteRegionCheckProtocol: SiteProbeProtocol
+  admin-api:SiteRegionRunCheckProtocol: SiteProbeProtocol
+  admin-api:CertificatePeriod: SiteCertificatePeriod
+  admin-api:DNSOperator: SiteDNSOperator
+  admin-api:DNSOperatorRole: SiteDNSOperatorRole
+  admin-api:EncryptionAdvisoryEndpointService: EncryptionService
+  admin-api:EncryptionAdvisoryReportId: EncryptionAdvisoryID
+  admin-api:EncryptionAdvisoryResultAdvisoryId: EncryptionAdvisoryID
+  admin-api:EncryptionAdvisoryResultVerdict: EncryptionVerdict
+  admin-api:EncryptionOfferAnswer: EncryptionAnswer
+  admin-api:EncryptionRecheckAdvisoryId: EncryptionAdvisoryID
+  admin-api:EncryptionRecheckRequestAdvisoryId: EncryptionAdvisoryID
+  admin-api:EncryptionWeaknessAnswer: EncryptionAnswer
+  admin-api:ListSiteEncryptionAdvisoriesAdvisoryId: EncryptionAdvisoryID
+  admin-api:MailDKIMKey: SiteMailDKIMKey
+  admin-api:MailRecords: SiteMailRecords
+  admin-api:MailRecordsMtaStsMode: SiteMailMTASTSMode
+  admin-api:MailRecordsRouting: SiteMailRouting
+  admin-api:PageFile: SitePageFile
+  admin-api:PageFileOutcome: SitePageFileOutcome
+  admin-api:RemoteReply: SiteRemoteReply
+  admin-api:RemoteTLS: SiteRemoteTLS
+  admin-api:SiteEncryptionEndpointService: EncryptionService
   admin-api:MCPApprovalSummaryStatus: MCPApprovalStatus
   # A client's own systems and stored metrics.
   analytics-api:ClientSystem: TelemetrySystem
@@ -1802,7 +1836,6 @@ types:
   admin-api:SiteAIKeyRefusalReason: SiteAIKeyRefusal
   admin-api:SiteAISettingsKeyAttention: SiteAIKeyAttention
   admin-api:ApplicationPrincipalIdentityExportTraitsStatus: ApplicationIdentityTraitsStatus
-  admin-api:ApplicationMembershipChoiceRole: ApplicationMembershipRole
   admin-api:ApplicationPrincipalMembershipViewRole: ApplicationMembershipRole
   admin-api:ApplicationProfileFieldEditableBy: AuthProjectProfileEditor
   admin-api:ProfileFieldEditableBy: AuthProjectProfileEditor

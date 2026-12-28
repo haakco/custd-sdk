@@ -16,6 +16,7 @@ final readonly class SitePageFinding
     /**
      * @param SiteRule::* $rule
      * @param SiteFindingSeverity::* $severity
+     * @param string|null $searchEffect What an operational problem does to search.
      */
     public function __construct(
         public string $rule,
@@ -26,6 +27,7 @@ final readonly class SitePageFinding
         public string $fix,
         public string $source,
         public SiteRemedy $remedy,
+        public ?string $searchEffect = null,
     ) {
     }
 
@@ -40,6 +42,7 @@ final readonly class SitePageFinding
             Fields::string($payload, 'fix'),
             Fields::string($payload, 'source'),
             SiteRemedy::fromPayload(Fields::object($payload, 'remedy')),
+            Fields::optionalString($payload, 'searchEffect'),
         );
     }
 }

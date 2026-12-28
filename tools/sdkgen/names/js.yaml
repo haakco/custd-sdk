@@ -340,7 +340,9 @@ operations:
   setAppHostingEnvironmentLimit: {method: setEnvironmentLimit}
   declareAppHosting: {method: declare}
   setAppHostingSecret: {method: setSecret, args: [env, name, body.value, options]}
+  getAppHostingPrivateAccess: {args: [env, options], options: AppHostingPrivateAccessRequestOptions}
   exportAppHostingPrivateAccessHistory: {send: {format: json}}
+  exportAppHostingPrivateAccessCurrentAccess: {send: {format: json}}
   listAppHostingBucketVersions: {prepare: assertBucketVersionLimit, query: AppHostingBucketVersionQuery}
   listAppHostingDatabaseExports: {method: databaseExports}
   getAppHostingFleetMigration: {method: getAppHostingOrgDatabaseFleetMigration}
@@ -644,7 +646,16 @@ operations:
   listSiteIncidents: {method: listIncidents}
   listSiteMaintenance: {method: listMaintenance}
   listSiteProbes: {method: listProbes}
-  getSiteUptimeHistory: {method: getUptimeHistory}
+  listSiteRegions: {method: listRegions}
+  setSiteRegions: {method: setRegions}
+  requestSiteRegionCheck: {method: requestRegionCheck}
+  getSiteRegionCheck: {method: getRegionCheck}
+  getSiteCertificateHistory: {method: getCertificateHistory}
+  createSiteCampaignLinksBatch: {method: createCampaignLinksBatch}
+  getSiteEncryptionCheck: {method: getEncryptionCheck}
+  listSiteEncryptionAdvisories: {method: listEncryptionAdvisories}
+  recheckSiteEncryption: {method: recheckEncryption}
+  getSiteUptimeHistory: {method: getUptimeHistory, args: [domainUuid, responseDays, options], options: SiteUptimeRequestOptions}
   createSiteHeartbeat: {method: createHeartbeat}
   rotateSiteHeartbeat: {method: rotateHeartbeat}
   acknowledgeSiteIncident: {method: acknowledgeIncident}
@@ -967,6 +978,30 @@ operations:
   searchTelemetryTraces: {empty_body: true}
 
 types:
+  admin-api:SiteRegionPlaceStatus: SiteRegionStatus
+  admin-api:SiteRegionCheckProtocol: SiteProbeProtocol
+  admin-api:SiteRegionRunCheckProtocol: SiteProbeProtocol
+  admin-api:CertificatePeriod: SiteCertificatePeriod
+  admin-api:DNSOperator: SiteDNSOperator
+  admin-api:DNSOperatorRole: SiteDNSOperatorRole
+  admin-api:EncryptionAdvisoryEndpointService: EncryptionService
+  admin-api:EncryptionAdvisoryReportId: EncryptionAdvisoryID
+  admin-api:EncryptionAdvisoryResultAdvisoryId: EncryptionAdvisoryID
+  admin-api:EncryptionAdvisoryResultVerdict: EncryptionVerdict
+  admin-api:EncryptionOfferAnswer: EncryptionAnswer
+  admin-api:EncryptionRecheckAdvisoryId: EncryptionAdvisoryID
+  admin-api:EncryptionRecheckRequestAdvisoryId: EncryptionAdvisoryID
+  admin-api:EncryptionWeaknessAnswer: EncryptionAnswer
+  admin-api:ListSiteEncryptionAdvisoriesAdvisoryId: EncryptionAdvisoryID
+  admin-api:MailDKIMKey: SiteMailDKIMKey
+  admin-api:MailRecords: SiteMailRecords
+  admin-api:MailRecordsMtaStsMode: SiteMailMTASTSMode
+  admin-api:MailRecordsRouting: SiteMailRouting
+  admin-api:PageFile: SitePageFile
+  admin-api:PageFileOutcome: SitePageFileOutcome
+  admin-api:RemoteReply: SiteRemoteReply
+  admin-api:RemoteTLS: SiteRemoteTLS
+  admin-api:SiteEncryptionEndpointService: EncryptionService
   admin-api:MCPApprovalSummaryStatus: MCPApprovalStatus
   # A client's own systems and stored metrics.
   analytics-api:ClientSystem: TelemetrySystem
@@ -2229,8 +2264,8 @@ types:
   schema-registry:SchemaStateResponse: EventSchemaStateResult
   schema-registry:ServiceValidationIssueResponse: SchemaValidationIssue
   schema-registry:ValidateSchemaRequest: SchemaValidationRequest
-  admin-api:SiteProbeSpec: {name: SiteProbeSpec, union: {tag: kind, cases: {ping: [], tcp: [port], http-delivery: ["protocol?"]}}}
-  admin-api:SiteProbe: {name: SiteProbe, union: {tag: kind, cases: {ping: [], tcp: [port], http-delivery: ["protocol?"]}}}
+  admin-api:SiteProbeSpec: {name: SiteProbeSpec, union: {tag: kind, cases: {ping: [], tcp: [port], http-delivery: ["protocol?"], page: ["protocol?"]}}}
+  admin-api:SiteProbe: {name: SiteProbe, union: {tag: kind, cases: {ping: [], tcp: [port], http-delivery: ["protocol?"], page: ["protocol?"]}}}
   admin-api:CampaignContactValue: {name: CampaignContactValue, union: {cases: [[text], [integer], [boolean], [date]]}}
   admin-api:SiteAIConsentRequest: {name: SiteAIConsentRequest, union: {tag: action, cases: {grant: [termsVersion], revoke: []}}}
   billing:IssueUsageResult: {name: IssueUsageResult, union: {tag: status, cases: {invoice_issued: [invoice], no_amount_due: []}}}

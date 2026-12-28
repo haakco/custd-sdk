@@ -30,8 +30,9 @@ use custd_sdk::{
     AppHostingPrivateAccessTargetModeRequest, AppHostingPrivateAccessTargetModeRequestAccessMode,
     AppHostingPrivateAccessTargetModeResult, AppHostingResourceStatus, AppHostingScheduleJobs,
     AppHostingScheduleRunAccepted, AppHostingScheduleRunLog, AppHostingScopedDatabaseRestore,
-    AppHostingSelectedRepository, AppHostingStatus, ListAppHostingPrivateAccessRequestsStatus,
-    ResourceUsageLive, ResourceUsageRange, ResourceUsageReport, ResourceUsageSpeed,
+    AppHostingSelectedRepository, AppHostingStatus, GetAppHostingPrivateAccessIncludeTls,
+    ListAppHostingPrivateAccessRequestsStatus, ResourceUsageLive, ResourceUsageRange,
+    ResourceUsageReport, ResourceUsageSpeed,
 };
 
 use super::round_trip;
@@ -489,8 +490,13 @@ fn domain_rows() -> Vec<Row> {
         ),
         row(
             "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access",
-            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access",
-            |c| drop(c.custd.get_app_hosting_private_access(&env())),
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access?include_tls=false",
+            |c| {
+                drop(c.custd.get_app_hosting_private_access(
+                    &env(),
+                    Some(GetAppHostingPrivateAccessIncludeTls::False),
+                ))
+            },
             round_trip::<AppHostingPrivateAccessOverview>,
         ),
         row(
@@ -781,6 +787,17 @@ fn domain_rows() -> Vec<Row> {
                 drop(
                     c.custd
                         .get_app_hosting_private_access_current_access(&env()),
+                )
+            },
+            round_trip::<AppHostingPrivateAccessCurrentAccess>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/current-access/export",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/current-access/export?format=json",
+            |c| {
+                drop(
+                    c.custd
+                        .export_app_hosting_private_access_current_access(&env()),
                 )
             },
             round_trip::<AppHostingPrivateAccessCurrentAccess>,
