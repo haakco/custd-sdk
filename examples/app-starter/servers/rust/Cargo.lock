@@ -547,8 +547,8 @@ dependencies = [
 
 [[package]]
 name = "custd-sdk"
-version = "3.214.0"
-source = "git+https://github.com/haakco/custd-sdk?tag=v3.214.0#4a04e500c844c697ab531cf6e602e301368f3e5e"
+version = "3.215.0"
+source = "git+https://github.com/haakco/custd-sdk?tag=v3.215.0#cc2211d467b5cdae4ab8f8a90455cdb3a0b86db4"
 dependencies = [
  "base64 0.23.1",
  "jiff",
