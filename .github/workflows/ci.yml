@@ -473,13 +473,17 @@ jobs:
           key: ${{ runner.os }}-custd-starter-cargo-1.100.1-${{ hashFiles('examples/app-starter/servers/rust/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-custd-starter-cargo-1.100.1-
-      # The web server of Custd Hosting's Laravel image, at the version that image uses.
+      # The web server of Custd Hosting's Laravel image, at the version that image uses. Its project rebuilds
+      # the file under the same version, so check its signature: a recorded checksum goes stale.
       - name: Install FrankenPHP
         if: matrix.server == 'laravel'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           curl -fsSL -o frankenphp \
             https://github.com/php/frankenphp/releases/download/v1.14.3/frankenphp-linux-x86_64
-          echo 'e1bfb6235af3d98b8c7a0d3d03ccb191aeabeec8d5edcb31d3606e9220ea4656  frankenphp' | sha256sum -c -
+          gh attestation verify frankenphp --repo php/frankenphp \
+            --signer-workflow php/frankenphp/.github/workflows/static.yaml --deny-self-hosted-runners
           sudo install -m 0755 frankenphp /usr/local/bin/frankenphp
           rm frankenphp
           sudo update-alternatives --set php /usr/bin/php8.5

@@ -24,10 +24,10 @@ final readonly class Server
      *     empty for the repository root. The build still sees the whole repository. At most 256 characters.
      * @param list<SecretEnv>|null $secrets Secret values, by name only. Set each value with Set a secret value;
      *     the app starts once every one has a value.
-     * @param list<string>|null $systemPackages Operating-system packages the server runs with, such as tesseract
-     *     or poppler, each matching ^[a-z][a-z0-9-]{0,62}$. Hosting serves the release from its runtime
-     *     variant that carries them and refuses a name the runtime does not offer. 1 to 16 items. No repeated
-     *     items.
+     * @param list<string>|null $systemPackages Operating-system packages the server runs with, each matching
+     *     ^[a-z][a-z0-9-]{0,62}$. Use the names of the runtime's distribution, such as tesseract-ocr or
+     *     poppler-utils on Debian. Hosting installs them with the build and refuses a name the distribution
+     *     does not offer. 1 to 16 items. No repeated items.
      * @param list<string>|null $buildCommand The command that builds the server in the source root, such as
      *     ["go", "build", "-o", "bin/server", "."]; a compiled runtime's build must write the executable
      *     runCommand names. 1 to 32 items.
