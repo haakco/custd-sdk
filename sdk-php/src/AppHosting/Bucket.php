@@ -14,7 +14,7 @@ use HaakCo\Custd\Fields;
 final readonly class Bucket
 {
     /**
-     * @param AppHostingBucketVersioning::*|null $versioning Object versioning mode; empty means off.
+     * @param AppHostingBucketVersioning::*|null $versioning Versioning mode; empty keeps current.
      * @param int|null $noncurrentRetentionDays 1 to 365.
      */
     public function __construct(
