@@ -15,15 +15,7 @@ runs:
       with:
         go-version-file: sdk-go/go.mod
         cache: false
-    # Keep the toolchain in step with the rust pin in mise.toml.
-    - name: Install rustfmt
-      shell: bash
-      env:
-        RUSTUP_UPDATE_ROOT: https://static.rust-lang.org/rustup
-      run: |
-        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-          | sh -s -- -y --profile minimal --default-toolchain 1.100.1 --component rustfmt
-        echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+    - uses: ./.github/actions/setup-rust
     - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
       with:
         node-version: 26.15.0

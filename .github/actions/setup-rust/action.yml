@@ -1,0 +1,28 @@
+name: Set up Rust
+description: Uses the Rust that the runner image carries, at the version mise.toml pins.
+
+outputs:
+  version:
+    description: The pinned Rust version, for cache keys.
+    value: ${{ steps.rust.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    # The image keeps Rust in the runner user's home, and these jobs run as root with another home.
+    # A version the image lacks is downloaded through the cluster's package cache.
+    - name: Select the pinned Rust
+      id: rust
+      shell: bash
+      run: |
+        version="$(sed -n 's/^rust = "\(.*\)"$/\1/p' mise.toml)"
+        [[ -n "$version" ]] || { echo "::error::mise.toml has no rust pin"; exit 1; }
+        export RUSTUP_HOME=/home/runner/.rustup
+        export PATH="/home/runner/.cargo/bin:$PATH"
+        rustup toolchain install "$version" --profile minimal --component clippy,rustfmt --no-self-update
+        {
+          echo "RUSTUP_HOME=$RUSTUP_HOME"
+          echo "RUSTUP_TOOLCHAIN=$version"
+        } >> "$GITHUB_ENV"
+        echo /home/runner/.cargo/bin >> "$GITHUB_PATH"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
