@@ -1,5 +1,5 @@
 # Exact versions, so every install is the same. Custd installs this file beside the server, in .hosting-deps.
-custd-sdk @ git+https://github.com/haakco/custd-sdk.git@v3.216.0#subdirectory=sdk-python
+custd-sdk @ git+https://github.com/haakco/custd-sdk.git@v3.217.0#subdirectory=sdk-python
 psycopg[binary]==3.3.11
 psycopg-pool==3.3.4
 starlette==1.11.2
