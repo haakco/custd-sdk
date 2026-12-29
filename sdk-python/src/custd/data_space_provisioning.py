@@ -14,8 +14,13 @@ from .shared_types import (
     CampaignEmailRevision,
     CampaignRenderResult,
     DataSpaceEntitlementState,
+    PrivacyErasure,
+    PrivacyErasureSelector,
     StorageMeasurementState,
 )
+
+# Customer data retention state.
+CustomerDataRetentionState = Literal["set", "not_set", "mixed"]
 
 # Data space erasure status.
 DataSpaceErasureStatus = Literal["requested", "erasing", "completed", "failed"]
@@ -66,6 +71,23 @@ class CampaignDraftSource(TypedDict):
     variables: dict[str, str]
 
 
+class CustomerDataRetention(TypedDict):
+    """Customer data retention."""
+
+    state: CustomerDataRetentionState
+    keepUntilDeleted: bool
+    maxAgeSeconds: NotRequired[int]
+
+
+class CustomerDataRetentionRequest(TypedDict):
+    """Customer data retention request."""
+
+    # Keep the data until it is deleted. Omitted means false.
+    keepUntilDeleted: NotRequired[bool]
+    # Delete data older than this. Required unless keepUntilDeleted is true.
+    maxAgeSeconds: NotRequired[int]
+
+
 class DataSpace(TypedDict):
     """Data space."""
 
@@ -97,6 +119,17 @@ class DataSpaceListResponse(TypedDict):
 
     dataSpaces: list[DataSpace]
     entitlement: DataSpaceEntitlementState
+
+
+class DataSpacePrivacyErasureRequest(TypedDict):
+    """Data space privacy erasure request."""
+
+    selector: PrivacyErasureSelector
+    reason: str
+    # Omitted means false.
+    forceNow: NotRequired[bool]
+    # Your own ID; repeating it returns the same erasure.
+    redactionId: NotRequired[str]
 
 
 class SigningRefusalCounts(TypedDict):
@@ -285,6 +318,79 @@ class DataSpaceProvisioningClient:
                 "GET",
                 f"/api/v1/data-spaces/{segment(slug)}/erasure",
                 query={"parentCompanySlug": parent_company_slug},
+            ),
+        )
+
+    def create_privacy_erasure(
+        self, slug: str, erasure: DataSpacePrivacyErasureRequest, parent_company_slug: str | None = None
+    ) -> PrivacyErasure:
+        """Erase one person's data from a data space.
+
+        ``slug``: Data space slug (child company).
+        ``parent_company_slug``: Platform administrator only: parent company to act for.
+        """
+        return decode(
+            PrivacyErasure,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/data-spaces/{segment(slug)}/privacy-erasures",
+                query={"parentCompanySlug": parent_company_slug},
+                body=erasure,
+            ),
+        )
+
+    def get_privacy_erasure(
+        self, slug: str, request_uuid: str, parent_company_slug: str | None = None
+    ) -> PrivacyErasure:
+        """Get a person's erasure from a data space.
+
+        ``slug``: Data space slug (child company).
+        ``request_uuid``: Privacy erasure request UUID.
+        ``parent_company_slug``: Platform administrator only: parent company to act for.
+        """
+        return decode(
+            PrivacyErasure,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/data-spaces/{segment(slug)}/privacy-erasures/{segment(request_uuid)}",
+                query={"parentCompanySlug": parent_company_slug},
+            ),
+        )
+
+    def get_retention(self, slug: str, parent_company_slug: str | None = None) -> CustomerDataRetention:
+        """Get how long a data space keeps customer data.
+
+        ``slug``: Data space slug (child company).
+        ``parent_company_slug``: Platform administrator only: parent company to act for.
+        """
+        return decode(
+            CustomerDataRetention,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/data-spaces/{segment(slug)}/retention",
+                query={"parentCompanySlug": parent_company_slug},
+            ),
+        )
+
+    def set_retention(
+        self, slug: str, retention: CustomerDataRetentionRequest, parent_company_slug: str | None = None
+    ) -> CustomerDataRetention:
+        """Set how long a data space keeps customer data.
+
+        ``slug``: Data space slug (child company).
+        ``parent_company_slug``: Platform administrator only: parent company to act for.
+        """
+        return decode(
+            CustomerDataRetention,
+            send(
+                self._api,
+                "PUT",
+                f"/api/v1/data-spaces/{segment(slug)}/retention",
+                query={"parentCompanySlug": parent_company_slug},
+                body=retention,
             ),
         )
 

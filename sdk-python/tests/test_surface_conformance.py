@@ -1114,6 +1114,29 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api GET /api/v1/producer-provisioning/{clientId}/signing-keys": RouteCase(
         f"/api/v1/producer-provisioning/{U}/signing-keys", lambda c: c.provisioning.producers.get_signing_keys(U)
     ),
+    "admin-api GET /api/v1/data-spaces/{slug}/retention": RouteCase(
+        "/api/v1/data-spaces/acme/retention", lambda c: c.provisioning.data_spaces.get_retention("acme")
+    ),
+    "admin-api PUT /api/v1/data-spaces/{slug}/retention": RouteCase(
+        "/api/v1/data-spaces/acme/retention",
+        lambda c: c.provisioning.data_spaces.set_retention("acme", {"keepUntilDeleted": True, "maxAgeSeconds": 1}),
+    ),
+    "admin-api POST /api/v1/data-spaces/{slug}/privacy-erasures": RouteCase(
+        "/api/v1/data-spaces/acme/privacy-erasures",
+        lambda c: c.provisioning.data_spaces.create_privacy_erasure(
+            "acme",
+            {
+                "selector": {"type": "userUuid", "value": "u1"},
+                "reason": "request",
+                "forceNow": False,
+                "redactionId": "r1",
+            },
+        ),
+    ),
+    "admin-api GET /api/v1/data-spaces/{slug}/privacy-erasures/{requestUuid}": RouteCase(
+        f"/api/v1/data-spaces/acme/privacy-erasures/{U}",
+        lambda c: c.provisioning.data_spaces.get_privacy_erasure("acme", U),
+    ),
     "admin-api GET /api/v1/data-spaces/{slug}/signing-status": RouteCase(
         "/api/v1/data-spaces/acme/signing-status", lambda c: c.provisioning.data_spaces.get_signing_status("acme")
     ),
@@ -5165,6 +5188,20 @@ QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
     ),
     "admin-api DELETE /api/v1/data-spaces/{slug}": lambda c: c.provisioning.data_spaces.revoke("acme", "parent"),
     "admin-api POST /api/v1/data-spaces/{slug}/erasure": lambda c: c.provisioning.data_spaces.erase("acme", "parent"),
+    "admin-api GET /api/v1/data-spaces/{slug}/retention": (
+        lambda c: c.provisioning.data_spaces.get_retention("acme", "parent")
+    ),
+    "admin-api PUT /api/v1/data-spaces/{slug}/retention": (
+        lambda c: c.provisioning.data_spaces.set_retention("acme", {"keepUntilDeleted": True}, "parent")
+    ),
+    "admin-api POST /api/v1/data-spaces/{slug}/privacy-erasures": (
+        lambda c: c.provisioning.data_spaces.create_privacy_erasure(
+            "acme", {"selector": {"type": "userUuid", "value": "u1"}, "reason": "request"}, "parent"
+        )
+    ),
+    "admin-api GET /api/v1/data-spaces/{slug}/privacy-erasures/{requestUuid}": (
+        lambda c: c.provisioning.data_spaces.get_privacy_erasure("acme", U, "parent")
+    ),
     "admin-api GET /api/v1/data-spaces/{slug}/signing-status": (
         lambda c: c.provisioning.data_spaces.get_signing_status("acme", "parent")
     ),

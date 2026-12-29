@@ -405,6 +405,10 @@ operations:
   eraseDataSpace: {method: erase, args: [slug, parent_company_slug]}
   getDataSpaceSigningStatus: {method: get_signing_status, args: [slug, parent_company_slug]}
   adoptDataSpaceSite: {method: adopt_site, args: [slug, site_uuid, parent_company_slug]}
+  getDataSpaceRetention: {method: get_retention, args: [slug, parent_company_slug]}
+  setDataSpaceRetention: {method: set_retention, args: [slug, retention=body, parent_company_slug]}
+  createDataSpacePrivacyErasure: {method: create_privacy_erasure, args: [slug, erasure=body, parent_company_slug]}
+  getDataSpacePrivacyErasure: {method: get_privacy_erasure, args: [slug, request_uuid, parent_company_slug]}
   listProducerReservations: {method: list, args: [data_space_slug=slug, parent_company_slug]}
   reserveProducerReservation: {method: reserve, args: [data_space_slug=slug, request=body, parent_company_slug]}
   releaseProducerReservation: {method: release, args: [data_space_slug=slug, producer_slug, parent_company_slug]}

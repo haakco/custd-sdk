@@ -11,7 +11,9 @@ export type RetentionPolicyListResponse = {
 export type RetentionPolicy = {
   id: number;
   scope: RetentionScope;
+  /** 0 when keepUntilDeleted is true. */
   maxAgeSeconds: number;
+  keepUntilDeleted: boolean;
   retentionClass: RetentionClass;
   precedence: number;
   legalHold: boolean;

@@ -56,6 +56,39 @@ export class ProvisioningDataSpaceNamespace {
         return this.request("GET", apiPath("/data-spaces/{slug}/erasure", { slug }, { parentCompanySlug }), undefined, options);
     }
     /**
+     * Erase one person's data from a data space.
+     * @param slug Data space slug (child company).
+     * @param parentCompanySlug Platform administrator only: parent company to act for.
+     */
+    async createPrivacyErasure(slug, body, parentCompanySlug, options) {
+        return this.request("POST", apiPath("/data-spaces/{slug}/privacy-erasures", { slug }, { parentCompanySlug }), body, options);
+    }
+    /**
+     * Get a person's erasure from a data space.
+     * @param slug Data space slug (child company).
+     * @param requestUuid Privacy erasure request UUID.
+     * @param parentCompanySlug Platform administrator only: parent company to act for.
+     */
+    async getPrivacyErasure(slug, requestUuid, parentCompanySlug, options) {
+        return this.request("GET", apiPath("/data-spaces/{slug}/privacy-erasures/{requestUuid}", { slug, requestUuid }, { parentCompanySlug }), undefined, options);
+    }
+    /**
+     * Get how long a data space keeps customer data.
+     * @param slug Data space slug (child company).
+     * @param parentCompanySlug Platform administrator only: parent company to act for.
+     */
+    async getRetention(slug, parentCompanySlug, options) {
+        return this.request("GET", apiPath("/data-spaces/{slug}/retention", { slug }, { parentCompanySlug }), undefined, options);
+    }
+    /**
+     * Set how long a data space keeps customer data.
+     * @param slug Data space slug (child company).
+     * @param parentCompanySlug Platform administrator only: parent company to act for.
+     */
+    async setRetention(slug, body, parentCompanySlug, options) {
+        return this.request("PUT", apiPath("/data-spaces/{slug}/retention", { slug }, { parentCompanySlug }), body, options);
+    }
+    /**
      * Get a data space's signing status.
      * @param slug Data space slug (child company).
      * @param parentCompanySlug Platform administrator only: parent company to act for.
