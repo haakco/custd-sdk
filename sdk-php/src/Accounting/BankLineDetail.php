@@ -16,6 +16,7 @@ final readonly class BankLineDetail
     /**
      * @param list<ReceivableMatch> $matches
      * @param BankLineState::* $state waiting: approved, not recorded yet.
+     * @param int $matchCount Approvals so far, with refused and undone ones.
      * @param MatchSuggestion|null $suggestion Set on open payments.
      */
     public function __construct(
@@ -25,6 +26,7 @@ final readonly class BankLineDetail
         public array $matches,
         public BankPayment $payment,
         public string $state,
+        public int $matchCount,
         public ?string $ignoreReason = null,
         public ?MatchSuggestion $suggestion = null,
     ) {
@@ -39,6 +41,7 @@ final readonly class BankLineDetail
             array_map(ReceivableMatch::fromPayload(...), Fields::objects($payload, 'matches')),
             BankPayment::fromPayload(Fields::object($payload, 'payment')),
             Fields::string($payload, 'state'),
+            Fields::integer($payload, 'matchCount'),
             Fields::optionalString($payload, 'ignoreReason'),
             isset($payload->suggestion) ? MatchSuggestion::fromPayload(Fields::object($payload, 'suggestion')) : null,
         );

@@ -95,6 +95,19 @@ trait ClientOperations
     }
 
     /**
+     * Collect payments to take off their invoices again.
+     *
+     * @param string $environmentUuid The project environment the server credential belongs to.
+     */
+    public function collectMatchUndos(string $environmentUuid): WaitingMatchUndoList
+    {
+        return WaitingMatchUndoList::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/accounting/environments/' . Path::segment($environmentUuid) . '/match-undos',
+        ));
+    }
+
+    /**
      * Collect approved payments to record.
      *
      * @param string $environmentUuid The project environment the server credential belongs to.
@@ -120,6 +133,23 @@ trait ClientOperations
         return ReceivableMatch::fromPayload($this->http->object(
             'POST',
             '/api/v1/accounting/environments/' . Path::segment($environmentUuid) . '/matches/' . Path::segment($matchUuid) . '/result',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Report whether a payment was taken off its invoice.
+     *
+     * @param string $environmentUuid The project environment the server credential belongs to.
+     */
+    public function reportMatchUndo(
+        string $environmentUuid,
+        string $matchUuid,
+        ReportMatchUndoRequest $request,
+    ): ReceivableMatch {
+        return ReceivableMatch::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/accounting/environments/' . Path::segment($environmentUuid) . '/matches/' . Path::segment($matchUuid) . '/undo-result',
             body: $request->serialise(),
         ));
     }
@@ -170,6 +200,18 @@ trait ClientOperations
             'GET',
             '/api/v1/accounting/matches',
             ['result' => $result, 'limit' => $limit],
+        ));
+    }
+
+    /**
+     * Take a payment off the wrong invoice, or move it to another.
+     */
+    public function undoReceivableMatch(string $matchUuid, UndoReceivableMatchRequest $request): BankLineDetail
+    {
+        return BankLineDetail::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/accounting/matches/' . Path::segment($matchUuid) . '/undo',
+            body: $request->serialise(),
         ));
     }
 

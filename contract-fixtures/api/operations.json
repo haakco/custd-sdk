@@ -2,10 +2,10 @@
   "source": {
     "apiReviewedAt": "2026-12-29",
     "sha256": {
-      "accounting-api.openapi.yaml": "dd784a2fefb1dba6823d87e4620bce5340d4489809fd657b6d7a956e856b0ffb",
+      "accounting-api.openapi.yaml": "8407a94883eb0339cc071d82082b2e53376e49d94e09c4d188b491ac18a0ebe5",
       "admin-api.openapi.yaml": "0f55c618d0a25d72456a87f74e8fb9049af067e423378cb312527b5a35bd4703",
       "analytics-api.openapi.yaml": "9555ec462c1f509710e4595553dcf9067f862bfcf4a8b3fcf4006f92769b9882",
-      "api-operations.json": "e332d55b6561c549992d45d47fbd44fd6227c5d0c9be9df8b40e1ddd6a90454e",
+      "api-operations.json": "fe9040e315ab1a68452edd95a4b6e843852e3c7d92fd0c06faa96b14d8ec4638",
       "billing.openapi.yaml": "11291625e74c27be4979f01a5d14a212812009bb25e9e3a71e4b84809de421f8",
       "files-api.openapi.yaml": "b29dd7560f47126712058f8e92d921db3ed2867f62249f4a292634c6a0f71590",
       "ingest-api.openapi.yaml": "6840dd56690e2d313805518204a30c7bd48b486ff7efe9cd76da0eab5f6ee5a9",
@@ -69,6 +69,15 @@
       "sdk": "required",
       "operationId": "getAccountingChoices",
       "example": "examples/getAccountingChoices.json"
+    },
+    {
+      "id": "accounting-api GET /api/v1/accounting/environments/{environmentUuid}/match-undos",
+      "service": "accounting-api",
+      "method": "GET",
+      "path": "/api/v1/accounting/environments/{environmentUuid}/match-undos",
+      "sdk": "required",
+      "operationId": "collectMatchUndos",
+      "example": "examples/collectMatchUndos.json"
     },
     {
       "id": "accounting-api GET /api/v1/accounting/environments/{environmentUuid}/matches",
@@ -277,6 +286,29 @@
       "example": "examples/reportReceivableMatchResult.json"
     },
     {
+      "id": "accounting-api POST /api/v1/accounting/environments/{environmentUuid}/matches/{matchUuid}/undo-result",
+      "service": "accounting-api",
+      "method": "POST",
+      "path": "/api/v1/accounting/environments/{environmentUuid}/matches/{matchUuid}/undo-result",
+      "sdk": "required",
+      "operationId": "reportMatchUndo",
+      "body": [
+        {
+          "name": "invoice",
+          "required": false
+        },
+        {
+          "name": "reason",
+          "required": false
+        },
+        {
+          "name": "result",
+          "required": true
+        }
+      ],
+      "example": "examples/reportMatchUndo.json"
+    },
+    {
       "id": "accounting-api POST /api/v1/accounting/legal-entities",
       "service": "accounting-api",
       "method": "POST",
@@ -306,6 +338,25 @@
         }
       ],
       "example": "examples/addLegalEntity.json"
+    },
+    {
+      "id": "accounting-api POST /api/v1/accounting/matches/{matchUuid}/undo",
+      "service": "accounting-api",
+      "method": "POST",
+      "path": "/api/v1/accounting/matches/{matchUuid}/undo",
+      "sdk": "required",
+      "operationId": "undoReceivableMatch",
+      "body": [
+        {
+          "name": "moveTo",
+          "required": false
+        },
+        {
+          "name": "reason",
+          "required": true
+        }
+      ],
+      "example": "examples/undoReceivableMatch.json"
     },
     {
       "id": "accounting-api POST /api/v1/accounting/payment-accounts",

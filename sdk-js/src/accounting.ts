@@ -84,6 +84,8 @@ export type BankLine = {
   accountUuid: string;
   accountName: string;
   payment: BankPayment;
+  /** Approvals so far, with refused and undone ones. */
+  matchCount: number;
   ignoreReason?: string;
   /** Set on open payments. */
   suggestion?: MatchSuggestion;
@@ -98,6 +100,8 @@ export type BankLineDetail = {
   accountUuid: string;
   accountName: string;
   payment: BankPayment;
+  /** Approvals so far, with refused and undone ones. */
+  matchCount: number;
   ignoreReason?: string;
   /** Set on open payments. */
   suggestion?: MatchSuggestion;
@@ -262,6 +266,30 @@ export type MatchSuggestionKind =
   | "other_currency"
   | "needs_person";
 
+/** Match undo. */
+export type MatchUndo = {
+  /** waiting: the payment stays there until the app answers. */
+  state: MatchUndoState;
+  reason: string;
+  requestedBy: string;
+  requestedAt: string;
+  /** Why the app refused, or why the money could not move. */
+  answer?: string;
+  answeredAt?: string;
+  /** The invoice that gets the money instead. */
+  moveTo?: MatchedInvoice;
+};
+
+/** waiting: the payment stays there until the app answers. */
+export type MatchUndoState = "waiting" | "undone" | "refused";
+
+/** Matched invoice. */
+export type MatchedInvoice = {
+  invoiceUuid: string;
+  invoiceNumber: string;
+  clientName: string;
+};
+
 /** Money columns. */
 export type StatementMoneyColumns = {
   style: string;
@@ -274,6 +302,13 @@ export type StatementMoneyColumns = {
   moneyIn?: number;
   moneyOut?: number;
   outWord?: string;
+};
+
+/** Move match target. */
+export type MoveMatchTarget = {
+  invoiceUuid: string;
+  /** What was open on the invoice when the person looked. */
+  expectedOpen: string;
 };
 
 /** Payment account. */
@@ -344,6 +379,8 @@ export type ReceivableMatch = {
   paymentReference?: string;
   reason?: string;
   reportedAt?: string;
+  /** The latest request to undo this match. */
+  undo?: MatchUndo;
 };
 
 /** Receivable match list. */
@@ -359,6 +396,19 @@ export type ReceivableSource = {
   lastCollectedAt?: string;
   lastSentAt?: string;
 };
+
+/** Report match undo request. */
+export type ReportMatchUndoRequest = {
+  /** undone also when the payment was never recorded. */
+  result: ReportedUndoResult;
+  /** The invoice as it is now, so it can be matched again at once. */
+  invoice?: SentReceivableInvoice;
+  /** Needed when refused. A person reads it. At most 500 characters. */
+  reason?: string;
+};
+
+/** undone also when the payment was never recorded. */
+export type ReportedUndoResult = "undone" | "refused";
 
 /** Report receivable match result request. */
 export type ReportReceivableMatchResultRequest = {
@@ -448,6 +498,14 @@ export type StatementTextColumns = {
   reference?: number;
 };
 
+/** Undo receivable match request. */
+export type UndoReceivableMatchRequest = {
+  /** Why it is wrong. The app that made the invoice sees this. 1 to 500 characters. */
+  reason: string;
+  /** Leave out to decide later. The payment then needs an invoice again. */
+  moveTo?: MoveMatchTarget;
+};
+
 /** Upload bank statement request. */
 export type UploadBankStatementRequest = {
   /** The OFX or CSV file, base64 encoded. At most 5 MB. It is never kept. */
@@ -456,6 +514,23 @@ export type UploadBankStatementRequest = {
   confirmAccount?: boolean;
   /** Saved CSV mapping. Without it Custd recognises the file by its columns. */
   layoutUuid?: string;
+};
+
+/** Waiting match undo. */
+export type WaitingMatchUndo = {
+  /** The payment reference it was recorded with. */
+  matchUuid: string;
+  /** The source's own ID of the invoice. */
+  invoiceReference: string;
+  invoiceNumber: string;
+  amount: string;
+  currency: string;
+  reason: string;
+};
+
+/** Waiting match undo list. */
+export type WaitingMatchUndoList = {
+  undos: WaitingMatchUndo[];
 };
 
 /** Waiting receivable match. */
@@ -497,6 +572,7 @@ export type ListReceivableMatchesQuery = {
 const bankLineListLists = ["bankLines", "bankLines[].suggestion.matches", "bankLines[].suggestion.invoices"];
 const bankLineDetailLists = ["matches", "suggestion.matches", "suggestion.invoices"];
 const accountingChoicesLists = ["countries", "currencies", "dateFormats"];
+const waitingMatchUndoListLists = ["undos"];
 const waitingReceivableMatchListLists = ["matches"];
 const receivableInvoiceListLists = ["invoices"];
 const legalEntityListLists = ["legalEntities"];
@@ -599,6 +675,22 @@ export class AccountingClient {
   }
 
   /**
+   * Collect payments to take off their invoices again.
+   * @param environmentUuid The project environment the server credential belongs to.
+   */
+  async collectMatchUndos(environmentUuid: string, options?: RequestOptions): Promise<WaitingMatchUndoList> {
+    return fillLists(
+      await this.request<WaitingMatchUndoList>(
+        "GET",
+        apiPath("/accounting/environments/{environmentUuid}/match-undos", { environmentUuid }),
+        undefined,
+        options,
+      ),
+      waitingMatchUndoListLists,
+    );
+  }
+
+  /**
    * Collect approved payments to record.
    * @param environmentUuid The project environment the server credential belongs to.
    */
@@ -630,6 +722,27 @@ export class AccountingClient {
     return this.request<ReceivableMatch>(
       "POST",
       apiPath("/accounting/environments/{environmentUuid}/matches/{matchUuid}/result", { environmentUuid, matchUuid }),
+      body,
+      options,
+    );
+  }
+
+  /**
+   * Report whether a payment was taken off its invoice.
+   * @param environmentUuid The project environment the server credential belongs to.
+   */
+  async reportMatchUndo(
+    environmentUuid: string,
+    matchUuid: string,
+    body: ReportMatchUndoRequest,
+    options?: RequestOptions,
+  ): Promise<ReceivableMatch> {
+    return this.request<ReceivableMatch>(
+      "POST",
+      apiPath("/accounting/environments/{environmentUuid}/matches/{matchUuid}/undo-result", {
+        environmentUuid,
+        matchUuid,
+      }),
       body,
       options,
     );
@@ -672,6 +785,23 @@ export class AccountingClient {
     return fillLists(
       await this.request<ReceivableMatchList>("GET", apiPath("/accounting/matches", {}, query), undefined, options),
       receivableMatchListLists,
+    );
+  }
+
+  /** Take a payment off the wrong invoice, or move it to another. */
+  async undoReceivableMatch(
+    matchUuid: string,
+    body: UndoReceivableMatchRequest,
+    options?: RequestOptions,
+  ): Promise<BankLineDetail> {
+    return fillLists(
+      await this.request<BankLineDetail>(
+        "POST",
+        apiPath("/accounting/matches/{matchUuid}/undo", { matchUuid }),
+        body,
+        options,
+      ),
+      bankLineDetailLists,
     );
   }
 

@@ -3948,6 +3948,20 @@ ROUTES: dict[str, RouteCase] = {
             U, U, {"result": "recorded", "paymentReference": "match-1", "invoice": ACCOUNTING_INVOICE}
         ),
     ),
+    "accounting-api GET /api/v1/accounting/environments/{environmentUuid}/match-undos": RouteCase(
+        f"/api/v1/accounting/environments/{U}/match-undos",
+        lambda c: c.accounting.collect_match_undos(U),
+    ),
+    "accounting-api POST /api/v1/accounting/environments/{environmentUuid}/matches/{matchUuid}/undo-result": RouteCase(
+        f"/api/v1/accounting/environments/{U}/matches/{U}/undo-result",
+        lambda c: c.accounting.report_match_undo(U, U, {"result": "undone", "invoice": ACCOUNTING_INVOICE}),
+    ),
+    "accounting-api POST /api/v1/accounting/matches/{matchUuid}/undo": RouteCase(
+        f"/api/v1/accounting/matches/{U}/undo",
+        lambda c: c.accounting.undo_receivable_match(
+            U, {"reason": "Wrong client", "moveTo": {"invoiceUuid": U, "expectedOpen": "100.00"}}
+        ),
+    ),
     "accounting-api GET /api/v1/accounting/invoices": RouteCase(
         "/api/v1/accounting/invoices",
         lambda c: c.accounting.list_receivable_invoices(search="INV-1"),

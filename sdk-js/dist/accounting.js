@@ -4,6 +4,7 @@ import { apiPath, fillLists } from "./request.js";
 const bankLineListLists = ["bankLines", "bankLines[].suggestion.matches", "bankLines[].suggestion.invoices"];
 const bankLineDetailLists = ["matches", "suggestion.matches", "suggestion.invoices"];
 const accountingChoicesLists = ["countries", "currencies", "dateFormats"];
+const waitingMatchUndoListLists = ["undos"];
 const waitingReceivableMatchListLists = ["matches"];
 const receivableInvoiceListLists = ["invoices"];
 const legalEntityListLists = ["legalEntities"];
@@ -53,6 +54,13 @@ export class AccountingClient {
         return this.request("POST", apiPath("/accounting/environments/{environmentUuid}/invoices", { environmentUuid }), body, options);
     }
     /**
+     * Collect payments to take off their invoices again.
+     * @param environmentUuid The project environment the server credential belongs to.
+     */
+    async collectMatchUndos(environmentUuid, options) {
+        return fillLists(await this.request("GET", apiPath("/accounting/environments/{environmentUuid}/match-undos", { environmentUuid }), undefined, options), waitingMatchUndoListLists);
+    }
+    /**
      * Collect approved payments to record.
      * @param environmentUuid The project environment the server credential belongs to.
      */
@@ -65,6 +73,16 @@ export class AccountingClient {
      */
     async reportReceivableMatchResult(environmentUuid, matchUuid, body, options) {
         return this.request("POST", apiPath("/accounting/environments/{environmentUuid}/matches/{matchUuid}/result", { environmentUuid, matchUuid }), body, options);
+    }
+    /**
+     * Report whether a payment was taken off its invoice.
+     * @param environmentUuid The project environment the server credential belongs to.
+     */
+    async reportMatchUndo(environmentUuid, matchUuid, body, options) {
+        return this.request("POST", apiPath("/accounting/environments/{environmentUuid}/matches/{matchUuid}/undo-result", {
+            environmentUuid,
+            matchUuid,
+        }), body, options);
     }
     /**
      * Find open invoices.
@@ -84,6 +102,10 @@ export class AccountingClient {
     /** List approved matches and their results. */
     async listReceivableMatches(query = {}, options) {
         return fillLists(await this.request("GET", apiPath("/accounting/matches", {}, query), undefined, options), receivableMatchListLists);
+    }
+    /** Take a payment off the wrong invoice, or move it to another. */
+    async undoReceivableMatch(matchUuid, body, options) {
+        return fillLists(await this.request("POST", apiPath("/accounting/matches/{matchUuid}/undo", { matchUuid }), body, options), bankLineDetailLists);
     }
     /** Add a bank account. */
     async addPaymentAccount(body, options) {
