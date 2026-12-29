@@ -262,16 +262,25 @@ func readJSON(w http.ResponseWriter, r *http.Request) (map[string]any, error) {
 
 func readBody(w http.ResponseWriter, r *http.Request, limit int64) ([]byte, error) {
 	if r.ContentLength > limit {
-		return nil, refuse(http.StatusRequestEntityTooLarge, "payload_too_large")
+		return nil, refuseTooLarge(r, limit)
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	if tooLarge := (*http.MaxBytesError)(nil); errors.As(err, &tooLarge) {
-		return nil, refuse(http.StatusRequestEntityTooLarge, "payload_too_large")
+		return nil, refuseTooLarge(r, limit)
 	}
 	if err != nil {
 		return nil, refuse(http.StatusBadRequest, "incomplete_body")
 	}
 	return body, nil
+}
+
+// refuseTooLarge first takes some of the body it refuses: a client that is still sending when the
+// connection closes loses the answer.
+func refuseTooLarge(r *http.Request, limit int64) error {
+	if _, err := io.CopyN(io.Discard, r.Body, limit*2); err != nil && !errors.Is(err, io.EOF) {
+		return refuse(http.StatusBadRequest, "incomplete_body")
+	}
+	return refuse(http.StatusRequestEntityTooLarge, "payload_too_large")
 }
 
 // refusal is an error the web app should see. cause is only logged.

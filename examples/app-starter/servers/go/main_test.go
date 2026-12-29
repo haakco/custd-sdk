@@ -1,11 +1,17 @@
 package main
 
 import (
+	"bufio"
 	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/haakco/custd-sdk-go/v3/custdtest"
 )
@@ -81,6 +87,30 @@ func TestRefusals(t *testing.T) {
 				t.Errorf("got %d %s, want %d", got.Code, got.Body, test.status)
 			}
 		})
+	}
+}
+
+func TestTooLongABodyIsAnsweredWhileTheClientStillSends(t *testing.T) {
+	app, fake := app(t)
+	server := httptest.NewServer(app)
+	defer server.Close()
+	connection, err := net.Dial("tcp", server.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer connection.Close()
+
+	head := "POST /api/tasks HTTP/1.1\r\nHost: starter\r\nAuthorization: Bearer %s\r\nContent-Length: %d\r\n\r\n"
+	body := strings.Repeat("a", maxJSONBytes+1)
+	_, sent := fmt.Fprintf(connection, head+"%s", signIn(t, fake, "org-alpha", "member"), len(body), body[1:])
+	time.Sleep(600 * time.Millisecond) // Longer than Go keeps a refused connection open.
+	_, finished := io.WriteString(connection, body[:1])
+	if err := errors.Join(sent, finished); err != nil {
+		t.Fatalf("the server hung up: %v", err)
+	}
+	answer, err := http.ReadResponse(bufio.NewReader(connection), nil)
+	if err != nil || answer.StatusCode != http.StatusRequestEntityTooLarge {
+		t.Fatalf("answer = %v, %v", answer, err)
 	}
 }
 
