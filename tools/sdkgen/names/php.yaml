@@ -989,6 +989,7 @@ types:
   accounting-api:DayColumn: Accounting\StatementDayColumn
   accounting-api:MoneyColumns: Accounting\StatementMoneyColumns
   accounting-api:TextColumns: Accounting\StatementTextColumns
+  accounting-api:ReportMatchUndoRequestResult: Accounting\ReportedUndoResult
   accounting-api:ReportReceivableMatchResultRequestResult: Accounting\ReportedMatchResult
   accounting-api:ListBankLinesState: Accounting\BankLineState
   accounting-api:ListReceivableMatchesResult: Accounting\ReceivableMatchResult

@@ -119,6 +119,8 @@ pub struct BankLine {
     pub account_uuid: String,
     pub account_name: String,
     pub payment: BankPayment,
+    /// Approvals so far, with refused and undone ones.
+    pub match_count: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ignore_reason: Option<String>,
     /// Set on open payments.
@@ -138,6 +140,8 @@ pub struct BankLineDetail {
     pub account_uuid: String,
     pub account_name: String,
     pub payment: BankPayment,
+    /// Approvals so far, with refused and undone ones.
+    pub match_count: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ignore_reason: Option<String>,
     /// Set on open payments.
@@ -450,6 +454,56 @@ impl MatchSuggestionKind {
     }
 }
 
+/// Match undo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MatchUndo {
+    /// waiting: the payment stays there until the app answers.
+    pub state: MatchUndoState,
+    pub reason: String,
+    pub requested_by: String,
+    pub requested_at: String,
+    /// Why the app refused, or why the money could not move.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answered_at: Option<String>,
+    /// The invoice that gets the money instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub move_to: Option<MatchedInvoice>,
+}
+
+/// waiting: the payment stays there until the app answers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum MatchUndoState {
+    #[serde(rename = "waiting")]
+    Waiting,
+    #[serde(rename = "undone")]
+    Undone,
+    #[serde(rename = "refused")]
+    Refused,
+}
+
+impl MatchUndoState {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Waiting => "waiting",
+            Self::Undone => "undone",
+            Self::Refused => "refused",
+        }
+    }
+}
+
+/// Matched invoice.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MatchedInvoice {
+    pub invoice_uuid: String,
+    pub invoice_number: String,
+    pub client_name: String,
+}
+
 /// Money columns.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -471,6 +525,15 @@ pub struct StatementMoneyColumns {
     pub money_out: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub out_word: Option<String>,
+}
+
+/// Move match target.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoveMatchTarget {
+    pub invoice_uuid: String,
+    /// What was open on the invoice when the person looked.
+    pub expected_open: String,
 }
 
 /// Payment account.
@@ -563,6 +626,9 @@ pub struct ReceivableMatch {
     pub reason: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reported_at: Option<String>,
+    /// The latest request to undo this match.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undo: Option<MatchUndo>,
 }
 
 /// Receivable match list.
@@ -583,6 +649,39 @@ pub struct ReceivableSource {
     pub last_collected_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_sent_at: Option<String>,
+}
+
+/// Report match undo request.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReportMatchUndoRequest {
+    /// undone also when the payment was never recorded.
+    pub result: ReportedUndoResult,
+    /// The invoice as it is now, so it can be matched again at once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub invoice: Option<SentReceivableInvoice>,
+    /// Needed when refused. A person reads it.
+    /// At most 500 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+/// undone also when the payment was never recorded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ReportedUndoResult {
+    #[serde(rename = "undone")]
+    Undone,
+    #[serde(rename = "refused")]
+    Refused,
+}
+
+impl ReportedUndoResult {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Undone => "undone",
+            Self::Refused => "refused",
+        }
+    }
 }
 
 /// Report receivable match result request.
@@ -728,6 +827,18 @@ pub struct StatementTextColumns {
     pub reference: Option<i64>,
 }
 
+/// Undo receivable match request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UndoReceivableMatchRequest {
+    /// Why it is wrong. The app that made the invoice sees this.
+    /// 1 to 500 characters.
+    pub reason: String,
+    /// Leave out to decide later. The payment then needs an invoice again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub move_to: Option<MoveMatchTarget>,
+}
+
 /// Upload bank statement request.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -740,6 +851,27 @@ pub struct UploadBankStatementRequest {
     /// Saved CSV mapping. Without it Custd recognises the file by its columns.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout_uuid: Option<String>,
+}
+
+/// Waiting match undo.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WaitingMatchUndo {
+    /// The payment reference it was recorded with.
+    pub match_uuid: String,
+    /// The source's own ID of the invoice.
+    pub invoice_reference: String,
+    pub invoice_number: String,
+    pub amount: String,
+    pub currency: String,
+    pub reason: String,
+}
+
+/// Waiting match undo list.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct WaitingMatchUndoList {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub undos: Vec<WaitingMatchUndo>,
 }
 
 /// Waiting receivable match.
@@ -836,6 +968,15 @@ impl CustdClient {
         self.call(Method::Post, &path, Some(request))
     }
 
+    /// Collect payments to take off their invoices again.
+    pub fn collect_match_undos(&self, environment_uuid: &str) -> Result<WaitingMatchUndoList> {
+        let path = format!(
+            "/api/v1/accounting/environments/{}/match-undos",
+            path_value(environment_uuid)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
     /// Collect approved payments to record.
     pub fn collect_receivable_matches(
         &self,
@@ -857,6 +998,21 @@ impl CustdClient {
     ) -> Result<ReceivableMatch> {
         let path = format!(
             "/api/v1/accounting/environments/{}/matches/{}/result",
+            path_value(environment_uuid)?,
+            path_value(match_uuid)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Report whether a payment was taken off its invoice.
+    pub fn report_match_undo(
+        &self,
+        environment_uuid: &str,
+        match_uuid: &str,
+        request: &ReportMatchUndoRequest,
+    ) -> Result<ReceivableMatch> {
+        let path = format!(
+            "/api/v1/accounting/environments/{}/matches/{}/undo-result",
             path_value(environment_uuid)?,
             path_value(match_uuid)?
         );
@@ -902,6 +1058,19 @@ impl CustdClient {
             None,
         );
         self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Take a payment off the wrong invoice, or move it to another.
+    pub fn undo_receivable_match(
+        &self,
+        match_uuid: &str,
+        request: &UndoReceivableMatchRequest,
+    ) -> Result<BankLineDetail> {
+        let path = format!(
+            "/api/v1/accounting/matches/{}/undo",
+            path_value(match_uuid)?
+        );
+        self.call(Method::Post, &path, Some(request))
     }
 
     /// Add a bank account.

@@ -15,6 +15,7 @@ final readonly class ReceivableMatch
 {
     /**
      * @param ReceivableMatchResult::* $result
+     * @param MatchUndo|null $undo The latest request to undo this match.
      */
     public function __construct(
         public string $amount,
@@ -31,6 +32,7 @@ final readonly class ReceivableMatch
         public ?string $paymentReference = null,
         public ?string $reason = null,
         public ?string $reportedAt = null,
+        public ?MatchUndo $undo = null,
     ) {
     }
 
@@ -51,6 +53,7 @@ final readonly class ReceivableMatch
             Fields::optionalString($payload, 'paymentReference'),
             Fields::optionalString($payload, 'reason'),
             Fields::optionalString($payload, 'reportedAt'),
+            isset($payload->undo) ? MatchUndo::fromPayload(Fields::object($payload, 'undo')) : null,
         );
     }
 }

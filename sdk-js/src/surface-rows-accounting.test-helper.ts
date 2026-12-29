@@ -71,6 +71,25 @@ export const accountingRows: RowArea = {
         }),
     },
     {
+      id: "accounting-api GET /api/v1/accounting/environments/{environmentUuid}/match-undos",
+      params: { environmentUuid: "env-1" },
+      call: (c) => c.custd.accounting.collectMatchUndos("env-1"),
+    },
+    {
+      id: "accounting-api POST /api/v1/accounting/environments/{environmentUuid}/matches/{matchUuid}/undo-result",
+      params: { environmentUuid: "env-1", matchUuid: "match-1" },
+      call: (c) => c.custd.accounting.reportMatchUndo("env-1", "match-1", { result: "undone", invoice: invoice }),
+    },
+    {
+      id: "accounting-api POST /api/v1/accounting/matches/{matchUuid}/undo",
+      params: { matchUuid: "match-1" },
+      call: (c) =>
+        c.custd.accounting.undoReceivableMatch("match-1", {
+          reason: "Wrong client",
+          moveTo: { invoiceUuid: "invoice-2", expectedOpen: "100.00" },
+        }),
+    },
+    {
       id: "accounting-api GET /api/v1/accounting/invoices",
       params: {},
       query: { search: "INV-1" },

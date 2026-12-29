@@ -48,6 +48,7 @@
     "lineUuid",
     "payment",
     "state",
+    "matchCount",
     "ignoreReason",
     "suggestion"
   ],
@@ -58,6 +59,7 @@
     "matches",
     "payment",
     "state",
+    "matchCount",
     "ignoreReason",
     "suggestion"
   ],
@@ -133,6 +135,24 @@
     "leftOver",
     "leftOwed"
   ],
+  "Accounting\\MatchUndo": [
+    "reason",
+    "requestedAt",
+    "requestedBy",
+    "state",
+    "answer",
+    "answeredAt",
+    "moveTo"
+  ],
+  "Accounting\\MatchedInvoice": [
+    "clientName",
+    "invoiceNumber",
+    "invoiceUuid"
+  ],
+  "Accounting\\MoveMatchTarget": [
+    "expectedOpen",
+    "invoiceUuid"
+  ],
   "Accounting\\PaymentAccount": [
     "accountUuid",
     "confirmed",
@@ -180,7 +200,8 @@
     "result",
     "paymentReference",
     "reason",
-    "reportedAt"
+    "reportedAt",
+    "undo"
   ],
   "Accounting\\ReceivableMatchList": [
     "matches"
@@ -190,6 +211,11 @@
     "sourceSystem",
     "lastCollectedAt",
     "lastSentAt"
+  ],
+  "Accounting\\ReportMatchUndoRequest": [
+    "result",
+    "invoice",
+    "reason"
   ],
   "Accounting\\ReportReceivableMatchResultRequest": [
     "result",
@@ -264,10 +290,25 @@
     "extraCommas",
     "reference"
   ],
+  "Accounting\\UndoReceivableMatchRequest": [
+    "reason",
+    "moveTo"
+  ],
   "Accounting\\UploadBankStatementRequest": [
     "content",
     "confirmAccount",
     "layoutUuid"
+  ],
+  "Accounting\\WaitingMatchUndo": [
+    "amount",
+    "currency",
+    "invoiceNumber",
+    "invoiceReference",
+    "matchUuid",
+    "reason"
+  ],
+  "Accounting\\WaitingMatchUndoList": [
+    "undos"
   ],
   "Accounting\\WaitingReceivableMatch": [
     "amount",

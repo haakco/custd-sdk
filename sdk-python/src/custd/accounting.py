@@ -27,6 +27,12 @@ MatchSuggestionKind = Literal[
     "ready", "split", "part_payment", "overpayment", "not_matched", "already_recorded", "other_currency", "needs_person"
 ]
 
+# waiting: the payment stays there until the app answers.
+MatchUndoState = Literal["waiting", "undone", "refused"]
+
+# undone also when the payment was never recorded.
+ReportedUndoResult = Literal["undone", "refused"]
+
 # Report receivable match result request result.
 ReportedMatchResult = Literal["recorded", "already_recorded", "refused"]
 
@@ -199,9 +205,34 @@ class BankLine(TypedDict):
     accountUuid: str
     accountName: str
     payment: BankPayment
+    # Approvals so far, with refused and undone ones.
+    matchCount: int
     ignoreReason: NotRequired[str]
     # Set on open payments.
     suggestion: NotRequired[MatchSuggestion]
+
+
+class MatchedInvoice(TypedDict):
+    """Matched invoice."""
+
+    invoiceUuid: str
+    invoiceNumber: str
+    clientName: str
+
+
+class MatchUndo(TypedDict):
+    """Match undo."""
+
+    # waiting: the payment stays there until the app answers.
+    state: MatchUndoState
+    reason: str
+    requestedBy: str
+    requestedAt: str
+    # Why the app refused, or why the money could not move.
+    answer: NotRequired[str]
+    answeredAt: NotRequired[str]
+    # The invoice that gets the money instead.
+    moveTo: NotRequired[MatchedInvoice]
 
 
 class ReceivableMatch(TypedDict):
@@ -221,6 +252,8 @@ class ReceivableMatch(TypedDict):
     paymentReference: NotRequired[str]
     reason: NotRequired[str]
     reportedAt: NotRequired[str]
+    # The latest request to undo this match.
+    undo: NotRequired[MatchUndo]
 
 
 class BankLineDetail(TypedDict):
@@ -233,6 +266,8 @@ class BankLineDetail(TypedDict):
     accountUuid: str
     accountName: str
     payment: BankPayment
+    # Approvals so far, with refused and undone ones.
+    matchCount: int
     ignoreReason: NotRequired[str]
     # Set on open payments.
     suggestion: NotRequired[MatchSuggestion]
@@ -359,6 +394,14 @@ class LegalEntityList(TypedDict):
     legalEntities: list[LegalEntity]
 
 
+class MoveMatchTarget(TypedDict):
+    """Move match target."""
+
+    invoiceUuid: str
+    # What was open on the invoice when the person looked.
+    expectedOpen: str
+
+
 class PaymentAccount(TypedDict):
     """Payment account."""
 
@@ -443,6 +486,17 @@ class SentReceivableInvoice(TypedDict):
     dueOn: NotRequired[str]
 
 
+class ReportMatchUndoRequest(TypedDict):
+    """Report match undo request."""
+
+    # undone also when the payment was never recorded.
+    result: ReportedUndoResult
+    # The invoice as it is now, so it can be matched again at once.
+    invoice: NotRequired[SentReceivableInvoice]
+    # Needed when refused. A person reads it. At most 500 characters.
+    reason: NotRequired[str]
+
+
 class ReportReceivableMatchResultRequest(TypedDict):
     """Report receivable match result request."""
 
@@ -493,6 +547,15 @@ class StatementLayoutList(TypedDict):
     layouts: list[StatementLayout]
 
 
+class UndoReceivableMatchRequest(TypedDict):
+    """Undo receivable match request."""
+
+    # Why it is wrong. The app that made the invoice sees this. 1 to 500 characters.
+    reason: str
+    # Leave out to decide later. The payment then needs an invoice again.
+    moveTo: NotRequired[MoveMatchTarget]
+
+
 class UploadBankStatementRequest(TypedDict):
     """Upload bank statement request."""
 
@@ -502,6 +565,25 @@ class UploadBankStatementRequest(TypedDict):
     confirmAccount: NotRequired[bool]
     # Saved CSV mapping. Without it Custd recognises the file by its columns.
     layoutUuid: NotRequired[str]
+
+
+class WaitingMatchUndo(TypedDict):
+    """Waiting match undo."""
+
+    # The payment reference it was recorded with.
+    matchUuid: str
+    # The source's own ID of the invoice.
+    invoiceReference: str
+    invoiceNumber: str
+    amount: str
+    currency: str
+    reason: str
+
+
+class WaitingMatchUndoList(TypedDict):
+    """Waiting match undo list."""
+
+    undos: list[WaitingMatchUndo]
 
 
 class WaitingReceivableMatch(TypedDict):
@@ -589,6 +671,16 @@ class AccountingClient:
             ),
         )
 
+    def collect_match_undos(self, environment_uuid: str) -> WaitingMatchUndoList:
+        """Collect payments to take off their invoices again.
+
+        ``environment_uuid``: The project environment the server credential belongs to.
+        """
+        return decode(
+            WaitingMatchUndoList,
+            send(self._api, "GET", f"/api/v1/accounting/environments/{segment(environment_uuid)}/match-undos"),
+        )
+
     def collect_receivable_matches(self, environment_uuid: str) -> WaitingReceivableMatchList:
         """Collect approved payments to record.
 
@@ -612,6 +704,23 @@ class AccountingClient:
                 self._api,
                 "POST",
                 f"/api/v1/accounting/environments/{segment(environment_uuid)}/matches/{segment(match_uuid)}/result",
+                body=request,
+            ),
+        )
+
+    def report_match_undo(
+        self, environment_uuid: str, match_uuid: str, request: ReportMatchUndoRequest
+    ) -> ReceivableMatch:
+        """Report whether a payment was taken off its invoice.
+
+        ``environment_uuid``: The project environment the server credential belongs to.
+        """
+        return decode(
+            ReceivableMatch,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/accounting/environments/{segment(environment_uuid)}/matches/{segment(match_uuid)}/undo-result",
                 body=request,
             ),
         )
@@ -643,6 +752,13 @@ class AccountingClient:
         return decode(
             ReceivableMatchList,
             send(self._api, "GET", "/api/v1/accounting/matches", query={"result": result, "limit": limit}),
+        )
+
+    def undo_receivable_match(self, match_uuid: str, request: UndoReceivableMatchRequest) -> BankLineDetail:
+        """Take a payment off the wrong invoice, or move it to another."""
+        return decode(
+            BankLineDetail,
+            send(self._api, "POST", f"/api/v1/accounting/matches/{segment(match_uuid)}/undo", body=request),
         )
 
     def add_payment_account(self, request: AddPaymentAccountRequest) -> PaymentAccount:
