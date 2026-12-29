@@ -73,6 +73,8 @@ export type BankLine = {
     accountUuid: string;
     accountName: string;
     payment: BankPayment;
+    /** Approvals so far, with refused and undone ones. */
+    matchCount: number;
     ignoreReason?: string;
     /** Set on open payments. */
     suggestion?: MatchSuggestion;
@@ -86,6 +88,8 @@ export type BankLineDetail = {
     accountUuid: string;
     accountName: string;
     payment: BankPayment;
+    /** Approvals so far, with refused and undone ones. */
+    matchCount: number;
     ignoreReason?: string;
     /** Set on open payments. */
     suggestion?: MatchSuggestion;
@@ -224,6 +228,27 @@ export type MatchSuggestion = {
 };
 /** Match suggestion kind. */
 export type MatchSuggestionKind = "ready" | "split" | "part_payment" | "overpayment" | "not_matched" | "already_recorded" | "other_currency" | "needs_person";
+/** Match undo. */
+export type MatchUndo = {
+    /** waiting: the payment stays there until the app answers. */
+    state: MatchUndoState;
+    reason: string;
+    requestedBy: string;
+    requestedAt: string;
+    /** Why the app refused, or why the money could not move. */
+    answer?: string;
+    answeredAt?: string;
+    /** The invoice that gets the money instead. */
+    moveTo?: MatchedInvoice;
+};
+/** waiting: the payment stays there until the app answers. */
+export type MatchUndoState = "waiting" | "undone" | "refused";
+/** Matched invoice. */
+export type MatchedInvoice = {
+    invoiceUuid: string;
+    invoiceNumber: string;
+    clientName: string;
+};
 /** Money columns. */
 export type StatementMoneyColumns = {
     style: string;
@@ -236,6 +261,12 @@ export type StatementMoneyColumns = {
     moneyIn?: number;
     moneyOut?: number;
     outWord?: string;
+};
+/** Move match target. */
+export type MoveMatchTarget = {
+    invoiceUuid: string;
+    /** What was open on the invoice when the person looked. */
+    expectedOpen: string;
 };
 /** Payment account. */
 export type PaymentAccount = {
@@ -299,6 +330,8 @@ export type ReceivableMatch = {
     paymentReference?: string;
     reason?: string;
     reportedAt?: string;
+    /** The latest request to undo this match. */
+    undo?: MatchUndo;
 };
 /** Receivable match list. */
 export type ReceivableMatchList = {
@@ -312,6 +345,17 @@ export type ReceivableSource = {
     lastCollectedAt?: string;
     lastSentAt?: string;
 };
+/** Report match undo request. */
+export type ReportMatchUndoRequest = {
+    /** undone also when the payment was never recorded. */
+    result: ReportedUndoResult;
+    /** The invoice as it is now, so it can be matched again at once. */
+    invoice?: SentReceivableInvoice;
+    /** Needed when refused. A person reads it. At most 500 characters. */
+    reason?: string;
+};
+/** undone also when the payment was never recorded. */
+export type ReportedUndoResult = "undone" | "refused";
 /** Report receivable match result request. */
 export type ReportReceivableMatchResultRequest = {
     result: ReportedMatchResult;
@@ -389,6 +433,13 @@ export type StatementTextColumns = {
     extraCommas?: number;
     reference?: number;
 };
+/** Undo receivable match request. */
+export type UndoReceivableMatchRequest = {
+    /** Why it is wrong. The app that made the invoice sees this. 1 to 500 characters. */
+    reason: string;
+    /** Leave out to decide later. The payment then needs an invoice again. */
+    moveTo?: MoveMatchTarget;
+};
 /** Upload bank statement request. */
 export type UploadBankStatementRequest = {
     /** The OFX or CSV file, base64 encoded. At most 5 MB. It is never kept. */
@@ -397,6 +448,21 @@ export type UploadBankStatementRequest = {
     confirmAccount?: boolean;
     /** Saved CSV mapping. Without it Custd recognises the file by its columns. */
     layoutUuid?: string;
+};
+/** Waiting match undo. */
+export type WaitingMatchUndo = {
+    /** The payment reference it was recorded with. */
+    matchUuid: string;
+    /** The source's own ID of the invoice. */
+    invoiceReference: string;
+    invoiceNumber: string;
+    amount: string;
+    currency: string;
+    reason: string;
+};
+/** Waiting match undo list. */
+export type WaitingMatchUndoList = {
+    undos: WaitingMatchUndo[];
 };
 /** Waiting receivable match. */
 export type WaitingReceivableMatch = {
@@ -449,6 +515,11 @@ export declare class AccountingClient {
      */
     sendReceivableInvoices(environmentUuid: string, body: SendReceivableInvoicesRequest, options?: RequestOptions): Promise<SendReceivableInvoicesResponse>;
     /**
+     * Collect payments to take off their invoices again.
+     * @param environmentUuid The project environment the server credential belongs to.
+     */
+    collectMatchUndos(environmentUuid: string, options?: RequestOptions): Promise<WaitingMatchUndoList>;
+    /**
      * Collect approved payments to record.
      * @param environmentUuid The project environment the server credential belongs to.
      */
@@ -458,6 +529,11 @@ export declare class AccountingClient {
      * @param environmentUuid The project environment the server credential belongs to.
      */
     reportReceivableMatchResult(environmentUuid: string, matchUuid: string, body: ReportReceivableMatchResultRequest, options?: RequestOptions): Promise<ReceivableMatch>;
+    /**
+     * Report whether a payment was taken off its invoice.
+     * @param environmentUuid The project environment the server credential belongs to.
+     */
+    reportMatchUndo(environmentUuid: string, matchUuid: string, body: ReportMatchUndoRequest, options?: RequestOptions): Promise<ReceivableMatch>;
     /**
      * Find open invoices.
      * @param search Part of an invoice number or client name.
@@ -469,6 +545,8 @@ export declare class AccountingClient {
     listLegalEntities(options?: RequestOptions): Promise<LegalEntityList>;
     /** List approved matches and their results. */
     listReceivableMatches(query?: ListReceivableMatchesQuery, options?: RequestOptions): Promise<ReceivableMatchList>;
+    /** Take a payment off the wrong invoice, or move it to another. */
+    undoReceivableMatch(matchUuid: string, body: UndoReceivableMatchRequest, options?: RequestOptions): Promise<BankLineDetail>;
     /** Add a bank account. */
     addPaymentAccount(body: AddPaymentAccountRequest, options?: RequestOptions): Promise<PaymentAccount>;
     /** List bank accounts. */

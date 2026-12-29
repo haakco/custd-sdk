@@ -4,13 +4,14 @@ use custd_sdk::{
     AccountingChoices, AccountingStatus, AddLegalEntityRequest, AddPaymentAccountRequest,
     ApproveBankLineRequest, ApprovedMatch, BankLineDetail, BankLineList, BankLineState,
     BankStatement, BankStatementList, IgnoreBankLineRequest, LegalEntity, LegalEntityList,
-    PaymentAccount, PaymentAccountList, PreviewBankStatementRequest, PreviewBankStatementResponse,
-    ReceivableInvoiceList, ReceivableMatch, ReceivableMatchList, ReceivableMatchResult,
-    ReportReceivableMatchResultRequest, ReportedMatchResult, SaveStatementLayoutRequest,
+    MoveMatchTarget, PaymentAccount, PaymentAccountList, PreviewBankStatementRequest,
+    PreviewBankStatementResponse, ReceivableInvoiceList, ReceivableMatch, ReceivableMatchList,
+    ReceivableMatchResult, ReportMatchUndoRequest, ReportReceivableMatchResultRequest,
+    ReportedMatchResult, ReportedUndoResult, SaveStatementLayoutRequest,
     SendReceivableInvoicesRequest, SendReceivableInvoicesResponse, SentReceivableInvoice,
     StatementDayColumn, StatementLayout, StatementLayoutList, StatementMapping,
-    StatementMoneyColumns, StatementTextColumns, UploadBankStatementRequest,
-    WaitingReceivableMatchList,
+    StatementMoneyColumns, StatementTextColumns, UndoReceivableMatchRequest,
+    UploadBankStatementRequest, WaitingMatchUndoList, WaitingReceivableMatchList,
 };
 
 use super::round_trip;
@@ -18,6 +19,7 @@ use crate::{Row, bodiless, row};
 
 pub fn rows() -> Vec<Row> {
     let mut rows = payment_rows();
+    rows.extend(undo_rows());
     rows.extend(setup_rows());
     rows
 }
@@ -276,6 +278,52 @@ fn setup_rows() -> Vec<Row> {
             |c| {
                 let _ = c.custd.delete_statement_layout("layout-1");
             },
+        ),
+    ]
+}
+
+fn undo_rows() -> Vec<Row> {
+    vec![
+        row(
+            "accounting-api GET /api/v1/accounting/environments/{environmentUuid}/match-undos",
+            "/api/v1/accounting/environments/env-1/match-undos",
+            |c| {
+                let _ = c.custd.collect_match_undos("env-1");
+            },
+            round_trip::<WaitingMatchUndoList>,
+        ),
+        row(
+            "accounting-api POST /api/v1/accounting/environments/{environmentUuid}/matches/{matchUuid}/undo-result",
+            "/api/v1/accounting/environments/env-1/matches/match-1/undo-result",
+            |c| {
+                let _ = c.custd.report_match_undo(
+                    "env-1",
+                    "match-1",
+                    &ReportMatchUndoRequest {
+                        result: ReportedUndoResult::Undone,
+                        invoice: Some(invoice()),
+                        reason: None,
+                    },
+                );
+            },
+            round_trip::<ReceivableMatch>,
+        ),
+        row(
+            "accounting-api POST /api/v1/accounting/matches/{matchUuid}/undo",
+            "/api/v1/accounting/matches/match-1/undo",
+            |c| {
+                let _ = c.custd.undo_receivable_match(
+                    "match-1",
+                    &UndoReceivableMatchRequest {
+                        reason: "Wrong client".to_owned(),
+                        move_to: Some(MoveMatchTarget {
+                            invoice_uuid: "invoice-2".to_owned(),
+                            expected_open: "100.00".to_owned(),
+                        }),
+                    },
+                );
+            },
+            round_trip::<BankLineDetail>,
         ),
     ]
 }
