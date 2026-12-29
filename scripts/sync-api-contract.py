@@ -35,6 +35,7 @@ sys.path.insert(0, str(SDKGEN))
 from description import references, trim
 
 SERVICES = (
+    "accounting-api",
     "admin-api",
     "analytics-api",
     "app-delivery",
@@ -49,6 +50,7 @@ SERVICES = (
 # app-delivery serves app hosting; the admin-api document describes its routes.
 # notification-api serves campaign email (in admin-api.openapi.yaml) and app notifications (in notification-api.openapi.yaml).
 OPENAPI: dict[str, tuple[str, ...]] = {
+    "accounting-api": ("accounting-api.openapi.yaml",),
     "admin-api": ("admin-api.openapi.yaml",),
     "app-delivery": ("admin-api.openapi.yaml",),
     "notification-api": ("admin-api.openapi.yaml", "notification-api.openapi.yaml"),
@@ -59,6 +61,7 @@ OPENAPI: dict[str, tuple[str, ...]] = {
 }
 # Every published description, for the generated clients.
 DESCRIPTIONS = (
+    "accounting-api",
     "admin-api",
     "analytics-api",
     "billing",

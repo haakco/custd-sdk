@@ -149,6 +149,7 @@ clients:
   mobile_errors: {client: CustdClient, file: mobile_errors}
   app_notifications: {client: CustdClient, file: app_notifications}
   app_processing: {client: CustdClient, file: app_processing}
+  accounting: {client: CustdClient, file: accounting}
   project_secrets: {client: CustdClient, file: project_secrets}
   schemas: {client: CustdClient, file: schemas}
   parsers: {client: CustdClient, file: parsers}
@@ -1574,6 +1575,15 @@ types:
   processing-api:ListJobsResponse: AppProcessingJobList
   processing-api:MergeCandidatesRequest: AppProcessingMergeCandidatesRequest
   processing-api:StatusResponse: AppProcessingStatus
+  accounting-api:Layout: StatementMapping
+  accounting-api:DayColumn: StatementDayColumn
+  accounting-api:MoneyColumns: StatementMoneyColumns
+  accounting-api:TextColumns: StatementTextColumns
+  accounting-api:ReportReceivableMatchResultRequestResult: ReportedMatchResult
+  accounting-api:ListBankLinesState: BankLineState
+  accounting-api:ListReceivableMatchesResult: ReceivableMatchResult
+  accounting-api:BankLineDetailState: BankLineState
+  accounting-api:BankStatementPreviewFormat: BankStatementFormat
   project-secrets:BindingMetadata: ProjectSecretBinding
   project-secrets:CreateBindingRequest: CreateProjectSecretBindingRequest
   project-secrets:DeleteSecretResponse: DeleteProjectSecretResponse

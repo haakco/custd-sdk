@@ -147,6 +147,7 @@ clients:
   mobile_errors: {client: App\PublicReadClient, file: App/PublicReadClientOperations, namespace: ErrorTracking, public: true}
   app_notifications: {client: AppNotifications\Client, file: AppNotifications/ClientOperations, namespace: AppNotifications}
   app_processing: {client: Admin\AppClient, file: Admin/AppClientOperations, namespace: Admin\App}
+  accounting: {client: Accounting\Client, file: Accounting/ClientOperations, namespace: Accounting}
   project_secrets: {client: ProjectSecrets\Client, file: ProjectSecrets/ClientOperations, namespace: ProjectSecrets}
   schemas: {client: Schemas\Client, file: Schemas/ClientOperations, namespace: Schemas}
   parsers: {client: Parsers\Client, file: Parsers/ClientOperations, namespace: Parsers}
@@ -984,6 +985,15 @@ operations:
   deleteParser: {method: delete}
 
 types:
+  accounting-api:Layout: Accounting\StatementMapping
+  accounting-api:DayColumn: Accounting\StatementDayColumn
+  accounting-api:MoneyColumns: Accounting\StatementMoneyColumns
+  accounting-api:TextColumns: Accounting\StatementTextColumns
+  accounting-api:ReportReceivableMatchResultRequestResult: Accounting\ReportedMatchResult
+  accounting-api:ListBankLinesState: Accounting\BankLineState
+  accounting-api:ListReceivableMatchesResult: Accounting\ReceivableMatchResult
+  accounting-api:BankLineDetailState: Accounting\BankLineState
+  accounting-api:BankStatementPreviewFormat: Accounting\BankStatementFormat
   admin-api:SiteRegionPlaceStatus: Admin\SiteDomain\SiteRegionStatus
   admin-api:SiteRegionCheckProtocol: {name: Admin\SiteDomain\SiteProbeProtocol, values: {http1.1: HTTP1_1, http2: HTTP2, http3: HTTP3}}
   admin-api:SiteRegionRunCheckProtocol: {name: Admin\SiteDomain\SiteProbeProtocol, values: {http1.1: HTTP1_1, http2: HTTP2, http3: HTTP3}}

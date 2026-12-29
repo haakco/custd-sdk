@@ -19,6 +19,7 @@ from typing import Any, NotRequired, TypedDict
 from ._checks import valid_data_scope_code
 from ._wire import AdminRequestOptions, answer_bytes, query_string, segment, send
 from .account_help import AccountHelpClient
+from .accounting import AccountingClient
 from .admin_access import ImpersonationAdminClient
 from .admin_accounting_evidence import AccountingEvidenceAdminClient
 from .admin_audit import AuditAdminClient
@@ -539,6 +540,7 @@ class CustdClient:
         self.measurement = MeasurementClient(self.admin)
         self.files = FilesClient(self.admin)
         self.app_notifications = AppNotificationsClient(self.admin)
+        self.accounting = AccountingClient(self.admin)
         self.project_secrets = ProjectSecretsClient(self.admin)
         self.support = SupportClient(self.admin)
         self.account_help = AccountHelpClient(self.admin)

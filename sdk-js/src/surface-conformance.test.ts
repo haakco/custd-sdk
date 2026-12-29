@@ -16,6 +16,7 @@ import { installBrowserGlobals } from "./browser-globals.test-helper";
 import { CustdClient, type SubjectInsightRequest } from "./index";
 import { auditFilter, type Clients, dto, type Row, type RowArea, usageWindow } from "./surface-conformance.test-helper";
 import { accountHelpRows } from "./surface-rows-account-help.test-helper";
+import { accountingRows } from "./surface-rows-accounting.test-helper";
 import { appHostingRows } from "./surface-rows-app-hosting.test-helper";
 import { appWriteRows } from "./surface-rows-app-writes.test-helper";
 import { authProjectRows } from "./surface-rows-auth-projects.test-helper";
@@ -3288,6 +3289,7 @@ const areas: RowArea[] = [
   { rows: baselineRows, decoded: baselineDecoded },
   coreRows,
   accountHelpRows,
+  accountingRows,
   appHostingRows,
   appWriteRows,
   authProjectRows,

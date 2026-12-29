@@ -729,6 +729,10 @@ areas:
     service: processing-api
     title: Processing jobs of a project environment.
     paths: [/api/v1/processing/environments]
+  accounting:
+    service: accounting-api
+    title: Bank statements, the payments in them, and the invoices they settle.
+    paths: [/api/v1/accounting]
   project_secrets:
     service: project-secrets
     title: Secrets of a project environment and what uses them. A value is never returned.

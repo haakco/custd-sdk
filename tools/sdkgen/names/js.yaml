@@ -140,6 +140,7 @@ clients:
   account: {client: IngestOperationsCalls, file: ingest-operations-calls}
   app_notifications: {client: AppNotificationsClient, file: app-notifications}
   app_processing: {client: AuthProjectCalls, file: admin-auth-project-calls}
+  accounting: {client: AccountingClient, file: accounting}
   project_secrets: {client: ProjectSecretsClient, file: project-secrets}
   schemas: {client: SchemaCalls, file: schema-calls}
   parsers: {client: ParserClient, file: parsers}
@@ -2242,6 +2243,15 @@ types:
   processing-api:ListJobsResponse: AppProcessingJobList
   processing-api:MergeCandidatesRequest: AppProcessingMergeCandidatesRequest
   processing-api:StatusResponse: AppProcessingStatus
+  accounting-api:Layout: StatementMapping
+  accounting-api:DayColumn: StatementDayColumn
+  accounting-api:MoneyColumns: StatementMoneyColumns
+  accounting-api:TextColumns: StatementTextColumns
+  accounting-api:ReportReceivableMatchResultRequestResult: ReportedMatchResult
+  accounting-api:ListBankLinesState: BankLineState
+  accounting-api:ListReceivableMatchesResult: ReceivableMatchResult
+  accounting-api:BankLineDetailState: BankLineState
+  accounting-api:BankStatementPreviewFormat: BankStatementFormat
   project-secrets:BindingMetadata: ProjectSecretBinding
   project-secrets:CreateBindingRequest: CreateProjectSecretBindingRequest
   project-secrets:DeleteSecretResponse: DeleteProjectSecretResponse
