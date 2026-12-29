@@ -5,6 +5,8 @@ import type {
   CampaignEmailRenderResult,
   CampaignEmailRevision,
   DataSpaceEntitlementState,
+  PrivacyErasure,
+  PrivacyErasureSelector,
   StorageMeasurementState,
 } from "./shared-types.js";
 
@@ -37,6 +39,24 @@ export type CampaignDraftSource = {
   variables: Record<string, string>;
 };
 
+/** Customer data retention. */
+export type CustomerDataRetention = {
+  state: CustomerDataRetentionState;
+  keepUntilDeleted: boolean;
+  maxAgeSeconds?: number;
+};
+
+/** Customer data retention request. */
+export type CustomerDataRetentionRequest = {
+  /** Keep the data until it is deleted. Omitted means false. */
+  keepUntilDeleted?: boolean;
+  /** Delete data older than this. Required unless keepUntilDeleted is true. */
+  maxAgeSeconds?: number;
+};
+
+/** Customer data retention state. */
+export type CustomerDataRetentionState = "set" | "not_set" | "mixed";
+
 /** Data space. */
 export type DataSpace = {
   slug: string;
@@ -67,6 +87,16 @@ export type DataSpaceErasureStatus = "requested" | "erasing" | "completed" | "fa
 export type DataSpaceListResponse = {
   dataSpaces: DataSpace[];
   entitlement: DataSpaceEntitlementState;
+};
+
+/** Data space privacy erasure request. */
+export type DataSpacePrivacyErasureRequest = {
+  selector: PrivacyErasureSelector;
+  reason: string;
+  /** Omitted means false. */
+  forceNow?: boolean;
+  /** Your own ID; repeating it returns the same erasure. */
+  redactionId?: string;
 };
 
 /** Data space signing status. */
@@ -258,6 +288,82 @@ export class ProvisioningDataSpaceNamespace {
       "GET",
       apiPath("/data-spaces/{slug}/erasure", { slug }, { parentCompanySlug }),
       undefined,
+      options,
+    );
+  }
+
+  /**
+   * Erase one person's data from a data space.
+   * @param slug Data space slug (child company).
+   * @param parentCompanySlug Platform administrator only: parent company to act for.
+   */
+  async createPrivacyErasure(
+    slug: string,
+    body: DataSpacePrivacyErasureRequest,
+    parentCompanySlug?: string,
+    options?: RequestOptions,
+  ): Promise<PrivacyErasure> {
+    return this.request<PrivacyErasure>(
+      "POST",
+      apiPath("/data-spaces/{slug}/privacy-erasures", { slug }, { parentCompanySlug }),
+      body,
+      options,
+    );
+  }
+
+  /**
+   * Get a person's erasure from a data space.
+   * @param slug Data space slug (child company).
+   * @param requestUuid Privacy erasure request UUID.
+   * @param parentCompanySlug Platform administrator only: parent company to act for.
+   */
+  async getPrivacyErasure(
+    slug: string,
+    requestUuid: string,
+    parentCompanySlug?: string,
+    options?: RequestOptions,
+  ): Promise<PrivacyErasure> {
+    return this.request<PrivacyErasure>(
+      "GET",
+      apiPath("/data-spaces/{slug}/privacy-erasures/{requestUuid}", { slug, requestUuid }, { parentCompanySlug }),
+      undefined,
+      options,
+    );
+  }
+
+  /**
+   * Get how long a data space keeps customer data.
+   * @param slug Data space slug (child company).
+   * @param parentCompanySlug Platform administrator only: parent company to act for.
+   */
+  async getRetention(
+    slug: string,
+    parentCompanySlug?: string,
+    options?: RequestOptions,
+  ): Promise<CustomerDataRetention> {
+    return this.request<CustomerDataRetention>(
+      "GET",
+      apiPath("/data-spaces/{slug}/retention", { slug }, { parentCompanySlug }),
+      undefined,
+      options,
+    );
+  }
+
+  /**
+   * Set how long a data space keeps customer data.
+   * @param slug Data space slug (child company).
+   * @param parentCompanySlug Platform administrator only: parent company to act for.
+   */
+  async setRetention(
+    slug: string,
+    body: CustomerDataRetentionRequest,
+    parentCompanySlug?: string,
+    options?: RequestOptions,
+  ): Promise<CustomerDataRetention> {
+    return this.request<CustomerDataRetention>(
+      "PUT",
+      apiPath("/data-spaces/{slug}/retention", { slug }, { parentCompanySlug }),
+      body,
       options,
     );
   }

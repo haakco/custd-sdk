@@ -8,7 +8,54 @@ use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
-use crate::{DataSpaceEntitlementState, DataSpaceStorageMeasurementState, Result};
+use crate::{
+    DataSpaceEntitlementState, DataSpaceStorageMeasurementState, PrivacyErasureResponse,
+    PrivacyErasureSelector, Result,
+};
+
+/// Customer data retention.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomerDataRetention {
+    pub state: CustomerDataRetentionState,
+    pub keep_until_deleted: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_age_seconds: Option<i64>,
+}
+
+/// Customer data retention request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomerDataRetentionRequest {
+    /// Keep the data until it is deleted. Omitted means false.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keep_until_deleted: Option<bool>,
+    /// Delete data older than this. Required unless keepUntilDeleted is true.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_age_seconds: Option<i64>,
+}
+
+/// Customer data retention state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum CustomerDataRetentionState {
+    #[serde(rename = "set")]
+    Set,
+    #[serde(rename = "not_set")]
+    NotSet,
+    #[serde(rename = "mixed")]
+    Mixed,
+}
+
+impl CustomerDataRetentionState {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Set => "set",
+            Self::NotSet => "not_set",
+            Self::Mixed => "mixed",
+        }
+    }
+}
 
 /// Data space.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -71,6 +118,20 @@ pub struct DataSpaceListResponse {
     #[serde(default, deserialize_with = "null_as_empty")]
     pub data_spaces: Vec<DataSpace>,
     pub entitlement: DataSpaceEntitlementState,
+}
+
+/// Data space privacy erasure request.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DataSpacePrivacyErasureRequest {
+    pub selector: PrivacyErasureSelector,
+    pub reason: String,
+    /// Omitted means false.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub force_now: Option<bool>,
+    /// Your own ID; repeating it returns the same erasure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub redaction_id: Option<String>,
 }
 
 /// Data space signing status.
@@ -295,6 +356,69 @@ impl CustdClient {
             None,
         );
         self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Erase one person's data from a data space.
+    pub fn create_data_space_privacy_erasure(
+        &self,
+        slug: &str,
+        request: &DataSpacePrivacyErasureRequest,
+        parent_company_slug: Option<&str>,
+    ) -> Result<PrivacyErasureResponse> {
+        let path = api_path(
+            format!("/api/v1/data-spaces/{}/privacy-erasures", path_value(slug)?),
+            &[("parentCompanySlug", parent_company_slug.map(str::to_owned))],
+            None,
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Get a person's erasure from a data space.
+    pub fn get_data_space_privacy_erasure(
+        &self,
+        slug: &str,
+        request_uuid: &str,
+        parent_company_slug: Option<&str>,
+    ) -> Result<PrivacyErasureResponse> {
+        let path = api_path(
+            format!(
+                "/api/v1/data-spaces/{}/privacy-erasures/{}",
+                path_value(slug)?,
+                path_value(request_uuid)?
+            ),
+            &[("parentCompanySlug", parent_company_slug.map(str::to_owned))],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Get how long a data space keeps customer data.
+    pub fn get_data_space_retention(
+        &self,
+        slug: &str,
+        parent_company_slug: Option<&str>,
+    ) -> Result<CustomerDataRetention> {
+        let path = api_path(
+            format!("/api/v1/data-spaces/{}/retention", path_value(slug)?),
+            &[("parentCompanySlug", parent_company_slug.map(str::to_owned))],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Set how long a data space keeps customer data.
+    pub fn set_data_space_retention(
+        &self,
+        slug: &str,
+        request: &CustomerDataRetentionRequest,
+        parent_company_slug: Option<&str>,
+    ) -> Result<CustomerDataRetention> {
+        let path = api_path(
+            format!("/api/v1/data-spaces/{}/retention", path_value(slug)?),
+            &[("parentCompanySlug", parent_company_slug.map(str::to_owned))],
+            None,
+        );
+        self.call(Method::Put, &path, Some(request))
     }
 
     /// Get a data space's signing status.

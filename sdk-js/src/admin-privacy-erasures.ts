@@ -1,9 +1,6 @@
-import {
-  type PrivacyErasure,
-  PrivacyErasureCalls,
-  type PrivacyErasureCreateRequest,
-} from "./admin-privacy-erasure-calls.js";
+import { PrivacyErasureCalls, type PrivacyErasureCreateRequest } from "./admin-privacy-erasure-calls.js";
 import type { ApiRequester, RequestOptions } from "./request.js";
+import type { PrivacyErasure } from "./shared-types.js";
 
 export type PrivacyErasureWaitOptions = RequestOptions & {
   maxPolls?: number;

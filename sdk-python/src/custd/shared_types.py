@@ -218,6 +218,9 @@ PresentationSummaryTemplate = Literal[
     "uncertainty_reference_evidence",
 ]
 
+# What value names.
+PrivacyErasureSelectorType = Literal["eventUuid", "userUuid", "anonymousId", "sessionId", "dataScope"]
+
 # Private uptime report failure.
 PrivateUptimeFailure = Literal["dns", "connection", "tls", "timeout"]
 
@@ -1092,6 +1095,47 @@ class PackDefinition(TypedDict):
     retentionRules: NotRequired[list[RetentionRule]]
     rollupRules: NotRequired[list[RollupRule]]
     transitionRules: NotRequired[list[TransitionRule]]
+
+
+class PrivacyErasure(TypedDict):
+    """Privacy erasure response."""
+
+    requestUuid: str
+    status: str
+    selectorType: str
+    selectorDisplay: str
+    matchedEventCount: int
+    redactedEventCount: int
+    affectedSegmentCount: int
+    archiveRecompactedAt: NotRequired[str]
+    createdAt: NotRequired[str]
+    failedRewriteCount: NotRequired[int]
+    forceRequestedAt: NotRequired[str]
+    latestFailureReason: NotRequired[str]
+    latestRecompactedAt: NotRequired[str]
+    oldestPendingRewriteAt: NotRequired[str]
+    pendingRewriteCount: NotRequired[int]
+    recompactedRewriteCount: NotRequired[int]
+    requestedBy: NotRequired[str]
+    rewriteCount: NotRequired[int]
+    rewritingRewriteCount: NotRequired[int]
+    rewrittenRewriteCount: NotRequired[int]
+    s3PropagationLagSeconds: NotRequired[int]
+    slaDeadlineAt: NotRequired[str]
+    slaState: NotRequired[str]
+    source: NotRequired[str]
+    updatedAt: NotRequired[str]
+
+
+class PrivacyErasureSelector(TypedDict):
+    """Privacy erasure selector."""
+
+    # What value names.
+    type: PrivacyErasureSelectorType
+    # The UUID to erase. For dataScope, the UUID of the data scope.
+    value: NotRequired[str]
+    # For eventUuid only: several event UUIDs instead of one value.
+    values: NotRequired[list[str]]
 
 
 class PrivacyRule(TypedDict):

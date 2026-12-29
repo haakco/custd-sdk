@@ -450,6 +450,10 @@ operations:
   getDataSpaceErasure: {method: GetErasure}
   getDataSpaceSigningStatus: {method: GetSigningStatus}
   adoptDataSpaceSite: {method: AdoptSite}
+  getDataSpaceRetention: {method: GetRetention}
+  setDataSpaceRetention: {method: SetRetention}
+  createDataSpacePrivacyErasure: {method: CreatePrivacyErasure}
+  getDataSpacePrivacyErasure: {method: GetPrivacyErasure}
   # producer_reservations
   reserveProducerReservation: {method: Reserve, args: [slug, body, ProducerReservationScope...]}
   listProducerReservations: {method: List, args: [slug, ProducerReservationScope...]}

@@ -1,4 +1,4 @@
-import { PrivacyErasureCalls, } from "./admin-privacy-erasure-calls.js";
+import { PrivacyErasureCalls } from "./admin-privacy-erasure-calls.js";
 export class PrivacyErasureError extends Error {
     constructor(code, retryClassification, message) {
         super(message);

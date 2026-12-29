@@ -2270,6 +2270,9 @@ types:
   admin-api:PrivacyConsentRecordRequest: {name: Admin\Privacy\PrivacyConsentRecordRequest, required: [granted]}
   admin-api:PrivacyRulesReplaceRequest: {name: Admin\Privacy\PrivacyRulesReplaceRequest, required: [applyMode, enabled, rules]}
   admin-api:PrivacyErasureCreateRequest: {name: Admin\Privacy\PrivacyErasureCreateRequest, required: [forceNow, redactionId]}
+  admin-api:PrivacyErasureResponse: Admin\Privacy\PrivacyErasureResponse
+  admin-api:PrivacyErasureSelector: Admin\Privacy\PrivacyErasureSelector
+  admin-api:PrivacyErasureSelectorType: Admin\Privacy\PrivacyErasureSelectorType
   admin-api:DownloadSubjectExportScope: {name: Admin\SubjectExport\DownloadSubjectExportScope, by_hand: SubjectExportScope has the values.}
   admin-api:RetentionPolicyUpsertRequest: {name: Admin\Retention\RetentionPolicyUpsertRequest, required: [legalHold, precedence]}
   admin-api:StorageAlertRuleCreateRequest: {name: Admin\Storage\StorageAlertRuleCreateRequest, required: [enabled]}

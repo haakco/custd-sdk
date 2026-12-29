@@ -25,7 +25,9 @@ pub struct RetentionPoliciesEnvelope {
 pub struct RetentionPolicy {
     pub id: i64,
     pub scope: RetentionPolicyScope,
+    /// 0 when keepUntilDeleted is true.
     pub max_age_seconds: i64,
+    pub keep_until_deleted: bool,
     pub retention_class: RetentionPolicyRetentionClass,
     pub precedence: i64,
     pub legal_hold: bool,

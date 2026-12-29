@@ -24,7 +24,9 @@ class RetentionPolicy(TypedDict):
 
     id: int
     scope: RetentionScope
+    # 0 when keepUntilDeleted is true.
     maxAgeSeconds: int
+    keepUntilDeleted: bool
     retentionClass: RetentionClass
     precedence: int
     legalHold: bool

@@ -8,6 +8,7 @@ namespace HaakCo\Custd\Provisioning;
 
 use HaakCo\Custd\Admin\CampaignEmailRenderResult;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignEmailRevision;
+use HaakCo\Custd\Admin\Privacy\PrivacyErasureResponse;
 use HaakCo\Custd\Path;
 
 /**
@@ -200,6 +201,78 @@ trait ClientOperations
             'GET',
             '/api/v1/data-spaces/' . Path::segment($slug) . '/erasure',
             ['parentCompanySlug' => $parentCompanySlug],
+        ));
+    }
+
+    /**
+     * Erase one person's data from a data space.
+     *
+     * @param string $slug Data space slug (child company).
+     * @param string|null $parentCompanySlug Platform administrator only: parent company to act for.
+     */
+    public function createDataSpacePrivacyErasure(
+        string $slug,
+        DataSpacePrivacyErasureRequest $request,
+        ?string $parentCompanySlug = null,
+    ): PrivacyErasureResponse {
+        return PrivacyErasureResponse::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/data-spaces/' . Path::segment($slug) . '/privacy-erasures',
+            ['parentCompanySlug' => $parentCompanySlug],
+            $request->serialise(),
+        ));
+    }
+
+    /**
+     * Get a person's erasure from a data space.
+     *
+     * @param string $slug Data space slug (child company).
+     * @param string $requestUuid Privacy erasure request UUID.
+     * @param string|null $parentCompanySlug Platform administrator only: parent company to act for.
+     */
+    public function getDataSpacePrivacyErasure(
+        string $slug,
+        string $requestUuid,
+        ?string $parentCompanySlug = null,
+    ): PrivacyErasureResponse {
+        return PrivacyErasureResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/data-spaces/' . Path::segment($slug) . '/privacy-erasures/' . Path::segment($requestUuid),
+            ['parentCompanySlug' => $parentCompanySlug],
+        ));
+    }
+
+    /**
+     * Get how long a data space keeps customer data.
+     *
+     * @param string $slug Data space slug (child company).
+     * @param string|null $parentCompanySlug Platform administrator only: parent company to act for.
+     */
+    public function getDataSpaceRetention(string $slug, ?string $parentCompanySlug = null): CustomerDataRetention
+    {
+        return CustomerDataRetention::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/data-spaces/' . Path::segment($slug) . '/retention',
+            ['parentCompanySlug' => $parentCompanySlug],
+        ));
+    }
+
+    /**
+     * Set how long a data space keeps customer data.
+     *
+     * @param string $slug Data space slug (child company).
+     * @param string|null $parentCompanySlug Platform administrator only: parent company to act for.
+     */
+    public function setDataSpaceRetention(
+        string $slug,
+        CustomerDataRetentionRequest $request = new CustomerDataRetentionRequest(),
+        ?string $parentCompanySlug = null,
+    ): CustomerDataRetention {
+        return CustomerDataRetention::fromPayload($this->http->object(
+            'PUT',
+            '/api/v1/data-spaces/' . Path::segment($slug) . '/retention',
+            ['parentCompanySlug' => $parentCompanySlug],
+            $request->serialise(),
         ));
     }
 

@@ -1,7 +1,8 @@
 use custd_sdk::{
-    DataSpace, DataSpaceCreateRequest, DataSpaceErasure, DataSpaceListResponse,
-    DataSpaceSigningStatus, DataSpaceSiteAdoption, DataSpaceUsageSummary, ProducerReservation,
-    ProducerReservationClaimRequest, ProducerReservationCreateRequest,
+    CustomerDataRetention, CustomerDataRetentionRequest, DataSpace, DataSpaceCreateRequest,
+    DataSpaceErasure, DataSpaceListResponse, DataSpacePrivacyErasureRequest,
+    DataSpaceSigningStatus, DataSpaceSiteAdoption, DataSpaceUsageSummary, PrivacyErasureResponse,
+    ProducerReservation, ProducerReservationClaimRequest, ProducerReservationCreateRequest,
     ProducerReservationListResponse,
 };
 
@@ -49,6 +50,45 @@ pub fn rows() -> Vec<Row> {
             "/api/v1/data-spaces/s-1/erasure?parentCompanySlug=p-1",
             |c| drop(c.custd.get_data_space_erasure("s-1", Some("p-1"))),
             round_trip::<DataSpaceErasure>,
+        ),
+        row(
+            "admin-api GET /api/v1/data-spaces/{slug}/retention",
+            "/api/v1/data-spaces/s-1/retention?parentCompanySlug=p-1",
+            |c| drop(c.custd.get_data_space_retention("s-1", Some("p-1"))),
+            round_trip::<CustomerDataRetention>,
+        ),
+        row(
+            "admin-api PUT /api/v1/data-spaces/{slug}/retention",
+            "/api/v1/data-spaces/s-1/retention?parentCompanySlug=p-1",
+            |c| {
+                drop(c.custd.set_data_space_retention(
+                    "s-1",
+                    &body::<CustomerDataRetentionRequest>(
+                        r#"{"keepUntilDeleted":true,"maxAgeSeconds":1}"#,
+                    ),
+                    Some("p-1"),
+                ))
+            },
+            round_trip::<CustomerDataRetention>,
+        ),
+        row(
+            "admin-api POST /api/v1/data-spaces/{slug}/privacy-erasures",
+            "/api/v1/data-spaces/s-1/privacy-erasures?parentCompanySlug=p-1",
+            |c| {
+                drop(c.custd.create_data_space_privacy_erasure("s-1", &body::<DataSpacePrivacyErasureRequest>(r#"{"selector":{"type":"eventUuid"},"reason":"x","forceNow":true,"redactionId":"x"}"#), Some("p-1")))
+            },
+            round_trip::<PrivacyErasureResponse>,
+        ),
+        row(
+            "admin-api GET /api/v1/data-spaces/{slug}/privacy-erasures/{requestUuid}",
+            "/api/v1/data-spaces/s-1/privacy-erasures/r-1?parentCompanySlug=p-1",
+            |c| {
+                drop(
+                    c.custd
+                        .get_data_space_privacy_erasure("s-1", "r-1", Some("p-1")),
+                )
+            },
+            round_trip::<PrivacyErasureResponse>,
         ),
         row(
             "admin-api GET /api/v1/data-spaces/{slug}/signing-status",

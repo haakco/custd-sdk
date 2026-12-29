@@ -15,6 +15,7 @@ final readonly class RetentionPolicy
 {
     /**
      * @param array<string, int> $lastAffectedCounts
+     * @param int $maxAgeSeconds 0 when keepUntilDeleted is true.
      * @param RetentionClass::* $retentionClass
      * @param RetentionScope::* $scope
      */
@@ -27,6 +28,7 @@ final readonly class RetentionPolicy
         public int $precedence,
         public string $retentionClass,
         public string $scope,
+        public bool $keepUntilDeleted,
         public ?int $auditId = null,
         public ?int $companyId = null,
         public ?string $expiresAt = null,
@@ -48,6 +50,7 @@ final readonly class RetentionPolicy
             Fields::integer($payload, 'precedence'),
             Fields::string($payload, 'retentionClass'),
             Fields::string($payload, 'scope'),
+            Fields::boolean($payload, 'keepUntilDeleted'),
             Fields::optionalInteger($payload, 'auditId'),
             Fields::optionalInteger($payload, 'companyId'),
             Fields::optionalString($payload, 'expiresAt'),

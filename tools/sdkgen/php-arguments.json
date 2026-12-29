@@ -5147,6 +5147,7 @@
     "precedence",
     "retentionClass",
     "scope",
+    "keepUntilDeleted",
     "auditId",
     "companyId",
     "expiresAt",
@@ -11457,6 +11458,15 @@
     "text",
     "variables"
   ],
+  "Provisioning\\CustomerDataRetention": [
+    "keepUntilDeleted",
+    "state",
+    "maxAgeSeconds"
+  ],
+  "Provisioning\\CustomerDataRetentionRequest": [
+    "keepUntilDeleted",
+    "maxAgeSeconds"
+  ],
   "Provisioning\\DataSpace": [
     "slug",
     "companyName",
@@ -11477,6 +11487,12 @@
   "Provisioning\\DataSpaceList": [
     "dataSpaces",
     "entitlement"
+  ],
+  "Provisioning\\DataSpacePrivacyErasureRequest": [
+    "reason",
+    "selector",
+    "forceNow",
+    "redactionId"
   ],
   "Provisioning\\DataSpaceSigningStatus": [
     "dataSpaceSlug",

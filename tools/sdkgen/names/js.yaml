@@ -362,6 +362,10 @@ operations:
   createDataSpace: {method: create}
   eraseDataSpace: {method: erase}
   adoptDataSpaceSite: {method: adoptSite}
+  getDataSpaceRetention: {method: getRetention}
+  setDataSpaceRetention: {method: setRetention}
+  createDataSpacePrivacyErasure: {method: createPrivacyErasure}
+  getDataSpacePrivacyErasure: {method: getPrivacyErasure}
   releaseProducerReservation: {method: release}
   listProducerReservations: {method: list}
   reserveProducerReservation: {method: reserve}

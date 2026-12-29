@@ -3,11 +3,11 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::Result;
 use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
+use crate::{PrivacyErasureResponse, PrivacyErasureSelector, Result};
 
 /// Privacy erasure create request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,100 +39,6 @@ pub struct PrivacyErasureForceResponse {
 pub struct PrivacyErasureListResponse {
     #[serde(default, deserialize_with = "null_as_empty")]
     pub requests: Vec<PrivacyErasureResponse>,
-}
-
-/// Privacy erasure response.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PrivacyErasureResponse {
-    pub request_uuid: String,
-    pub status: String,
-    pub selector_type: String,
-    pub selector_display: String,
-    pub matched_event_count: i64,
-    pub redacted_event_count: i64,
-    pub affected_segment_count: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub archive_recompacted_at: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub created_at: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub failed_rewrite_count: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub force_requested_at: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub latest_failure_reason: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub latest_recompacted_at: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub oldest_pending_rewrite_at: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pending_rewrite_count: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub recompacted_rewrite_count: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub requested_by: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rewrite_count: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rewriting_rewrite_count: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rewritten_rewrite_count: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub s3_propagation_lag_seconds: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sla_deadline_at: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sla_state: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub updated_at: Option<String>,
-}
-
-/// Privacy erasure selector.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PrivacyErasureSelector {
-    /// What value names.
-    pub r#type: PrivacyErasureSelectorType,
-    /// The UUID to erase. For dataScope, the UUID of the data scope.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub value: Option<String>,
-    /// For eventUuid only: several event UUIDs instead of one value.
-    #[serde(
-        default,
-        deserialize_with = "null_as_empty",
-        skip_serializing_if = "Vec::is_empty"
-    )]
-    pub values: Vec<String>,
-}
-
-/// What value names.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum PrivacyErasureSelectorType {
-    #[serde(rename = "eventUuid")]
-    EventUuid,
-    #[serde(rename = "userUuid")]
-    UserUuid,
-    #[serde(rename = "anonymousId")]
-    AnonymousId,
-    #[serde(rename = "sessionId")]
-    SessionId,
-    #[serde(rename = "dataScope")]
-    DataScope,
-}
-
-impl PrivacyErasureSelectorType {
-    /// The wire value.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::EventUuid => "eventUuid",
-            Self::UserUuid => "userUuid",
-            Self::AnonymousId => "anonymousId",
-            Self::SessionId => "sessionId",
-            Self::DataScope => "dataScope",
-        }
-    }
 }
 
 impl CustdClient {

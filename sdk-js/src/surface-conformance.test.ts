@@ -270,6 +270,36 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.provisioning.producers.getSigningKeys("clientId-1"),
   },
   {
+    id: "admin-api GET /api/v1/data-spaces/{slug}/retention",
+    params: { slug: "slug-1" },
+    query: { parentCompanySlug: "acme" },
+    call: (c) => c.custd.provisioning.dataSpaces.getRetention("slug-1", "acme"),
+  },
+  {
+    id: "admin-api PUT /api/v1/data-spaces/{slug}/retention",
+    params: { slug: "slug-1" },
+    query: { parentCompanySlug: "acme" },
+    call: (c) =>
+      c.custd.provisioning.dataSpaces.setRetention("slug-1", { keepUntilDeleted: true, maxAgeSeconds: 1 }, "acme"),
+  },
+  {
+    id: "admin-api POST /api/v1/data-spaces/{slug}/privacy-erasures",
+    params: { slug: "slug-1" },
+    query: { parentCompanySlug: "acme" },
+    call: (c) =>
+      c.custd.provisioning.dataSpaces.createPrivacyErasure(
+        "slug-1",
+        { selector: { type: "userUuid" }, reason: "example", forceNow: true, redactionId: "example" },
+        "acme",
+      ),
+  },
+  {
+    id: "admin-api GET /api/v1/data-spaces/{slug}/privacy-erasures/{requestUuid}",
+    params: { slug: "slug-1", requestUuid: "requestUuid-1" },
+    query: { parentCompanySlug: "acme" },
+    call: (c) => c.custd.provisioning.dataSpaces.getPrivacyErasure("slug-1", "requestUuid-1", "acme"),
+  },
+  {
     id: "admin-api GET /api/v1/data-spaces/{slug}/signing-status",
     params: { slug: "slug-1" },
     query: { parentCompanySlug: "acme" },
