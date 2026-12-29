@@ -3,6 +3,7 @@
 
 mod account;
 mod account_help;
+mod accounting;
 mod accounting_evidence;
 mod alert_recipients;
 mod analytics;
@@ -126,6 +127,7 @@ mod workflow_timings;
 
 pub use account::*;
 pub use account_help::*;
+pub use accounting::*;
 pub use accounting_evidence::*;
 pub use alert_recipients::*;
 pub use analytics::*;

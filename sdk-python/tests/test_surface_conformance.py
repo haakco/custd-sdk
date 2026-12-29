@@ -335,6 +335,23 @@ POSTMASTER_READING: SitePostmasterReadingRequest = {
     "polledAt": "2026-12-12T10:00:00Z",
 }
 
+ACCOUNTING_MAPPING: Any = {
+    "delimiter": ",",
+    "columns": ["Date", "Amount"],
+    "hasHeader": True,
+    "day": {"column": 0, "format": "YYYY-MM-DD"},
+    "money": {"style": "signed", "decimalMark": ".", "amount": 1},
+    "text": {},
+}
+ACCOUNTING_INVOICE: Any = {
+    "reference": "inv-1",
+    "number": "INV-1",
+    "clientName": "Example Client",
+    "currency": "ZAR",
+    "owed": "100.00",
+    "revision": 1,
+}
+
 ROUTES: dict[str, RouteCase] = {
     f"app-delivery PUT {APP_HOSTING_ROUTE}/declaration": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/declaration",
@@ -3864,6 +3881,115 @@ ROUTES: dict[str, RouteCase] = {
     "notification-api DELETE /v1/notifications/environments/{environmentId}/captured-messages": RouteCase(
         f"/v1/notifications/environments/{U}/captured-messages",
         lambda c: c.app_notifications.clear_captured_messages(U),
+    ),
+    # Accounting (22 ops)
+    "accounting-api GET /api/v1/accounting/bank-lines": RouteCase(
+        "/api/v1/accounting/bank-lines",
+        lambda c: c.accounting.list_bank_lines(state="open", account_uuid="account-1", after="line-0", limit=10),
+    ),
+    "accounting-api GET /api/v1/accounting/bank-lines/{lineUuid}": RouteCase(
+        f"/api/v1/accounting/bank-lines/{U}",
+        lambda c: c.accounting.get_bank_line(U),
+    ),
+    "accounting-api POST /api/v1/accounting/bank-lines/{lineUuid}/approve": RouteCase(
+        f"/api/v1/accounting/bank-lines/{U}/approve",
+        lambda c: c.accounting.approve_bank_line(
+            U,
+            {
+                "expectedRemaining": "100.00",
+                "matches": [{"invoiceUuid": "invoice-1", "amount": "100.00", "expectedOpen": "100.00"}],
+            },
+        ),
+    ),
+    "accounting-api POST /api/v1/accounting/bank-lines/{lineUuid}/ignore": RouteCase(
+        f"/api/v1/accounting/bank-lines/{U}/ignore",
+        lambda c: c.accounting.ignore_bank_line(U, {"reason": "Interest"}),
+    ),
+    "accounting-api GET /api/v1/accounting/choices": RouteCase(
+        "/api/v1/accounting/choices",
+        lambda c: c.accounting.get_accounting_choices(),
+    ),
+    "accounting-api POST /api/v1/accounting/environments/{environmentUuid}/invoices": RouteCase(
+        f"/api/v1/accounting/environments/{U}/invoices",
+        lambda c: c.accounting.send_receivable_invoices(
+            U, {"sourceSystem": "billing", "invoices": [ACCOUNTING_INVOICE]}
+        ),
+    ),
+    "accounting-api GET /api/v1/accounting/environments/{environmentUuid}/matches": RouteCase(
+        f"/api/v1/accounting/environments/{U}/matches",
+        lambda c: c.accounting.collect_receivable_matches(U),
+    ),
+    "accounting-api POST /api/v1/accounting/environments/{environmentUuid}/matches/{matchUuid}/result": RouteCase(
+        f"/api/v1/accounting/environments/{U}/matches/{U}/result",
+        lambda c: c.accounting.report_receivable_match_result(
+            U, U, {"result": "recorded", "paymentReference": "match-1", "invoice": ACCOUNTING_INVOICE}
+        ),
+    ),
+    "accounting-api GET /api/v1/accounting/invoices": RouteCase(
+        "/api/v1/accounting/invoices",
+        lambda c: c.accounting.list_receivable_invoices(search="INV-1"),
+    ),
+    "accounting-api GET /api/v1/accounting/legal-entities": RouteCase(
+        "/api/v1/accounting/legal-entities",
+        lambda c: c.accounting.list_legal_entities(),
+    ),
+    "accounting-api POST /api/v1/accounting/legal-entities": RouteCase(
+        "/api/v1/accounting/legal-entities",
+        lambda c: c.accounting.add_legal_entity(
+            {
+                "name": "Example Company",
+                "countryCode": "ZA",
+                "homeCurrency": "ZAR",
+                "timeZone": "Africa/Johannesburg",
+                "financialYearStartMonth": 3,
+            }
+        ),
+    ),
+    "accounting-api GET /api/v1/accounting/matches": RouteCase(
+        "/api/v1/accounting/matches",
+        lambda c: c.accounting.list_receivable_matches(result="waiting", limit=10),
+    ),
+    "accounting-api GET /api/v1/accounting/payment-accounts": RouteCase(
+        "/api/v1/accounting/payment-accounts",
+        lambda c: c.accounting.list_payment_accounts(),
+    ),
+    "accounting-api POST /api/v1/accounting/payment-accounts": RouteCase(
+        "/api/v1/accounting/payment-accounts",
+        lambda c: c.accounting.add_payment_account(
+            {"legalEntityUuid": "entity-1", "name": "Main account", "currency": "ZAR"}
+        ),
+    ),
+    "accounting-api POST /api/v1/accounting/payment-accounts/{accountUuid}/statements": RouteCase(
+        f"/api/v1/accounting/payment-accounts/{U}/statements",
+        lambda c: c.accounting.upload_bank_statement(U, {"content": "RGF0ZQ=="}),
+    ),
+    "accounting-api POST /api/v1/accounting/payment-accounts/{accountUuid}/statements/preview": RouteCase(
+        f"/api/v1/accounting/payment-accounts/{U}/statements/preview",
+        lambda c: c.accounting.preview_bank_statement(U, {"content": "RGF0ZQ==", "mapping": ACCOUNTING_MAPPING}),
+    ),
+    "accounting-api GET /api/v1/accounting/statement-layouts": RouteCase(
+        "/api/v1/accounting/statement-layouts",
+        lambda c: c.accounting.list_statement_layouts(),
+    ),
+    "accounting-api POST /api/v1/accounting/statement-layouts": RouteCase(
+        "/api/v1/accounting/statement-layouts",
+        lambda c: c.accounting.create_statement_layout({"name": "Example bank", "mapping": ACCOUNTING_MAPPING}),
+    ),
+    "accounting-api PUT /api/v1/accounting/statement-layouts/{layoutUuid}": RouteCase(
+        f"/api/v1/accounting/statement-layouts/{U}",
+        lambda c: c.accounting.update_statement_layout(U, {"name": "Example bank", "mapping": ACCOUNTING_MAPPING}),
+    ),
+    "accounting-api DELETE /api/v1/accounting/statement-layouts/{layoutUuid}": RouteCase(
+        f"/api/v1/accounting/statement-layouts/{U}",
+        lambda c: c.accounting.delete_statement_layout(U),
+    ),
+    "accounting-api GET /api/v1/accounting/statements": RouteCase(
+        "/api/v1/accounting/statements",
+        lambda c: c.accounting.list_bank_statements(limit=10),
+    ),
+    "accounting-api GET /api/v1/accounting/status": RouteCase(
+        "/api/v1/accounting/status",
+        lambda c: c.accounting.get_accounting_status(),
     ),
     # Project Secrets (5 ops)
     "project-secrets PUT /api/v1/project-secrets/projects/{projectId}/environments/{envId}/secrets/{name}": RouteCase(

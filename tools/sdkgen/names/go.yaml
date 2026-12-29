@@ -148,6 +148,7 @@ clients:
   mobile_errors: {client: CustdClient, file: custd, surface: public, via: c, holds: handwritten}
   app_notifications: {client: AppNotificationsClient, file: app_notifications, surface: appNotifications, via: c.client, holds: "client *CustdClient"}
   app_processing: {client: AuthProjectAdminClient, file: auth_project_admin, surface: admin, options: AuthProjectRequestOptions}
+  accounting: {client: AccountingClient, file: accounting, surface: accounting, via: c.client, holds: "client *CustdClient"}
   project_secrets: {client: ProjectSecretsClient, file: project_secrets, surface: projectSecrets, via: c.client, holds: "client *CustdClient"}
   schemas: {client: SchemaRegistryClient, file: schema_registry, surface: parser, via: c.registry.client, holds: "registry *ParserClient"}
   parsers: {client: ParserClient, file: parser, surface: parser, via: c.client, holds: "client *CustdClient"}
@@ -2939,6 +2940,15 @@ types:
     pointer: [descriptionOverride, textOverride]
   processing-api:StatusResponse: AppProcessingStatus
   processing-api:UpdateAppProcessingConfigRequest: AppProcessingUpdateConfigRequest
+  accounting-api:Layout: StatementMapping
+  accounting-api:DayColumn: StatementDayColumn
+  accounting-api:MoneyColumns: StatementMoneyColumns
+  accounting-api:TextColumns: StatementTextColumns
+  accounting-api:ReportReceivableMatchResultRequestResult: ReportedMatchResult
+  accounting-api:ListBankLinesState: BankLineState
+  accounting-api:ListReceivableMatchesResult: ReceivableMatchResult
+  accounting-api:BankLineDetailState: BankLineState
+  accounting-api:BankStatementPreviewFormat: BankStatementFormat
   project-secrets:BindingMetadata: ProjectSecretBinding
   project-secrets:CreateBindingRequest: CreateProjectSecretBindingRequest
   project-secrets:DeleteSecretResponse: DeleteProjectSecretResponse

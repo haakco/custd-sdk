@@ -1,6 +1,7 @@
 //! Rows for the surface conformance test, one file per SDK module.
 
 mod account_help;
+mod accounting;
 mod admin_actions;
 mod admin_apps;
 mod admin_sites;
@@ -204,6 +205,7 @@ pub fn admin_rows() -> Vec<Row> {
     rows.extend(app_notifications::rows());
     rows.extend(app_processing::rows());
     rows.extend(steps_2_to_6::rows());
+    rows.extend(accounting::rows());
     rows.extend(project_secrets::rows());
     rows.extend(auth_takeover::rows());
     rows.extend(storefront::rows());

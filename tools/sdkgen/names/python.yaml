@@ -140,6 +140,7 @@ clients:
   mobile_errors: {client: IngestTypes, file: ingest_types}
   app_notifications: {client: AppNotificationsClient, file: app_notifications, body: request, options: true}
   app_processing: {client: AuthProjectCalls, file: admin_auth_project_calls, body: request, options: true}
+  accounting: {client: AccountingClient, file: accounting, body: request}
   project_secrets: {client: ProjectSecretsClient, file: project_secrets, body: request}
   schemas: {client: SchemaAdminClient, file: admin_schemas, body: request}
   parsers: {client: ParserClient, file: parsers, body: request}
@@ -1743,6 +1744,15 @@ types:
   notification-api:AppTemplatePreviewRequest: PreviewAppNotificationTemplateRequest
   notification-api:AppNotificationSendRequest: SendAppNotificationRequest
   notification-api:AppNotificationCancelRequest: CancelAppNotificationRequest
+  accounting-api:Layout: StatementMapping
+  accounting-api:DayColumn: StatementDayColumn
+  accounting-api:MoneyColumns: StatementMoneyColumns
+  accounting-api:TextColumns: StatementTextColumns
+  accounting-api:ReportReceivableMatchResultRequestResult: ReportedMatchResult
+  accounting-api:ListBankLinesState: BankLineState
+  accounting-api:ListReceivableMatchesResult: ReceivableMatchResult
+  accounting-api:BankLineDetailState: BankLineState
+  accounting-api:BankStatementPreviewFormat: BankStatementFormat
   project-secrets:SecretMetadata: ProjectSecretMetadata
   project-secrets:BindingMetadata: ProjectSecretBinding
   project-secrets:PutSecretRequest: {kind: dataclass, name: PutProjectSecretRequest}

@@ -24,7 +24,7 @@ pub struct AppHostingBucket {
     /// 1 to 365.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub noncurrent_retention_days: Option<i64>,
-    /// Object versioning mode; empty means off.
+    /// Versioning mode; empty keeps current.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub versioning: Option<String>,
 }
@@ -1425,9 +1425,9 @@ pub struct AppHostingServer {
     /// At most 256 characters.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_root: Option<String>,
-    /// Operating-system packages the server runs with, such as tesseract or poppler, each matching
-    /// ^[a-z][a-z0-9-]{0,62}$. Hosting serves the release from its runtime variant that carries
-    /// them and refuses a name the runtime does not offer.
+    /// Operating-system packages the server runs with, each matching ^[a-z][a-z0-9-]{0,62}$. Use
+    /// the names of the runtime's distribution, such as tesseract-ocr or poppler-utils on Debian.
+    /// Hosting installs them with the build and refuses a name the distribution does not offer.
     /// 1 to 16 items. No repeated items.
     #[serde(
         default,

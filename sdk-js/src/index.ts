@@ -1,4 +1,5 @@
 import { AccountHelpClient } from "./account-help.js";
+import { AccountingClient } from "./accounting.js";
 import { withActingCompany } from "./acting-company.js";
 import { AccountingEvidenceAdminClient } from "./admin-accounting-evidence.js";
 import { type AdminAuditExportResponse, AdminAuditNamespace } from "./admin-audit.js";
@@ -950,6 +951,7 @@ export class CustdClient {
   public readonly appHosting: AppHostingClient;
   public readonly appNotifications: AppNotificationsClient;
   public readonly files: AppFilesClient;
+  public readonly accounting: AccountingClient;
   public readonly projectSecrets: ProjectSecretsClient;
   public readonly support: SupportClient;
   public readonly accountHelp: AccountHelpClient;
@@ -1029,6 +1031,7 @@ export class CustdClient {
       this.rootRequest(method, path, body, options, headers),
     );
     this.files = new AppFilesClient(request, respond, (...call) => this.publicResponse(...call));
+    this.accounting = new AccountingClient(request);
     this.projectSecrets = new ProjectSecretsClient(request);
     this.support = new SupportClient((method, path, body, options, headers) =>
       this.send(`/api/v1${path}`, method, body, options, headers),

@@ -7,7 +7,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\AppHosting;
 
 /**
- * Object versioning mode; empty means off.
+ * Versioning mode; empty keeps current.
  * A value Custd adds later still decodes as a plain string.
  */
 final class AppHostingBucketVersioning

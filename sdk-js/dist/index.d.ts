@@ -1,4 +1,5 @@
 import { AccountHelpClient } from "./account-help.js";
+import { AccountingClient } from "./accounting.js";
 import { AccountingEvidenceAdminClient } from "./admin-accounting-evidence.js";
 import { type AdminAuditExportResponse, AdminAuditNamespace } from "./admin-audit.js";
 import { AuthProjectAdminClient } from "./admin-auth-projects.js";
@@ -390,6 +391,7 @@ export declare class CustdClient {
     readonly appHosting: AppHostingClient;
     readonly appNotifications: AppNotificationsClient;
     readonly files: AppFilesClient;
+    readonly accounting: AccountingClient;
     readonly projectSecrets: ProjectSecretsClient;
     readonly support: SupportClient;
     readonly accountHelp: AccountHelpClient;

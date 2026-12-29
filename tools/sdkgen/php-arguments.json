@@ -1,4 +1,285 @@
 {
+  "Accounting\\AccountingChoice": [
+    "code",
+    "name"
+  ],
+  "Accounting\\AccountingChoices": [
+    "countries",
+    "currencies",
+    "dateFormats"
+  ],
+  "Accounting\\AccountingCurrency": [
+    "code",
+    "decimalPlaces",
+    "name"
+  ],
+  "Accounting\\AccountingStatus": [
+    "openPayments",
+    "sources",
+    "waitingPayments",
+    "lastStatement",
+    "oldestWaitingAt"
+  ],
+  "Accounting\\AddLegalEntityRequest": [
+    "countryCode",
+    "financialYearStartMonth",
+    "homeCurrency",
+    "name",
+    "timeZone"
+  ],
+  "Accounting\\AddPaymentAccountRequest": [
+    "currency",
+    "legalEntityUuid",
+    "name"
+  ],
+  "Accounting\\ApproveBankLineRequest": [
+    "expectedRemaining",
+    "matches"
+  ],
+  "Accounting\\ApprovedMatch": [
+    "amount",
+    "expectedOpen",
+    "invoiceUuid",
+    "invoiceNumber"
+  ],
+  "Accounting\\BankLine": [
+    "accountName",
+    "accountUuid",
+    "lineUuid",
+    "payment",
+    "state",
+    "ignoreReason",
+    "suggestion"
+  ],
+  "Accounting\\BankLineDetail": [
+    "accountName",
+    "accountUuid",
+    "lineUuid",
+    "matches",
+    "payment",
+    "state",
+    "ignoreReason",
+    "suggestion"
+  ],
+  "Accounting\\BankLineList": [
+    "bankLines",
+    "next"
+  ],
+  "Accounting\\BankPayment": [
+    "amount",
+    "bankFee",
+    "currency",
+    "description",
+    "postedOn",
+    "reference",
+    "remaining"
+  ],
+  "Accounting\\BankStatement": [
+    "accountName",
+    "accountUuid",
+    "format",
+    "rowsAdded",
+    "rowsDropped",
+    "rowsKnown",
+    "rowsRead",
+    "statementUuid",
+    "status",
+    "uploadedAt",
+    "failureCode",
+    "failureRow",
+    "firstOn",
+    "lastOn"
+  ],
+  "Accounting\\BankStatementList": [
+    "statements"
+  ],
+  "Accounting\\BankStatementPreview": [
+    "format",
+    "payments",
+    "rowsAdded",
+    "rowsDropped",
+    "rowsKnown",
+    "rowsRead",
+    "accountQuestion",
+    "firstOn",
+    "lastOn"
+  ],
+  "Accounting\\BankStatementPreviewPayment": [
+    "amount",
+    "currency",
+    "description",
+    "postedOn",
+    "reference"
+  ],
+  "Accounting\\IgnoreBankLineRequest": [
+    "reason"
+  ],
+  "Accounting\\LegalEntity": [
+    "countryCode",
+    "financialYearStartMonth",
+    "homeCurrency",
+    "legalEntityUuid",
+    "name",
+    "timeZone"
+  ],
+  "Accounting\\LegalEntityList": [
+    "legalEntities"
+  ],
+  "Accounting\\MatchSuggestion": [
+    "invoices",
+    "kind",
+    "matches",
+    "message",
+    "leftOver",
+    "leftOwed"
+  ],
+  "Accounting\\PaymentAccount": [
+    "accountUuid",
+    "confirmed",
+    "currency",
+    "legalEntityName",
+    "legalEntityUuid",
+    "name"
+  ],
+  "Accounting\\PaymentAccountList": [
+    "paymentAccounts"
+  ],
+  "Accounting\\PreviewBankStatementRequest": [
+    "content",
+    "layoutUuid",
+    "mapping"
+  ],
+  "Accounting\\PreviewBankStatementResponse": [
+    "mapping",
+    "result"
+  ],
+  "Accounting\\ReceivableInvoice": [
+    "clientName",
+    "currency",
+    "invoiceUuid",
+    "number",
+    "open",
+    "owed",
+    "sourceSystem",
+    "dueOn"
+  ],
+  "Accounting\\ReceivableInvoiceList": [
+    "invoices"
+  ],
+  "Accounting\\ReceivableMatch": [
+    "amount",
+    "approvedAt",
+    "approvedBy",
+    "clientName",
+    "currency",
+    "invoiceNumber",
+    "invoiceUuid",
+    "lineUuid",
+    "matchUuid",
+    "postedOn",
+    "result",
+    "paymentReference",
+    "reason",
+    "reportedAt"
+  ],
+  "Accounting\\ReceivableMatchList": [
+    "matches"
+  ],
+  "Accounting\\ReceivableSource": [
+    "environmentUuid",
+    "sourceSystem",
+    "lastCollectedAt",
+    "lastSentAt"
+  ],
+  "Accounting\\ReportReceivableMatchResultRequest": [
+    "result",
+    "invoice",
+    "paymentReference",
+    "reason"
+  ],
+  "Accounting\\SaveStatementLayoutRequest": [
+    "mapping",
+    "name"
+  ],
+  "Accounting\\SendReceivableInvoicesRequest": [
+    "invoices",
+    "sourceSystem"
+  ],
+  "Accounting\\SendReceivableInvoicesResponse": [
+    "received"
+  ],
+  "Accounting\\SentReceivableInvoice": [
+    "clientName",
+    "currency",
+    "number",
+    "owed",
+    "reference",
+    "revision",
+    "dueOn"
+  ],
+  "Accounting\\StatementDayColumn": [
+    "column",
+    "format"
+  ],
+  "Accounting\\StatementLayout": [
+    "layoutUuid",
+    "mapping",
+    "name",
+    "version"
+  ],
+  "Accounting\\StatementLayoutList": [
+    "layouts"
+  ],
+  "Accounting\\StatementMapping": [
+    "columns",
+    "day",
+    "delimiter",
+    "hasHeader",
+    "money",
+    "text",
+    "skipUndated"
+  ],
+  "Accounting\\StatementMappingOffer": [
+    "dateFormats",
+    "guess",
+    "samples"
+  ],
+  "Accounting\\StatementMoneyColumns": [
+    "decimalMark",
+    "style",
+    "amount",
+    "direction",
+    "fee",
+    "inWord",
+    "moneyIn",
+    "moneyOut",
+    "outWord"
+  ],
+  "Accounting\\StatementSample": [
+    "cells"
+  ],
+  "Accounting\\StatementTextColumns": [
+    "account",
+    "description",
+    "extraCommas",
+    "reference"
+  ],
+  "Accounting\\UploadBankStatementRequest": [
+    "content",
+    "confirmAccount",
+    "layoutUuid"
+  ],
+  "Accounting\\WaitingReceivableMatch": [
+    "amount",
+    "currency",
+    "invoiceNumber",
+    "invoiceReference",
+    "matchUuid",
+    "postedOn"
+  ],
+  "Accounting\\WaitingReceivableMatchList": [
+    "matches"
+  ],
   "Admin\\Accounting\\AccountingEvidence": [
     "actor",
     "auditCorrelationId",
