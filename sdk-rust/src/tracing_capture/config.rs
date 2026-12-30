@@ -23,6 +23,8 @@ const DEFAULT_BASE_URL: &str = "https://custd.com";
 const DEFAULT_SAMPLE: f64 = 0.01;
 const DEFAULT_SLOW_MS: u64 = 500;
 const MAX_SLOW_MS_DIGITS: usize = 9;
+const INVALID_WARNING: &str =
+    "custd: tracing is off, because the trace key or the server URL is not valid";
 
 /// What a [`Tracer`](super::Tracer) sends, and where. Without a valid key and server it sends nothing.
 #[derive(Clone)]
@@ -125,6 +127,11 @@ impl TraceConfig {
             && server.fragment().is_none();
         (is_key && is_origin && is_secure_or_local_http(&self.base_url))
             .then(|| format!("{}/v1/traces", server.origin().ascii_serialization()))
+    }
+
+    /// What to say when tracing was asked for and cannot run. It never shows a part of the key.
+    pub(super) fn warning(&self) -> Option<&'static str> {
+        (!self.key.is_empty() && self.url().is_none()).then_some(INVALID_WARNING)
     }
 
     pub(super) fn authorization(&self) -> String {

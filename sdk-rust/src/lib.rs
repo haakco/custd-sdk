@@ -104,6 +104,8 @@ mod error;
 #[cfg(feature = "error-issues")]
 mod error_issues;
 #[cfg(feature = "ingest")]
+mod error_resend;
+#[cfg(feature = "ingest")]
 mod http_endpoint_timing;
 #[cfg(feature = "ingest")]
 mod ingest;

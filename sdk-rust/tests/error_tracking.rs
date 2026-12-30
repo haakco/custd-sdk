@@ -305,6 +305,15 @@ fn user_key_hash_validates_and_maps_to_user_id() {
 }
 
 #[test]
+fn a_report_that_custd_could_not_take_is_sent_again_unchanged() {
+    let server = FakeServer::start(vec![answer(503, "{}"), answer(200, "{}")]);
+    let collector = SiteCollector::new(&server.base_url, WRITE_KEY, "https://app.example").unwrap();
+    let error = collector.capture_error(&base_event()).unwrap_err();
+    assert!(matches!(error, Error::Api(_)), "{error}");
+    assert_eq!(server.next().body, server.next().body);
+}
+
+#[test]
 fn list_error_issues_sends_app_environment_id_and_decodes_app_fields() {
     let body = r#"{
         "issues": [
