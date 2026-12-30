@@ -1,12 +1,10 @@
-mod support;
-
+use crate::support::{Answer, FakeServer, answer};
 use custd_sdk::{
     CampaignAudienceSegmentDraft, CampaignContactCsvImportError, CampaignContactValue,
     CampaignMessageArchiveQuery, CustdClient, Error, ReportingEmailDeliveryRecipient,
     ReportingEmailDeliveryRoute, record_metadata,
 };
 use serde_json::json;
-use support::{Answer, FakeServer, answer};
 
 const COMPANY: &str = "agency store/001";
 const ROOT: &str = "/api/v1/campaign-email/contacts/agency%20store%2F001";

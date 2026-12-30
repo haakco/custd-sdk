@@ -4,7 +4,7 @@ use custd_sdk::{
 };
 
 use super::{audit_query, body, round_trip};
-use crate::{Row, row};
+use crate::surface_conformance::{Row, row};
 
 pub fn rows() -> Vec<Row> {
     vec![

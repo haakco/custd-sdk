@@ -1,7 +1,6 @@
 //! Request details the surface rows do not see: headers and raw bodies.
 
-mod support;
-
+use crate::support::{Answer, FakeServer, answer};
 use custd_sdk::{
     AuditEventExport, AuditEventQuery, AuditEventsFormat, AuthDirectoryAction,
     AuthDomainBindingStatus, AuthProjectBrandMode, AuthProjectBrandPalette,
@@ -16,7 +15,6 @@ use custd_sdk::{
     redeem_site_ai_owner_handoff,
 };
 use serde_json::json;
-use support::{Answer, FakeServer, answer};
 
 #[test]
 fn owned_campaign_revision_publication_sends_typed_fields() {

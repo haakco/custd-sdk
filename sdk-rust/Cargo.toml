@@ -7,9 +7,15 @@ license = "MIT"
 repository = "https://github.com/haakco/custd-sdk"
 # Consumed as a git dependency at a release tag; never published to crates.io.
 publish = false
+# tests/suite.rs links every integration test as one program.
+autotests = false
 
 [lib]
 name = "custd_sdk"
+
+[[test]]
+name = "suite"
+path = "tests/suite.rs"
 
 [features]
 # Every API area, so an app that names no feature keeps the whole client. An app that sets

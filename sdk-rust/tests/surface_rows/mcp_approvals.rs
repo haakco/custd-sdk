@@ -1,7 +1,7 @@
 use custd_sdk::{ApproveMCPApprovalRequest, MCPApproval, MCPApprovalList, MCPApprovalProofStart};
 
 use super::round_trip;
-use crate::{Row, row};
+use crate::surface_conformance::{Row, row};
 
 pub fn rows() -> Vec<Row> {
     vec![

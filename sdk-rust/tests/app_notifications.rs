@@ -1,15 +1,13 @@
 //! Replays contract-fixtures/app-notifications.json and verifies /v1/app-notifications/{slug}/*
 //! hits the server root (never /api/v1/v1/...).
 
-mod support;
-
+use crate::support::{Answer, FakeServer, answer};
 use custd_sdk::{
     AppNotificationCancelRequest, AppNotificationSendRequest,
     AppNotificationTemplatePreviewRequest, CreateAppNotificationTemplateRequest, CustdClient,
     SigningSecretResponse, UpsertAppSMSProviderRequest,
 };
 use serde_json::{Value, json};
-use support::{Answer, FakeServer, answer};
 
 fn fixture(key: &str) -> String {
     let contents = include_str!("../../contract-fixtures/app-notifications.json");

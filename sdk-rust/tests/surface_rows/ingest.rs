@@ -7,7 +7,7 @@ use custd_sdk::{
     SiteCollector,
 };
 
-use crate::{Clients, Row, bodiless, sends};
+use crate::surface_conformance::{Clients, Row, bodiless, sends};
 
 fn collector(c: &Clients) -> SiteCollector {
     SiteCollector::new(&c.base_url, "site_pk_test", "https://app.example").unwrap()

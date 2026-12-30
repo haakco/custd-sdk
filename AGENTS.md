@@ -25,6 +25,7 @@ Improve the shared SDKs instead of creating one-off clients in product repositor
 - Keep behavior contract-compatible across all languages.
 - Add or update shared fixtures when changing event envelope behavior.
 - Preserve backward-compatible constructor options unless a breaking release is planned.
+- A Rust integration test is a module of `sdk-rust/tests/suite.rs`, never a program of its own, and runs with `--all-features`: every program and feature set is another large copy in `target`.
 - Do not commit generated dependency directories such as `node_modules/` or `vendor/`.
 - Do not commit local filesystem replacements in downstream projects.
 

@@ -271,8 +271,13 @@ not notice, and nothing is sent for the next 30 seconds. A program that ends aft
 ## Develop
 
 ```bash
-just test-rust   # cargo fmt --check, clippy -D warnings, each feature alone, cargo test
+just test-rust   # cargo fmt --check, clippy -D warnings, each feature alone, cargo test --all-features
 ```
+
+All integration tests are one program, `tests/suite.rs`, because each program of its own is a large copy of the SDK in
+`target`. Add a new test file there as a module; a test fails when one is missing. One file alone:
+`cargo test --all-features --test suite workflow_handler::`. `just test-rust` first drops the SDK's own old outputs when
+`target` is over 6 GB, and keeps the compiled dependencies.
 
 The crate version is the release version. `scripts/bump-version.sh` moves it, and
 `X-Custd-Sdk: rust/<version>` is derived from it at compile time.

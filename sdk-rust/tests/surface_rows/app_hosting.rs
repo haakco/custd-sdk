@@ -37,7 +37,7 @@ use custd_sdk::{
 };
 
 use super::round_trip;
-use crate::{Row, bodiless, row};
+use crate::surface_conformance::{Row, bodiless, row};
 
 fn env() -> AppHostingEnvironment {
     AppHostingEnvironment {

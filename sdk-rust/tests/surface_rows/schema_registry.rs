@@ -6,7 +6,7 @@ use custd_sdk::{
 };
 
 use super::body;
-use crate::{Row, bodiless};
+use crate::surface_conformance::{Row, bodiless};
 
 fn parser() -> ParserSaveRequest {
     body(r#"{"code":"c","name":"n","parserType":"regex","pattern":null,"timestampFormat":"t"}"#)

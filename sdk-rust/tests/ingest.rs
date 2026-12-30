@@ -1,7 +1,5 @@
-mod support;
-
+use crate::support::{FakeServer, answer};
 use custd_sdk::{CleanupJobCreateRequest, CustdClient, Error, EventEnvelope, SendEventsRequest};
-use support::{FakeServer, answer};
 
 const JOB: &str = r#"{"jobId":1,"jobUuid":"j-1","status":"queued","tenantSlug":"acme","scopeHash":"h",
 "holdKind":"none","approval":{"identity":"ops","expiresAt":"2026-12-01T00:00:00Z"},"items":null,

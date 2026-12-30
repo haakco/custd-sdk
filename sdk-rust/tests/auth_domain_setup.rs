@@ -1,14 +1,12 @@
 //! First-time setup of a sign-in domain, and the refusal at the company's login address limit.
 
-mod support;
-
+use crate::support::{FakeServer, answer};
 use custd_sdk::{
     AUTH_DOMAIN_LIMIT_REACHED_CODE, AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE, ApiError, AuthDomainBinding,
     AuthDomainBindingStatus, AuthDomainMintRequest, AuthDomainSetupState, AuthDomainSetupStepName,
     AuthDomainSetupStepReason, AuthDomainSetupStepState, AuthDomainSetupUsers, CustdClient, Error,
     LoginAddressLimitUpdateRequest, LoginAddressStatus, ReleaseAuthDomainRequest,
 };
-use support::{FakeServer, answer};
 
 fn fixture(name: &str) -> String {
     std::fs::read_to_string(format!(

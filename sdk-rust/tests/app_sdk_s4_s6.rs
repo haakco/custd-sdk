@@ -5,10 +5,9 @@
 //!   authority checks, verifier)
 //! - custd_sdk::testing::FakeCustd including UnsupportedFakeRoute failure
 
-mod support;
-
 use std::collections::{BTreeMap, HashMap};
 
+use crate::support::{FakeServer, answer};
 use custd_sdk::testing::{FakeCustd, FakeTokenOptions};
 use custd_sdk::{
     AppAuditEvent, AppAuditEventBatch, AppAuditOutcome, AppFileDownloadQuery, AppFileGrantRequest,
@@ -24,7 +23,6 @@ use custd_sdk::{
     ENV_CUSTD_ISSUER, ENV_CUSTD_TOKEN_URL, Error,
 };
 use serde_json::{Value, json};
-use support::{FakeServer, answer};
 
 #[test]
 fn from_environment_map_lists_every_missing_required_variable() {

@@ -80,7 +80,7 @@ use serde::Serialize;
 use serde::de::{DeserializeOwned, Error};
 use serde_json::Value;
 
-use crate::Row;
+use crate::surface_conformance::Row;
 
 /// A request body from JSON holding the required fields only.
 pub fn body<T: DeserializeOwned>(json: &str) -> T {

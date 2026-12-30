@@ -14,7 +14,7 @@ use custd_sdk::{
 };
 
 use super::round_trip;
-use crate::{Clients, Row, bodiless, row, shape};
+use crate::surface_conformance::{Clients, Row, bodiless, row, shape};
 
 fn monitor(c: &Clients, kind: &str) -> SiteMonitorDestination {
     SiteMonitorDestination {
