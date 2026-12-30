@@ -128,3 +128,31 @@ line, function and whether it is your own code or `vendor/`): no message, argume
 `base_path()`, so the server's own folders are never sent. If you published `config/custd.php` before
 3.190.0, add its new `errors` keys. One request or one queued job sends at most 20
 errors, each with a two-second limit and no retry. Without a write key, error tracking is off.
+
+## Slow pages and queries
+
+Set one secret, and slow pages, slow queries and failing routes show in Custd under **Logs and traces > Problems**:
+
+```dotenv
+CUSTD_TRACE_KEY=site_tk_...
+```
+
+That is all: no code and no middleware to add. Keep the key in your secret manager, and never put it in a browser or a
+mobile app. Without a key nothing is recorded.
+
+| Optional setting | Meaning | Default |
+| --- | --- | --- |
+| `CUSTD_TRACE_SAMPLE` | The part of all requests that is sent, 0 to 1. | `0.01` |
+| `CUSTD_TRACE_SLOW_MS` | Requests that take this long are always sent, and queued jobs that take 10 times this long. | `500` |
+
+Requests that fail, or report an error, are always sent too. An Octane or queue worker sends at most 120 slow or failed
+ones a minute; PHP-FPM starts fresh for each request, so it has no such limit. Queued jobs are recorded in the same way.
+The service is named after `APP_NAME`, and the environment, release and commit are those of error tracking above.
+
+Custd gets the route template (`/users/{user}`), the method, the status, how long it took, and each query with its
+values replaced by `?`. It never gets addresses, query values, headers, bodies, users or exception messages. Health
+checks (`/up`, `/metrics`, `/health`, `/healthz`, `/health/...`, and the same for `ready` and `live`) are left out.
+
+The trace is sent once, after the response, with a two-second limit. If that fails it is lost, your application does
+not notice, and nothing is sent for the next 30 seconds. An error that is captured during a traced request links to its
+trace.

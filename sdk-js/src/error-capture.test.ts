@@ -274,7 +274,7 @@ describe("native error capture", () => {
         '"request"',
       ])
         expect(body).not.toContain(forbidden);
-      expect(request).toMatchObject({ credentials: "omit", redirect: "error", referrerPolicy: "no-referrer" });
+      expect(request).toMatchObject({ credentials: "omit", redirect: "manual", referrerPolicy: "no-referrer" });
     },
   );
 

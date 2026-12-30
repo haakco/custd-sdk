@@ -34,8 +34,8 @@ custd-sdk = { git = "https://github.com/haakco/custd-sdk", tag = "v3.214.0", fea
 
 The feature adds the `jiff` crate and its time zone data, which your released app does not need.
 
-It uses `ureq` with rustls (ring), `serde` and `serde_json`. It has no async runtime and no
-OpenSSL. Size settings such as `opt-level = "z"`, `lto`, `strip` and `panic = "abort"` belong in
+It uses `ureq` with rustls (ring), `serde` and `serde_json`. By default it has no async runtime,
+and never OpenSSL. Size settings such as `opt-level = "z"`, `lto`, `strip` and `panic = "abort"` belong in
 the consuming binary's `[profile.release]`.
 
 ## Usage
@@ -174,6 +174,62 @@ if let Err(Error::Api(api)) = &result {
     println!("{:?} {:?}", api.trace_id(), metadata.request_id); // quote either in a support request
 }
 ```
+
+## Slow pages and queries
+
+The `tracing-capture` feature sends an application's slow and failed requests, with their queries, to Custd, where they
+show under **Logs and traces > Problems**. It adds `tokio` (only its runtime part), `tower-layer` and `tower-service`,
+which an axum application already has. Add `features = ["tracing-capture"]` to the dependency.
+
+In an axum application with sqlx:
+
+```rust
+use axum::extract::MatchedPath;
+use custd_sdk::tracing_capture::{TraceConfig, TraceLayer, Tracer, time_query};
+
+// One for the whole process.
+let tracer = Tracer::new(&TraceConfig::from_env("orders-api").with_release("orders@1.4.0"));
+
+// After the routes, so that the matched route is known.
+let app = Router::new().route("/orders/{order}", get(show_order)).layer(TraceLayer::new(tracer.clone(), |extensions| {
+    extensions.get::<MatchedPath>().map(|path| path.as_str().to_owned())
+}));
+
+// In a handler. A query that is not wrapped is not recorded; `record_query` takes a time that you measured yourself.
+const SQL: &str = "select * from orders where id = $1";
+let order = time_query("postgresql", SQL, sqlx::query(SQL).bind(id).fetch_one(&pool)).await?;
+
+// A queued job or a command. An `Err` is a failed job.
+tracer.trace_job("SendInvoice", send_invoice(id)).await?;
+```
+
+`Tracer::trace_request` does the work of the layer for a framework without tower.
+
+| Setting | Meaning | Default |
+| --- | --- | --- |
+| `CUSTD_TRACE_KEY` | The Site's trace key, `site_tk_`. It is a server secret. Without a valid one nothing is recorded. | |
+| `CUSTD_TRACE_SAMPLE` | The part of all requests that is sent, 0 to 1. | `0.01` |
+| `CUSTD_TRACE_SLOW_MS` | Requests that take this long are always sent, and jobs that take 10 times this long. | `500` |
+| `CUSTD_API_URL` | The Custd server. | `https://custd.com` |
+| `CUSTD_ENV` | The environment, as for error capture. | `production` |
+
+Requests that fail, or report an error, are always sent too: at most 120 slow or failed ones a minute for each process.
+Where you capture an error, call `report_error` inside the request or job, before you hand the error to another task:
+
+```rust
+if let Some(ids) = report_error("PaymentError") {
+    event.trace_id = Some(ids.trace_id);
+    event.span_id = Some(ids.span_id);
+}
+```
+
+Custd gets the route template, the method, the status, how long it took, and each query with its values replaced by `?`.
+It never gets addresses, query values, headers, bodies, users or error messages. Health checks (`/up`, `/metrics`,
+`/health`, `/healthz`, `/health/...`, and the same for `ready` and `live`) are left out.
+
+A thread of its own sends each trace once, with a two-second limit. If that fails the trace is lost, the application does
+not notice, and nothing is sent for the next 30 seconds. A program that ends after its work, such as a command, calls
+`tracer.flush(Duration::from_secs(2))` first. Work that you give to `tokio::spawn` is not a part of the request's trace.
 
 ## Develop
 

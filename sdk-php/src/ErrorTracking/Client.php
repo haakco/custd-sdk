@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\ErrorTracking;
 
 use HaakCo\Custd\CustdClient;
+use HaakCo\Custd\SingleAttemptPost;
 
 /** Native bounded error capture with a refilling 20-event burst bucket. No global scope or retry queue. */
 final class Client
@@ -443,33 +444,6 @@ final class Client
 
     private static function send(DeliveryRequest $request): int
     {
-        $handle = curl_init($request->url);
-        if ($handle === false) {
-            throw new \RuntimeException('custd: error capture transport unavailable');
-        }
-        try {
-            $received = 0;
-            curl_setopt_array($handle, [
-                CURLOPT_CUSTOMREQUEST => $request->method,
-                CURLOPT_POSTFIELDS => $request->body,
-                CURLOPT_HTTPHEADER => ['Content-Type: text/plain'],
-                CURLOPT_CONNECTTIMEOUT_MS => 500,
-                CURLOPT_TIMEOUT_MS => 2000,
-                CURLOPT_FOLLOWLOCATION => false,
-                CURLOPT_PROTOCOLS => CURLPROTO_HTTPS | CURLPROTO_HTTP,
-                CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$received): int {
-                    $received += strlen($chunk);
-
-                    return $received <= 4096 ? strlen($chunk) : 0;
-                },
-            ]);
-            if (curl_exec($handle) === false) {
-                throw new \RuntimeException('custd: error capture transport unavailable');
-            }
-
-            return (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
-        } finally {
-            curl_close($handle);
-        }
+        return SingleAttemptPost::send($request->url, $request->body, ['Content-Type: text/plain'], 500);
     }
 }

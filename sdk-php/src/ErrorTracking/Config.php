@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\ErrorTracking;
 
+use HaakCo\Custd\ServerOrigin;
+
 final readonly class Config
 {
     public string $origin;
@@ -34,12 +36,8 @@ final readonly class Config
         ?string $commit = null,
         ?string $repoPath = null,
     ) {
-        $url = parse_url($baseUrl);
-        $local = in_array($url['host'] ?? '', ['localhost', '127.0.0.1', '[::1]', 'host.docker.internal'], true);
-        if (! is_array($url) || ! isset($url['host'])
-            || (($url['scheme'] ?? '') !== 'https' && ! (($url['scheme'] ?? '') === 'http' && $local))
-            || isset($url['user']) || isset($url['pass']) || isset($url['query']) || isset($url['fragment'])
-            || ! in_array($url['path'] ?? '', ['', '/'], true)
+        $server = ServerOrigin::parse($baseUrl);
+        if ($server === null
             || preg_match('/^site_pk_[A-Za-z0-9_-]{32,128}$/D', $writeKey) !== 1
             || preg_match('/^[a-zA-Z0-9._-]{1,64}$/D', $environment) !== 1
             || ($release !== null && preg_match('/^[a-zA-Z0-9@._+-]{1,200}$/D', $release) !== 1)
@@ -50,9 +48,8 @@ final readonly class Config
         $folder = rtrim(trim($repoPath ?? ''), '/');
         $isRepositoryPath = preg_match('/^(?!(?:.*\/)?\.{1,2}(?:\/|$))(?:[A-Za-z0-9_.+\[\]-]+\/)*[A-Za-z0-9_.+\[\]-]+$/D', $folder) === 1;
         $this->repoPath = $isRepositoryPath ? $folder : null;
-        $authority = $url['host'].(isset($url['port']) ? ':'.$url['port'] : '');
-        $this->origin = $url['scheme'].'://'.$authority;
-        $this->dsn = $url['scheme'].'://'.$writeKey.'@'.$authority.'/api/v1/errors/1';
+        $this->origin = $server->url('');
+        $this->dsn = $server->scheme.'://'.$writeKey.'@'.$server->authority.'/api/v1/errors/1';
     }
 
     /**
