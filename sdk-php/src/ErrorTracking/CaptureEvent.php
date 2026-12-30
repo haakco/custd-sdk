@@ -11,7 +11,7 @@ namespace HaakCo\Custd\ErrorTracking;
  */
 final readonly class CaptureEvent
 {
-    private const FIELDS = ['eventId', 'platform', 'exceptionType', 'frames', 'mode', 'environment', 'release', 'correlationId', 'userKeyHash', 'message'];
+    private const FIELDS = ['eventId', 'platform', 'exceptionType', 'frames', 'mode', 'environment', 'release', 'correlationId', 'userKeyHash', 'message', 'traceId', 'spanId'];
 
     /** @param list<CaptureFrame> $frames */
     public function __construct(
@@ -24,6 +24,8 @@ final readonly class CaptureEvent
         public ?string $correlationId = null,
         public ?string $userKeyHash = null,
         public ?string $message = null,
+        public ?string $traceId = null,
+        public ?string $spanId = null,
     ) {
         if (! in_array($platform, ['javascript', 'go'], true)
             || preg_match('/^[A-Za-z_$][A-Za-z0-9_$.]{0,127}$/D', $exceptionType) !== 1
@@ -32,6 +34,8 @@ final readonly class CaptureEvent
             || ($eventId !== null && preg_match('/^[a-f0-9]{32}$/D', $eventId) !== 1)
             || ($correlationId !== null && preg_match('/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/D', $correlationId) !== 1)
             || ($userKeyHash !== null && preg_match('/^[a-f0-9]{64}$/D', $userKeyHash) !== 1)
+            || ($traceId !== null && preg_match('/^[0-9a-f]{32}$/D', $traceId) !== 1)
+            || ($spanId !== null && preg_match('/^[0-9a-f]{16}$/D', $spanId) !== 1)
             || ($message !== null && preg_match('/^.{0,1024}$/suD', $message) !== 1)
         ) {
             throw new \InvalidArgumentException('custd: invalid error capture event');
@@ -65,6 +69,8 @@ final readonly class CaptureEvent
                 $data['correlationId'] ?? null,
                 $data['userKeyHash'] ?? null,
                 $data['message'] ?? null,
+                $data['traceId'] ?? null,
+                $data['spanId'] ?? null,
             );
         } catch (\TypeError|\ValueError) {
             throw new \InvalidArgumentException('custd: invalid error capture event');

@@ -55,7 +55,10 @@ describe("native error capture", () => {
         "    at render (https://private.example/private/+Page.tsx:12:4)",
       ].join("\n");
       expect(
-        createErrorCaptureEvent({ error, mode: "unhandled" }, { environment: "production", release: "1.0.0" }),
+        createErrorCaptureEvent(
+          { error, mode: "unhandled", traceId: "0123456789abcdef".repeat(2), spanId: "0123456789abcdef" },
+          { environment: "production", release: "1.0.0" },
+        ),
       ).toEqual(
         JSON.parse(readFileSync(new URL("../../contract-fixtures/error-capture-relay.json", import.meta.url), "utf8")),
       );
@@ -115,6 +118,19 @@ describe("native error capture", () => {
     expect(sentEvent(send, 0).exception.values[0].stacktrace.frames).toEqual(frames);
     const wrong = { ...event, frames: [{ ...frames[0], in_app: "yes" }] };
     expect((await relay.captureEvent(wrong)).outcome).toBe("rejected");
+  });
+
+  it("sends the trace an error happened in, and ignores a malformed one", async () => {
+    const send = vi.fn<typeof fetch>().mockImplementation(async () => new Response(null, { status: 202 }));
+    const client = new ErrorCaptureClient({ ...config, fetch: send });
+    const { traceId, spanId, ...event } = readFixture("error-capture-relay.json");
+    await client.captureException({ error: new Error("private"), traceId, spanId });
+    await client.captureException({ error: new Error("private"), traceId: "user@example.test", spanId });
+    await client.captureEvent({ ...event, traceId, spanId });
+    expect(sentEvent(send, 0).contexts).toEqual({ trace: { trace_id: traceId, span_id: spanId } });
+    expect(sentEvent(send, 1).contexts).toBeUndefined();
+    expect(sentEvent(send, 2).contexts).toEqual({ trace: { trace_id: traceId, span_id: spanId } });
+    expect((await client.captureEvent({ ...event, traceId: "user@example.test" })).outcome).toBe("rejected");
   });
 
   const commit = "0a1b".repeat(10);

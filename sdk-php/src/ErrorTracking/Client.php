@@ -120,6 +120,11 @@ final class Client
             }
         }
 
+        $trace = self::trace($request->traceId, $request->spanId);
+        if ($trace !== []) {
+            $extraFields['contexts'] = ['trace' => $trace];
+        }
+
         return $this->deliver(
             'php',
             $this->config->release,
@@ -162,11 +167,8 @@ final class Client
         if ($commit !== null && preg_match('/^[0-9a-f]{7,40}$/iD', $commit) === 1) {
             $tags['commit'] = $commit;
         }
-        if ($traceId !== null && preg_match('/^[0-9a-f]{32}$/D', $traceId) === 1) {
-            $trace = ['trace_id' => $traceId];
-            if ($spanId !== null && preg_match('/^[0-9a-f]{16}$/D', $spanId) === 1) {
-                $trace['span_id'] = $spanId;
-            }
+        $trace = self::trace($traceId, $spanId);
+        if ($trace !== []) {
             $contexts['trace'] = [...($contexts['trace'] ?? []), ...$trace];
         }
         $fields = ['level' => $level, 'message' => $scrubbed];
@@ -216,6 +218,11 @@ final class Client
         if ($scrubbed !== '') {
             $exception['value'] = $scrubbed;
             $extraFields['message'] = $scrubbed;
+        }
+
+        $trace = self::trace($event->traceId, $event->spanId);
+        if ($trace !== []) {
+            $extraFields['contexts'] = ['trace' => $trace];
         }
 
         return $this->deliver($event->platform, $this->config->release ?? $event->release, $event->correlationId, [$exception], $event->eventId, $extraFields, $event->userKeyHash);
@@ -301,6 +308,20 @@ final class Client
         }
 
         return $exceptions;
+    }
+
+    /** @return array<string, string> the W3C trace an error happened in, or nothing when the ID is malformed */
+    private static function trace(?string $traceId, ?string $spanId): array
+    {
+        if ($traceId === null || preg_match('/^[0-9a-f]{32}$/D', $traceId) !== 1) {
+            return [];
+        }
+        $trace = ['trace_id' => $traceId];
+        if ($spanId !== null && preg_match('/^[0-9a-f]{16}$/D', $spanId) === 1) {
+            $trace['span_id'] = $spanId;
+        }
+
+        return $trace;
     }
 
     private static function validOptionalUserKeyHash(?string $userKeyHash): bool

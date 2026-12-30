@@ -11,6 +11,10 @@ final readonly class CaptureRequest
         public CaptureMode $mode = CaptureMode::Handled,
         public ?string $correlationId = null,
         public ?string $userKeyHash = null,
+        /** W3C trace the error happened in, 32 lowercase hex characters. A malformed value is ignored. */
+        public ?string $traceId = null,
+        /** W3C span within that trace, 16 lowercase hex characters. */
+        public ?string $spanId = null,
     ) {
     }
 }

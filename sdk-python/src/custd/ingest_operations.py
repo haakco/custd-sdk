@@ -94,6 +94,9 @@ class ErrorCaptureEvent(TypedDict):
     correlationId: NotRequired[str]
     message: NotRequired[str]
     userKeyHash: NotRequired[str]
+    # The W3C trace and span the error happened in.
+    traceId: NotRequired[str]
+    spanId: NotRequired[str]
 
 
 class ErrorCaptureResult(TypedDict):
@@ -205,6 +208,7 @@ _CAPTURE_FILENAME = re.compile(r"(?:[A-Za-z0-9_.+\[\]-]+/)*[A-Za-z0-9_.+\[\]-]{1
 _CAPTURE_MAX_FILENAME_LENGTH = 256
 _CAPTURE_FUNCTION = re.compile(r"[A-Za-z0-9_.$*/#<>(){}\[\]-]{1,200}")
 _CAPTURE_ID = re.compile(r"^[a-f0-9]{32}$")
+_CAPTURE_SPAN_ID = re.compile(r"^[a-f0-9]{16}\Z")
 _CAPTURE_CORRELATION = re.compile(r"^[0-7][0-9A-HJKMNP-TV-Z]{25}$")
 _CAPTURE_USER_KEY_HASH = re.compile(r"^[a-f0-9]{64}$")
 MOBILE_ERROR_KEY_HEADER = "X-Custd-Mobile-Key"
@@ -387,20 +391,29 @@ class ErrorCaptureClient:
         with self._lock:
             self._concurrent -= 1
 
-    def capture_exception(self, error: BaseException, *, mode: str = "handled") -> ErrorCaptureResult:
-        """Send one exception's type and code locations, never its arguments or local variables."""
+    def capture_exception(
+        self, error: BaseException, *, mode: str = "handled", trace_id: str | None = None, span_id: str | None = None
+    ) -> ErrorCaptureResult:
+        """Send one exception's type and code locations, never its arguments or local variables.
+
+        ``trace_id`` and ``span_id`` name the W3C trace it happened in, so Custd can show the request that failed. A
+        malformed value is ignored.
+        """
         name = type(error).__name__
-        return self.capture_event(
-            ErrorCaptureEvent(
-                platform="python",
-                exceptionType=name if _CAPTURE_TYPE.fullmatch(name) else "Exception",
-                frames=[frame for frame in self._frames.read(error.__traceback__) if _valid_frame(frame)][
-                    -_CAPTURE_MAX_FRAMES:
-                ],
-                mode=mode,
-                message=_error_text(error) if self._include_error_message else "",
-            )
+        event = ErrorCaptureEvent(
+            platform="python",
+            exceptionType=name if _CAPTURE_TYPE.fullmatch(name) else "Exception",
+            frames=[frame for frame in self._frames.read(error.__traceback__) if _valid_frame(frame)][
+                -_CAPTURE_MAX_FRAMES:
+            ],
+            mode=mode,
+            message=_error_text(error) if self._include_error_message else "",
         )
+        if trace_id and _CAPTURE_ID.fullmatch(trace_id):
+            event["traceId"] = trace_id
+            if span_id and _CAPTURE_SPAN_ID.fullmatch(span_id):
+                event["spanId"] = span_id
+        return self.capture_event(event)
 
     def capture_event(self, event: ErrorCaptureEvent) -> ErrorCaptureResult:
         """Validate the relayed metadata and post it as one envelope with this client's Site key."""
@@ -453,6 +466,11 @@ class ErrorCaptureClient:
         if message:
             payload["message"] = message
             exception["value"] = message
+        if trace_id := event.get("traceId"):
+            trace = {"trace_id": trace_id}
+            if span_id := event.get("spanId"):
+                trace["span_id"] = span_id
+            payload["contexts"] = {"trace": trace}
         if event.get("userKeyHash"):
             payload["user"] = {"id": event["userKeyHash"]}
         lines = [json.dumps(header), json.dumps({"type": "event"}), json.dumps(payload, ensure_ascii=False)]
@@ -472,6 +490,8 @@ def _valid_capture(event: ErrorCaptureEvent) -> bool:
         (event.get("eventId"), _CAPTURE_ID),
         (event.get("correlationId"), _CAPTURE_CORRELATION),
         (event.get("userKeyHash"), _CAPTURE_USER_KEY_HASH),
+        (event.get("traceId"), _CAPTURE_ID),
+        (event.get("spanId"), _CAPTURE_SPAN_ID),
     )
     if (
         event.get("platform") not in ERROR_CAPTURE_PLATFORMS

@@ -35,6 +35,8 @@ fn base_event() -> ErrorCaptureEvent {
         correlation_id: None,
         message: None,
         user_key_hash: None,
+        trace_id: None,
+        span_id: None,
     }
 }
 
@@ -68,6 +70,25 @@ fn burst_of_20_succeeds_21st_limited_and_refills_over_time() {
         matches!(limited_again, Error::RateLimited(_)),
         "{limited_again}"
     );
+}
+
+#[test]
+fn an_error_carries_the_trace_it_happened_in() {
+    let server = FakeServer::start(vec![answer(202, "{}"), answer(202, "{}")]);
+    let collector = SiteCollector::new(&server.base_url, WRITE_KEY, "https://app.example").unwrap();
+    let trace_id = "0123456789abcdef".repeat(2);
+    for sent in [trace_id.as_str(), "user@example.test"] {
+        let mut event = base_event();
+        event.trace_id = Some(sent.to_owned());
+        event.span_id = Some("0123456789abcdef".to_owned());
+        collector.capture_error(&event).unwrap();
+    }
+
+    assert_eq!(
+        envelope_payload(&server.next().body)["contexts"],
+        json!({"trace": {"trace_id": trace_id, "span_id": "0123456789abcdef"}})
+    );
+    assert_eq!(envelope_payload(&server.next().body).get("contexts"), None);
 }
 
 #[test]

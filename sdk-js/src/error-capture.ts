@@ -88,6 +88,10 @@ export interface CaptureExceptionRequest {
   correlationId?: string;
   /** Lowercase SHA-256 hex digest from hashUserKey(). Never pass raw IDs or emails. */
   userKeyHash?: string;
+  /** W3C trace the error happened in, 32 lowercase hex characters, so Custd can show the request that failed. */
+  traceId?: string;
+  /** W3C span within that trace, 16 lowercase hex characters. */
+  spanId?: string;
 }
 
 export interface ErrorCaptureResult {
@@ -115,6 +119,10 @@ export interface ErrorCaptureEvent {
   release?: string;
   correlationId?: string;
   userKeyHash?: string;
+  /** W3C trace the error happened in, 32 lowercase hex characters, so Custd can show the request that failed. */
+  traceId?: string;
+  /** W3C span within that trace, 16 lowercase hex characters. */
+  spanId?: string;
   /** Scrubbed error message of at most 1024 characters. A relay scrubs it again and may drop it. */
   message?: string;
 }
@@ -159,8 +167,14 @@ function formatErrorCaptureEvent(
     ...(config.release === undefined ? {} : { release: config.release }),
     ...(request.correlationId && ulid.test(request.correlationId) ? { correlationId: request.correlationId } : {}),
     ...(request.userKeyHash === undefined ? {} : { userKeyHash: request.userKeyHash }),
+    ...traceOf(request),
     ...(message ? { message } : {}),
   };
+}
+
+function traceOf({ traceId, spanId }: CaptureExceptionRequest): Pick<ErrorCaptureEvent, "traceId" | "spanId"> {
+  if (!traceId || !hex32.test(traceId)) return {};
+  return spanId && hex16.test(spanId) ? { traceId, spanId } : { traceId };
 }
 
 /** Pure lowercase SHA-256 hex digest of a trimmed non-empty user key (no node:crypto import). */
@@ -364,6 +378,16 @@ export class ErrorCaptureClient {
         sdk: { name: "custd.javascript", version: SDK_VERSION },
         ...(capture.userKeyHash === undefined ? {} : { user: { id: capture.userKeyHash } }),
         ...(Object.keys(tags).length > 0 ? { tags } : {}),
+        ...(capture.traceId === undefined
+          ? {}
+          : {
+              contexts: {
+                trace: {
+                  trace_id: capture.traceId,
+                  ...(capture.spanId === undefined ? {} : { span_id: capture.spanId }),
+                },
+              },
+            }),
         exception: {
           values: [
             {
@@ -424,6 +448,8 @@ const eventFields = new Set([
   "correlationId",
   "userKeyHash",
   "message",
+  "traceId",
+  "spanId",
 ]);
 const frameFields = new Set(["filename", "function", "lineno", "colno", "in_app"]);
 const integerWithin = (value: unknown, low: number, high: number): boolean =>
@@ -454,6 +480,8 @@ function validErrorCaptureEvent(value: unknown): value is ErrorCaptureEvent {
     optionalMatch(event.eventId, /^[a-f0-9]{32}$/u) &&
     optionalMatch(event.correlationId, ulid) &&
     optionalMatch(event.userKeyHash, hex64) &&
+    optionalMatch(event.traceId, hex32) &&
+    optionalMatch(event.spanId, hex16) &&
     optionalMessage(event.message) &&
     Array.isArray(event.frames) &&
     event.frames.length <= maxFrames &&
