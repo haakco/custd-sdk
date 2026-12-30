@@ -220,7 +220,7 @@ describe("Node middleware", () => {
   let stop = () => {};
   afterEach(() => stop());
 
-  type Request = IncomingMessage & { route?: { path: unknown } };
+  type Request = IncomingMessage & { route?: { path: unknown }; app?: unknown };
 
   async function serve(handler: (request: Request, response: ServerResponse) => void): Promise<string> {
     const server = createServer(handler);
@@ -238,7 +238,10 @@ describe("Node middleware", () => {
         await pause(10 - id * 4);
         recordQuery("postgresql", `select q${id} from t where a = 'secret'`, 1);
         if (id === 2) nameRoute("/named/:id");
-        else request.route = { path: "/orders/:id" };
+        else {
+          request.route = { path: "/orders/:id" };
+          request.app = { router: { stack: [{ route: request.route }] } };
+        }
         response.writeHead(id === 1 ? 503 : 200);
         response.end("ok");
       }),

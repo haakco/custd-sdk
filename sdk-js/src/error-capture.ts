@@ -422,7 +422,8 @@ export class ErrorCaptureClient {
       body,
       headers: { "Content-Type": "text/plain" },
       credentials: "omit",
-      redirect: "error",
+      // Workers refuse "error". With "manual" a redirect is not followed, and its answer is not a success.
+      redirect: "manual",
       referrerPolicy: "no-referrer",
       signal: AbortSignal.timeout(2000),
     });

@@ -55,9 +55,9 @@ describe("published package integrity", () => {
       const source = readFileSync(new URL(`../dist/${file}`, import.meta.url), "utf8");
       return [...source.matchAll(/from "(.+?)"/gu)].map((match) => match[1]);
     };
-    expect(importsOf("tracing.js")).toEqual(["node:async_hooks", "./tracing-client.js"]);
+    expect(importsOf("tracing.js")).toEqual(["node:async_hooks", "./tracing-client.js", "./tracing-express.js"]);
     expect(importsOf("tracing-client.js")).toEqual(["./secure-url.js", "./tracing-ids.js", "./tracing-sql.js"]);
-    expect(["secure-url.js", "tracing-ids.js", "tracing-sql.js"].flatMap(importsOf)).toEqual([]);
+    expect(["secure-url.js", "tracing-express.js", "tracing-ids.js", "tracing-sql.js"].flatMap(importsOf)).toEqual([]);
   });
 
   it("ships committed dist entrypoints for GitHub installs", () => {

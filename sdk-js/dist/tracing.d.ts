@@ -1,4 +1,5 @@
 import { type TracerEnvConfig } from "./tracing-client.js";
+import { type ExpressRequest } from "./tracing-express.js";
 import type { TraceIds } from "./tracing-ids.js";
 export type { TraceIds };
 export interface TracingOptions extends TracerEnvConfig {
@@ -20,12 +21,11 @@ export interface FetchRequest {
     };
 }
 /** The parts of Node's IncomingMessage, and of what Express and Connect add to it, that tracing reads. */
-export interface NodeRequest {
+export interface NodeRequest extends ExpressRequest {
     url?: string;
     originalUrl?: string;
     method?: string;
     headers: Record<string, string | string[] | undefined>;
-    route?: unknown;
 }
 /** The parts of Node's ServerResponse that tracing reads. */
 export interface NodeResponse {
@@ -43,7 +43,8 @@ export declare class Tracing {
     constructor(options: TracingOptions);
     /**
      * Middleware for Express, Connect and Node's own server. Add it first. Give it no arguments: `app.use(tracing.middleware)`.
-     * The route is Express's own template without the path of a mounted router, or what nameRoute says.
+     * The route is what nameRoute says, or else Express's own template. A route in a mounted router is unmatched when
+     * Express does not keep the template of the mount, as before version 2.3 of its router package.
      */
     readonly middleware: (request: NodeRequest, response: NodeResponse, next: () => void) => void;
     /**

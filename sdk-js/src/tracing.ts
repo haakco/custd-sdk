@@ -8,6 +8,7 @@ import {
   type TracerEnvConfig,
   tracerFromEnv,
 } from "./tracing-client.js";
+import { type ExpressRequest, expressRoute, withoutQuestionMarks } from "./tracing-express.js";
 import type { TraceIds } from "./tracing-ids.js";
 
 // Slow page and query tracing for servers. It is its own package entry, and no browser or mobile entry may import it:
@@ -35,12 +36,11 @@ export interface FetchRequest {
 }
 
 /** The parts of Node's IncomingMessage, and of what Express and Connect add to it, that tracing reads. */
-export interface NodeRequest {
+export interface NodeRequest extends ExpressRequest {
   url?: string;
   originalUrl?: string;
   method?: string;
   headers: Record<string, string | string[] | undefined>;
-  route?: unknown;
 }
 
 /** The parts of Node's ServerResponse that tracing reads. */
@@ -95,7 +95,8 @@ export class Tracing {
 
   /**
    * Middleware for Express, Connect and Node's own server. Add it first. Give it no arguments: `app.use(tracing.middleware)`.
-   * The route is Express's own template without the path of a mounted router, or what nameRoute says.
+   * The route is what nameRoute says, or else Express's own template. A route in a mounted router is unmatched when
+   * Express does not keep the template of the mount, as before version 2.3 of its router package.
    */
   readonly middleware = (request: NodeRequest, response: NodeResponse, next: () => void): void => {
     const running = quietly(() => {
@@ -106,7 +107,12 @@ export class Tracing {
       response.once("close", () => {
         const { method = "" } = request;
         this.finish(started, () =>
-          requestOutcome(method, started.route ?? expressRoute(request.route), response.statusCode, started.errorType),
+          requestOutcome(
+            method,
+            started.route ?? quietly(() => expressRoute(request)),
+            response.statusCode,
+            started.errorType,
+          ),
         );
       });
       return started;
@@ -185,15 +191,6 @@ export class Tracing {
     });
   }
 }
-
-/** The template of an Express route. A list or a regular expression is the application's own code too, never an address. */
-function expressRoute(route: unknown): string | undefined {
-  const path = isObject(route) ? (route as { path?: unknown }).path : undefined;
-  return path === undefined ? undefined : withoutQuestionMarks(String(path));
-}
-
-/** Custd cuts a route at a question mark, so an optional parameter is written as a required one. */
-const withoutQuestionMarks = (template: string): string => template.replace(/\?/gu, "");
 
 /** Turns tracing on when CUSTD_TRACE_KEY is set. */
 export function createTracing(options: TracingOptions): Tracing {

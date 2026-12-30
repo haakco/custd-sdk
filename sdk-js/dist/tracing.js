@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { isHealthPath, jobOutcome, requestOutcome, tracerFromEnv, } from "./tracing-client.js";
+import { expressRoute, withoutQuestionMarks } from "./tracing-express.js";
 const storage = new AsyncLocalStorage();
 /** An error that nothing handled is often reported after its request or job has ended. */
 const endedErrors = new WeakMap();
@@ -30,7 +31,8 @@ export class Tracing {
         this.options = options;
         /**
          * Middleware for Express, Connect and Node's own server. Add it first. Give it no arguments: `app.use(tracing.middleware)`.
-         * The route is Express's own template without the path of a mounted router, or what nameRoute says.
+         * The route is what nameRoute says, or else Express's own template. A route in a mounted router is unmatched when
+         * Express does not keep the template of the mount, as before version 2.3 of its router package.
          */
         this.middleware = (request, response, next) => {
             const running = quietly(() => {
@@ -41,7 +43,7 @@ export class Tracing {
                     return undefined;
                 response.once("close", () => {
                     const { method = "" } = request;
-                    this.finish(started, () => requestOutcome(method, started.route ?? expressRoute(request.route), response.statusCode, started.errorType));
+                    this.finish(started, () => requestOutcome(method, started.route ?? quietly(() => expressRoute(request)), response.statusCode, started.errorType));
                 });
                 return started;
             });
@@ -119,13 +121,6 @@ export class Tracing {
         });
     }
 }
-/** The template of an Express route. A list or a regular expression is the application's own code too, never an address. */
-function expressRoute(route) {
-    const path = isObject(route) ? route.path : undefined;
-    return path === undefined ? undefined : withoutQuestionMarks(String(path));
-}
-/** Custd cuts a route at a question mark, so an optional parameter is written as a required one. */
-const withoutQuestionMarks = (template) => template.replace(/\?/gu, "");
 /** Turns tracing on when CUSTD_TRACE_KEY is set. */
 export function createTracing(options) {
     return new Tracing(options);

@@ -1023,9 +1023,11 @@ app.use(async (c, next) => {
 export default { fetch: tracing.wrapFetch(app.fetch) };
 ```
 
-- **Name routes by their template, never by the address.** Express gives the template, but not the path of a mounted
-  router: `router.get("/:id")` under `app.use("/orders", router)` is `/:id`. Call `nameRoute("/orders/:id")` in the
-  handler to tell such routes apart. A request without a name is `unmatched`.
+- **Name routes by their template, never by the address.** Express gives the template. For a route in a mounted
+  router it does so from version 2.3 of its `router` package, which Express 5 uses. With an older one that route is
+  `unmatched`, as is one in a mounted application or in a router that is mounted twice: call `nameRoute("/orders/:id")`
+  in its handler.
+- A request without a name is `unmatched`.
 - `recordQuery(system, sql, durationMs)` adds a query that you timed yourself. The systems are `postgresql`, `mysql`,
   `mariadb`, `sqlite` and `microsoft.sql_server`; for any other one only the time is sent.
 - `runJob(name, work)` records a queued or scheduled job. It is slow from 10 times the limit.
