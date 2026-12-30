@@ -2,246 +2,483 @@
 //! The calls and types of the Custd API, one module for each area. The crate root exports all of them.
 
 mod account;
+#[cfg(feature = "support")]
 mod account_help;
+#[cfg(feature = "accounting")]
 mod accounting;
+#[cfg(feature = "accounting")]
 mod accounting_evidence;
+#[cfg(feature = "admin")]
 mod alert_recipients;
+#[cfg(feature = "measurement")]
 mod analytics;
 mod app_discovery;
+#[cfg(feature = "app-hosting")]
 mod app_hosting;
+#[cfg(feature = "app-hosting")]
 mod app_hosting_databases;
+#[cfg(feature = "app")]
 mod app_notifications;
+#[cfg(feature = "app")]
 mod app_processing;
+#[cfg(feature = "app")]
 mod app_profile;
+#[cfg(feature = "app")]
 mod apps;
+#[cfg(any(feature = "admin", feature = "app"))]
 mod audit;
+#[cfg(feature = "auth-projects")]
 mod auth_directories;
+#[cfg(feature = "auth-projects")]
 mod auth_domain_monitoring;
+#[cfg(feature = "auth-projects")]
 mod auth_project_domains;
+#[cfg(feature = "auth-projects")]
 mod auth_project_principals;
+#[cfg(feature = "auth-projects")]
 mod auth_project_releases;
+#[cfg(feature = "auth-projects")]
 mod auth_project_roles;
+#[cfg(feature = "auth-projects")]
 mod auth_projects;
+#[cfg(feature = "campaign-email")]
 mod campaign_email;
+#[cfg(feature = "campaign-email")]
 mod campaign_email_contacts;
+#[cfg(feature = "campaign-email")]
 mod campaign_email_crm;
+#[cfg(feature = "campaign-email")]
 mod campaign_email_delivery;
+#[cfg(feature = "campaign-email")]
 mod campaign_email_journeys;
+#[cfg(feature = "app-hosting")]
 mod client_setup;
+#[cfg(feature = "ingest")]
 mod collector;
+#[cfg(feature = "auth-projects")]
 mod company_domains;
+#[cfg(feature = "admin")]
 mod company_roles;
+#[cfg(feature = "admin")]
 mod data_cleanup;
+#[cfg(feature = "admin")]
 mod data_labels;
+#[cfg(feature = "admin")]
 mod data_scopes;
+#[cfg(feature = "campaign-email")]
 mod data_space_campaign_email;
+#[cfg(feature = "admin")]
 mod data_spaces;
+#[cfg(feature = "auth-projects")]
 mod domain_releases;
+#[cfg(feature = "admin")]
 mod email_relay;
+#[cfg(feature = "app-hosting")]
 mod environment_policy;
+#[cfg(feature = "app")]
 mod environment_runtime;
+#[cfg(feature = "app-hosting")]
 mod environment_server_credentials;
+#[cfg(feature = "error-issues")]
 mod error_capture;
+#[cfg(feature = "error-issues")]
 mod error_issue_exports;
+#[cfg(feature = "error-issues")]
 mod error_issues;
+#[cfg(feature = "error-issues")]
 mod error_releases;
+#[cfg(feature = "admin")]
 mod event_types;
+#[cfg(feature = "app")]
 mod file_buckets;
+#[cfg(feature = "app")]
 mod files;
+#[cfg(feature = "admin")]
 mod impersonation;
+#[cfg(feature = "ingest")]
 mod ingest;
+#[cfg(feature = "admin")]
 mod ingest_claims;
+#[cfg(feature = "ingest")]
 mod ingest_operations;
+#[cfg(feature = "admin")]
 mod machine_access;
+#[cfg(feature = "admin")]
 mod managed_audit;
+#[cfg(feature = "admin")]
 mod mcp_approvals;
+#[cfg(feature = "measurement")]
 mod measurement_overview;
+#[cfg(feature = "measurement")]
 mod measurement_predictions;
+#[cfg(feature = "measurement")]
 mod measurement_project_runs;
+#[cfg(feature = "measurement")]
 mod measurement_projects;
+#[cfg(feature = "commerce")]
 mod merchant;
+#[cfg(feature = "ingest")]
 mod mobile_errors;
+#[cfg(feature = "admin")]
 mod notification_destinations;
+#[cfg(feature = "admin")]
 mod notification_webhooks;
+#[cfg(feature = "admin")]
 mod oauth_client_admissions;
+#[cfg(feature = "admin")]
 mod oauth_clients;
+#[cfg(feature = "admin")]
 mod offboarding;
+#[cfg(feature = "ingest")]
 mod parser_preview;
+#[cfg(feature = "ingest")]
 mod parsers;
+#[cfg(feature = "commerce")]
 mod partners;
+#[cfg(feature = "measurement")]
 mod prediction_admin;
+#[cfg(feature = "admin")]
 mod privacy;
+#[cfg(feature = "admin")]
 mod privacy_erasures;
+#[cfg(feature = "admin")]
 mod producer_reservations;
+#[cfg(feature = "admin")]
 mod producers;
+#[cfg(feature = "app-hosting")]
 mod project_secrets;
+#[cfg(feature = "auth-projects")]
 mod protected_domain_sync;
+#[cfg(feature = "auth-projects")]
 mod protected_domains;
+#[cfg(feature = "sites")]
 mod public_status_pages;
+#[cfg(feature = "measurement")]
 mod reporting;
+#[cfg(feature = "measurement")]
 mod reporting_packs;
+#[cfg(feature = "admin")]
 mod retention;
+#[cfg(feature = "admin")]
 mod rls;
+#[cfg(feature = "admin")]
 mod schema_admin;
+#[cfg(feature = "ingest")]
 mod schemas;
+#[cfg(feature = "admin")]
 mod sdk_usage;
 mod shared;
+#[cfg(feature = "sites")]
 mod shared_site_reports;
+#[cfg(feature = "sites")]
 mod site_access_logs;
+#[cfg(feature = "sites")]
 mod site_ai;
+#[cfg(feature = "sites")]
 mod site_ai_owner;
+#[cfg(feature = "sites")]
 mod site_alerts;
+#[cfg(feature = "sites")]
 mod site_analytics;
+#[cfg(feature = "sites")]
 mod site_app_links;
+#[cfg(feature = "sites")]
 mod site_checks;
+#[cfg(feature = "sites")]
 mod site_config;
+#[cfg(feature = "sites")]
 mod site_dns;
+#[cfg(feature = "sites")]
 mod site_domains;
+#[cfg(feature = "sites")]
 mod site_insights;
+#[cfg(feature = "sites")]
 mod site_mail;
+#[cfg(feature = "sites")]
 mod site_market_search;
+#[cfg(feature = "sites")]
 mod site_monitor_reports;
+#[cfg(feature = "sites")]
 mod site_monitoring;
+#[cfg(feature = "sites")]
 mod site_reports;
+#[cfg(feature = "sites")]
 mod site_search;
+#[cfg(feature = "sites")]
 mod site_status_page;
+#[cfg(feature = "sites")]
 mod sites;
+#[cfg(feature = "admin")]
 mod storage_alerts;
+#[cfg(feature = "commerce")]
 mod storefront;
+#[cfg(feature = "commerce")]
 mod storefront_admin;
+#[cfg(feature = "commerce")]
 mod storefront_usage;
+#[cfg(feature = "admin")]
 mod subject_exports;
+#[cfg(feature = "admin")]
 mod superusers;
+#[cfg(feature = "admin")]
 mod system;
+#[cfg(feature = "telemetry")]
 mod telemetry;
+#[cfg(feature = "admin")]
 mod tenant_manifest;
+#[cfg(feature = "admin")]
 mod tenant_storage;
+#[cfg(feature = "admin")]
 mod tenants;
+#[cfg(feature = "measurement")]
 mod time_plan_exports;
+#[cfg(feature = "measurement")]
 mod time_plans;
+#[cfg(feature = "measurement")]
 mod uncertainty_model_runs;
+#[cfg(feature = "measurement")]
 mod uncertainty_models;
+#[cfg(any(feature = "admin", feature = "app"))]
 mod usage;
+#[cfg(feature = "admin")]
 mod users;
+#[cfg(feature = "measurement")]
 mod workflow_timings;
 
 pub use account::*;
+#[cfg(feature = "support")]
 pub use account_help::*;
+#[cfg(feature = "accounting")]
 pub use accounting::*;
+#[cfg(feature = "accounting")]
 pub use accounting_evidence::*;
+#[cfg(feature = "admin")]
 pub use alert_recipients::*;
+#[cfg(feature = "measurement")]
 pub use analytics::*;
 pub use app_discovery::*;
+#[cfg(feature = "app-hosting")]
 pub use app_hosting::*;
+#[cfg(feature = "app-hosting")]
 pub use app_hosting_databases::*;
+#[cfg(feature = "app")]
 pub use app_notifications::*;
+#[cfg(feature = "app")]
 pub use app_processing::*;
+#[cfg(feature = "app")]
 pub use app_profile::*;
+#[cfg(feature = "app")]
 pub use apps::*;
+#[cfg(any(feature = "admin", feature = "app"))]
 pub use audit::*;
+#[cfg(feature = "auth-projects")]
 pub use auth_directories::*;
+#[cfg(feature = "auth-projects")]
 pub use auth_domain_monitoring::*;
+#[cfg(feature = "auth-projects")]
 pub use auth_project_domains::*;
+#[cfg(feature = "auth-projects")]
 pub use auth_project_principals::*;
+#[cfg(feature = "auth-projects")]
 pub use auth_project_releases::*;
+#[cfg(feature = "auth-projects")]
 pub use auth_project_roles::*;
+#[cfg(feature = "auth-projects")]
 pub use auth_projects::*;
+#[cfg(feature = "campaign-email")]
 pub use campaign_email::*;
+#[cfg(feature = "campaign-email")]
 pub use campaign_email_contacts::*;
+#[cfg(feature = "campaign-email")]
 pub use campaign_email_crm::*;
+#[cfg(feature = "campaign-email")]
 pub use campaign_email_delivery::*;
+#[cfg(feature = "campaign-email")]
 pub use campaign_email_journeys::*;
+#[cfg(feature = "app-hosting")]
 pub use client_setup::*;
+#[cfg(feature = "ingest")]
 pub use collector::*;
+#[cfg(feature = "auth-projects")]
 pub use company_domains::*;
+#[cfg(feature = "admin")]
 pub use company_roles::*;
+#[cfg(feature = "admin")]
 pub use data_cleanup::*;
+#[cfg(feature = "admin")]
 pub use data_labels::*;
+#[cfg(feature = "admin")]
 pub use data_scopes::*;
+#[cfg(feature = "campaign-email")]
 pub use data_space_campaign_email::*;
+#[cfg(feature = "admin")]
 pub use data_spaces::*;
+#[cfg(feature = "auth-projects")]
 pub use domain_releases::*;
+#[cfg(feature = "admin")]
 pub use email_relay::*;
+#[cfg(feature = "app-hosting")]
 pub use environment_policy::*;
+#[cfg(feature = "app")]
 pub use environment_runtime::*;
+#[cfg(feature = "error-issues")]
 pub use error_capture::*;
+#[cfg(feature = "error-issues")]
 pub use error_issue_exports::*;
+#[cfg(feature = "error-issues")]
 pub use error_issues::*;
+#[cfg(feature = "error-issues")]
 pub use error_releases::*;
+#[cfg(feature = "admin")]
 pub use event_types::*;
+#[cfg(feature = "app")]
 pub use file_buckets::*;
+#[cfg(feature = "app")]
 pub use files::*;
+#[cfg(feature = "admin")]
 pub use impersonation::*;
+#[cfg(feature = "ingest")]
 pub use ingest::*;
+#[cfg(feature = "admin")]
 pub use ingest_claims::*;
+#[cfg(feature = "ingest")]
 pub use ingest_operations::*;
+#[cfg(feature = "admin")]
 pub use machine_access::*;
+#[cfg(feature = "admin")]
 pub use mcp_approvals::*;
+#[cfg(feature = "measurement")]
 pub use measurement_overview::*;
+#[cfg(feature = "measurement")]
 pub use measurement_predictions::*;
+#[cfg(feature = "measurement")]
 pub use measurement_project_runs::*;
+#[cfg(feature = "measurement")]
 pub use measurement_projects::*;
+#[cfg(feature = "commerce")]
 pub use merchant::*;
+#[cfg(feature = "ingest")]
 pub use mobile_errors::*;
+#[cfg(feature = "admin")]
 pub use notification_destinations::*;
+#[cfg(feature = "admin")]
 pub use notification_webhooks::*;
+#[cfg(feature = "admin")]
 pub use oauth_client_admissions::*;
+#[cfg(feature = "admin")]
 pub use oauth_clients::*;
+#[cfg(feature = "admin")]
 pub use offboarding::*;
+#[cfg(feature = "ingest")]
 pub use parser_preview::*;
+#[cfg(feature = "ingest")]
 pub use parsers::*;
+#[cfg(feature = "commerce")]
 pub use partners::*;
+#[cfg(feature = "measurement")]
 pub use prediction_admin::*;
+#[cfg(feature = "admin")]
 pub use privacy::*;
+#[cfg(feature = "admin")]
 pub use privacy_erasures::*;
+#[cfg(feature = "admin")]
 pub use producer_reservations::*;
+#[cfg(feature = "admin")]
 pub use producers::*;
+#[cfg(feature = "app-hosting")]
 pub use project_secrets::*;
+#[cfg(feature = "auth-projects")]
 pub use protected_domain_sync::*;
+#[cfg(feature = "auth-projects")]
 pub use protected_domains::*;
+#[cfg(feature = "sites")]
 pub use public_status_pages::*;
+#[cfg(feature = "measurement")]
 pub use reporting::*;
+#[cfg(feature = "measurement")]
 pub use reporting_packs::*;
+#[cfg(feature = "admin")]
 pub use retention::*;
+#[cfg(feature = "admin")]
 pub use rls::*;
+#[cfg(feature = "admin")]
 pub use schema_admin::*;
+#[cfg(feature = "ingest")]
 pub use schemas::*;
+#[cfg(feature = "admin")]
 pub use sdk_usage::*;
 pub use shared::*;
+#[cfg(feature = "sites")]
 pub use shared_site_reports::*;
+#[cfg(feature = "sites")]
 pub use site_access_logs::*;
+#[cfg(feature = "sites")]
 pub use site_ai::*;
+#[cfg(feature = "sites")]
 pub use site_ai_owner::*;
+#[cfg(feature = "sites")]
 pub use site_alerts::*;
+#[cfg(feature = "sites")]
 pub use site_analytics::*;
+#[cfg(feature = "sites")]
 pub use site_app_links::*;
+#[cfg(feature = "sites")]
 pub use site_checks::*;
+#[cfg(feature = "sites")]
 pub use site_config::*;
+#[cfg(feature = "sites")]
 pub use site_dns::*;
+#[cfg(feature = "sites")]
 pub use site_domains::*;
+#[cfg(feature = "sites")]
 pub use site_insights::*;
+#[cfg(feature = "sites")]
 pub use site_mail::*;
+#[cfg(feature = "sites")]
 pub use site_market_search::*;
+#[cfg(feature = "sites")]
 pub use site_monitoring::*;
+#[cfg(feature = "sites")]
 pub use site_reports::*;
+#[cfg(feature = "sites")]
 pub use site_search::*;
+#[cfg(feature = "sites")]
 pub use site_status_page::*;
+#[cfg(feature = "sites")]
 pub use sites::*;
+#[cfg(feature = "admin")]
 pub use storage_alerts::*;
+#[cfg(feature = "commerce")]
 pub use storefront::*;
+#[cfg(feature = "commerce")]
 pub use storefront_admin::*;
+#[cfg(feature = "commerce")]
 pub use storefront_usage::*;
+#[cfg(feature = "admin")]
 pub use subject_exports::*;
+#[cfg(feature = "admin")]
 pub use superusers::*;
+#[cfg(feature = "admin")]
 pub use system::*;
+#[cfg(feature = "telemetry")]
 pub use telemetry::*;
+#[cfg(feature = "admin")]
 pub use tenant_manifest::*;
+#[cfg(feature = "admin")]
 pub use tenant_storage::*;
+#[cfg(feature = "admin")]
 pub use tenants::*;
+#[cfg(feature = "measurement")]
 pub use time_plan_exports::*;
+#[cfg(feature = "measurement")]
 pub use time_plans::*;
+#[cfg(feature = "measurement")]
 pub use uncertainty_model_runs::*;
+#[cfg(feature = "measurement")]
 pub use uncertainty_models::*;
+#[cfg(any(feature = "admin", feature = "app"))]
 pub use usage::*;
+#[cfg(feature = "admin")]
 pub use users::*;
+#[cfg(feature = "measurement")]
 pub use workflow_timings::*;

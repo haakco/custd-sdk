@@ -1,9 +1,13 @@
 """The Rust SDK: every call is a method of one client, in one module for each area, beside the types only that area
-uses. Types of several areas are in `shared`. The crate root exports all of it, and handwritten code beside it."""
+uses. Types of several areas are in `shared`. The crate root exports all of it, and handwritten code beside it.
+
+Each module is compiled only with the Cargo features its client names, and each shared type only with the features that
+reach it, so an app compiles what it uses."""
 
 from __future__ import annotations
 
 import re
+from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -14,7 +18,10 @@ from names import Area, Client, Names, placed_models
 SOURCES = ("sdk-rust/src/*.rs", "sdk-rust/src/api/*.rs")
 FORMATTERS = {".rs": [["rustfmt", "--edition", "2024"]]}
 CRATE_ROOT = Path(__file__).resolve().parents[3] / "sdk-rust/src/lib.rs"
+MANIFEST = CRATE_ROOT.parents[1] / "Cargo.toml"
 SHARED = "shared"
+# The `feature` of what every app compiles.
+ALWAYS = "always"
 # The headers that say who the client acts for: the constant and the method that give them. Set once on the client
 # (`with_acting_company`, `with_owning_user`) and never an argument.
 CLIENT_HEADERS = {"X-Custd-Effective-Company": ("ACTING_COMPANY", "acting_company"),
@@ -125,6 +132,8 @@ class Module:
     queries: list[Struct]
     wraps: list[dict]
     calls: list[Call]
+    gate: str = ""  # The `cfg` of the module.
+    uses: dict[str, dict[str, list[str]]] = field(default_factory=dict)  # What it imports, by `cfg` and path.
 
 
 def is_public(op: Operation) -> bool:
@@ -551,7 +560,14 @@ def render(areas: list[Area], models: dict[str, Model], names: Names, state: dic
     areas = [replace(area, operations=[with_text(op, names.operation(op)) for op in area.operations]) for area in areas]
     clients = names.clients(areas)
     modules = {client.file: module(client, writer) for client in clients}
+    features = {client.file: features_of(client, names) for client in clients}
+    needed = needed_features(clients, features, writer, names)
     own, shared = placed_models(clients, writer.models)
+    # A type that other features need too cannot stay in a module they leave out.
+    moved = {m.name for file, models in own.items() for m in models if needed[m.name] != features[file]}
+    own = {file: [m for m in models if m.name not in moved] for file, models in own.items()}
+    shared = {m.name for m in shared} | moved
+    shared = [m for name, m in writer.models.items() if name in shared]
     if shared:
         modules[SHARED] = Module("Types that several areas use.", [], [], [], [])
     for file, placed in (own | {SHARED: shared}).items():
@@ -559,12 +575,74 @@ def render(areas: list[Area], models: dict[str, Model], names: Names, state: dic
             if model.name not in writer.handwritten:
                 modules[file].types.append(model if model.values else writer.struct(model))
     refuse_hidden(modules, names)
+    for name, found in modules.items():
+        if name == SHARED:
+            found.uses = shared_uses(found, needed)
+        else:
+            found.gate, found.uses = gate(features[name]), {"": used(found)}
     env = environment(identifier=identifier, imports=imports)
     template = env.get_template("rust.jinja")
-    files = {f"sdk-rust/src/api/{name}.rs": template.render(module=found, names=names, uses=used(found))
+    files = {f"sdk-rust/src/api/{name}.rs": template.render(
+                 module=found, names=names, gates={m.name: gate(needed[m.name]) for m in shared} if name == SHARED else {})
              for name, found in modules.items()}
     files["sdk-rust/src/api/mod.rs"] = env.get_template("rust_mod.jinja").render(modules=modules)
     return files
+
+
+def features_of(client: Client, names: Names) -> frozenset[str]:
+    """The Cargo features that compile a client's file: any one of them is enough."""
+    given = client.entry.get("feature")
+    found = frozenset([given] if isinstance(given, str) else given or ())
+    if not found:
+        raise Unsupported(f"{names.file}: {client.areas[0].name} needs a `feature`, so that an app without it does not "
+                          "compile it")
+    return frozenset() if ALWAYS in found else found
+
+
+def needed_features(clients: list[Client], features: dict[str, frozenset[str]], writer: Writer,
+                    names: Names) -> dict[str, frozenset[str]]:
+    """The Cargo features that need each type. None means that the crate always needs it."""
+    by_type: dict[str, set[str]] = defaultdict(set)
+    for client in clients:
+        types = (t for area in client.areas for op in (*area.operations, *area.handwritten) for t in op.types())
+        for name in reached(types, writer.models):
+            by_type[name] |= features[client.file] or {ALWAYS}
+    for feature, given in names.features.items():
+        unknown = set(given) - set(writer.models)
+        if unknown:
+            raise Unsupported(f"{names.file}: feature {feature} uses unknown types: {', '.join(sorted(unknown))}")
+        for name in {*given, *reached((Type("ref", name) for name in given), writer.models)}:
+            by_type[name].add(feature)
+    declared_features = set(re.findall(r"^([\w-]+) = ", MANIFEST.read_text(encoding="utf-8").partition("[features]")[2]
+                                       .partition("\n[")[0], re.M))
+    unknown = set().union(*features.values(), names.features) - {ALWAYS} - declared_features
+    if unknown:
+        raise Unsupported(f"{names.file} names features that sdk-rust/Cargo.toml does not have: "
+                          f"{', '.join(sorted(unknown))}")
+    return {name: frozenset() if ALWAYS in found else frozenset(found) for name, found in by_type.items()}
+
+
+def gate(features: frozenset[str]) -> str:
+    """The `cfg` line that compiles an item with any of the features, or nothing when it is always compiled."""
+    if not features:
+        return ""
+    found = [f'feature = "{name}"' for name in sorted(features)]
+    return f"#[cfg({found[0] if len(found) == 1 else f'any({', '.join(found)})'})]"
+
+
+def shared_uses(found: Module, needed: dict[str, frozenset[str]]) -> dict[str, dict[str, list[str]]]:
+    """What the shared types import, each import with the features of the types that need it."""
+    by_import: dict[tuple[str, str], list[frozenset[str]]] = defaultdict(list)
+    for item in found.types:
+        name = item.model.name if isinstance(item, Struct) else item.name
+        for path, items in used(replace(found, types=[item])).items():
+            for imported in items:
+                if imported not in needed:
+                    by_import[path, imported].append(needed[name])
+    uses: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
+    for (path, imported), features in sorted(by_import.items()):
+        uses[gate(frozenset() if frozenset() in features else frozenset().union(*features))][path].append(imported)
+    return dict(sorted(uses.items()))
 
 
 def module(client: Client, writer: Writer) -> Module:
@@ -653,8 +731,9 @@ def used(found: Module) -> dict[str, list[str]]:
     return {path: sorted(items) for path, items in lines.items() if items}
 
 
-def imports(uses: dict[str, list[str]]) -> str:
-    """The `use` lines in rustfmt's groups: std, other crates, this crate."""
+def imports(uses: dict[str, list[str]], gate: str = "") -> str:
+    """The `use` lines in rustfmt's groups: std, other crates, this crate. Each has the `cfg`."""
+    line = f"{gate}\n" if gate else ""
     groups = ([p for p in uses if p.split("::")[0] == "std"], [p for p in uses if p.startswith("serde")],
               [p for p in uses if p.split("::")[0] == "crate"])
-    return "\n\n".join("\n".join(f"use {path}::{{{', '.join(uses[path])}}};" for path in group) for group in groups if group)
+    return "\n\n".join("\n".join(f"{line}use {path}::{{{', '.join(uses[path])}}};" for path in group) for group in groups if group)

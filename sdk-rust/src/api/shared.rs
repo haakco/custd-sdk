@@ -2,13 +2,21 @@
 //! Types that several areas use.
 
 use std::collections::BTreeMap;
-use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
 use crate::wire::null_as_empty;
 
+#[cfg(any(
+    feature = "admin",
+    feature = "app",
+    feature = "app-hosting",
+    feature = "sites"
+))]
+use std::fmt;
+
 /// Accounting contract.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackAccountingContract {
@@ -25,6 +33,7 @@ pub struct ReportingPackAccountingContract {
 }
 
 /// Activation rule.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackActivationRule {
@@ -35,6 +44,7 @@ pub struct ReportingPackActivationRule {
 }
 
 /// Activation rule identity.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingPackActivationRuleIdentity {
     #[serde(rename = "subject")]
@@ -45,6 +55,7 @@ pub enum ReportingPackActivationRuleIdentity {
     Correlation,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ReportingPackActivationRuleIdentity {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -57,6 +68,7 @@ impl ReportingPackActivationRuleIdentity {
 }
 
 /// Activity rule.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackActivityRule {
@@ -66,6 +78,7 @@ pub struct ReportingPackActivityRule {
 }
 
 /// Address.
+#[cfg(any(feature = "app", feature = "auth-projects"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplicationProfileAddress {
@@ -84,6 +97,7 @@ pub struct ApplicationProfileAddress {
 }
 
 /// Alert member.
+#[cfg(any(feature = "admin", feature = "sites"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AlertMember {
@@ -93,6 +107,7 @@ pub struct AlertMember {
 }
 
 /// Allocation rule.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackAllocationRule {
@@ -104,6 +119,7 @@ pub struct ReportingPackAllocationRule {
 }
 
 /// Allocation target.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackAllocationTarget {
@@ -112,6 +128,7 @@ pub struct ReportingPackAllocationTarget {
 }
 
 /// App audit event.
+#[cfg(feature = "app")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppAuditEvent {
@@ -148,6 +165,7 @@ pub struct AppAuditEvent {
 }
 
 /// App audit event batch.
+#[cfg(feature = "app")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct AppAuditEventBatch {
     /// 1 to 100 items.
@@ -156,6 +174,7 @@ pub struct AppAuditEventBatch {
 }
 
 /// App audit event outcome.
+#[cfg(feature = "app")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AppAuditOutcome {
     #[serde(rename = "success")]
@@ -166,6 +185,7 @@ pub enum AppAuditOutcome {
     Denied,
 }
 
+#[cfg(feature = "app")]
 impl AppAuditOutcome {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -178,6 +198,7 @@ impl AppAuditOutcome {
 }
 
 /// App principal authority request.
+#[cfg(feature = "app")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppPrincipalAuthorityRequest {
@@ -188,6 +209,7 @@ pub struct AppPrincipalAuthorityRequest {
 }
 
 /// App principal authority response.
+#[cfg(feature = "app")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct AppPrincipalAuthorityDecision {
     pub authorized: bool,
@@ -195,6 +217,7 @@ pub struct AppPrincipalAuthorityDecision {
 }
 
 /// App usage batch.
+#[cfg(feature = "app")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct AppUsageBatch {
     /// 1 to 200 items.
@@ -203,6 +226,7 @@ pub struct AppUsageBatch {
 }
 
 /// App usage fact.
+#[cfg(feature = "app")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppUsageFact {
@@ -222,6 +246,7 @@ pub struct AppUsageFact {
 }
 
 /// App write result.
+#[cfg(feature = "app")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct AppWriteResult {
     pub recorded: i64,
@@ -229,6 +254,7 @@ pub struct AppWriteResult {
 }
 
 /// Application profile field editable by.
+#[cfg(feature = "auth-projects")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AuthProjectProfileFieldEditableBy {
     #[serde(rename = "user")]
@@ -239,6 +265,7 @@ pub enum AuthProjectProfileFieldEditableBy {
     Administrator,
 }
 
+#[cfg(feature = "auth-projects")]
 impl AuthProjectProfileFieldEditableBy {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -251,6 +278,7 @@ impl AuthProjectProfileFieldEditableBy {
 }
 
 /// Approval.
+#[cfg(any(feature = "admin", feature = "ingest"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CleanupApproval {
@@ -259,6 +287,7 @@ pub struct CleanupApproval {
 }
 
 /// Asset hierarchy.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackAssetHierarchy {
@@ -277,6 +306,7 @@ pub struct ReportingPackAssetHierarchy {
 }
 
 /// Asset hierarchy edge.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackAssetHierarchyEdge {
@@ -287,6 +317,7 @@ pub struct ReportingPackAssetHierarchyEdge {
 }
 
 /// Asset hierarchy edge mode.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingPackAssetHierarchyEdgeMode {
     #[serde(rename = "inclusive")]
@@ -297,6 +328,7 @@ pub enum ReportingPackAssetHierarchyEdgeMode {
     Informational,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ReportingPackAssetHierarchyEdgeMode {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -309,6 +341,7 @@ impl ReportingPackAssetHierarchyEdgeMode {
 }
 
 /// Asset node.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackAssetNode {
@@ -318,6 +351,7 @@ pub struct ReportingPackAssetNode {
 }
 
 /// Auth project create request audience entitlement mode.
+#[cfg(feature = "auth-projects")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AuthProjectCreateRequestAudienceEntitlementMode {
     #[serde(rename = "organisation_membership")]
@@ -326,6 +360,7 @@ pub enum AuthProjectCreateRequestAudienceEntitlementMode {
     ExplicitGrants,
 }
 
+#[cfg(feature = "auth-projects")]
 impl AuthProjectCreateRequestAudienceEntitlementMode {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -337,6 +372,7 @@ impl AuthProjectCreateRequestAudienceEntitlementMode {
 }
 
 /// Campaign email revision.
+#[cfg(feature = "campaign-email")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CampaignEmailRevision {
@@ -346,6 +382,7 @@ pub struct CampaignEmailRevision {
 }
 
 /// Campaign render result.
+#[cfg(feature = "campaign-email")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CampaignRenderResult {
@@ -357,6 +394,7 @@ pub struct CampaignRenderResult {
 }
 
 /// Campaign test selection.
+#[cfg(any(feature = "admin", feature = "campaign-email"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct CampaignTestSelection {
     pub revision: String,
@@ -365,6 +403,7 @@ pub struct CampaignTestSelection {
 }
 
 /// Cleanup job.
+#[cfg(any(feature = "admin", feature = "ingest"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CleanupJob {
@@ -383,6 +422,7 @@ pub struct CleanupJob {
 }
 
 /// Cleanup job item.
+#[cfg(any(feature = "admin", feature = "ingest"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CleanupJobItem {
@@ -403,6 +443,7 @@ pub struct CleanupJobItem {
 }
 
 /// Cleanup object progress.
+#[cfg(any(feature = "admin", feature = "ingest"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CleanupObjectProgress {
@@ -432,6 +473,7 @@ pub struct CleanupObjectProgress {
 }
 
 /// Completed duration report adjustment input.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct CompletedDurationReportAdjustmentInput {
     pub receipt: CompletedDurationReportCalculationReceipt,
@@ -461,6 +503,7 @@ pub struct CompletedDurationReportAdjustmentInput {
 }
 
 /// Completed duration report allocation.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct CompletedDurationReportAllocation {
     pub block_uuid: String,
@@ -469,6 +512,7 @@ pub struct CompletedDurationReportAllocation {
 }
 
 /// Completed duration report allocation change.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct CompletedDurationReportAllocationChange {
     pub block_uuid: String,
@@ -477,6 +521,7 @@ pub struct CompletedDurationReportAllocationChange {
 }
 
 /// Completed duration report annotation input.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct CompletedDurationReportAnnotationInput {
     pub uuid: String,
@@ -506,6 +551,7 @@ pub struct CompletedDurationReportAnnotationInput {
 }
 
 /// Completed duration report block input.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompletedDurationReportBlockInput {
     pub block_uuid: String,
@@ -534,6 +580,7 @@ pub struct CompletedDurationReportBlockInput {
 }
 
 /// Completed duration report block input outcome.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum CompletedDurationReportBlockInputOutcome {
     #[serde(rename = "completed")]
@@ -548,6 +595,7 @@ pub enum CompletedDurationReportBlockInputOutcome {
     Censored,
 }
 
+#[cfg(feature = "measurement")]
 impl CompletedDurationReportBlockInputOutcome {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -562,6 +610,7 @@ impl CompletedDurationReportBlockInputOutcome {
 }
 
 /// Completed duration report block input status.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum CompletedDurationReportBlockInputStatus {
     #[serde(rename = "completed")]
@@ -576,6 +625,7 @@ pub enum CompletedDurationReportBlockInputStatus {
     Active,
 }
 
+#[cfg(feature = "measurement")]
 impl CompletedDurationReportBlockInputStatus {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -590,6 +640,7 @@ impl CompletedDurationReportBlockInputStatus {
 }
 
 /// Completed duration report calculation receipt.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct CompletedDurationReportCalculationReceipt {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -619,6 +670,7 @@ pub struct CompletedDurationReportCalculationReceipt {
 }
 
 /// Completed duration report prediction comparison.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct CompletedDurationReportPredictionComparison {
     pub block_uuid: String,
@@ -647,6 +699,7 @@ pub struct CompletedDurationReportPredictionComparison {
 }
 
 /// Completed duration report provenance.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct CompletedDurationReportProvenance {
     pub report_version: String,
@@ -665,6 +718,7 @@ pub struct CompletedDurationReportProvenance {
 }
 
 /// Completed duration report summary.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompletedDurationReportSummary {
     pub run_id: String,
@@ -702,6 +756,7 @@ pub struct CompletedDurationReportSummary {
 }
 
 /// Completed duration report summary run status.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum CompletedDurationReportSummaryRunStatus {
     #[serde(rename = "completed")]
@@ -710,6 +765,7 @@ pub enum CompletedDurationReportSummaryRunStatus {
     Cancelled,
 }
 
+#[cfg(feature = "measurement")]
 impl CompletedDurationReportSummaryRunStatus {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -721,6 +777,7 @@ impl CompletedDurationReportSummaryRunStatus {
 }
 
 /// Search data provider.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteSearchProvider {
     #[serde(rename = "google")]
@@ -729,6 +786,7 @@ pub enum SiteSearchProvider {
     Bing,
 }
 
+#[cfg(feature = "sites")]
 impl SiteSearchProvider {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -740,6 +798,7 @@ impl SiteSearchProvider {
 }
 
 /// Dns record.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteDnsRecord {
@@ -750,6 +809,7 @@ pub struct SiteDnsRecord {
 }
 
 /// Dns record record type.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteDnsRecordType {
     #[serde(rename = "A")]
@@ -776,6 +836,7 @@ pub enum SiteDnsRecordType {
     Rrsig,
 }
 
+#[cfg(feature = "sites")]
 impl SiteDnsRecordType {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -796,6 +857,7 @@ impl SiteDnsRecordType {
 }
 
 /// Dashboard definition.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DashboardDefinition {
@@ -838,6 +900,7 @@ pub struct DashboardDefinition {
 }
 
 /// Dashboard definition export formats.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DashboardCatalogueEntryExportFormats {
     #[serde(rename = "csv")]
@@ -858,6 +921,7 @@ pub enum DashboardCatalogueEntryExportFormats {
     Manifest,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl DashboardCatalogueEntryExportFormats {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -875,6 +939,7 @@ impl DashboardCatalogueEntryExportFormats {
 }
 
 /// Dashboard interaction rule.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DashboardInteractionRule {
@@ -890,6 +955,7 @@ pub struct DashboardInteractionRule {
 }
 
 /// Dashboard interaction rule action.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DashboardCatalogueEntryInteractions {
     #[serde(rename = "filter")]
@@ -898,6 +964,7 @@ pub enum DashboardCatalogueEntryInteractions {
     DrillDown,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl DashboardCatalogueEntryInteractions {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -909,6 +976,7 @@ impl DashboardCatalogueEntryInteractions {
 }
 
 /// Dashboard interaction rule comparison preset.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingQueryRequestComparison {
     #[serde(rename = "previous_period")]
@@ -917,6 +985,7 @@ pub enum ReportingQueryRequestComparison {
     PreviousYear,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ReportingQueryRequestComparison {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -928,6 +997,7 @@ impl ReportingQueryRequestComparison {
 }
 
 /// Dashboard interaction rule reset behavior.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DashboardInteractionRuleResetBehavior {
     #[serde(rename = "interaction")]
@@ -936,6 +1006,7 @@ pub enum DashboardInteractionRuleResetBehavior {
     Dashboard,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl DashboardInteractionRuleResetBehavior {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -947,6 +1018,7 @@ impl DashboardInteractionRuleResetBehavior {
 }
 
 /// Dashboard share policy.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DashboardSharePolicy {
@@ -965,6 +1037,7 @@ pub struct DashboardSharePolicy {
 }
 
 /// The last that many days, such as 7d.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DashboardSharePolicyRelativeRanges {
     #[serde(rename = "1d")]
@@ -979,6 +1052,7 @@ pub enum DashboardSharePolicyRelativeRanges {
     N90d,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl DashboardSharePolicyRelativeRanges {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -993,6 +1067,7 @@ impl DashboardSharePolicyRelativeRanges {
 }
 
 /// Data space entitlement state.
+#[cfg(feature = "admin")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DataSpaceEntitlementState {
@@ -1058,6 +1133,7 @@ pub struct HostedAppSignIn {
 }
 
 /// Duration forecast definition.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DurationForecastDefinition {
     pub schema_version: String,
@@ -1068,6 +1144,7 @@ pub struct DurationForecastDefinition {
 }
 
 /// Duration forecast definition method.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DurationForecastDefinitionMethod {
     #[serde(rename = "nominal")]
@@ -1076,6 +1153,7 @@ pub enum DurationForecastDefinitionMethod {
     DurationShrinkage,
 }
 
+#[cfg(feature = "measurement")]
 impl DurationForecastDefinitionMethod {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1087,6 +1165,7 @@ impl DurationForecastDefinitionMethod {
 }
 
 /// Duration forecast evaluation.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DurationForecastEvaluation {
     pub fold_count: i64,
@@ -1104,6 +1183,7 @@ pub struct DurationForecastEvaluation {
 }
 
 /// Duration forecast evaluation artifact.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DurationForecastEvaluationArtifact {
     pub schema_version: String,
@@ -1114,6 +1194,7 @@ pub struct DurationForecastEvaluationArtifact {
 }
 
 /// Duration forecast evaluation fold.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct DurationForecastEvaluationFold {
     pub fold_number: i64,
@@ -1129,6 +1210,7 @@ pub struct DurationForecastEvaluationFold {
 }
 
 /// Duration forecast evaluation metric.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DurationForecastEvaluationMetric {
     pub method: DurationForecastDefinitionMethod,
@@ -1138,6 +1220,7 @@ pub struct DurationForecastEvaluationMetric {
 }
 
 /// Duration forecast evaluation metrics.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DurationForecastEvaluationMetrics {
     pub nominal: DurationForecastEvaluationMetric,
@@ -1145,6 +1228,7 @@ pub struct DurationForecastEvaluationMetrics {
 }
 
 /// Duration forecast interval.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct DurationForecastInterval {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1154,6 +1238,7 @@ pub struct DurationForecastInterval {
 }
 
 /// Duration forecast interval evaluation.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct DurationForecastIntervalEvaluation {
     pub available_fold_count: i64,
@@ -1163,6 +1248,7 @@ pub struct DurationForecastIntervalEvaluation {
 }
 
 /// Email delivery recipient.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingEmailDeliveryRecipient {
@@ -1174,6 +1260,7 @@ pub struct ReportingEmailDeliveryRecipient {
 }
 
 /// Email delivery recipient delivery route.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingEmailDeliveryRoute {
     #[serde(rename = "shared_pool")]
@@ -1184,6 +1271,7 @@ pub enum ReportingEmailDeliveryRoute {
     Mailbox,
 }
 
+#[cfg(feature = "measurement")]
 impl ReportingEmailDeliveryRoute {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1196,6 +1284,7 @@ impl ReportingEmailDeliveryRoute {
 }
 
 /// Email delivery recipient outcome.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingEmailDeliveryRecipientOutcome {
     #[serde(rename = "deferred")]
@@ -1208,6 +1297,7 @@ pub enum ReportingEmailDeliveryRecipientOutcome {
     SpamComplaint,
 }
 
+#[cfg(feature = "measurement")]
 impl ReportingEmailDeliveryRecipientOutcome {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1221,6 +1311,7 @@ impl ReportingEmailDeliveryRecipientOutcome {
 }
 
 /// Email delivery recipients.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ReportingEmailDeliveryRecipients {
     pub complete: bool,
@@ -1229,6 +1320,7 @@ pub struct ReportingEmailDeliveryRecipients {
 }
 
 /// Error issue export row state.
+#[cfg(feature = "error-issues")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ErrorIssueState {
     #[serde(rename = "open")]
@@ -1239,6 +1331,7 @@ pub enum ErrorIssueState {
     Ignored,
 }
 
+#[cfg(feature = "error-issues")]
 impl ErrorIssueState {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1251,6 +1344,7 @@ impl ErrorIssueState {
 }
 
 /// Event rollup dimension.
+#[cfg(feature = "admin")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct EventRollupDimension {
     pub slot: String,
@@ -1259,6 +1353,7 @@ pub struct EventRollupDimension {
 }
 
 /// Executive comparison result basis.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ExecutiveReportDefinitionComparisonBasis {
     #[serde(rename = "none")]
@@ -1269,6 +1364,7 @@ pub enum ExecutiveReportDefinitionComparisonBasis {
     Target,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ExecutiveReportDefinitionComparisonBasis {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1281,6 +1377,7 @@ impl ExecutiveReportDefinitionComparisonBasis {
 }
 
 /// Executive confidence status.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingTrustStatus {
     #[serde(rename = "healthy")]
@@ -1293,6 +1390,7 @@ pub enum ReportingTrustStatus {
     Unknown,
 }
 
+#[cfg(feature = "measurement")]
 impl ReportingTrustStatus {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1306,6 +1404,7 @@ impl ReportingTrustStatus {
 }
 
 /// Executive report definition.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExecutiveReportDefinition {
@@ -1343,6 +1442,7 @@ pub struct ExecutiveReportDefinition {
 }
 
 /// Executive report definition recipe.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ExecutiveReportDefinitionRecipe {
     #[serde(rename = "blank")]
@@ -1355,6 +1455,7 @@ pub enum ExecutiveReportDefinitionRecipe {
     ForecastDecision,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ExecutiveReportDefinitionRecipe {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1368,6 +1469,7 @@ impl ExecutiveReportDefinitionRecipe {
 }
 
 /// Filter definition.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ReportingPackFilterDefinition {
     pub dimension: String,
@@ -1376,6 +1478,7 @@ pub struct ReportingPackFilterDefinition {
 }
 
 /// Filter definition operators.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingRequestedFilterOperator {
     #[serde(rename = "eq")]
@@ -1388,6 +1491,7 @@ pub enum ReportingRequestedFilterOperator {
     Contains,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ReportingRequestedFilterOperator {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1401,6 +1505,7 @@ impl ReportingRequestedFilterOperator {
 }
 
 /// Finding severity.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteNextActionSeverity {
     #[serde(rename = "high")]
@@ -1413,6 +1518,7 @@ pub enum SiteNextActionSeverity {
     Info,
 }
 
+#[cfg(feature = "sites")]
 impl SiteNextActionSeverity {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1426,6 +1532,7 @@ impl SiteNextActionSeverity {
 }
 
 /// Flow rule.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackFlowRule {
@@ -1443,6 +1550,7 @@ pub struct ReportingPackFlowRule {
 }
 
 /// A new sample about every 10, 15 or 30 seconds.
+#[cfg(any(feature = "app-hosting", feature = "telemetry"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ResourceUsageSpeed {
     #[serde(rename = "fastest")]
@@ -1453,6 +1561,7 @@ pub enum ResourceUsageSpeed {
     Relaxed,
 }
 
+#[cfg(any(feature = "app-hosting", feature = "telemetry"))]
 impl ResourceUsageSpeed {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1465,6 +1574,7 @@ impl ResourceUsageSpeed {
 }
 
 /// The window, ending now.
+#[cfg(any(feature = "app-hosting", feature = "telemetry"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ResourceUsageRange {
     #[serde(rename = "1h")]
@@ -1479,6 +1589,7 @@ pub enum ResourceUsageRange {
     Month,
 }
 
+#[cfg(any(feature = "app-hosting", feature = "telemetry"))]
 impl ResourceUsageRange {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1493,6 +1604,7 @@ impl ResourceUsageRange {
 }
 
 /// UTC day or current or previous UTC month.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteAIPlatformUsagePeriod {
     #[serde(rename = "day")]
@@ -1503,6 +1615,7 @@ pub enum SiteAIPlatformUsagePeriod {
     PreviousMonth,
 }
 
+#[cfg(feature = "sites")]
 impl SiteAIPlatformUsagePeriod {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1515,6 +1628,7 @@ impl SiteAIPlatformUsagePeriod {
 }
 
 /// Report template; default full.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteReportTemplate {
     #[serde(rename = "executive")]
@@ -1523,6 +1637,7 @@ pub enum SiteReportTemplate {
     Full,
 }
 
+#[cfg(feature = "sites")]
 impl SiteReportTemplate {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1534,6 +1649,7 @@ impl SiteReportTemplate {
 }
 
 /// Identity selectors.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ReportingPackIdentitySelectors {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1549,6 +1665,7 @@ pub struct ReportingPackIdentitySelectors {
 }
 
 /// Index now state.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteIndexNowState {
@@ -1571,6 +1688,7 @@ pub struct SiteIndexNowState {
 }
 
 /// Index now submission.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteIndexNowSubmission {
@@ -1589,6 +1707,7 @@ pub struct SiteIndexNowSubmission {
 }
 
 /// Index now submission status.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteIndexNowSubmissionStatus {
     #[serde(rename = "queued")]
@@ -1601,6 +1720,7 @@ pub enum SiteIndexNowSubmissionStatus {
     Failed,
 }
 
+#[cfg(feature = "sites")]
 impl SiteIndexNowSubmissionStatus {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1613,7 +1733,89 @@ impl SiteIndexNowSubmissionStatus {
     }
 }
 
+/// Input.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AppItemInput {
+    pub shape: AppItemInputShape,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub distribution: Option<AppItemInputDistribution>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub high: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub low: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub samples: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<AppItemInputSource>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub successes: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trials: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+}
+
+/// Input distribution.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppItemInputDistribution {
+    #[serde(rename = "normal")]
+    Normal,
+    #[serde(rename = "lognormal")]
+    Lognormal,
+    #[serde(rename = "uniform")]
+    Uniform,
+}
+
+#[cfg(any(feature = "app", feature = "measurement"))]
+impl AppItemInputDistribution {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Normal => "normal",
+            Self::Lognormal => "lognormal",
+            Self::Uniform => "uniform",
+        }
+    }
+}
+
+/// Input shape.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppItemInputShape {
+    #[serde(rename = "point")]
+    Point,
+    #[serde(rename = "range")]
+    Range,
+    #[serde(rename = "proportion")]
+    Proportion,
+    #[serde(rename = "samples")]
+    Samples,
+    #[serde(rename = "bound")]
+    Bound,
+}
+
+#[cfg(any(feature = "app", feature = "measurement"))]
+impl AppItemInputShape {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Point => "point",
+            Self::Range => "range",
+            Self::Proportion => "proportion",
+            Self::Samples => "samples",
+            Self::Bound => "bound",
+        }
+    }
+}
+
 /// Input source.
+#[cfg(any(feature = "app", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppItemInputSource {
@@ -1623,6 +1825,7 @@ pub struct AppItemInputSource {
 }
 
 /// Input source field.
+#[cfg(any(feature = "app", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AppItemInputSourceField {
     #[serde(rename = "completion_days")]
@@ -1633,6 +1836,7 @@ pub enum AppItemInputSourceField {
     RatePerDay,
 }
 
+#[cfg(any(feature = "app", feature = "measurement"))]
 impl AppItemInputSourceField {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1645,12 +1849,14 @@ impl AppItemInputSourceField {
 }
 
 /// Input source kind.
+#[cfg(any(feature = "app", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AppItemInputSourceKind {
     #[serde(rename = "counter_forecast")]
     CounterForecast,
 }
 
+#[cfg(any(feature = "app", feature = "measurement"))]
 impl AppItemInputSourceKind {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1661,6 +1867,7 @@ impl AppItemInputSourceKind {
 }
 
 /// Lighthouse diagnostics.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteLighthouseDiagnostics {
@@ -1678,6 +1885,7 @@ pub struct SiteLighthouseDiagnostics {
 }
 
 /// Lighthouse history.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteLighthouseHistory {
@@ -1692,6 +1900,7 @@ pub struct SiteLighthouseHistory {
 }
 
 /// Lighthouse lcp element.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteLighthouseLcpElement {
@@ -1711,6 +1920,7 @@ pub struct SiteLighthouseLcpElement {
 }
 
 /// Lighthouse metrics.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteLighthouseMetrics {
@@ -1727,6 +1937,7 @@ pub struct SiteLighthouseMetrics {
 }
 
 /// Lighthouse opportunity.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteLighthouseOpportunity {
@@ -1760,6 +1971,7 @@ pub struct SiteLighthouseOpportunity {
 }
 
 /// Lighthouse opportunity item.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteLighthouseOpportunityItem {
@@ -1780,6 +1992,7 @@ pub struct SiteLighthouseOpportunityItem {
 }
 
 /// Lighthouse page comparison.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteLighthousePageComparison {
@@ -1798,6 +2011,7 @@ pub struct SiteLighthousePageComparison {
 }
 
 /// Lighthouse page comparison profile.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteLighthousePageComparisonProfile {
     #[serde(rename = "desktop")]
@@ -1806,6 +2020,7 @@ pub enum SiteLighthousePageComparisonProfile {
     Mobile,
 }
 
+#[cfg(feature = "sites")]
 impl SiteLighthousePageComparisonProfile {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1817,6 +2032,7 @@ impl SiteLighthousePageComparisonProfile {
 }
 
 /// Lighthouse run.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteLighthouseRun {
@@ -1837,6 +2053,7 @@ pub struct SiteLighthouseRun {
 }
 
 /// Lighthouse run outcome.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteLighthouseRunOutcome {
     #[serde(rename = "success")]
@@ -1845,6 +2062,7 @@ pub enum SiteLighthouseRunOutcome {
     Failed,
 }
 
+#[cfg(feature = "sites")]
 impl SiteLighthouseRunOutcome {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1856,6 +2074,7 @@ impl SiteLighthouseRunOutcome {
 }
 
 /// Lighthouse scores.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteLighthouseScores {
@@ -1870,6 +2089,7 @@ pub struct SiteLighthouseScores {
 }
 
 /// Match predicate.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackMatchPredicate {
@@ -1888,7 +2108,118 @@ pub struct ReportingPackMatchPredicate {
     pub pattern: Option<String>,
 }
 
+/// Measurement project.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeasurementProject {
+    pub project_uuid: String,
+    pub project_code: String,
+    pub kind: String,
+    pub status: String,
+    pub name: String,
+    pub description: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub delivery: MeasurementProjectDelivery,
+    pub run: MeasurementProjectRun,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub series: Vec<MeasurementSeriesResponse>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<MeasurementTargetResponse>,
+}
+
+/// Measurement project delivery.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeasurementProjectDelivery {
+    pub definition_of_done: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completed_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_date: Option<String>,
+}
+
+/// Measurement project run.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeasurementProjectRun {
+    pub similar: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forecast_method: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub series_root_uuid: Option<String>,
+}
+
+/// Measurement series create request.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeasurementSeriesCreateRequest {
+    pub series_code: String,
+    pub name: String,
+    pub unit_slug: String,
+    pub completion_direction: String,
+    pub source: String,
+    /// At most 100 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit_label: Option<String>,
+}
+
+/// Measurement series response.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeasurementSeriesResponse {
+    pub series_uuid: String,
+    pub series_code: String,
+    pub name: String,
+    pub unit_slug: String,
+    pub completion_direction: String,
+    pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit_label: Option<String>,
+}
+
+/// Measurement target create request.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeasurementTargetCreateRequest {
+    pub target_code: String,
+    pub name: String,
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_date: Option<String>,
+    /// Omitted means 0.
+    #[serde(default)]
+    pub target_value: f64,
+}
+
+/// Measurement target response.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeasurementTargetResponse {
+    pub target_uuid: String,
+    pub target_code: String,
+    pub name: String,
+    pub target_value: f64,
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completed_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_date: Option<String>,
+}
+
 /// Narrative block.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ReportingNarrativeBlock {
     pub text: String,
@@ -1901,6 +2232,7 @@ pub struct ReportingNarrativeBlock {
 }
 
 /// Narrative value reference.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingNarrativeValueReference {
@@ -1909,6 +2241,7 @@ pub struct ReportingNarrativeValueReference {
 }
 
 /// Narrative value reference value.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingNarrativeValueReferenceValue {
     #[serde(rename = "primary")]
@@ -1917,6 +2250,7 @@ pub enum ReportingNarrativeValueReferenceValue {
     Delta,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ReportingNarrativeValueReferenceValue {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1928,6 +2262,7 @@ impl ReportingNarrativeValueReferenceValue {
 }
 
 /// Next action hint.
+#[cfg(any(feature = "app-hosting", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingNextActionHint {
@@ -1941,6 +2276,7 @@ pub struct ReportingNextActionHint {
 }
 
 /// Next action hint action.
+#[cfg(any(feature = "app-hosting", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingNextActionHintAction {
     #[serde(rename = "none")]
@@ -1955,6 +2291,7 @@ pub enum ReportingNextActionHintAction {
     Escalate,
 }
 
+#[cfg(any(feature = "app-hosting", feature = "measurement"))]
 impl ReportingNextActionHintAction {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -1969,6 +2306,7 @@ impl ReportingNextActionHintAction {
 }
 
 /// Notification delivery attempt.
+#[cfg(any(feature = "admin", feature = "app"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NotificationDeliveryAttempt {
@@ -1983,6 +2321,7 @@ pub struct NotificationDeliveryAttempt {
 }
 
 /// Numeric selector.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReportingPackNumericSelector {
     pub selector: String,
@@ -1991,6 +2330,7 @@ pub struct ReportingPackNumericSelector {
 }
 
 /// Numeric selector unit.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum RenderedMetricValueUnit {
     #[serde(rename = "currency_per_unit")]
@@ -2027,6 +2367,7 @@ pub enum RenderedMetricValueUnit {
     Score,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl RenderedMetricValueUnit {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -2052,6 +2393,7 @@ impl RenderedMetricValueUnit {
 }
 
 /// Observation asset.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ReportingPackObservationAsset {
     pub key: String,
@@ -2059,6 +2401,7 @@ pub struct ReportingPackObservationAsset {
 }
 
 /// Observation contract.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ReportingPackObservationContract {
     pub version: i64,
@@ -2071,6 +2414,7 @@ pub struct ReportingPackObservationContract {
 }
 
 /// Observation source.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ReportingPackObservationSource {
     pub key: String,
@@ -2078,6 +2422,7 @@ pub struct ReportingPackObservationSource {
 }
 
 /// Operation.
+#[cfg(feature = "auth-projects")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthProjectOperation {
@@ -2091,6 +2436,7 @@ pub struct AuthProjectOperation {
 }
 
 /// Pack.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPack {
@@ -2174,6 +2520,7 @@ pub struct ReportingPack {
 }
 
 /// Pack dimension.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackDimension {
@@ -2201,6 +2548,7 @@ pub struct ReportingPackDimension {
 }
 
 /// Pack metric.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackMetric {
@@ -2247,6 +2595,7 @@ pub struct ReportingPackMetric {
 }
 
 /// Pack metric calculation.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingPackMetricCalculation {
     #[serde(rename = "usage_charge")]
@@ -2297,6 +2646,7 @@ pub enum ReportingPackMetricCalculation {
     Integral,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ReportingPackMetricCalculation {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -2329,6 +2679,7 @@ impl ReportingPackMetricCalculation {
 }
 
 /// Pack metric flow result.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingPackMetricFlowResult {
     #[serde(rename = "steps")]
@@ -2345,6 +2696,7 @@ pub enum ReportingPackMetricFlowResult {
     Uncorrelated,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ReportingPackMetricFlowResult {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -2360,6 +2712,7 @@ impl ReportingPackMetricFlowResult {
 }
 
 /// Pack metric kind.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingPackMetricKind {
     #[serde(rename = "count")]
@@ -2390,6 +2743,7 @@ pub enum ReportingPackMetricKind {
     ValueOfInformation,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ReportingPackMetricKind {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -2412,6 +2766,7 @@ impl ReportingPackMetricKind {
 }
 
 /// Pack metric measurement kind.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingPackMetricMeasurementKind {
     #[serde(rename = "gauge")]
@@ -2424,6 +2779,7 @@ pub enum ReportingPackMetricMeasurementKind {
     State,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ReportingPackMetricMeasurementKind {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -2437,6 +2793,7 @@ impl ReportingPackMetricMeasurementKind {
 }
 
 /// Pack metric reset policy.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingPackMetricResetPolicy {
     #[serde(rename = "as_increment")]
@@ -2447,6 +2804,7 @@ pub enum ReportingPackMetricResetPolicy {
     Rollover,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ReportingPackMetricResetPolicy {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -2459,6 +2817,7 @@ impl ReportingPackMetricResetPolicy {
 }
 
 /// Pack template.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackTemplate {
@@ -2498,6 +2857,7 @@ pub struct ReportingPackTemplate {
 }
 
 /// Pack template aggregation.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingPackTemplateAggregation {
     #[serde(rename = "count")]
@@ -2516,6 +2876,7 @@ pub enum ReportingPackTemplateAggregation {
     Ratio,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ReportingPackTemplateAggregation {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -2532,6 +2893,7 @@ impl ReportingPackTemplateAggregation {
 }
 
 /// Pack template source modes.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingPackTemplateSourceModes {
     #[serde(rename = "auto")]
@@ -2542,6 +2904,7 @@ pub enum ReportingPackTemplateSourceModes {
     Duckdb,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ReportingPackTemplateSourceModes {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -2554,6 +2917,7 @@ impl ReportingPackTemplateSourceModes {
 }
 
 /// Presentation preset selection.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PresentationPresetSelection {
@@ -2565,6 +2929,7 @@ pub struct PresentationPresetSelection {
 }
 
 /// Presentation preset selection non color encoding.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum PresentationPresetSelectionNonColorEncoding {
     #[serde(rename = "line_symbol_label")]
@@ -2575,6 +2940,7 @@ pub enum PresentationPresetSelectionNonColorEncoding {
     BandBoundaryLabel,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl PresentationPresetSelectionNonColorEncoding {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -2587,6 +2953,7 @@ impl PresentationPresetSelectionNonColorEncoding {
 }
 
 /// Presentation preset selection preset id.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum PresentationPresetSelectionPresetId {
     #[serde(rename = "forecast_convergence_v1")]
@@ -2599,6 +2966,7 @@ pub enum PresentationPresetSelectionPresetId {
     UncertaintyReferenceV1,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl PresentationPresetSelectionPresetId {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -2612,6 +2980,7 @@ impl PresentationPresetSelectionPresetId {
 }
 
 /// Presentation preset selection summary template id.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum PresentationPresetSelectionSummaryTemplateId {
     #[serde(rename = "forecast_window_evidence")]
@@ -2624,6 +2993,7 @@ pub enum PresentationPresetSelectionSummaryTemplateId {
     UncertaintyReferenceEvidence,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl PresentationPresetSelectionSummaryTemplateId {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -2637,6 +3007,7 @@ impl PresentationPresetSelectionSummaryTemplateId {
 }
 
 /// Privacy erasure response.
+#[cfg(feature = "admin")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PrivacyErasureResponse {
@@ -2686,6 +3057,7 @@ pub struct PrivacyErasureResponse {
 }
 
 /// Privacy erasure selector.
+#[cfg(feature = "admin")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PrivacyErasureSelector {
     /// What value names.
@@ -2703,6 +3075,7 @@ pub struct PrivacyErasureSelector {
 }
 
 /// What value names.
+#[cfg(feature = "admin")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum PrivacyErasureSelectorType {
     #[serde(rename = "eventUuid")]
@@ -2717,6 +3090,7 @@ pub enum PrivacyErasureSelectorType {
     DataScope,
 }
 
+#[cfg(feature = "admin")]
 impl PrivacyErasureSelectorType {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -2731,6 +3105,7 @@ impl PrivacyErasureSelectorType {
 }
 
 /// Privacy rule.
+#[cfg(feature = "admin")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PrivacyRule {
@@ -2744,6 +3119,7 @@ pub struct PrivacyRule {
 }
 
 /// Private uptime report.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SitePrivateUptimeReport {
@@ -2757,6 +3133,7 @@ pub struct SitePrivateUptimeReport {
 }
 
 /// Private uptime report failure.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SitePrivateUptimeReportFailure {
     #[serde(rename = "dns")]
@@ -2769,6 +3146,7 @@ pub enum SitePrivateUptimeReportFailure {
     Timeout,
 }
 
+#[cfg(feature = "sites")]
 impl SitePrivateUptimeReportFailure {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -2782,6 +3160,7 @@ impl SitePrivateUptimeReportFailure {
 }
 
 /// Private uptime work.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SitePrivateUptimeWork {
@@ -2790,6 +3169,7 @@ pub struct SitePrivateUptimeWork {
 }
 
 /// Producer provision request.
+#[cfg(feature = "admin")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProducerProvisionRequest {
@@ -2816,6 +3196,7 @@ pub struct ProducerProvisionRequest {
 }
 
 /// Producer provision response.
+#[cfg(feature = "admin")]
 #[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProducerProvisionResponse {
@@ -2834,6 +3215,7 @@ pub struct ProducerProvisionResponse {
     pub environment: Option<String>,
 }
 
+#[cfg(feature = "admin")]
 impl fmt::Debug for ProducerProvisionResponse {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ProducerProvisionResponse")
@@ -2852,6 +3234,7 @@ impl fmt::Debug for ProducerProvisionResponse {
 }
 
 /// Profile value.
+#[cfg(any(feature = "app", feature = "auth-projects"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplicationProfileValue {
@@ -2861,6 +3244,7 @@ pub struct ApplicationProfileValue {
 }
 
 /// Profile values request.
+#[cfg(any(feature = "app", feature = "auth-projects"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ApplicationProfileValuesRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2873,7 +3257,92 @@ pub struct ApplicationProfileValuesRequest {
     pub values: Vec<ApplicationProfileValue>,
 }
 
+/// Project estimate.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectEstimate {
+    pub estimate_uuid: String,
+    pub estimated_at: String,
+    pub low_date: String,
+    pub high_date: String,
+    pub note: String,
+}
+
+/// Project estimate list response.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectEstimateList {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub estimates: Vec<ProjectEstimate>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivery_target_date: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub latest: Option<ProjectEstimateStatus>,
+}
+
+/// Project estimate status.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectEstimateStatus {
+    pub estimate: ProjectEstimate,
+    pub age_days: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chance_by_delivery_target: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub movement_days: Option<f64>,
+}
+
+/// Project update request.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppItemProjectUpdateRequest {
+    /// At most 10000 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub definition_of_done: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivery_target_date: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forecast_method: Option<AppItemProjectUpdateRequestForecastMethod>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_similar: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
+}
+
+/// Project update request forecast method.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppItemProjectUpdateRequestForecastMethod {
+    #[serde(rename = "bootstrap_quantile")]
+    BootstrapQuantile,
+    #[serde(rename = "bayesian_linear_regression")]
+    BayesianLinearRegression,
+    #[serde(rename = "seasonal_7_day")]
+    Seasonal7Day,
+}
+
+#[cfg(any(feature = "app", feature = "measurement"))]
+impl AppItemProjectUpdateRequestForecastMethod {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::BootstrapQuantile => "bootstrap_quantile",
+            Self::BayesianLinearRegression => "bayesian_linear_regression",
+            Self::Seasonal7Day => "seasonal_7_day",
+        }
+    }
+}
+
 /// Proof profile.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackProofProfile {
@@ -2888,6 +3357,7 @@ pub struct ReportingPackProofProfile {
 }
 
 /// Protected domain.
+#[cfg(feature = "auth-projects")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProtectedDomain {
@@ -2902,6 +3372,7 @@ pub struct ProtectedDomain {
 }
 
 /// Provenance.
+#[cfg(any(feature = "app-hosting", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingProvenance {
@@ -2917,7 +3388,45 @@ pub struct ReportingProvenance {
     pub watermark: Option<String>,
 }
 
+/// Quantity.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AppItemQuantity {
+    pub name: String,
+    pub kind: AppItemQuantityKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub formula: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input: Option<AppItemInput>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+}
+
+/// Quantity kind.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppItemQuantityKind {
+    #[serde(rename = "input")]
+    Input,
+    #[serde(rename = "formula")]
+    Formula,
+}
+
+#[cfg(any(feature = "app", feature = "measurement"))]
+impl AppItemQuantityKind {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Input => "input",
+            Self::Formula => "formula",
+        }
+    }
+}
+
 /// Query request.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingQueryRequest {
@@ -2965,6 +3474,7 @@ pub struct ReportingQueryRequest {
 }
 
 /// Rank observation.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteRankObservation {
@@ -2980,6 +3490,7 @@ pub struct SiteRankObservation {
 }
 
 /// Rank observation state.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteRankObservationState {
     #[serde(rename = "ranking")]
@@ -2990,6 +3501,7 @@ pub enum SiteRankObservationState {
     NoData,
 }
 
+#[cfg(feature = "sites")]
 impl SiteRankObservationState {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -3002,6 +3514,7 @@ impl SiteRankObservationState {
 }
 
 /// Rate tier.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackRateTier {
@@ -3012,6 +3525,7 @@ pub struct ReportingPackRateTier {
 }
 
 /// Reconciliation result.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingReconciliationResult {
@@ -3039,6 +3553,7 @@ pub struct ReportingReconciliationResult {
 }
 
 /// Reconciliation result availability.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingReconciliationResultAvailability {
     #[serde(rename = "available")]
@@ -3047,6 +3562,7 @@ pub enum ReportingReconciliationResultAvailability {
     Unavailable,
 }
 
+#[cfg(feature = "measurement")]
 impl ReportingReconciliationResultAvailability {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -3058,6 +3574,7 @@ impl ReportingReconciliationResultAvailability {
 }
 
 /// Reconciliation result status.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingReconciliationResultStatus {
     #[serde(rename = "available")]
@@ -3068,6 +3585,7 @@ pub enum ReportingReconciliationResultStatus {
     Unavailable,
 }
 
+#[cfg(feature = "measurement")]
 impl ReportingReconciliationResultStatus {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -3080,6 +3598,7 @@ impl ReportingReconciliationResultStatus {
 }
 
 /// Record.
+#[cfg(any(feature = "auth-projects", feature = "campaign-email"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct CompanyDomainRecord {
     /// Always TXT.
@@ -3091,6 +3610,7 @@ pub struct CompanyDomainRecord {
 }
 
 /// Registration expiry.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteRegistrationExpiry {
@@ -3111,6 +3631,7 @@ pub struct SiteRegistrationExpiry {
 }
 
 /// Release state.
+#[cfg(any(feature = "app", feature = "auth-projects"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AppReleaseSummaryState {
     #[serde(rename = "pending")]
@@ -3119,6 +3640,7 @@ pub enum AppReleaseSummaryState {
     Verified,
 }
 
+#[cfg(any(feature = "app", feature = "auth-projects"))]
 impl AppReleaseSummaryState {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -3130,6 +3652,7 @@ impl AppReleaseSummaryState {
 }
 
 /// Release summary.
+#[cfg(any(feature = "app", feature = "auth-projects"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppReleaseSummary {
@@ -3146,6 +3669,7 @@ pub struct AppReleaseSummary {
 }
 
 /// Rendered anomaly.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RenderedAnomaly {
     pub at: String,
@@ -3155,6 +3679,7 @@ pub struct RenderedAnomaly {
 }
 
 /// Rendered calibration bucket.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RenderedCalibrationBucket {
@@ -3164,6 +3689,7 @@ pub struct RenderedCalibrationBucket {
 }
 
 /// Rendered cohort cell.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RenderedCohortCell {
     pub cohort: String,
@@ -3175,6 +3701,7 @@ pub struct RenderedCohortCell {
 }
 
 /// Rendered distribution bin.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RenderedDistributionBin {
     pub lower: f64,
@@ -3183,6 +3710,7 @@ pub struct RenderedDistributionBin {
 }
 
 /// Rendered driver.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RenderedDriver {
     pub key: String,
@@ -3193,6 +3721,7 @@ pub struct RenderedDriver {
 }
 
 /// Rendered interval.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RenderedInterval {
     pub label: String,
@@ -3202,6 +3731,7 @@ pub struct RenderedInterval {
 }
 
 /// Rendered lifecycle stage.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RenderedLifecycleStage {
@@ -3214,6 +3744,7 @@ pub struct RenderedLifecycleStage {
 }
 
 /// Rendered metric value.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RenderedMetricValue {
@@ -3231,6 +3762,7 @@ pub struct RenderedMetricValue {
 }
 
 /// Rendered metric value data sufficiency.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum RenderedMetricValueDataSufficiency {
     #[serde(rename = "unknown")]
@@ -3243,6 +3775,7 @@ pub enum RenderedMetricValueDataSufficiency {
     Insufficient,
 }
 
+#[cfg(feature = "measurement")]
 impl RenderedMetricValueDataSufficiency {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -3256,6 +3789,7 @@ impl RenderedMetricValueDataSufficiency {
 }
 
 /// Rendered quantile.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RenderedQuantile {
     pub quantile: f64,
@@ -3263,6 +3797,7 @@ pub struct RenderedQuantile {
 }
 
 /// Rendered visual result.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RenderedVisualResult {
     pub kind: RenderedVisualResultKind,
@@ -3320,6 +3855,7 @@ pub struct RenderedVisualResult {
 }
 
 /// Rendered visual result kind.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum RenderedVisualResultKind {
     #[serde(rename = "lifecycle")]
@@ -3334,6 +3870,7 @@ pub enum RenderedVisualResultKind {
     AnomalyDriver,
 }
 
+#[cfg(feature = "measurement")]
 impl RenderedVisualResultKind {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -3348,6 +3885,7 @@ impl RenderedVisualResultKind {
 }
 
 /// Rendered widget bucket.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RenderedWidgetBucket {
@@ -3364,6 +3902,7 @@ pub struct RenderedWidgetBucket {
 }
 
 /// Rendered widget data.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RenderedWidgetData {
@@ -3412,6 +3951,7 @@ pub struct RenderedWidgetData {
 }
 
 /// Report section definition.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingReportSectionDefinition {
@@ -3434,6 +3974,7 @@ pub struct ReportingReportSectionDefinition {
 }
 
 /// Report section definition layout.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingReportSectionDefinitionLayout {
     #[serde(rename = "lead")]
@@ -3444,6 +3985,7 @@ pub enum ReportingReportSectionDefinitionLayout {
     Detail,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ReportingReportSectionDefinitionLayout {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -3456,6 +3998,7 @@ impl ReportingReportSectionDefinitionLayout {
 }
 
 /// Reporting query metadata.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingQueryMetadata {
@@ -3471,6 +4014,7 @@ pub struct ReportingQueryMetadata {
 }
 
 /// Reporting source summary.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingSourceSummary {
@@ -3484,6 +4028,7 @@ pub struct ReportingSourceSummary {
 }
 
 /// Reporting trust.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingTrust {
@@ -3517,6 +4062,7 @@ pub struct ReportingTrust {
 }
 
 /// Reporting trust data freshness.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingTrustDataFreshness {
     #[serde(rename = "unknown")]
@@ -3531,6 +4077,7 @@ pub enum ReportingTrustDataFreshness {
     Unavailable,
 }
 
+#[cfg(feature = "measurement")]
 impl ReportingTrustDataFreshness {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -3545,6 +4092,7 @@ impl ReportingTrustDataFreshness {
 }
 
 /// Reporting trust retryability.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingTrustRetryability {
     #[serde(rename = "none")]
@@ -3553,6 +4101,7 @@ pub enum ReportingTrustRetryability {
     Bounded,
 }
 
+#[cfg(feature = "measurement")]
 impl ReportingTrustRetryability {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -3564,6 +4113,7 @@ impl ReportingTrustRetryability {
 }
 
 /// Requested filter.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReportingRequestedFilter {
     /// 1 to 128 characters.
@@ -3575,6 +4125,7 @@ pub struct ReportingRequestedFilter {
 }
 
 /// Resource usage event.
+#[cfg(any(feature = "app-hosting", feature = "telemetry"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResourceUsageEvent {
     pub time: String,
@@ -3583,6 +4134,7 @@ pub struct ResourceUsageEvent {
 }
 
 /// Resource usage event kind.
+#[cfg(any(feature = "app-hosting", feature = "telemetry"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ResourceUsageEventKind {
     #[serde(rename = "deployment")]
@@ -3595,6 +4147,7 @@ pub enum ResourceUsageEventKind {
     OomKill,
 }
 
+#[cfg(any(feature = "app-hosting", feature = "telemetry"))]
 impl ResourceUsageEventKind {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -3608,6 +4161,7 @@ impl ResourceUsageEventKind {
 }
 
 /// Resource usage limits.
+#[cfg(any(feature = "app-hosting", feature = "telemetry"))]
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResourceUsageLimits {
@@ -3620,6 +4174,7 @@ pub struct ResourceUsageLimits {
 }
 
 /// Resource usage live.
+#[cfg(any(feature = "app-hosting", feature = "telemetry"))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResourceUsageLive {
@@ -3639,6 +4194,7 @@ pub struct ResourceUsageLive {
 }
 
 /// Resource usage live source.
+#[cfg(any(feature = "app-hosting", feature = "telemetry"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ResourceUsageSource {
     #[serde(rename = "hosted_app")]
@@ -3647,6 +4203,7 @@ pub enum ResourceUsageSource {
     OwnSystem,
 }
 
+#[cfg(any(feature = "app-hosting", feature = "telemetry"))]
 impl ResourceUsageSource {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -3658,6 +4215,7 @@ impl ResourceUsageSource {
 }
 
 /// Resource usage live state.
+#[cfg(any(feature = "app-hosting", feature = "telemetry"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ResourceUsageState {
     #[serde(rename = "measured")]
@@ -3670,6 +4228,7 @@ pub enum ResourceUsageState {
     Unavailable,
 }
 
+#[cfg(any(feature = "app-hosting", feature = "telemetry"))]
 impl ResourceUsageState {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -3683,6 +4242,7 @@ impl ResourceUsageState {
 }
 
 /// Resource usage part.
+#[cfg(any(feature = "app-hosting", feature = "telemetry"))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResourceUsagePart {
@@ -3705,6 +4265,7 @@ pub struct ResourceUsagePart {
 }
 
 /// Resource usage point.
+#[cfg(any(feature = "app-hosting", feature = "telemetry"))]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResourceUsagePoint {
@@ -3728,6 +4289,7 @@ pub struct ResourceUsagePoint {
 }
 
 /// Resource usage report.
+#[cfg(any(feature = "app-hosting", feature = "telemetry"))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResourceUsageReport {
@@ -3744,6 +4306,7 @@ pub struct ResourceUsageReport {
 }
 
 /// Retention rule.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackRetentionRule {
@@ -3755,6 +4318,7 @@ pub struct ReportingPackRetentionRule {
 }
 
 /// Rollup dimension.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackRollupDimension {
@@ -3766,6 +4330,7 @@ pub struct ReportingPackRollupDimension {
 }
 
 /// Rollup dimension profile.
+#[cfg(feature = "admin")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct RollupDimensionProfile {
     #[serde(
@@ -3777,6 +4342,7 @@ pub struct RollupDimensionProfile {
 }
 
 /// Rollup rule.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackRollupRule {
@@ -3805,6 +4371,7 @@ pub struct ReportingPackRollupRule {
 }
 
 /// Rounding policy.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackRoundingPolicy {
@@ -3813,6 +4380,7 @@ pub struct ReportingPackRoundingPolicy {
 }
 
 /// Rounding policy mode.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingPackRoundingPolicyMode {
     #[serde(rename = "half_up")]
@@ -3825,6 +4393,7 @@ pub enum ReportingPackRoundingPolicyMode {
     Up,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ReportingPackRoundingPolicyMode {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -3838,6 +4407,7 @@ impl ReportingPackRoundingPolicyMode {
 }
 
 /// Search connection status.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteAnalyticsConnectionStatus {
     #[serde(rename = "pending")]
@@ -3850,6 +4420,7 @@ pub enum SiteAnalyticsConnectionStatus {
     Revoked,
 }
 
+#[cfg(feature = "sites")]
 impl SiteAnalyticsConnectionStatus {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -3863,6 +4434,7 @@ impl SiteAnalyticsConnectionStatus {
 }
 
 /// Search day.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SiteSearchDay {
     pub day: String,
@@ -3871,6 +4443,7 @@ pub struct SiteSearchDay {
 }
 
 /// Search inspection.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteSearchInspection {
@@ -3917,6 +4490,7 @@ pub struct SiteSearchInspection {
 }
 
 /// Search inspection list.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteSearchInspectionList {
@@ -3931,6 +4505,7 @@ pub struct SiteSearchInspectionList {
 }
 
 /// Search inspection status.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteSearchInspectionStatus {
     #[serde(rename = "queued")]
@@ -3941,6 +4516,7 @@ pub enum SiteSearchInspectionStatus {
     Failed,
 }
 
+#[cfg(feature = "sites")]
 impl SiteSearchInspectionStatus {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -3953,6 +4529,7 @@ impl SiteSearchInspectionStatus {
 }
 
 /// Search inspection summary.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteSearchInspectionSummary {
@@ -3978,6 +4555,7 @@ pub struct SiteSearchInspectionSummary {
 }
 
 /// Search pool band.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteSearchPoolBand {
@@ -3987,6 +4565,7 @@ pub struct SiteSearchPoolBand {
 }
 
 /// Pooled impressions over the window.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteSearchPoolQueryDemandBand {
     #[serde(rename = "100_999")]
@@ -3999,6 +4578,7 @@ pub enum SiteSearchPoolQueryDemandBand {
     From100kPlus,
 }
 
+#[cfg(feature = "sites")]
 impl SiteSearchPoolQueryDemandBand {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4012,6 +4592,7 @@ impl SiteSearchPoolQueryDemandBand {
 }
 
 /// Search pool positions.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SiteSearchPoolPositions {
     /// Positions 1 to 3.
@@ -4025,6 +4606,7 @@ pub struct SiteSearchPoolPositions {
 }
 
 /// Search row.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteSearchRow {
@@ -4037,6 +4619,7 @@ pub struct SiteSearchRow {
 }
 
 /// Query class; omitted on other dimensions.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteSearchQueryKind {
     #[serde(rename = "search")]
@@ -4047,6 +4630,7 @@ pub enum SiteSearchQueryKind {
     BrandNavigational,
 }
 
+#[cfg(feature = "sites")]
 impl SiteSearchQueryKind {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4059,6 +4643,7 @@ impl SiteSearchQueryKind {
 }
 
 /// Search source.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteSearchSource {
@@ -4083,6 +4668,7 @@ pub struct SiteSearchSource {
 }
 
 /// Search source granularity.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteFindingImpactSourceGranularity {
     #[serde(rename = "daily")]
@@ -4091,6 +4677,7 @@ pub enum SiteFindingImpactSourceGranularity {
     Weekly,
 }
 
+#[cfg(feature = "sites")]
 impl SiteFindingImpactSourceGranularity {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4102,6 +4689,7 @@ impl SiteFindingImpactSourceGranularity {
 }
 
 /// Search totals.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct SiteSearchTotals {
     pub clicks: i64,
@@ -4112,6 +4700,7 @@ pub struct SiteSearchTotals {
 }
 
 /// Selector definition.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReportingPackSelectorDefinition {
     pub selector: String,
@@ -4120,6 +4709,7 @@ pub struct ReportingPackSelectorDefinition {
 }
 
 /// The JSON type the selector reads; empty when the selector is unset.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingPackSelectorDefinitionType {
     #[serde(rename = "")]
@@ -4132,6 +4722,7 @@ pub enum ReportingPackSelectorDefinitionType {
     Number,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ReportingPackSelectorDefinitionType {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4145,6 +4736,7 @@ impl ReportingPackSelectorDefinitionType {
 }
 
 /// Semantic series.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackSemanticSeries {
@@ -4168,6 +4760,7 @@ pub struct ReportingPackSemanticSeries {
 }
 
 /// Server credential.
+#[cfg(any(feature = "app", feature = "app-hosting"))]
 #[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EnvironmentServerCredential {
@@ -4194,6 +4787,7 @@ pub struct EnvironmentServerCredential {
     pub services: Vec<String>,
 }
 
+#[cfg(any(feature = "app", feature = "app-hosting"))]
 impl fmt::Debug for EnvironmentServerCredential {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("EnvironmentServerCredential")
@@ -4210,6 +4804,7 @@ impl fmt::Debug for EnvironmentServerCredential {
 }
 
 /// Server credential create request.
+#[cfg(any(feature = "app", feature = "app-hosting"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateEnvironmentServerCredentialRequest {
@@ -4221,6 +4816,7 @@ pub struct CreateEnvironmentServerCredentialRequest {
 }
 
 /// Server credential list.
+#[cfg(any(feature = "app", feature = "app-hosting"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct EnvironmentServerCredentialList {
     #[serde(default, deserialize_with = "null_as_empty")]
@@ -4228,6 +4824,7 @@ pub struct EnvironmentServerCredentialList {
 }
 
 /// Server credential summary.
+#[cfg(any(feature = "app", feature = "app-hosting"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EnvironmentServerCredentialSummary {
@@ -4254,6 +4851,7 @@ pub struct EnvironmentServerCredentialSummary {
 }
 
 /// Server credential update request.
+#[cfg(any(feature = "app", feature = "app-hosting"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateEnvironmentServerCredentialRequest {
@@ -4264,6 +4862,7 @@ pub struct UpdateEnvironmentServerCredentialRequest {
 }
 
 /// Site.
+#[cfg(any(feature = "error-issues", feature = "sites"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Site {
@@ -4293,6 +4892,7 @@ pub struct Site {
 }
 
 /// Site ai answer sample product.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteAIAnswerSampleProduct {
     #[serde(rename = "hosting")]
@@ -4305,6 +4905,7 @@ pub enum SiteAIAnswerSampleProduct {
     Awthy,
 }
 
+#[cfg(feature = "sites")]
 impl SiteAIAnswerSampleProduct {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4318,6 +4919,7 @@ impl SiteAIAnswerSampleProduct {
 }
 
 /// Site ai consent request.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteAIConsentRequest {
@@ -4327,6 +4929,7 @@ pub struct SiteAIConsentRequest {
 }
 
 /// Site ai consent request action.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteAIConsentAction {
     #[serde(rename = "grant")]
@@ -4335,6 +4938,7 @@ pub enum SiteAIConsentAction {
     Revoke,
 }
 
+#[cfg(feature = "sites")]
 impl SiteAIConsentAction {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4346,6 +4950,7 @@ impl SiteAIConsentAction {
 }
 
 /// Site ai key.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteAIKey {
@@ -4372,6 +4977,7 @@ pub struct SiteAIKey {
 }
 
 /// Why the test call could not finish. Check the key again.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteAIKeyCheckFailure {
     #[serde(rename = "provider-unavailable")]
@@ -4382,6 +4988,7 @@ pub enum SiteAIKeyCheckFailure {
     KeyUnreadable,
 }
 
+#[cfg(feature = "sites")]
 impl SiteAIKeyCheckFailure {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4394,6 +5001,7 @@ impl SiteAIKeyCheckFailure {
 }
 
 /// Site ai key provider.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteAIProvider {
     #[serde(rename = "deepseek")]
@@ -4408,6 +5016,7 @@ pub enum SiteAIProvider {
     Meta,
 }
 
+#[cfg(feature = "sites")]
 impl SiteAIProvider {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4422,6 +5031,7 @@ impl SiteAIProvider {
 }
 
 /// Why the provider refused the key. Absent when unknown.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteAIKeyRefusal {
     #[serde(rename = "key-rejected")]
@@ -4432,6 +5042,7 @@ pub enum SiteAIKeyRefusal {
     NoCredit,
 }
 
+#[cfg(feature = "sites")]
 impl SiteAIKeyRefusal {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4444,6 +5055,7 @@ impl SiteAIKeyRefusal {
 }
 
 /// Site ai key request.
+#[cfg(feature = "sites")]
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteAIKeyRequest {
@@ -4457,6 +5069,7 @@ pub struct SiteAIKeyRequest {
     pub active_until: Option<String>,
 }
 
+#[cfg(feature = "sites")]
 impl fmt::Debug for SiteAIKeyRequest {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SiteAIKeyRequest")
@@ -4469,6 +5082,7 @@ impl fmt::Debug for SiteAIKeyRequest {
 }
 
 /// Site ai key status.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteAIKeyStatus {
     #[serde(rename = "checking")]
@@ -4487,6 +5101,7 @@ pub enum SiteAIKeyStatus {
     Unchecked,
 }
 
+#[cfg(feature = "sites")]
 impl SiteAIKeyStatus {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4503,6 +5118,7 @@ impl SiteAIKeyStatus {
 }
 
 /// Site ai settings.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteAISettings {
@@ -4526,6 +5142,7 @@ pub struct SiteAISettings {
 }
 
 /// Site ai settings ai mode.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteAIMode {
     #[serde(rename = "off")]
@@ -4536,6 +5153,7 @@ pub enum SiteAIMode {
     OwnKey,
 }
 
+#[cfg(feature = "sites")]
 impl SiteAIMode {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4548,6 +5166,7 @@ impl SiteAIMode {
 }
 
 /// Set when the tenant must act on its keys.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteAIKeyAttention {
     #[serde(rename = "key-expiring")]
@@ -4556,6 +5175,7 @@ pub enum SiteAIKeyAttention {
     NoUsableKey,
 }
 
+#[cfg(feature = "sites")]
 impl SiteAIKeyAttention {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4567,6 +5187,7 @@ impl SiteAIKeyAttention {
 }
 
 /// Site ai settings request.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteAISettingsRequest {
@@ -4580,6 +5201,7 @@ pub struct SiteAISettingsRequest {
 }
 
 /// Site ai usage row.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteAIUsageRow {
@@ -4610,6 +5232,7 @@ pub struct SiteAIUsageRow {
 }
 
 /// Site alert destination request.
+#[cfg(any(feature = "admin", feature = "sites"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteAlertDestinationRequest {
@@ -4618,6 +5241,7 @@ pub struct SiteAlertDestinationRequest {
 }
 
 /// Site campaign link.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteCampaignLink {
@@ -4636,6 +5260,7 @@ pub struct SiteCampaignLink {
 }
 
 /// Site campaign link list.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteCampaignLinkList {
@@ -4650,6 +5275,7 @@ pub struct SiteCampaignLinkList {
 }
 
 /// Site check settings request mode.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteDomainChecksMode {
     #[serde(rename = "paused")]
@@ -4660,6 +5286,7 @@ pub enum SiteDomainChecksMode {
     Warm,
 }
 
+#[cfg(feature = "sites")]
 impl SiteDomainChecksMode {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4672,6 +5299,7 @@ impl SiteDomainChecksMode {
 }
 
 /// Site chrome ux.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteChromeUX {
@@ -4681,6 +5309,7 @@ pub struct SiteChromeUX {
 }
 
 /// Site chrome ux observation.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteChromeUXObservation {
@@ -4695,6 +5324,7 @@ pub struct SiteChromeUXObservation {
 }
 
 /// Site config response identity mode.
+#[cfg(any(feature = "error-issues", feature = "sites"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteIdentityMode {
     #[serde(rename = "cookieless")]
@@ -4703,6 +5333,7 @@ pub enum SiteIdentityMode {
     Extended,
 }
 
+#[cfg(any(feature = "error-issues", feature = "sites"))]
 impl SiteIdentityMode {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4714,6 +5345,7 @@ impl SiteIdentityMode {
 }
 
 /// Site dns check state.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteDnsCheckState {
     #[serde(rename = "queued")]
@@ -4726,6 +5358,7 @@ pub enum SiteDnsCheckState {
     Failed,
 }
 
+#[cfg(feature = "sites")]
 impl SiteDnsCheckState {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4739,6 +5372,7 @@ impl SiteDnsCheckState {
 }
 
 /// Site domain.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteDomain {
@@ -4757,6 +5391,7 @@ pub struct SiteDomain {
 }
 
 /// Site domain address kind.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteDomainAddressKind {
     #[serde(rename = "canonical")]
@@ -4765,6 +5400,7 @@ pub enum SiteDomainAddressKind {
     Temporary,
 }
 
+#[cfg(feature = "sites")]
 impl SiteDomainAddressKind {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4776,6 +5412,7 @@ impl SiteDomainAddressKind {
 }
 
 /// Site domain attestation.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteDomainAttestation {
@@ -4784,6 +5421,7 @@ pub struct SiteDomainAttestation {
 }
 
 /// Site domain audit.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteDomainAudit {
@@ -4798,6 +5436,7 @@ pub struct SiteDomainAudit {
 }
 
 /// Site domain checks.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteDomainChecks {
@@ -4816,6 +5455,7 @@ pub struct SiteDomainChecks {
 }
 
 /// Checks: website, uptime or records.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteDomainWatch {
     #[serde(rename = "website")]
@@ -4826,6 +5466,7 @@ pub enum SiteDomainWatch {
     Records,
 }
 
+#[cfg(feature = "sites")]
 impl SiteDomainWatch {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4838,6 +5479,7 @@ impl SiteDomainWatch {
 }
 
 /// Site domain ownership.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteDomainOwnership {
@@ -4862,6 +5504,7 @@ pub struct SiteDomainOwnership {
 }
 
 /// Site domain verification.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteDomainVerification {
@@ -4877,6 +5520,7 @@ pub struct SiteDomainVerification {
 }
 
 /// Site finding.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteFinding {
@@ -4903,6 +5547,7 @@ pub struct SiteFinding {
 }
 
 /// Site finding history.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteFindingHistory {
@@ -4914,6 +5559,7 @@ pub struct SiteFindingHistory {
 }
 
 /// Site finding list response.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SiteFindingListResponse {
     #[serde(default, deserialize_with = "null_as_empty")]
@@ -4921,6 +5567,7 @@ pub struct SiteFindingListResponse {
 }
 
 /// Site finding suggestion.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteFindingSuggestion {
@@ -4929,6 +5576,7 @@ pub struct SiteFindingSuggestion {
 }
 
 /// Summarised crawl state across sitemap and Wayback sources.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteInventoryState {
     #[serde(rename = "never_crawled")]
@@ -4941,6 +5589,7 @@ pub enum SiteInventoryState {
     Failed,
 }
 
+#[cfg(feature = "sites")]
 impl SiteInventoryState {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4954,6 +5603,7 @@ impl SiteInventoryState {
 }
 
 /// Site generated fix.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SiteGeneratedFix {
     pub format: SiteGeneratedFixFormat,
@@ -4961,6 +5611,7 @@ pub struct SiteGeneratedFix {
 }
 
 /// Site generated fix format.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteGeneratedFixFormat {
     #[serde(rename = "html")]
@@ -4971,6 +5622,7 @@ pub enum SiteGeneratedFixFormat {
     Redirect,
 }
 
+#[cfg(feature = "sites")]
 impl SiteGeneratedFixFormat {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -4983,6 +5635,7 @@ impl SiteGeneratedFixFormat {
 }
 
 /// Site http expectations.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteHTTPExpectations {
@@ -5001,6 +5654,7 @@ pub struct SiteHTTPExpectations {
 }
 
 /// Site httpjson expectation.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SiteHTTPJSONExpectation {
     pub field: String,
@@ -5008,6 +5662,7 @@ pub struct SiteHTTPJSONExpectation {
 }
 
 /// Site heartbeat receipt.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteHeartbeatReceipt {
@@ -5016,6 +5671,7 @@ pub struct SiteHeartbeatReceipt {
 }
 
 /// Site heartbeat report.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteHeartbeatReport {
@@ -5024,6 +5680,7 @@ pub struct SiteHeartbeatReport {
 }
 
 /// Site heartbeat report outcome.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteHeartbeatReportOutcome {
     #[serde(rename = "succeeded")]
@@ -5032,6 +5689,7 @@ pub enum SiteHeartbeatReportOutcome {
     Failed,
 }
 
+#[cfg(feature = "sites")]
 impl SiteHeartbeatReportOutcome {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -5043,6 +5701,7 @@ impl SiteHeartbeatReportOutcome {
 }
 
 /// Site incident.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteIncident {
@@ -5065,6 +5724,7 @@ pub struct SiteIncident {
 }
 
 /// Site incident list response.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SiteIncidentListResponse {
     #[serde(default, deserialize_with = "null_as_empty")]
@@ -5072,6 +5732,7 @@ pub struct SiteIncidentListResponse {
 }
 
 /// Site incident place.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SiteIncidentPlace {
     pub region: String,
@@ -5080,6 +5741,7 @@ pub struct SiteIncidentPlace {
 }
 
 /// Site incident place status.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteIncidentPlaceStatus {
     #[serde(rename = "up")]
@@ -5090,6 +5752,7 @@ pub enum SiteIncidentPlaceStatus {
     Unknown,
 }
 
+#[cfg(feature = "sites")]
 impl SiteIncidentPlaceStatus {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -5102,6 +5765,7 @@ impl SiteIncidentPlaceStatus {
 }
 
 /// Site ingest target.
+#[cfg(any(feature = "error-issues", feature = "sites"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteIngestTarget {
@@ -5114,6 +5778,7 @@ pub struct SiteIngestTarget {
 }
 
 /// Site keyword list.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteKeywordList {
@@ -5136,6 +5801,7 @@ pub struct SiteKeywordList {
 }
 
 /// Site keyword lists.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteKeywordLists {
@@ -5145,6 +5811,7 @@ pub struct SiteKeywordLists {
 }
 
 /// Site market.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SiteMarket {
     /// ISO 3166-1 alpha-2 country code, upper case, such as ZA.
@@ -5154,6 +5821,7 @@ pub struct SiteMarket {
 }
 
 /// Site market sample.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteMarketSample {
@@ -5164,6 +5832,7 @@ pub struct SiteMarketSample {
 }
 
 /// Site market search hit.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SiteMarketSearchHit {
     pub title: String,
@@ -5175,6 +5844,7 @@ pub struct SiteMarketSearchHit {
 }
 
 /// Site next action.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteNextAction {
@@ -5194,6 +5864,7 @@ pub struct SiteNextAction {
 }
 
 /// Site next action target.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteNextActionTarget {
@@ -5206,6 +5877,7 @@ pub struct SiteNextActionTarget {
 }
 
 /// Site next actions status.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteUptimeStatus {
     #[serde(rename = "unknown")]
@@ -5220,6 +5892,7 @@ pub enum SiteUptimeStatus {
     Paused,
 }
 
+#[cfg(feature = "sites")]
 impl SiteUptimeStatus {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -5234,6 +5907,7 @@ impl SiteUptimeStatus {
 }
 
 /// Site project context.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteProjectContext {
@@ -5252,6 +5926,7 @@ pub struct SiteProjectContext {
 }
 
 /// Site rankings.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteRankings {
@@ -5269,6 +5944,7 @@ pub struct SiteRankings {
 }
 
 /// Site rankings pool.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteRankingsPool {
     #[serde(rename = "joined")]
@@ -5277,6 +5953,7 @@ pub enum SiteRankingsPool {
     NotJoined,
 }
 
+#[cfg(feature = "sites")]
 impl SiteRankingsPool {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -5288,6 +5965,7 @@ impl SiteRankingsPool {
 }
 
 /// Site rankings source.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteRankingsSource {
     #[serde(rename = "not_connected")]
@@ -5302,6 +5980,7 @@ pub enum SiteRankingsSource {
     Revoked,
 }
 
+#[cfg(feature = "sites")]
 impl SiteRankingsSource {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -5316,6 +5995,7 @@ impl SiteRankingsSource {
 }
 
 /// Site referring domains role.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteWebDomainRole {
     #[serde(rename = "own")]
@@ -5324,6 +6004,7 @@ pub enum SiteWebDomainRole {
     Competitor,
 }
 
+#[cfg(feature = "sites")]
 impl SiteWebDomainRole {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -5335,6 +6016,7 @@ impl SiteWebDomainRole {
 }
 
 /// Why this market has no matches.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteTrendEmptyCause {
     #[serde(rename = "no_matching_terms")]
@@ -5345,6 +6027,7 @@ pub enum SiteTrendEmptyCause {
     SourceUnavailable,
 }
 
+#[cfg(feature = "sites")]
 impl SiteTrendEmptyCause {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -5357,6 +6040,7 @@ impl SiteTrendEmptyCause {
 }
 
 /// Site related keyword.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteRelatedKeyword {
@@ -5366,6 +6050,7 @@ pub struct SiteRelatedKeyword {
 }
 
 /// Site related keywords.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteRelatedKeywords {
@@ -5380,6 +6065,7 @@ pub struct SiteRelatedKeywords {
 }
 
 /// Site remedy.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SiteRemedy {
     /// The element, file or setting the fix changes.
@@ -5391,6 +6077,7 @@ pub struct SiteRemedy {
 }
 
 /// Site remedy kind.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteRemedyKind {
     #[serde(rename = "markup")]
@@ -5403,6 +6090,7 @@ pub enum SiteRemedyKind {
     Server,
 }
 
+#[cfg(feature = "sites")]
 impl SiteRemedyKind {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -5416,6 +6104,7 @@ impl SiteRemedyKind {
 }
 
 /// Site report.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteReport {
@@ -5439,6 +6128,7 @@ pub struct SiteReport {
 }
 
 /// Site report audit.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteReportAudit {
@@ -5451,6 +6141,7 @@ pub struct SiteReportAudit {
 }
 
 /// Site report certificate.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteReportCertificate {
@@ -5463,6 +6154,7 @@ pub struct SiteReportCertificate {
 }
 
 /// Site report finding.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteReportFinding {
@@ -5474,6 +6166,7 @@ pub struct SiteReportFinding {
 }
 
 /// Site report search.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteReportSearch {
@@ -5491,6 +6184,7 @@ pub struct SiteReportSearch {
 }
 
 /// Site report speed.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteReportSpeed {
@@ -5501,6 +6195,7 @@ pub struct SiteReportSpeed {
 }
 
 /// Site report uptime.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteReportUptime {
@@ -5518,6 +6213,7 @@ pub struct SiteReportUptime {
 }
 
 /// Site response hour.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteResponseHour {
@@ -5531,6 +6227,7 @@ pub struct SiteResponseHour {
 }
 
 /// Site status component.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteStatusComponent {
@@ -5541,6 +6238,7 @@ pub struct SiteStatusComponent {
 }
 
 /// Site status component status.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteStatusComponentStatus {
     #[serde(rename = "unknown")]
@@ -5557,6 +6255,7 @@ pub enum SiteStatusComponentStatus {
     Maintenance,
 }
 
+#[cfg(feature = "sites")]
 impl SiteStatusComponentStatus {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -5572,6 +6271,7 @@ impl SiteStatusComponentStatus {
 }
 
 /// Site status page.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SiteStatusPage {
     pub title: String,
@@ -5582,6 +6282,7 @@ pub struct SiteStatusPage {
 }
 
 /// Site status update.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteStatusUpdate {
@@ -5590,6 +6291,7 @@ pub struct SiteStatusUpdate {
 }
 
 /// Site tls.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteTLS {
@@ -5604,6 +6306,7 @@ pub struct SiteTLS {
 }
 
 /// Site topic trend.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteTopicTrend {
@@ -5622,6 +6325,7 @@ pub struct SiteTopicTrend {
 }
 
 /// Site topic trend source.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteTopicTrendSource {
     #[serde(rename = "brand")]
@@ -5630,6 +6334,7 @@ pub enum SiteTopicTrendSource {
     Seed,
 }
 
+#[cfg(feature = "sites")]
 impl SiteTopicTrendSource {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -5641,6 +6346,7 @@ impl SiteTopicTrendSource {
 }
 
 /// Site topic trend status.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteTopicTrendStatus {
     #[serde(rename = "pending")]
@@ -5653,6 +6359,7 @@ pub enum SiteTopicTrendStatus {
     Failed,
 }
 
+#[cfg(feature = "sites")]
 impl SiteTopicTrendStatus {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -5666,6 +6373,7 @@ impl SiteTopicTrendStatus {
 }
 
 /// Site topic trends.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteTopicTrends {
@@ -5678,6 +6386,7 @@ pub struct SiteTopicTrends {
 }
 
 /// Site traffic count.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SiteTrafficCount {
     /// (other) collects the rest beyond each day's top rows.
@@ -5686,6 +6395,7 @@ pub struct SiteTrafficCount {
 }
 
 /// Site traffic coverage.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteTrafficCoverage {
@@ -5703,6 +6413,7 @@ pub struct SiteTrafficCoverage {
 }
 
 /// Site traffic crawler.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteTrafficCrawler {
@@ -5717,6 +6428,7 @@ pub struct SiteTrafficCrawler {
 }
 
 /// Site traffic crawler identity.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteTrafficCrawlerIdentity {
     #[serde(rename = "verified")]
@@ -5725,6 +6437,7 @@ pub enum SiteTrafficCrawlerIdentity {
     ClaimsToBe,
 }
 
+#[cfg(feature = "sites")]
 impl SiteTrafficCrawlerIdentity {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -5736,6 +6449,7 @@ impl SiteTrafficCrawlerIdentity {
 }
 
 /// Site trend month.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SiteTrendMonth {
     /// YYYY-MM.
@@ -5744,6 +6458,7 @@ pub struct SiteTrendMonth {
 }
 
 /// Site uptime.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteUptime {
@@ -5760,6 +6475,7 @@ pub struct SiteUptime {
 }
 
 /// Site uptime day.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteUptimeDay {
@@ -5772,6 +6488,7 @@ pub struct SiteUptimeDay {
 }
 
 /// Site uptime history.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteUptimeHistory {
@@ -5794,6 +6511,7 @@ pub struct SiteUptimeHistory {
 }
 
 /// Site uptime window.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteUptimeWindow {
@@ -5804,6 +6522,7 @@ pub struct SiteUptimeWindow {
 }
 
 /// Site uptime windows.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct SiteUptimeWindows {
     pub last24h: SiteUptimeWindow,
@@ -5812,6 +6531,7 @@ pub struct SiteUptimeWindows {
 }
 
 /// Site warm page.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteWarmPage {
@@ -5826,6 +6546,7 @@ pub struct SiteWarmPage {
 }
 
 /// Site warm page cache status.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteWarmPageCacheStatus {
     #[serde(rename = "hit")]
@@ -5836,6 +6557,7 @@ pub enum SiteWarmPageCacheStatus {
     Unknown,
 }
 
+#[cfg(feature = "sites")]
 impl SiteWarmPageCacheStatus {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -5848,6 +6570,7 @@ impl SiteWarmPageCacheStatus {
 }
 
 /// Site warming.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteWarming {
@@ -5873,6 +6596,7 @@ pub struct SiteWarming {
 }
 
 /// Site web domain.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteWebDomain {
@@ -5901,6 +6625,7 @@ pub struct SiteWebDomain {
 }
 
 /// Site web domain sitemap status.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteWebDomainSitemapStatus {
     #[serde(rename = "pending")]
@@ -5915,6 +6640,7 @@ pub enum SiteWebDomainSitemapStatus {
     Failed,
 }
 
+#[cfg(feature = "sites")]
 impl SiteWebDomainSitemapStatus {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -5929,6 +6655,7 @@ impl SiteWebDomainSitemapStatus {
 }
 
 /// Site web domain tranco band.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteWebDomainTrancoBand {
     #[serde(rename = "top-1k")]
@@ -5945,6 +6672,7 @@ pub enum SiteWebDomainTrancoBand {
     Unknown,
 }
 
+#[cfg(feature = "sites")]
 impl SiteWebDomainTrancoBand {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -5960,6 +6688,7 @@ impl SiteWebDomainTrancoBand {
 }
 
 /// Site web domains.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteWebDomains {
@@ -5969,6 +6698,7 @@ pub struct SiteWebDomains {
 }
 
 /// Snapshot label metadata.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingSnapshotLabelMetadata {
@@ -5981,6 +6711,7 @@ pub struct ReportingSnapshotLabelMetadata {
 }
 
 /// Snapshot label value.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingSnapshotLabelValue {
@@ -5989,6 +6720,7 @@ pub struct ReportingSnapshotLabelValue {
 }
 
 /// Source contribution.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingSourceContribution {
@@ -6010,6 +6742,7 @@ pub struct ReportingSourceContribution {
 }
 
 /// Source divergence.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingSourceDivergence {
@@ -6021,6 +6754,7 @@ pub struct ReportingSourceDivergence {
 }
 
 /// Source range.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ReportingSourceRange {
     pub start: String,
@@ -6028,6 +6762,7 @@ pub struct ReportingSourceRange {
 }
 
 /// Source reconciliation.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackSourceReconciliation {
@@ -6047,6 +6782,7 @@ pub struct ReportingPackSourceReconciliation {
 }
 
 /// Source reconciliation mode.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingPackSourceReconciliationMode {
     #[serde(rename = "priority")]
@@ -6059,6 +6795,7 @@ pub enum ReportingPackSourceReconciliationMode {
     Agreement,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ReportingPackSourceReconciliationMode {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -6072,6 +6809,7 @@ impl ReportingPackSourceReconciliationMode {
 }
 
 /// Source series.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackSourceSeries {
@@ -6081,6 +6819,7 @@ pub struct ReportingPackSourceSeries {
 }
 
 /// Stepped rate schedule.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackSteppedRateSchedule {
@@ -6099,6 +6838,7 @@ pub struct ReportingPackSteppedRateSchedule {
 }
 
 /// Stepped rate schedule billing boundary.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingPackSteppedRateScheduleBillingBoundary {
     #[serde(rename = "calendar_month")]
@@ -6107,6 +6847,7 @@ pub enum ReportingPackSteppedRateScheduleBillingBoundary {
     CalendarDay,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ReportingPackSteppedRateScheduleBillingBoundary {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -6118,6 +6859,7 @@ impl ReportingPackSteppedRateScheduleBillingBoundary {
 }
 
 /// Storage limit.
+#[cfg(any(feature = "admin", feature = "app"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StorageLimit {
@@ -6128,6 +6870,7 @@ pub struct StorageLimit {
 }
 
 /// Storage measurement state.
+#[cfg(any(feature = "admin", feature = "app"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DataSpaceStorageMeasurementState {
@@ -6138,6 +6881,7 @@ pub struct DataSpaceStorageMeasurementState {
 }
 
 /// Subject scope rule.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ReportingPackSubjectScopeRule {
     pub required: bool,
@@ -6145,6 +6889,7 @@ pub struct ReportingPackSubjectScopeRule {
 }
 
 /// Summary.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteSummary {
@@ -6158,6 +6903,7 @@ pub struct SiteSummary {
 }
 
 /// Temporal trust.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingTemporalTrust {
@@ -6184,6 +6930,7 @@ pub struct ReportingTemporalTrust {
 }
 
 /// Tracked keyword.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteTrackedKeyword {
@@ -6205,6 +6952,7 @@ pub struct SiteTrackedKeyword {
 }
 
 /// Tracked keyword status.
+#[cfg(feature = "sites")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteTrackedKeywordStatus {
     #[serde(rename = "active")]
@@ -6213,6 +6961,7 @@ pub enum SiteTrackedKeywordStatus {
     Paused,
 }
 
+#[cfg(feature = "sites")]
 impl SiteTrackedKeywordStatus {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -6224,6 +6973,7 @@ impl SiteTrackedKeywordStatus {
 }
 
 /// Transition rule.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackTransitionRule {
@@ -6237,6 +6987,7 @@ pub struct ReportingPackTransitionRule {
 }
 
 /// Trust diagnostics.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingPackTrustDiagnostics {
@@ -6249,6 +7000,7 @@ pub struct ReportingPackTrustDiagnostics {
 /// A measured value's unit, as a UCUM code. `W`: watts; `kW`: kilowatts; `Wh`: watt-hours; `kWh`:
 /// kilowatt-hours; `V`: volts; `A`: amperes; `L`: litres; `Cel`: degrees Celsius; `By`: bytes; `1`:
 /// a plain number with no unit.
+#[cfg(any(feature = "accounting", feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum CanonicalUnit {
     #[serde(rename = "W")]
@@ -6273,6 +7025,7 @@ pub enum CanonicalUnit {
     N1,
 }
 
+#[cfg(any(feature = "accounting", feature = "admin", feature = "measurement"))]
 impl CanonicalUnit {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -6292,6 +7045,7 @@ impl CanonicalUnit {
 }
 
 /// Warning.
+#[cfg(any(feature = "app-hosting", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ReportingWarning {
     /// 1 to 64 characters.
@@ -6301,6 +7055,7 @@ pub struct ReportingWarning {
 }
 
 /// Widget definition.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReportingWidgetDefinition {
     pub key: String,
@@ -6320,6 +7075,7 @@ pub struct ReportingWidgetDefinition {
 }
 
 /// Widget definition kind.
+#[cfg(any(feature = "admin", feature = "measurement"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingWidgetDefinitionKind {
     #[serde(rename = "stat_tile")]
@@ -6360,6 +7116,7 @@ pub enum ReportingWidgetDefinitionKind {
     DriverBreakdown,
 }
 
+#[cfg(any(feature = "admin", feature = "measurement"))]
 impl ReportingWidgetDefinitionKind {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -6387,6 +7144,7 @@ impl ReportingWidgetDefinitionKind {
 }
 
 /// Artifact response.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportExportArtifact {
@@ -6409,7 +7167,18 @@ pub struct ReportExportArtifact {
     pub warnings: Vec<String>,
 }
 
+/// Histogram.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct AppModelHistogram {
+    pub min: f64,
+    pub max: f64,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub counts: Vec<i64>,
+}
+
 /// Job response.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportExportJob {
@@ -6458,14 +7227,66 @@ pub struct ReportExportJob {
     pub started_at: Option<String>,
 }
 
+/// Measurement forecast warning.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct MeasurementForecastWarning {
+    pub code: String,
+    pub severity: String,
+    pub message: String,
+}
+
+/// Percentiles.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+pub struct AppModelPercentiles {
+    pub p5: f64,
+    pub p25: f64,
+    pub p50: f64,
+    pub p75: f64,
+    pub p95: f64,
+}
+
 /// Progress counter.
+#[cfg(feature = "measurement")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ReportExportProgressCounter {
     pub key: String,
     pub count: i64,
 }
 
+/// Quantity error.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AppModelQuantityError {
+    pub code: String,
+    pub detail: String,
+}
+
+/// Quantity result.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct AppModelQuantityResult {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<AppModelQuantityError>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<AppModelQuantitySummary>,
+}
+
+/// Quantity summary.
+#[cfg(any(feature = "app", feature = "measurement"))]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppModelQuantitySummary {
+    pub mean: f64,
+    pub std_dev: f64,
+    pub percentiles: AppModelPercentiles,
+    pub histogram: AppModelHistogram,
+}
+
 /// Billing contact.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StorefrontBillingContact {
@@ -6475,6 +7296,7 @@ pub struct StorefrontBillingContact {
 }
 
 /// Certificate.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageCertificate {
@@ -6484,6 +7306,7 @@ pub struct UsageCertificate {
 }
 
 /// Data space capacity.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StorefrontDataSpaceCapacity {
@@ -6492,6 +7315,7 @@ pub struct StorefrontDataSpaceCapacity {
 }
 
 /// Invoice notice.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InvoiceNotice {
     pub status: InvoiceNoticeStatus,
@@ -6500,6 +7324,7 @@ pub struct InvoiceNotice {
 }
 
 /// Invoice notice reason.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum InvoiceNoticeReason {
     #[serde(rename = "invalid_document")]
@@ -6508,6 +7333,7 @@ pub enum InvoiceNoticeReason {
     PayloadMismatch,
 }
 
+#[cfg(feature = "commerce")]
 impl InvoiceNoticeReason {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -6519,6 +7345,7 @@ impl InvoiceNoticeReason {
 }
 
 /// Invoice notice status.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum InvoiceNoticeStatus {
     #[serde(rename = "pending")]
@@ -6537,6 +7364,7 @@ pub enum InvoiceNoticeStatus {
     ReviewRequired,
 }
 
+#[cfg(feature = "commerce")]
 impl InvoiceNoticeStatus {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -6553,6 +7381,7 @@ impl InvoiceNoticeStatus {
 }
 
 /// Invoice status.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum StorefrontInvoiceStatus {
     #[serde(rename = "open")]
@@ -6561,6 +7390,7 @@ pub enum StorefrontInvoiceStatus {
     Paid,
 }
 
+#[cfg(feature = "commerce")]
 impl StorefrontInvoiceStatus {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -6572,6 +7402,7 @@ impl StorefrontInvoiceStatus {
 }
 
 /// Issue for company.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StorefrontInvoiceBuyer {
@@ -6581,6 +7412,7 @@ pub struct StorefrontInvoiceBuyer {
 }
 
 /// Meter.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct UsageMeter {
     pub slug: String,
@@ -6589,6 +7421,7 @@ pub struct UsageMeter {
 }
 
 /// Money.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[serde(try_from = "crate::storefront::StorefrontMoneyRecord")]
@@ -6599,6 +7432,7 @@ pub struct StorefrontMoney {
 }
 
 /// Offer.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StorefrontOffer {
@@ -6613,6 +7447,7 @@ pub struct StorefrontOffer {
 }
 
 /// Period.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsagePeriod {
@@ -6621,6 +7456,7 @@ pub struct UsagePeriod {
 }
 
 /// Price revision.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StorefrontPriceRevision {
@@ -6634,6 +7470,7 @@ pub struct StorefrontPriceRevision {
 }
 
 /// Priced line.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsagePricedLine {
@@ -6652,6 +7489,7 @@ pub struct UsagePricedLine {
 }
 
 /// Quote line.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StorefrontQuoteLine {
@@ -6669,6 +7507,7 @@ pub struct StorefrontQuoteLine {
 }
 
 /// Rate.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageRate {
@@ -6679,6 +7518,7 @@ pub struct UsageRate {
 }
 
 /// Service period.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StorefrontServicePeriod {
@@ -6687,6 +7527,7 @@ pub struct StorefrontServicePeriod {
 }
 
 /// Source.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageSource {
@@ -6697,6 +7538,7 @@ pub struct UsageSource {
 }
 
 /// Tariff revision.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageTariffRevision {
@@ -6714,6 +7556,7 @@ pub struct UsageTariffRevision {
 }
 
 /// Tax.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StorefrontTax {
@@ -6725,6 +7568,7 @@ pub struct StorefrontTax {
 }
 
 /// Tax rate.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct UsageTax {
     pub label: String,
@@ -6732,6 +7576,7 @@ pub struct UsageTax {
 }
 
 /// Totals.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StorefrontTotals {
@@ -6741,6 +7586,7 @@ pub struct StorefrontTotals {
 }
 
 /// Unit price.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct StorefrontUnitPrice {
     pub currency: String,
@@ -6748,6 +7594,7 @@ pub struct StorefrontUnitPrice {
 }
 
 /// Usage scope.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageInvoiceScope {
@@ -6757,6 +7604,7 @@ pub struct UsageInvoiceScope {
 }
 
 /// Window evidence.
+#[cfg(feature = "commerce")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageWindowEvidence {
@@ -6771,6 +7619,7 @@ pub struct UsageWindowEvidence {
 }
 
 /// Event batch response.
+#[cfg(feature = "ingest")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SendEventsResponse {
     pub success: bool,
@@ -6779,6 +7628,7 @@ pub struct SendEventsResponse {
 }
 
 /// Event batch result.
+#[cfg(feature = "ingest")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EventIngestResult {
@@ -6800,6 +7650,7 @@ pub struct FieldError {
 }
 
 /// Framing type.
+#[cfg(feature = "ingest")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ParserFramingType {
     #[serde(rename = "none")]
@@ -6812,6 +7663,7 @@ pub enum ParserFramingType {
     PhpMultiline,
 }
 
+#[cfg(feature = "ingest")]
 impl ParserFramingType {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
@@ -6825,6 +7677,7 @@ impl ParserFramingType {
 }
 
 /// Ingest response.
+#[cfg(feature = "ingest")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EventIngestReceipt {
@@ -6833,6 +7686,7 @@ pub struct EventIngestReceipt {
 }
 
 /// Parser preview definition parser type.
+#[cfg(feature = "ingest")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ParserType {
     #[serde(rename = "regex")]
@@ -6847,6 +7701,7 @@ pub enum ParserType {
     Syslog,
 }
 
+#[cfg(feature = "ingest")]
 impl ParserType {
     /// The wire value.
     pub fn as_str(self) -> &'static str {

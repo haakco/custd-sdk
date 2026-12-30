@@ -1,8 +1,7 @@
 //! Another product's copy of the protected domain names, and the values and problem codes of protected
 //! domains. The export needs `protected_domains.read`.
 
-use crate::app::Conditional;
-use crate::client::{CustdClient, decode};
+use crate::client::{Conditional, CustdClient, decode};
 use crate::transport::Method;
 use crate::{ProtectedDomainExport, Result};
 
