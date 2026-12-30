@@ -9830,7 +9830,9 @@
     "httpRoute",
     "statusCode",
     "commitSha",
-    "releaseName"
+    "releaseName",
+    "environment",
+    "jobName"
   ],
   "Analytics\\Telemetry\\WorseRoute": [
     "after",

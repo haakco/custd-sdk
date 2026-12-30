@@ -4,8 +4,8 @@
     "sha256": {
       "accounting-api.openapi.yaml": "8407a94883eb0339cc071d82082b2e53376e49d94e09c4d188b491ac18a0ebe5",
       "admin-api.openapi.yaml": "ef538558ea54923560e72f9182e29ecde76edee9817efaaeb468af819518be54",
-      "analytics-api.openapi.yaml": "2a0442a1c9a548a17c0379b7f9a682a47f40b869deb60acf39008c8e4190edeb",
-      "api-operations.json": "bfb9b2939b56710262095f388a25503a7ba81a14d7c799e16cb4c1a710965e7b",
+      "analytics-api.openapi.yaml": "9ea9ede9d8c9c8959ab6e34ebacc13e059c858612d42800eedc07a18aa9c9e9b",
+      "api-operations.json": "0a0494da0afd68c720e5004dfae3311d537f845ddb3a34fffc2134e452cba5b5",
       "billing.openapi.yaml": "11291625e74c27be4979f01a5d14a212812009bb25e9e3a71e4b84809de421f8",
       "files-api.openapi.yaml": "b29dd7560f47126712058f8e92d921db3ed2867f62249f4a292634c6a0f71590",
       "ingest-api.openapi.yaml": "6840dd56690e2d313805518204a30c7bd48b486ff7efe9cd76da0eab5f6ee5a9",
@@ -12299,6 +12299,14 @@
       "service": "admin-api",
       "method": "POST",
       "path": "/internal/app-hosting/sign-in-origins",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
+      "id": "admin-api POST /internal/app-keys/revocations",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/internal/app-keys/revocations",
       "sdk": "excluded",
       "reason": "infrastructure, debug or private internal transport"
     },

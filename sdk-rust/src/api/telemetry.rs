@@ -1251,7 +1251,7 @@ pub struct TelemetryTraceFilter {
     /// Start of the window; omitted means 24 hours before to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
-    /// A route, or the path of a page: /orders/42 also finds /orders/{id}.
+    /// Route, page path (/orders/42 finds /orders/{id}) or job name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub http_route: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1281,7 +1281,12 @@ pub struct TelemetryTraceSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commit_sha: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub http_route: Option<String>,
+    /// The background job that the trace is one run of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

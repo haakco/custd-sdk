@@ -539,7 +539,10 @@ class TelemetryTraceSummary(TypedDict):
     errorCount: int
     startTime: str
     commitSha: NotRequired[str]
+    environment: NotRequired[str]
     httpRoute: NotRequired[str]
+    # The background job that the trace is one run of.
+    jobName: NotRequired[str]
     releaseName: NotRequired[str]
     siteUuid: NotRequired[str]
     statusCode: NotRequired[int]
@@ -1047,7 +1050,7 @@ TelemetryTraceFilter = TypedDict(
         "errorsOnly": NotRequired[bool],
         # Start of the window; omitted means 24 hours before to.
         "from": NotRequired[str],
-        # A route, or the path of a page: /orders/42 also finds /orders/{id}.
+        # Route, page path (/orders/42 finds /orders/{id}) or job name.
         "httpRoute": NotRequired[str],
         "limit": NotRequired[int],
         "minDurationMs": NotRequired[int],
