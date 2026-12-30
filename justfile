@@ -97,6 +97,7 @@ test-rust:
   cd sdk-rust && cargo clippy --all-targets --all-features -- -D warnings
   # The crate as a released app builds it, without the testing feature.
   cd sdk-rust && cargo clippy --lib -- -D warnings
+  bash scripts/check-rust-features.sh
   cd sdk-rust && cargo test
   cd sdk-rust && cargo test --features realtime --test realtime_subscriber
 

@@ -358,6 +358,11 @@ jobs:
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_PROFILE_TEST_DEBUG: "0"
         run: cd sdk-rust && cargo clippy --all-targets --all-features -- -D warnings && cargo clippy --lib -- -D warnings
+      - name: Compile each Rust SDK feature alone
+        env:
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+        run: bash scripts/check-rust-features.sh
       - name: Test Rust SDK
         env:
           CARGO_INCREMENTAL: "0"

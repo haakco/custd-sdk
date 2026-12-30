@@ -5,11 +5,11 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::Result;
 use crate::api_path::{NO_BODY, path_value};
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
+use crate::{MeasurementForecastWarning, Result};
 
 /// Compiled presentation.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -285,14 +285,6 @@ pub struct MeasurementForecastStoryTrust {
     pub observation_count: i64,
     pub snapshot_count: i64,
     pub evidence: String,
-}
-
-/// Measurement forecast warning.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct MeasurementForecastWarning {
-    pub code: String,
-    pub severity: String,
-    pub message: String,
 }
 
 /// Measurement prediction calibration bucket.

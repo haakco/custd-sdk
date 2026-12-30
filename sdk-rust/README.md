@@ -34,6 +34,37 @@ custd-sdk = { git = "https://github.com/haakco/custd-sdk", tag = "v3.214.0", fea
 
 The feature adds the `jiff` crate and its time zone data, which your released app does not need.
 
+### Compile only what you use
+
+The default is the whole client, often the largest part of an app's build. From 3.220.0 on, turn the default off and
+name the areas you call; compiling then takes a fraction of the memory and time:
+
+```toml
+[dependencies]
+custd-sdk = { git = "https://github.com/haakco/custd-sdk", tag = "v3.220.0", default-features = false, features = ["ingest"] }
+```
+
+| Feature | Compiles |
+| --- | --- |
+| none | `CustdClient`, client credentials, `DeviceLogin`, `BrowserLogin`, hosted-app discovery and webhook signatures |
+| `ingest` | Sending events, errors (`SiteCollector`, `capture_mobile_error`), raw lines and endpoint timings; schemas and parsers |
+| `app` | What a hosted app's server calls: `CustdClient::app()`, `AppUserGateway`, `ApplicationTokenVerifier`, `OrgDBRouter` |
+| `native-sign-in` | `NativeSignIn` and the system keychain |
+| `measurement` | Measurement projects, predictions, uncertainty models, time plans, reporting and event queries |
+| `telemetry` | Reading traces, logs, metrics and service health |
+| `error-issues` | Reading and resolving error issues, and their releases |
+| `sites` | Sites, their domains, checks, monitors, reports, search and AI settings |
+| `support` | Support desks and the company's own tickets |
+| `app-hosting` | Deploys, databases, buckets, secrets and policies of hosted apps |
+| `auth-projects` | Auth projects, directories, principals, company and protected domains |
+| `campaign-email` | Campaigns, contacts, journeys and archived messages |
+| `commerce` | Merchants, partners and storefronts |
+| `accounting` | Accounting and its evidence |
+| `admin` | Tenants, users, OAuth clients, privacy, retention, notifications and the rest of the Admin API |
+| `realtime`, `testing` | Not in the default. Both include `app`. |
+
+A missing feature is a compile error that names what is missing, never a call that fails at run time.
+
 It uses `ureq` with rustls (ring), `serde` and `serde_json`. It has no async runtime and no
 OpenSSL. Size settings such as `opt-level = "z"`, `lto`, `strip` and `panic = "abort"` belong in
 the consuming binary's `[profile.release]`.
@@ -178,7 +209,7 @@ if let Err(Error::Api(api)) = &result {
 ## Develop
 
 ```bash
-just test-rust   # cargo fmt --check, clippy -D warnings, cargo test
+just test-rust   # cargo fmt --check, clippy -D warnings, each feature alone, cargo test
 ```
 
 The crate version is the release version. `scripts/bump-version.sh` moves it, and

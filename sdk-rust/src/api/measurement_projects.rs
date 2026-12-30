@@ -7,12 +7,16 @@ use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::Result;
 use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::checks::validate_import;
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
+use crate::{
+    AppItemProjectUpdateRequest, MeasurementProject, MeasurementSeriesCreateRequest,
+    MeasurementSeriesResponse, MeasurementTargetCreateRequest, MeasurementTargetResponse,
+    ProjectEstimate, ProjectEstimateList, Result,
+};
 
 /// Measurement calibration exercise create request.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -288,30 +292,6 @@ pub struct MeasurementObservation {
     pub observation_uuid: Option<String>,
 }
 
-/// Measurement project.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MeasurementProject {
-    pub project_uuid: String,
-    pub project_code: String,
-    pub kind: String,
-    pub status: String,
-    pub name: String,
-    pub description: String,
-    pub created_at: String,
-    pub updated_at: String,
-    pub delivery: MeasurementProjectDelivery,
-    pub run: MeasurementProjectRun,
-    #[serde(
-        default,
-        deserialize_with = "null_as_empty",
-        skip_serializing_if = "Vec::is_empty"
-    )]
-    pub series: Vec<MeasurementSeriesResponse>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub target: Option<MeasurementTargetResponse>,
-}
-
 /// Measurement project create request.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -328,17 +308,6 @@ pub struct MeasurementProjectCreate {
     pub description: Option<String>,
 }
 
-/// Measurement project delivery.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MeasurementProjectDelivery {
-    pub definition_of_done: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub completed_at: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub target_date: Option<String>,
-}
-
 /// Measurement project list response.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct MeasurementProjectList {
@@ -346,90 +315,11 @@ pub struct MeasurementProjectList {
     pub projects: Vec<MeasurementProject>,
 }
 
-/// Measurement project run.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MeasurementProjectRun {
-    pub similar: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub forecast_method: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub series_root_uuid: Option<String>,
-}
-
-/// Measurement series create request.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MeasurementSeriesCreateRequest {
-    pub series_code: String,
-    pub name: String,
-    pub unit_slug: String,
-    pub completion_direction: String,
-    pub source: String,
-    /// At most 100 characters.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unit_label: Option<String>,
-}
-
-/// Measurement series response.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MeasurementSeriesResponse {
-    pub series_uuid: String,
-    pub series_code: String,
-    pub name: String,
-    pub unit_slug: String,
-    pub completion_direction: String,
-    pub source: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unit_label: Option<String>,
-}
-
-/// Measurement target create request.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MeasurementTargetCreateRequest {
-    pub target_code: String,
-    pub name: String,
-    pub state: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub target_date: Option<String>,
-    /// Omitted means 0.
-    #[serde(default)]
-    pub target_value: f64,
-}
-
-/// Measurement target response.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MeasurementTargetResponse {
-    pub target_uuid: String,
-    pub target_code: String,
-    pub name: String,
-    pub target_value: f64,
-    pub state: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub completed_at: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub target_date: Option<String>,
-}
-
 /// Project complete request.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectComplete {
     pub completed_at: String,
-}
-
-/// Project estimate.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ProjectEstimate {
-    pub estimate_uuid: String,
-    pub estimated_at: String,
-    pub low_date: String,
-    pub high_date: String,
-    pub note: String,
 }
 
 /// Project estimate create request.
@@ -445,30 +335,6 @@ pub struct ProjectEstimateCreate {
     pub note: Option<String>,
 }
 
-/// Project estimate list response.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ProjectEstimateList {
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub estimates: Vec<ProjectEstimate>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub delivery_target_date: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub latest: Option<ProjectEstimateStatus>,
-}
-
-/// Project estimate status.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ProjectEstimateStatus {
-    pub estimate: ProjectEstimate,
-    pub age_days: f64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub chance_by_delivery_target: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub movement_days: Option<f64>,
-}
-
 /// Project run create request.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -480,49 +346,6 @@ pub struct AppItemRunCreateRequest {
     /// Deadline for the new run's target.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target_date: Option<String>,
-}
-
-/// Project update request.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppItemProjectUpdateRequest {
-    /// At most 10000 characters.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub definition_of_done: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub delivery_target_date: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub forecast_method: Option<AppItemProjectUpdateRequestForecastMethod>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub run_similar: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub status: Option<String>,
-}
-
-/// Project update request forecast method.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AppItemProjectUpdateRequestForecastMethod {
-    #[serde(rename = "bootstrap_quantile")]
-    BootstrapQuantile,
-    #[serde(rename = "bayesian_linear_regression")]
-    BayesianLinearRegression,
-    #[serde(rename = "seasonal_7_day")]
-    Seasonal7Day,
-}
-
-impl AppItemProjectUpdateRequestForecastMethod {
-    /// The wire value.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::BootstrapQuantile => "bootstrap_quantile",
-            Self::BayesianLinearRegression => "bayesian_linear_regression",
-            Self::Seasonal7Day => "seasonal_7_day",
-        }
-    }
 }
 
 impl CustdClient {
