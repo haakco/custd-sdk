@@ -22,8 +22,11 @@ final class ErrorReporter
     private ?Client $client = null;
 
     /** @param null|callable(\HaakCo\Custd\ErrorTracking\DeliveryRequest):int $transport */
-    public function __construct(private readonly ?Config $config, private readonly mixed $transport = null)
-    {
+    public function __construct(
+        private readonly ?Config $config,
+        private readonly mixed $transport = null,
+        private readonly ?RequestTracer $tracer = null,
+    ) {
     }
 
     /** Call from `withExceptions()` in bootstrap/app.php. */
@@ -42,7 +45,7 @@ final class ErrorReporter
      * @param array<string, mixed> $config The `custd` configuration.
      * @param null|callable(\HaakCo\Custd\ErrorTracking\DeliveryRequest):int $transport
      */
-    public static function fromConfig(array $config, ?callable $transport = null): self
+    public static function fromConfig(array $config, ?callable $transport = null, ?RequestTracer $tracer = null): self
     {
         $errors = is_array($config["errors"] ?? null) ? $config["errors"] : [];
         $release = (string) ($errors["release"] ?? "");
@@ -55,7 +58,7 @@ final class ErrorReporter
                 repoRoot: (string) ($errors["repo_root"] ?? ""),
                 commit: (string) ($errors["commit"] ?? ""),
                 repoPath: (string) ($errors["repo_path"] ?? ""),
-            ), $transport);
+            ), $transport, $tracer);
         } catch (\InvalidArgumentException) {
             // Missing or malformed configuration means error tracking is off.
             return new self(null);
@@ -64,7 +67,9 @@ final class ErrorReporter
 
     public function report(\Throwable $error): CaptureResult
     {
-        return $this->client()?->captureException(new CaptureRequest($error, CaptureMode::Unhandled))
+        $ids = $this->tracer?->idsFor($error);
+
+        return $this->client()?->captureException(new CaptureRequest($error, CaptureMode::Unhandled, traceId: $ids?->traceId, spanId: $ids?->spanId))
             ?? new CaptureResult(CaptureOutcome::Unavailable);
     }
 

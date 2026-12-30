@@ -46,4 +46,13 @@ return [
         "repo_root" => base_path(),
         "repo_path" => env("CUSTD_ERROR_REPO_PATH"),
     ],
+    // Slow page and query tracing is off until a trace key is set. The environment, release and commit are those of "errors".
+    "traces" => [
+        "key" => env("CUSTD_TRACE_KEY", ""),
+        // The part of all requests that is sent, 0 to 1. Empty means 0.01.
+        "sample" => env("CUSTD_TRACE_SAMPLE"),
+        // Requests that take this long are always sent. Empty means 500.
+        "slow_ms" => env("CUSTD_TRACE_SLOW_MS"),
+        "service_name" => env("APP_NAME", "laravel"),
+    ],
 ];

@@ -10,6 +10,14 @@ use HaakCo\Custd\Auth\ApplicationTokenVerifierConfig;
 use HaakCo\Custd\CustdClient;
 use HaakCo\Custd\FileQueueStore;
 use HaakCo\Custd\QueueStore;
+use HaakCo\Custd\Tracing\Client as TraceClient;
+use HaakCo\Custd\Tracing\Config as TraceConfig;
+use Illuminate\Contracts\Http\Kernel as HttpKernelContract;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Foundation\Http\Kernel as HttpKernel;
+use Illuminate\Queue\Events\JobExceptionOccurred;
+use Illuminate\Queue\Events\JobProcessed;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\ServiceProvider;
 
 final class CustdServiceProvider extends ServiceProvider
@@ -51,8 +59,13 @@ final class CustdServiceProvider extends ServiceProvider
         // Scoped, so the 20-error ceiling restarts for each request and each queued job.
         $this->app->scoped(
             ErrorReporter::class,
-            fn (): ErrorReporter => ErrorReporter::fromConfig($this->app["config"]->get("custd", [])),
+            fn (): ErrorReporter => ErrorReporter::fromConfig(
+                $this->app["config"]->get("custd", []),
+                tracer: $this->app->bound(RequestTracer::class) ? $this->app->make(RequestTracer::class) : null,
+            ),
         );
+
+        $this->app->singleton(TraceClient::class, fn (): TraceClient => new TraceClient($this->traceConfig()));
     }
 
     public function boot(): void
@@ -60,6 +73,51 @@ final class CustdServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__ . "/../config/custd.php" => config_path("custd.php"),
         ], "custd-config");
+        $this->startTracing();
+    }
+
+    /** Without a valid key nothing is built, and the application runs as if this package had no tracing. */
+    private function startTracing(): void
+    {
+        if ((string) $this->app["config"]->get("custd.traces.key", "") === "") {
+            return;
+        }
+        try {
+            // Made here and not when first used, because Octane copies the application for each request.
+            $tracer = new RequestTracer($this->app->make(TraceClient::class));
+        } catch (\InvalidArgumentException) {
+            return;
+        }
+        $this->app->instance(RequestTracer::class, $tracer);
+
+        $this->callAfterResolving(HttpKernelContract::class, static function (HttpKernelContract $kernel): void {
+            if ($kernel instanceof HttpKernel) {
+                $kernel->prependMiddleware(TraceRequests::class);
+            }
+        });
+        $events = $this->app["events"];
+        $events->listen(QueryExecuted::class, static fn (QueryExecuted $event) => $tracer->recordQuery($event));
+        $events->listen(JobProcessing::class, static fn (JobProcessing $event) => $tracer->startJob($event->job));
+        $events->listen(JobProcessed::class, static fn (JobProcessed $event) => $tracer->finishJob($event->job));
+        $events->listen(JobExceptionOccurred::class, static fn (JobExceptionOccurred $event) => $tracer->finishJob($event->job, $event->exception));
+    }
+
+    private function traceConfig(): TraceConfig
+    {
+        $config = $this->app["config"]->get("custd", []);
+        $traces = is_array($config["traces"] ?? null) ? $config["traces"] : [];
+        $errors = is_array($config["errors"] ?? null) ? $config["errors"] : [];
+
+        return new TraceConfig(
+            (string) ($traces["key"] ?? ""),
+            (string) ($traces["service_name"] ?? ""),
+            (string) ($config["base_url"] ?? ""),
+            (string) ($errors["environment"] ?? ""),
+            (string) ($errors["release"] ?? ""),
+            (string) ($errors["commit"] ?? ""),
+            TraceConfig::sampleFrom((string) ($traces["sample"] ?? "")),
+            TraceConfig::slowMsFrom((string) ($traces["slow_ms"] ?? "")),
+        );
     }
 
     /**
