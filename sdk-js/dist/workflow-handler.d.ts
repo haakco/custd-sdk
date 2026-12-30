@@ -4,6 +4,8 @@ export type WorkflowStepCall = {
     /** The same for every attempt at this step. */
     repeatKey: string;
     attempt: number;
+    /** The steps the answer may name as `next`. `end` finishes the run. */
+    nextSteps: string[];
     runUuid: string;
     workflowKey: string;
     workflowVersion: number;
@@ -49,7 +51,7 @@ export type WorkflowStepRepeat = {
 export type WorkflowStepAnswer = {
     /** Any JSON up to 64 KB. The next step receives it as `previousOutput`. */
     output?: unknown;
-    /** The step to take next. Required when the step has several. */
+    /** One of the `nextSteps` of the call. Required when there are several. */
     next?: string;
     progress?: WorkflowProgress;
     /** Asks for this step again. Leave `output` and `next` out with it. */

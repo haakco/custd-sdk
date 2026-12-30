@@ -16,7 +16,7 @@ final readonly class StepAnswer
 
     /**
      * @param mixed $output Any JSON up to 64 KB. The next step receives it as $previousOutput.
-     * @param string|null $next The step to take next. Required when the step has several.
+     * @param string|null $next One of the $nextSteps of the call. Required when there are several.
      * @param StepRepeat|null $repeat Asks for this step again. Leave $output and $next out with it.
      */
     public function __construct(
@@ -31,13 +31,17 @@ final readonly class StepAnswer
      * The answer as JSON. Refuses one Custd would refuse: once saved, every retry would get it again.
      *
      * @internal
+     * @param non-empty-list<string> $nextSteps
      */
-    public function encode(): string
+    public function encode(array $nextSteps): string
     {
         if (min($this->progress->done ?? 0, $this->progress->total ?? 0) < 0) {
             throw CallException::invalidAnswer('progress counts cannot be negative');
         }
         self::checkSize($this->output, self::MAX_OUTPUT_BYTES, 'the output is larger than 64 KB; store the data and send its id');
+        if ($this->repeat === null) {
+            $this->checkNext($nextSteps);
+        }
 
         return CallResponse::json(self::present([
             'output' => $this->output,
@@ -45,6 +49,19 @@ final readonly class StepAnswer
             'progress' => $this->progress === null ? null : self::present(get_object_vars($this->progress)),
             'repeat' => $this->repeat === null ? null : $this->repeatBody($this->repeat),
         ]));
+    }
+
+    /**
+     * Leaves the next step out only when there is one.
+     *
+     * @param non-empty-list<string> $nextSteps
+     */
+    private function checkNext(array $nextSteps): void
+    {
+        $next = $this->next ?? '';
+        if ($next === '' ? count($nextSteps) > 1 : !in_array($next, $nextSteps, true)) {
+            throw CallException::invalidAnswer('next must be one of: ' . implode(', ', $nextSteps));
+        }
     }
 
     private function repeatBody(StepRepeat $repeat): \stdClass

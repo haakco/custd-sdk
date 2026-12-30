@@ -88,7 +88,7 @@ export class WorkflowHandler {
         }
         if (!isText(call.repeatKey))
             throw invalidRequest();
-        if (type === "step")
+        if (type === "step" && isNextSteps(call.nextSteps))
             return this.once(call);
         if (type === "review_decision" && isObject(call.decision))
             return this.decide(call);
@@ -102,7 +102,7 @@ export class WorkflowHandler {
         const saved = await attempt(() => results.find(call.repeatKey));
         if (saved !== null)
             return saved;
-        const answer = encodeAnswer(await step(call));
+        const answer = encodeAnswer(await step(call), call.nextSteps);
         await attempt(() => results.save(call.repeatKey, answer));
         return answer;
     }
@@ -119,6 +119,7 @@ export class WorkflowHandler {
     }
 }
 const isText = (value) => typeof value === "string" && value !== "";
+const isNextSteps = (value) => Array.isArray(value) && value.length > 0 && value.every(isText);
 const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 async function attempt(use) {
     try {
@@ -144,7 +145,7 @@ function parseCall(body) {
     return value;
 }
 /** Refuses an answer Custd would refuse: once saved, every retry would get it again. */
-function encodeAnswer(answer) {
+function encodeAnswer(answer, nextSteps) {
     const { output, next, progress, repeat } = answer;
     if (progress && (progress.done < 0 || (progress.total ?? 0) < 0)) {
         throw invalidAnswer("progress counts cannot be negative");
@@ -158,6 +159,9 @@ function encodeAnswer(answer) {
             throw invalidAnswer(`afterSeconds must be 0 to ${MAX_AFTER_SECONDS}`);
         }
         checkSize(position, MAX_POSITION_BYTES, "the position is larger than 4 KB");
+    }
+    else if (next ? !nextSteps.includes(next) : nextSteps.length > 1) {
+        throw invalidAnswer(`next must be one of: ${nextSteps.join(", ")}`);
     }
     return JSON.stringify({ output, next, progress, repeat });
 }

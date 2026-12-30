@@ -12,6 +12,8 @@ export type WorkflowStepCall = {
   /** The same for every attempt at this step. */
   repeatKey: string;
   attempt: number;
+  /** The steps the answer may name as `next`. `end` finishes the run. */
+  nextSteps: string[];
   runUuid: string;
   workflowKey: string;
   workflowVersion: number;
@@ -57,7 +59,7 @@ export type WorkflowStepRepeat = {
 export type WorkflowStepAnswer = {
   /** Any JSON up to 64 KB. The next step receives it as `previousOutput`. */
   output?: unknown;
-  /** The step to take next. Required when the step has several. */
+  /** One of the `nextSteps` of the call. Required when there are several. */
   next?: string;
   progress?: WorkflowProgress;
   /** Asks for this step again. Leave `output` and `next` out with it. */
@@ -191,7 +193,7 @@ export class WorkflowHandler {
       return JSON.stringify({ proof: createHmac("sha256", secret).update(call.challenge).digest("hex") });
     }
     if (!isText(call.repeatKey)) throw invalidRequest();
-    if (type === "step") return this.once(call as WorkflowStepCall);
+    if (type === "step" && isNextSteps(call.nextSteps)) return this.once(call as WorkflowStepCall);
     if (type === "review_decision" && isObject(call.decision)) return this.decide(call as ReviewDecisionCall);
     throw invalidRequest();
   }
@@ -202,7 +204,7 @@ export class WorkflowHandler {
     if (!step || !results) throw notHandled();
     const saved = await attempt(() => results.find(call.repeatKey));
     if (saved !== null) return saved;
-    const answer = encodeAnswer(await step(call));
+    const answer = encodeAnswer(await step(call), call.nextSteps);
     await attempt(() => results.save(call.repeatKey, answer));
     return answer;
   }
@@ -219,6 +221,8 @@ export class WorkflowHandler {
 }
 
 const isText = (value: unknown): value is string => typeof value === "string" && value !== "";
+const isNextSteps = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.length > 0 && value.every(isText);
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -246,7 +250,7 @@ function parseCall(body: Uint8Array): Record<string, unknown> {
 }
 
 /** Refuses an answer Custd would refuse: once saved, every retry would get it again. */
-function encodeAnswer(answer: WorkflowStepAnswer): string {
+function encodeAnswer(answer: WorkflowStepAnswer, nextSteps: string[]): string {
   const { output, next, progress, repeat } = answer;
   if (progress && (progress.done < 0 || (progress.total ?? 0) < 0)) {
     throw invalidAnswer("progress counts cannot be negative");
@@ -259,6 +263,8 @@ function encodeAnswer(answer: WorkflowStepAnswer): string {
       throw invalidAnswer(`afterSeconds must be 0 to ${MAX_AFTER_SECONDS}`);
     }
     checkSize(position, MAX_POSITION_BYTES, "the position is larger than 4 KB");
+  } else if (next ? !nextSteps.includes(next) : nextSteps.length > 1) {
+    throw invalidAnswer(`next must be one of: ${nextSteps.join(", ")}`);
   }
   return JSON.stringify({ output, next, progress, repeat });
 }

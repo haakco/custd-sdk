@@ -14,7 +14,7 @@
       "project-secrets.openapi.yaml": "a3d54c8a454788b50cacff0687c4a98ae47b956f2df7fdd7114da2dd76000af6",
       "schema-registry.openapi.yaml": "eb7f1e2cd3ffcca497321ef2f0e1828a61e438bd699be60d0821b0a068e5c20c",
       "support-api.openapi.yaml": "aaa9a4ffd46ab5b1984aae9912347e0e7811370b88ccc1db87dd126569a2ed0d",
-      "workflow-api.openapi.yaml": "c67518e057abf63bd2d360f91c7f89de708a4783243ea5d0227f9805712988f9"
+      "workflow-api.openapi.yaml": "e6510f0b63f8b1032dd9ce898630558db46c5107178715e36c40fd6134ca27aa"
     }
   },
   "operations": [

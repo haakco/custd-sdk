@@ -18,7 +18,7 @@ use Orchestra\Testbench\TestCase;
 /** The route hands the raw body and both signature headers to the SDK's handler, and sends its answer. */
 final class AnswerWorkflowCallsTest extends TestCase
 {
-    private const BODY = '{"type":"step","repeatKey":"run-1:1","attempt":1,"runUuid":"run-1","workflowKey":"backup",'
+    private const BODY = '{"type":"step","repeatKey":"run-1:1","attempt":1,"nextSteps":["end"],"runUuid":"run-1","workflowKey":"backup",'
         . '"workflowVersion":1,"stepKey":"copy","input":{"site":"Café"}}';
 
     protected function setUp(): void

@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
+	"strings"
 	"sync"
 )
 
@@ -27,12 +29,14 @@ const (
 // WorkflowStepCall is one step of a run that Custd asks your app to do.
 type WorkflowStepCall struct {
 	// RepeatKey is the same for every attempt at this step.
-	RepeatKey       string `json:"repeatKey"`
-	Attempt         int64  `json:"attempt"`
-	RunUUID         string `json:"runUuid"`
-	WorkflowKey     string `json:"workflowKey"`
-	WorkflowVersion int64  `json:"workflowVersion"`
-	StepKey         string `json:"stepKey"`
+	RepeatKey string `json:"repeatKey"`
+	Attempt   int64  `json:"attempt"`
+	// NextSteps are the steps the answer may name as Next. "end" finishes the run.
+	NextSteps       []string `json:"nextSteps"`
+	RunUUID         string   `json:"runUuid"`
+	WorkflowKey     string   `json:"workflowKey"`
+	WorkflowVersion int64    `json:"workflowVersion"`
+	StepKey         string   `json:"stepKey"`
 	// Reference is your id for what the run is about, when the run was started with one.
 	Reference string `json:"reference,omitempty"`
 	// Input is what the run was started with.
@@ -79,7 +83,7 @@ type WorkflowStepRepeat struct {
 type WorkflowStepAnswer struct {
 	// Output is any JSON up to 64 KB. The next step receives it as PreviousOutput.
 	Output any `json:"output,omitempty"`
-	// Next is the step to take next. Required when the step has several.
+	// Next is one of the NextSteps of the call. Required when there are several.
 	Next     string            `json:"next,omitempty"`
 	Progress *WorkflowProgress `json:"progress,omitempty"`
 	// Repeat asks for this step again. Leave Output and Next out with it.
@@ -300,7 +304,7 @@ func (h *WorkflowHandler) prove(challenge string) ([]byte, error) {
 
 func (h *WorkflowHandler) step(ctx context.Context, body []byte) ([]byte, error) {
 	var call WorkflowStepCall
-	if err := json.Unmarshal(body, &call); err != nil || call.RepeatKey == "" {
+	if err := json.Unmarshal(body, &call); err != nil || call.RepeatKey == "" || len(call.NextSteps) == 0 {
 		return nil, errWorkflowRequest
 	}
 	if h.config.Step == nil {
@@ -338,7 +342,7 @@ func (h *WorkflowHandler) once(ctx context.Context, call *WorkflowStepCall) ([]b
 	if err != nil {
 		return nil, err
 	}
-	body, err := encodeWorkflowAnswer(&answer)
+	body, err := encodeWorkflowAnswer(&answer, call.NextSteps)
 	if err != nil {
 		return nil, err
 	}
@@ -363,7 +367,7 @@ type workflowRepeatBody struct {
 }
 
 // encodeWorkflowAnswer refuses an answer Custd would refuse: once saved, every retry would get it again.
-func encodeWorkflowAnswer(answer *WorkflowStepAnswer) ([]byte, error) {
+func encodeWorkflowAnswer(answer *WorkflowStepAnswer, nextSteps []string) ([]byte, error) {
 	if progress := answer.Progress; progress != nil && (progress.Done < 0 || progress.Total < 0) {
 		return nil, invalidWorkflowAnswer("progress counts cannot be negative", nil)
 	}
@@ -376,8 +380,18 @@ func encodeWorkflowAnswer(answer *WorkflowStepAnswer) ([]byte, error) {
 		if body.Repeat, err = encodeWorkflowRepeat(&body, answer.Repeat); err != nil {
 			return nil, err
 		}
+	} else if err := checkWorkflowNext(answer.Next, nextSteps); err != nil {
+		return nil, err
 	}
 	return json.Marshal(body)
+}
+
+// checkWorkflowNext lets an answer leave the next step out only when there is one.
+func checkWorkflowNext(next string, nextSteps []string) error {
+	if next == "" && len(nextSteps) == 1 || slices.Contains(nextSteps, next) {
+		return nil
+	}
+	return invalidWorkflowAnswer("next must be one of: "+strings.Join(nextSteps, ", "), nil)
 }
 
 func encodeWorkflowRepeat(answer *workflowAnswerBody, repeat *WorkflowStepRepeat) (*workflowRepeatBody, error) {

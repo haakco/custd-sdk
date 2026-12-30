@@ -126,7 +126,7 @@ final readonly class Handler
         if ($saved !== null) {
             return $saved;
         }
-        $answer = ($this->step)($call)->encode();
+        $answer = ($this->step)($call)->encode($call->nextSteps);
         try {
             $this->results->save($call->repeatKey, $answer);
         } catch (\Throwable $error) {

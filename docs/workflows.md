@@ -49,7 +49,7 @@ A step returns one answer:
 | Field | Meaning |
 | --- | --- |
 | `output` | What the next step receives as `previousOutput`. At most 64 KB. |
-| `next` | The step to go to, when the definition allows more than one. |
+| `next` | One of the `nextSteps` of the call. Needed when there are several. |
 | `progress` | `done`, `total` and `message`, which people see. |
 | `repeat` | Not finished: call this step again, after `afterSeconds`, with this `position`. |
 

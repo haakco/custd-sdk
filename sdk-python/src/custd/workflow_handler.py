@@ -40,6 +40,8 @@ class WorkflowStepCall:
     repeat_key: str
     """The same for every attempt at this step."""
     attempt: int
+    next_steps: list[str]
+    """The steps the answer may name as ``next``. ``end`` finishes the run."""
     run_uuid: str
     workflow_key: str
     workflow_version: int
@@ -101,7 +103,7 @@ class WorkflowStepAnswer:
     output: Any = None
     """Any JSON up to 64 KB. The next step receives it as ``previous_output``."""
     next: str | None = None
-    """The step to take next. Required when the step has several."""
+    """One of the ``next_steps`` of the call. Required when there are several."""
     progress: WorkflowProgress | None = None
     repeat: WorkflowStepRepeat | None = None
     """Asks for this step again. Leave ``output`` and ``next`` out with it."""
@@ -262,7 +264,7 @@ class WorkflowHandler:
             return self._prove(call.get("challenge"))
         if not _is_text(call.get("repeatKey")):
             raise _invalid_request()
-        if kind == "step":
+        if kind == "step" and _is_next_steps(call.get("nextSteps")):
             return self._once(_step_call(call))
         if kind == "review_decision" and isinstance(call.get("decision"), dict):
             return self._decide(_decision_call(call))
@@ -282,7 +284,7 @@ class WorkflowHandler:
         saved = _reach_store(lambda: results.find(call.repeat_key))
         if saved is not None:
             return saved
-        answer = _encode_answer(step(call))
+        answer = _encode_answer(step(call), call.next_steps)
         _reach_store(lambda: results.save(call.repeat_key, answer))
         return answer
 
@@ -311,6 +313,10 @@ def _is_text(value: object) -> bool:
     return isinstance(value, str) and value != ""
 
 
+def _is_next_steps(value: object) -> bool:
+    return isinstance(value, list) and value != [] and all(_is_text(step) for step in value)
+
+
 def _json(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
 
@@ -329,6 +335,7 @@ def _step_call(call: dict[str, Any]) -> WorkflowStepCall:
     return WorkflowStepCall(
         repeat_key=call["repeatKey"],
         attempt=call.get("attempt", 0),
+        next_steps=call["nextSteps"],
         run_uuid=call.get("runUuid", ""),
         workflow_key=call.get("workflowKey", ""),
         workflow_version=call.get("workflowVersion", 0),
@@ -353,12 +360,14 @@ def _decision_call(call: dict[str, Any]) -> ReviewDecisionCall:
     )
 
 
-def _encode_answer(answer: WorkflowStepAnswer) -> str:
+def _encode_answer(answer: WorkflowStepAnswer, next_steps: list[str]) -> str:
     """Refuse an answer Custd would refuse: once saved, every retry would get it again."""
     progress = answer.progress
     if progress is not None and (progress.done < 0 or (progress.total or 0) < 0):
         raise _invalid_answer("progress counts cannot be negative")
     _check_size(answer.output, _MAX_OUTPUT_BYTES, "the output is larger than 64 KB; store the data and send its id")
+    if answer.repeat is None and (answer.next not in next_steps if answer.next else len(next_steps) > 1):
+        raise _invalid_answer(f"next must be one of: {', '.join(next_steps)}")
     body = {
         "output": answer.output,
         "next": answer.next or None,

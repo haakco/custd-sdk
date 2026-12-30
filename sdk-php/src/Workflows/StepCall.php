@@ -11,6 +11,7 @@ final readonly class StepCall
 {
     /**
      * @param string $repeatKey The same for every attempt at this step.
+     * @param non-empty-list<string> $nextSteps The steps the answer may name as next. 'end' finishes the run.
      * @param mixed $input What the run was started with.
      * @param string|null $reference Your id for what the run is about, when the run was started with one.
      * @param mixed $previousOutput The output of the last finished call.
@@ -19,6 +20,7 @@ final readonly class StepCall
     public function __construct(
         public string $repeatKey,
         public int $attempt,
+        public array $nextSteps,
         public string $runUuid,
         public string $workflowKey,
         public int $workflowVersion,
@@ -35,6 +37,7 @@ final readonly class StepCall
         return new self(
             Fields::string($payload, 'repeatKey'),
             Fields::integer($payload, 'attempt'),
+            Fields::strings($payload, 'nextSteps') ?: throw CallException::invalidRequest(),
             Fields::string($payload, 'runUuid'),
             Fields::string($payload, 'workflowKey'),
             Fields::integer($payload, 'workflowVersion'),

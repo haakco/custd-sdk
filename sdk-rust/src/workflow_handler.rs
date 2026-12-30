@@ -74,6 +74,8 @@ pub struct WorkflowStepCall {
     /// The same for every attempt at this step.
     pub repeat_key: String,
     pub attempt: i64,
+    /// The steps the answer may name as `next`. `end` finishes the run.
+    pub next_steps: Vec<String>,
     pub run_uuid: String,
     pub workflow_key: String,
     pub workflow_version: i64,
@@ -141,7 +143,7 @@ pub struct WorkflowStepAnswer {
     /// Any JSON up to 64 KB. The next step receives it as `previous_output`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output: Option<Value>,
-    /// The step to take next. Required when the step has several.
+    /// One of the `next_steps` of the call. Required when there are several.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -440,7 +442,7 @@ impl WorkflowHandler {
 
     /// Answers from the saved result, or runs the step and saves its answer first.
     fn once(&self, call: &WorkflowStepCall) -> std::result::Result<String, WorkflowError> {
-        if call.repeat_key.is_empty() {
+        if call.repeat_key.is_empty() || call.next_steps.is_empty() {
             return Err(invalid_request().into());
         }
         let (Some(step), Some(results)) = (&self.config.step, &self.config.results) else {
@@ -449,7 +451,7 @@ impl WorkflowHandler {
         if let Some(saved) = results.find(&call.repeat_key).map_err(store_failed)? {
             return Ok(saved);
         }
-        let answer = encode_answer(&step(call)?)?;
+        let answer = encode_answer(&step(call)?, &call.next_steps)?;
         results
             .save(&call.repeat_key, &answer)
             .map_err(store_failed)?;
@@ -474,7 +476,10 @@ fn typed<T: DeserializeOwned>(call: Value) -> std::result::Result<T, CallFailure
 }
 
 /// Refuses an answer Custd would refuse: once saved, every retry would get it again.
-fn encode_answer(answer: &WorkflowStepAnswer) -> std::result::Result<String, CallFailure> {
+fn encode_answer(
+    answer: &WorkflowStepAnswer,
+    next_steps: &[String],
+) -> std::result::Result<String, CallFailure> {
     if let Some(progress) = &answer.progress
         && (progress.done < 0 || progress.total.unwrap_or_default() < 0)
     {
@@ -485,13 +490,25 @@ fn encode_answer(answer: &WorkflowStepAnswer) -> std::result::Result<String, Cal
             "the output is larger than 64 KB; store the data and send its id",
         ));
     }
-    if let Some(repeat) = &answer.repeat {
-        check_repeat(answer, repeat)?;
+    match &answer.repeat {
+        Some(repeat) => check_repeat(answer, repeat)?,
+        None => check_next(answer.next.as_deref().unwrap_or_default(), next_steps)?,
     }
     serde_json::to_string(answer).map_err(|error| CallFailure {
         source: Some(error.into()),
         ..invalid_answer("the answer cannot be written as JSON")
     })
+}
+
+/// Lets an answer leave the next step out only when there is one.
+fn check_next(next: &str, next_steps: &[String]) -> std::result::Result<(), CallFailure> {
+    if next.is_empty() && next_steps.len() == 1 || next_steps.iter().any(|step| step == next) {
+        return Ok(());
+    }
+    Err(invalid_answer(&format!(
+        "next must be one of: {}",
+        next_steps.join(", ")
+    )))
 }
 
 fn check_repeat(
