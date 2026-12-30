@@ -1,9 +1,22 @@
 import { APP_MODEL_INPUT_SHAPES, APP_MODEL_QUANTITY_KINDS, APP_MODEL_RANGE_DISTRIBUTIONS, } from "@haakco/custd-sdk/browser";
+const QUANTITY_NAME_MAX_LENGTH = 64;
+const QUANTITY_NAME = /^[A-Za-z_](?:[A-Za-z0-9_]| [A-Za-z0-9_])*$/;
 const NUMBER = String.raw `[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?`;
 const POINT = new RegExp(`^${NUMBER}$`, "i");
 const RANGE = new RegExp(`^(${NUMBER})\\s*(?:to|\\.\\.|–|—)\\s*(${NUMBER})$`, "i");
 const PROPORTION = /^(\d+)\s*(?:of|\/)\s*(\d+)$/i;
 const SAMPLE_SEPARATOR = /[\s,;]+/;
+/** Trims surrounding whitespace from a quantity name before validation or saving. */
+export function normalizeModelQuantityName(name) {
+    return name.trim();
+}
+/**
+ * Reports whether `name` is a valid model quantity name: 1 to 64 ASCII characters starting with a
+ * letter or `_`, followed by letters, digits, `_`, or single spaces between words.
+ */
+export function isValidModelQuantityName(name) {
+    return name.length > 0 && name.length <= QUANTITY_NAME_MAX_LENGTH && QUANTITY_NAME.test(name);
+}
 /**
  * Reads the value shorthand: `=a * b` is a formula, `5 to 10` a 90% range shaped by `distribution`,
  * `1 of 5` a proportion, several numbers pasted data, and one number a point. The server checks

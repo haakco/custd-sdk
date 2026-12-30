@@ -9,7 +9,13 @@ import {
   type AppModelVersionCreateRequest,
 } from "@haakco/custd-sdk/browser";
 import { type ClipboardEvent, type CSSProperties, type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { formatModelValue, parseModelValue, rangeDistributionOf } from "./model-shorthand.js";
+import {
+  formatModelValue,
+  isValidModelQuantityName,
+  normalizeModelQuantityName,
+  parseModelValue,
+  rangeDistributionOf,
+} from "./model-shorthand.js";
 import { SafeMarkdown } from "./safe-markdown.js";
 
 export type ModelEditorLabels = {
@@ -59,12 +65,10 @@ const DEFAULT_LABELS: ModelEditorLabels = {
   save: "Save version",
   saving: "Saving…",
   saved: "Saved.",
-  nameInvalid: "Start with a letter or _, then letters, digits or _.",
+  nameInvalid: "Start with a letter or _, then letters, digits, _ or single spaces.",
   nameTaken: "Another quantity has this name.",
   saveFailed: "The version was not saved.",
 };
-
-const NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 
 type Row = {
   id: number;
@@ -310,10 +314,11 @@ function checkRows(
   const quantities: AppModelQuantity[] = [];
   for (const row of rows) {
     const rowErrors: RowErrors = {};
-    if (!NAME.test(row.name)) rowErrors.name = labels.nameInvalid;
-    else if (seen.has(row.name)) rowErrors.name = labels.nameTaken;
-    seen.add(row.name);
-    const base = { name: row.name, ...optional("unit", row.unit), ...optional("description", row.description) };
+    const name = normalizeModelQuantityName(row.name);
+    if (!isValidModelQuantityName(name)) rowErrors.name = labels.nameInvalid;
+    else if (seen.has(name)) rowErrors.name = labels.nameTaken;
+    seen.add(name);
+    const base = { name, ...optional("unit", row.unit), ...optional("description", row.description) };
     if (row.bound) {
       quantities.push({ ...base, kind: APP_MODEL_QUANTITY_KINDS.input, input: row.bound });
     } else {
@@ -338,7 +343,7 @@ function placeFieldErrors(error: unknown, rows: Row[]): Record<number, RowErrors
   const fieldErrors = error instanceof AppItemError ? (error.problem?.fieldErrors ?? []) : [];
   const placed: Record<number, RowErrors> = {};
   for (const fieldError of fieldErrors) {
-    const row = rows.find((candidate) => candidate.name === fieldError.subject);
+    const row = rows.find((candidate) => normalizeModelQuantityName(candidate.name) === fieldError.subject);
     if (!row) continue;
     const slot = fieldError.field === "name" ? "name" : "value";
     placed[row.id] = { ...placed[row.id], [slot]: fieldError.message };

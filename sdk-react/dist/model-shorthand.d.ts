@@ -14,6 +14,13 @@ export type ModelValueParse = {
     ok: false;
     message: string;
 };
+/** Trims surrounding whitespace from a quantity name before validation or saving. */
+export declare function normalizeModelQuantityName(name: string): string;
+/**
+ * Reports whether `name` is a valid model quantity name: 1 to 64 ASCII characters starting with a
+ * letter or `_`, followed by letters, digits, `_`, or single spaces between words.
+ */
+export declare function isValidModelQuantityName(name: string): boolean;
 /**
  * Reads the value shorthand: `=a * b` is a formula, `5 to 10` a 90% range shaped by `distribution`,
  * `1 of 5` a proportion, several numbers pasted data, and one number a point. The server checks
