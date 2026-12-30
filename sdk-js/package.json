@@ -39,6 +39,14 @@
       "import": "./dist/mobile-error-capture.js",
       "default": "./dist/mobile-error-capture.js"
     },
+    "./tracing": {
+      "types": "./dist/tracing.d.ts",
+      "workerd": "./dist/tracing.js",
+      "browser": "./dist/server-only.js",
+      "react-native": "./dist/server-only.js",
+      "import": "./dist/tracing.js",
+      "default": "./dist/tracing.js"
+    },
     "./testing": {
       "types": "./dist/testing.d.ts",
       "import": "./dist/testing.js",

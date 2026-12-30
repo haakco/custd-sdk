@@ -43,6 +43,23 @@ describe("published package integrity", () => {
     expect([...mobile.matchAll(/from "(.+?)"/gu)].map((match) => match[1])).toEqual(["./error-capture.js"]);
   });
 
+  it("offers tracing on its own, and to servers only", () => {
+    const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    const entry = manifest.exports["./tracing"];
+    // The first condition that a runtime knows counts, and a Worker's bundler also knows "browser".
+    expect(Object.keys(entry)).toEqual(["types", "workerd", "browser", "react-native", "import", "default"]);
+    expect(entry.workerd).toBe("./dist/tracing.js");
+    expect([entry.browser, entry["react-native"]]).toEqual(["./dist/server-only.js", "./dist/server-only.js"]);
+
+    const importsOf = (file: string) => {
+      const source = readFileSync(new URL(`../dist/${file}`, import.meta.url), "utf8");
+      return [...source.matchAll(/from "(.+?)"/gu)].map((match) => match[1]);
+    };
+    expect(importsOf("tracing.js")).toEqual(["node:async_hooks", "./tracing-client.js"]);
+    expect(importsOf("tracing-client.js")).toEqual(["./secure-url.js", "./tracing-ids.js", "./tracing-sql.js"]);
+    expect(["secure-url.js", "tracing-ids.js", "tracing-sql.js"].flatMap(importsOf)).toEqual([]);
+  });
+
   it("ships committed dist entrypoints for GitHub installs", () => {
     expect(existsSync(new URL("../dist/index.js", import.meta.url))).toBe(true);
     expect(existsSync(new URL("../dist/browser.js", import.meta.url))).toBe(true);
