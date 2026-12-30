@@ -1021,6 +1021,8 @@ types:
   admin-api:SiteEncryptionEndpointService: Admin\SiteDomain\EncryptionService
   admin-api:MCPApprovalSummaryStatus: Admin\MCPApproval\MCPApprovalStatus
   # A client's own systems and stored metrics.
+  analytics-api:EnvelopeListLogRule: Analytics\Telemetry\LogRuleListResponse
+  analytics-api:ServiceSystemKind: Analytics\Telemetry\SystemKind
   analytics-api:ClientSystem: Analytics\Telemetry\System
   analytics-api:ClientSystemKind: Analytics\Telemetry\SystemKind
   analytics-api:ListTelemetrySystemsKind: Analytics\Telemetry\SystemKind
@@ -1958,7 +1960,7 @@ types:
   analytics-api:EmailDeliveryRecipientDeliveryRoute: Reporting\EmailDeliveryRoute
   analytics-api:EmailDeliveryRecipientOutcome: Reporting\EmailDeliveryOutcome
   analytics-api:EmailDeliveryRecipients: Reporting\EmailDeliveryRecipients
-  analytics-api:EnvelopeListLogEntry: Analytics\Telemetry\LogSearchResponse
+  analytics-api:LogPage: Analytics\Telemetry\LogSearchResponse
   analytics-api:EnvelopeListSavedQuery: Analytics\Telemetry\SavedQueryListResponse
   analytics-api:EnvelopeListServiceDependency: Analytics\Telemetry\ServiceDependencyListResponse
   analytics-api:EnvelopeListTraceSummary: Analytics\Telemetry\TraceSearchResponse

@@ -41,8 +41,14 @@ function formatErrorCaptureEvent(request, config, frames) {
         ...(config.release === undefined ? {} : { release: config.release }),
         ...(request.correlationId && ulid.test(request.correlationId) ? { correlationId: request.correlationId } : {}),
         ...(request.userKeyHash === undefined ? {} : { userKeyHash: request.userKeyHash }),
+        ...traceOf(request),
         ...(message ? { message } : {}),
     };
+}
+function traceOf({ traceId, spanId }) {
+    if (!traceId || !hex32.test(traceId))
+        return {};
+    return spanId && hex16.test(spanId) ? { traceId, spanId } : { traceId };
 }
 /** Pure lowercase SHA-256 hex digest of a trimmed non-empty user key (no node:crypto import). */
 export function hashUserKey(key) {
@@ -222,6 +228,16 @@ export class ErrorCaptureClient {
                 sdk: { name: "custd.javascript", version: SDK_VERSION },
                 ...(capture.userKeyHash === undefined ? {} : { user: { id: capture.userKeyHash } }),
                 ...(Object.keys(tags).length > 0 ? { tags } : {}),
+                ...(capture.traceId === undefined
+                    ? {}
+                    : {
+                        contexts: {
+                            trace: {
+                                trace_id: capture.traceId,
+                                ...(capture.spanId === undefined ? {} : { span_id: capture.spanId }),
+                            },
+                        },
+                    }),
                 exception: {
                     values: [
                         {
@@ -282,6 +298,8 @@ const eventFields = new Set([
     "correlationId",
     "userKeyHash",
     "message",
+    "traceId",
+    "spanId",
 ]);
 const frameFields = new Set(["filename", "function", "lineno", "colno", "in_app"]);
 const integerWithin = (value, low, high) => typeof value === "number" && Number.isInteger(value) && value >= low && value <= high;
@@ -307,6 +325,8 @@ function validErrorCaptureEvent(value) {
         optionalMatch(event.eventId, /^[a-f0-9]{32}$/u) &&
         optionalMatch(event.correlationId, ulid) &&
         optionalMatch(event.userKeyHash, hex64) &&
+        optionalMatch(event.traceId, hex32) &&
+        optionalMatch(event.spanId, hex16) &&
         optionalMessage(event.message) &&
         Array.isArray(event.frames) &&
         event.frames.length <= maxFrames &&

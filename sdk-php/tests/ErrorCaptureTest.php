@@ -410,6 +410,19 @@ final class ErrorCaptureTest extends TestCase
         self::assertSame(str_repeat('é', 1024), CaptureEvent::fromArray([...$fixture, 'message' => str_repeat('é', 1024)])->message);
     }
 
+    public function test_an_error_carries_the_trace_it_happened_in(): void
+    {
+        $fixture = self::fixture('error-capture-relay.json');
+        $trace = ['trace' => ['trace_id' => $fixture['traceId'], 'span_id' => $fixture['spanId']]];
+        $raise = static fn (?string $traceId) => self::sentEvent(static fn (Client $client) => $client->captureException(
+            new CaptureRequest(new \RuntimeException('private'), traceId: $traceId, spanId: $fixture['spanId']),
+        ));
+
+        self::assertSame($trace, $raise($fixture['traceId'])['contexts']);
+        self::assertArrayNotHasKey('contexts', $raise('user@example.test'));
+        self::assertSame($trace, self::sentEvent(static fn (Client $client) => $client->captureEvent(CaptureEvent::fromArray($fixture)))['contexts']);
+    }
+
     public function test_messages_redact_the_shared_examples_and_keep_diagnostic_text(): void
     {
         $fixture = self::fixture('error-message-redaction.json');

@@ -1,8 +1,10 @@
 use custd_sdk::{
-    ResourceUsageRange, ResourceUsageSpeed, TelemetryIncidentContext, TelemetryIncidentRequest,
-    TelemetryLogContextRequest, TelemetryLogEntryPage, TelemetryLogFilter,
-    TelemetryMetricLabelsQuery, TelemetryMetricLabelsResult, TelemetryMetricListQuery,
-    TelemetryMetricPage, TelemetryMetricQuery, TelemetryMetricSeriesResult, TelemetryRoute,
+    AgentUsage, LogRule, LogRuleDefinition, LogRuleMatch, LogRuleMatchBy, LogRulePage,
+    LogRulePreview, ResourceUsageRange, ResourceUsageSpeed, TelemetryFindingsReport,
+    TelemetryIncidentContext, TelemetryIncidentRequest, TelemetryLogContextRequest,
+    TelemetryLogEntryPage, TelemetryLogFilter, TelemetryMetricLabelsQuery,
+    TelemetryMetricLabelsResult, TelemetryMetricListQuery, TelemetryMetricPage,
+    TelemetryMetricQuery, TelemetryMetricSeriesResult, TelemetryReleaseComparison, TelemetryRoute,
     TelemetryRuntimeHealthLookup, TelemetryRuntimeHealthResult, TelemetrySavedQuery,
     TelemetrySavedQueryPage, TelemetryServiceDependencyPage, TelemetrySystemKind,
     TelemetrySystemListQuery, TelemetrySystemLive, TelemetrySystemPage, TelemetrySystemUsage,
@@ -12,6 +14,20 @@ use custd_sdk::{
 
 use super::round_trip;
 use crate::{Row, bodiless, row};
+
+fn job_done() -> LogRuleDefinition {
+    LogRuleDefinition {
+        r#match: LogRuleMatch {
+            by: LogRuleMatchBy::Event,
+            value: "job.done".to_owned(),
+            field: None,
+        },
+        number: None,
+        service: None,
+        split_by: None,
+        unit: None,
+    }
+}
 
 pub fn rows() -> Vec<Row> {
     vec![
@@ -145,6 +161,59 @@ pub fn rows() -> Vec<Row> {
                 )
             },
             round_trip::<TelemetrySystemUsagePage>,
+        ),
+        row(
+            "analytics-api GET /api/v1/telemetry/agent-usage",
+            "/api/v1/telemetry/agent-usage?days=30&harness=claude-code&model=m-1&repository=acme%2Fshop",
+            |c| {
+                drop(c.custd.get_agent_usage(
+                    Some(30),
+                    Some("claude-code"),
+                    Some("m-1"),
+                    Some("acme/shop"),
+                ))
+            },
+            round_trip::<AgentUsage>,
+        ),
+        row(
+            "analytics-api GET /api/v1/telemetry/findings",
+            "/api/v1/telemetry/findings?windowHours=48&service=api",
+            |c| drop(c.custd.list_telemetry_findings(Some(48), Some("api"))),
+            round_trip::<TelemetryFindingsReport>,
+        ),
+        row(
+            "analytics-api GET /api/v1/telemetry/releases/compare",
+            "/api/v1/telemetry/releases/compare?windowHours=48&release=v1&repository=acme%2Fshop",
+            |c| {
+                drop(
+                    c.custd
+                        .compare_telemetry_release(Some(48), Some("v1"), Some("acme/shop")),
+                )
+            },
+            round_trip::<TelemetryReleaseComparison>,
+        ),
+        row(
+            "analytics-api GET /api/v1/telemetry/log-rules",
+            "/api/v1/telemetry/log-rules",
+            |c| drop(c.custd.list_log_rules()),
+            round_trip::<LogRulePage>,
+        ),
+        row(
+            "analytics-api POST /api/v1/telemetry/log-rules/preview",
+            "/api/v1/telemetry/log-rules/preview?windowHours=48",
+            |c| drop(c.custd.preview_log_rule(&job_done(), Some(48))),
+            round_trip::<LogRulePreview>,
+        ),
+        row(
+            "analytics-api PUT /api/v1/telemetry/log-rules/{name}",
+            "/api/v1/telemetry/log-rules/jobs.done",
+            |c| drop(c.custd.save_log_rule("jobs.done", &job_done())),
+            round_trip::<LogRule>,
+        ),
+        bodiless(
+            "analytics-api DELETE /api/v1/telemetry/log-rules/{name}",
+            "/api/v1/telemetry/log-rules/jobs.done",
+            |c| drop(c.custd.delete_log_rule("jobs.done")),
         ),
         row(
             "analytics-api GET /api/v1/telemetry/dependencies",

@@ -9324,6 +9324,78 @@
     "parquetUriCount",
     "message"
   ],
+  "Analytics\\Telemetry\\AgentFigures": [
+    "cachedShare",
+    "costUsd",
+    "sessions",
+    "tokens"
+  ],
+  "Analytics\\Telemetry\\AgentTokens": [
+    "cacheRead",
+    "cacheWrite",
+    "input",
+    "output",
+    "total",
+    "untyped"
+  ],
+  "Analytics\\Telemetry\\AgentToolUsage": [
+    "harness",
+    "tool",
+    "calls",
+    "server",
+    "tokens"
+  ],
+  "Analytics\\Telemetry\\AgentUsage": [
+    "days",
+    "from",
+    "harnesses",
+    "models",
+    "notMeasured",
+    "repositories",
+    "to",
+    "tools",
+    "totals"
+  ],
+  "Analytics\\Telemetry\\AgentUsageBlank": [
+    "figure",
+    "reason"
+  ],
+  "Analytics\\Telemetry\\AgentUsageDay": [
+    "day",
+    "cachedShare",
+    "costUsd",
+    "sessions",
+    "tokens"
+  ],
+  "Analytics\\Telemetry\\AgentUsageLine": [
+    "name",
+    "cachedShare",
+    "costUsd",
+    "sessions",
+    "tokens"
+  ],
+  "Analytics\\Telemetry\\ComparedWindow": [
+    "hours",
+    "startedAt"
+  ],
+  "Analytics\\Telemetry\\Finding": [
+    "code",
+    "count",
+    "serviceName",
+    "severity",
+    "summary",
+    "threshold",
+    "value",
+    "method",
+    "route",
+    "subject"
+  ],
+  "Analytics\\Telemetry\\FindingsReport": [
+    "checkedRoutes",
+    "data",
+    "from",
+    "to"
+  ],
   "Analytics\\Telemetry\\IncidentContext": [
     "anchor",
     "trace",
@@ -9331,7 +9403,18 @@
     "health",
     "dependencies",
     "nextCalls",
-    "sourceNotes"
+    "sourceNotes",
+    "errors",
+    "systems"
+  ],
+  "Analytics\\Telemetry\\IncidentError": [
+    "eventCount",
+    "issueUuid",
+    "lastSeenAt",
+    "siteUuid",
+    "state",
+    "title",
+    "lastRelease"
   ],
   "Analytics\\Telemetry\\IncidentRequest": [
     "traceId",
@@ -9370,12 +9453,63 @@
     "limit",
     "cursor"
   ],
+  "Analytics\\Telemetry\\LogRule": [
+    "createdAt",
+    "match",
+    "metrics",
+    "name",
+    "updatedAt",
+    "number",
+    "service",
+    "splitBy",
+    "unit"
+  ],
+  "Analytics\\Telemetry\\LogRuleDefinition": [
+    "match",
+    "number",
+    "service",
+    "splitBy",
+    "unit"
+  ],
+  "Analytics\\Telemetry\\LogRuleListResponse": [
+    "count",
+    "data",
+    "hasMore",
+    "source",
+    "cursor"
+  ],
+  "Analytics\\Telemetry\\LogRuleMatch": [
+    "by",
+    "value",
+    "field"
+  ],
+  "Analytics\\Telemetry\\LogRulePreview": [
+    "from",
+    "lines",
+    "matched",
+    "splitValues",
+    "to",
+    "withoutNumber"
+  ],
+  "Analytics\\Telemetry\\LogRulePreviewLine": [
+    "body",
+    "serviceName",
+    "timestamp",
+    "commitSha",
+    "environment",
+    "number",
+    "route",
+    "severity",
+    "split",
+    "traceId"
+  ],
   "Analytics\\Telemetry\\LogSearchResponse": [
     "data",
     "count",
     "hasMore",
     "source",
-    "cursor"
+    "cursor",
+    "completeFrom"
   ],
   "Analytics\\Telemetry\\Metric": [
     "kind",
@@ -9456,9 +9590,30 @@
     "source",
     "cursor"
   ],
+  "Analytics\\Telemetry\\Release": [
+    "commit",
+    "name",
+    "recordedAt",
+    "repository"
+  ],
+  "Analytics\\Telemetry\\ReleaseComparison": [
+    "newErrors",
+    "release",
+    "returningErrors",
+    "services",
+    "window",
+    "worseRoutes",
+    "notes",
+    "previous"
+  ],
   "Analytics\\Telemetry\\Route": [
     "route",
     "method"
+  ],
+  "Analytics\\Telemetry\\RouteFigures": [
+    "requests",
+    "errorRate",
+    "p95Ms"
   ],
   "Analytics\\Telemetry\\RuntimeHealth": [
     "serviceName",
@@ -9521,6 +9676,15 @@
     "source",
     "cursor"
   ],
+  "Analytics\\Telemetry\\ServiceSystem": [
+    "kind",
+    "limits",
+    "name",
+    "peaks",
+    "systemId",
+    "events",
+    "part"
+  ],
   "Analytics\\Telemetry\\SlowSQL": [
     "count",
     "maxMs",
@@ -9531,6 +9695,11 @@
     "reason",
     "source",
     "state"
+  ],
+  "Analytics\\Telemetry\\SpanEvent": [
+    "name",
+    "timestamp",
+    "attributes"
   ],
   "Analytics\\Telemetry\\SpanRecord": [
     "spanId",
@@ -9546,7 +9715,11 @@
     "codeFunction",
     "codeLine",
     "codePath",
-    "commitSha"
+    "commitSha",
+    "events",
+    "kind",
+    "name",
+    "statusMessage"
   ],
   "Analytics\\Telemetry\\System": [
     "id",
@@ -9623,6 +9796,15 @@
     "statusCode",
     "commitSha",
     "releaseName"
+  ],
+  "Analytics\\Telemetry\\WorseRoute": [
+    "after",
+    "before",
+    "failsMore",
+    "route",
+    "serviceName",
+    "slower",
+    "method"
   ],
   "Analytics\\TimingSummary": [
     "eventLagP50Ms",

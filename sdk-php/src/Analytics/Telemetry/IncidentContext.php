@@ -19,6 +19,8 @@ final readonly class IncidentContext
      * @param list<ServiceDependency> $dependencies
      * @param list<string> $nextCalls
      * @param list<SourceNote> $sourceNotes Sources that are missing or need a caution, and why.
+     * @param list<IncidentError> $errors Error issues whose latest event has this trace.
+     * @param list<ServiceSystem> $systems Where the service ran, around that time.
      */
     public function __construct(
         public string $anchor,
@@ -28,6 +30,8 @@ final readonly class IncidentContext
         public array $dependencies = [],
         public array $nextCalls = [],
         public array $sourceNotes = [],
+        public array $errors = [],
+        public array $systems = [],
     ) {
     }
 
@@ -41,6 +45,8 @@ final readonly class IncidentContext
             array_map(ServiceDependency::fromPayload(...), Fields::optionalObjects($payload, 'dependencies') ?? []),
             Fields::optionalStrings($payload, 'nextCalls') ?? [],
             array_map(SourceNote::fromPayload(...), Fields::optionalObjects($payload, 'sourceNotes') ?? []),
+            array_map(IncidentError::fromPayload(...), Fields::optionalObjects($payload, 'errors') ?? []),
+            array_map(ServiceSystem::fromPayload(...), Fields::optionalObjects($payload, 'systems') ?? []),
         );
     }
 }

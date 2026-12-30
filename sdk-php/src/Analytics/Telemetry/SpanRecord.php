@@ -13,6 +13,10 @@ use HaakCo\Custd\Fields;
  */
 final readonly class SpanRecord
 {
+    /**
+     * @param list<SpanEvent> $events
+     * @param string|null $kind server, client, producer, consumer or internal.
+     */
     public function __construct(
         public string $spanId,
         public string $serviceName,
@@ -28,6 +32,10 @@ final readonly class SpanRecord
         public ?int $codeLine = null,
         public ?string $codePath = null,
         public ?string $commitSha = null,
+        public array $events = [],
+        public ?string $kind = null,
+        public ?string $name = null,
+        public ?string $statusMessage = null,
     ) {
     }
 
@@ -48,6 +56,10 @@ final readonly class SpanRecord
             Fields::optionalInteger($payload, 'codeLine'),
             Fields::optionalString($payload, 'codePath'),
             Fields::optionalString($payload, 'commitSha'),
+            array_map(SpanEvent::fromPayload(...), Fields::optionalObjects($payload, 'events') ?? []),
+            Fields::optionalString($payload, 'kind'),
+            Fields::optionalString($payload, 'name'),
+            Fields::optionalString($payload, 'statusMessage'),
         );
     }
 }

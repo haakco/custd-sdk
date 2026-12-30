@@ -35,6 +35,7 @@ FREE_FORM: dict[str, str] = {
     "AppProcessingJob.extractedMetadata": "the description leaves it open: facts read from the document, by its type",
     "PredictionVersion.definition": "the description leaves it open: the rules differ by kind of prediction",
     "TelemetrySavedQuery.filter": "SavedQuery.Filter is map[string]any: the saved search's own filter",
+    "TelemetrySpanEvent.attributes": "SpanEvent.Attributes is map[string]any: whatever the app put on the event",
     "CapturedMessage.headers": "captured notification headers map[string]any",
     "CapturedMessage.metadata": "captured notification metadata map[string]any",
     "InAppNotification.metadata": "in-app notification metadata map[string]any",

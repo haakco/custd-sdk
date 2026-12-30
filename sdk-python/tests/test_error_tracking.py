@@ -232,6 +232,21 @@ class ErrorCaptureMessageScrubbingTest(unittest.TestCase):
         self.assertEqual(frames[0]["filename"], pathlib.Path(__file__).name)
         self.assertNotIn("in_app", frames[0])
 
+    def test_an_error_carries_the_trace_it_happened_in(self) -> None:
+        transport = RecordingTransport()
+        client = ErrorCaptureClient(
+            "https://api.example.test", write_key=WRITE_KEY, environment="test", transport=transport
+        )
+        trace_id, span_id = "0123456789abcdef" * 2, "0123456789abcdef"
+        client.capture_exception(ValueError("private"), trace_id=trace_id, span_id=span_id)
+        client.capture_exception(ValueError("private"), trace_id="user@example.test", span_id=span_id)
+        relay = json.loads((CONTRACT_FIXTURES / "error-capture-relay.json").read_text(encoding="utf-8"))
+        client.capture_event(relay)
+        sent = [_envelope_payload(body).get("contexts") for body in transport.bodies]
+        trace = {"trace": {"trace_id": trace_id, "span_id": span_id}}
+        self.assertEqual(sent, [trace, None, trace])
+        self.assertEqual(client.capture_event({**relay, "traceId": "user@example.test"})["outcome"], "rejected")
+
     def test_relayed_frame_keeps_its_function_and_refuses_wrong_types(self) -> None:
         transport = RecordingTransport()
         client = ErrorCaptureClient(

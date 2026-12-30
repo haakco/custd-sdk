@@ -9,12 +9,13 @@ namespace HaakCo\Custd\Analytics\Telemetry;
 use HaakCo\Custd\Fields;
 
 /**
- * Envelope list log entry.
+ * Log page.
  */
 final readonly class LogSearchResponse
 {
     /**
      * @param list<LogEntry> $data
+     * @param string|null $completeFrom No match after this time is missing. Send the cursor for older ones.
      */
     public function __construct(
         public array $data,
@@ -22,6 +23,7 @@ final readonly class LogSearchResponse
         public bool $hasMore,
         public string $source,
         public ?string $cursor = null,
+        public ?string $completeFrom = null,
     ) {
     }
 
@@ -33,6 +35,7 @@ final readonly class LogSearchResponse
             Fields::boolean($payload, 'hasMore'),
             Fields::string($payload, 'source'),
             Fields::optionalString($payload, 'cursor'),
+            Fields::optionalString($payload, 'completeFrom'),
         );
     }
 }

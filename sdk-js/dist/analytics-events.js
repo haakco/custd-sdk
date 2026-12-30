@@ -5,21 +5,31 @@ import { apiPath, fillLists } from "./request.js";
 const analyticsDashboardSummaryLists = ["loadedDays", "dogfood.sources", "dogfood.metrics"];
 const analyticsEventQueryResponseLists = ["results", "sources"];
 const analyticsEventRangeQueryResponseLists = ["rows", "buckets", "sources"];
+const agentUsageLists = ["days", "harnesses", "models", "repositories", "tools", "notMeasured"];
 const telemetryServiceDependencyListEnvelopeLists = ["data"];
+const telemetryFindingsReportLists = ["data"];
 const telemetryRuntimeHealthResponseLists = ["routes", "routes[].slowSql"];
 const telemetryIncidentContextLists = [
     "dependencies",
+    "errors",
     "health",
     "health[].slowSql",
     "logs",
     "nextCalls",
     "sourceNotes",
+    "systems",
+    "systems[].events",
     "trace.spans",
+    "trace.spans[].events",
 ];
+const logRuleListEnvelopeLists = ["data", "data[].metrics"];
+const logRulePreviewLists = ["lines"];
+const logRuleLists = ["metrics"];
 const telemetryLogListEnvelopeLists = ["data"];
 const telemetryMetricListEnvelopeLists = ["data.metrics"];
 const telemetryMetricLabelsEnvelopeLists = ["data.values"];
 const telemetryMetricSeriesEnvelopeLists = ["data.lines", "data.lines[].labels{}", "data.lines[].points"];
+const telemetryReleaseComparisonLists = ["services", "newErrors", "returningErrors", "worseRoutes", "notes"];
 const telemetrySavedQueryLists = ["filter{}"];
 const telemetrySavedQueryListEnvelopeLists = ["data", "data[].filter{}"];
 const telemetrySystemUsageListEnvelopeLists = [
@@ -33,7 +43,7 @@ const telemetrySystemListEnvelopeLists = ["data"];
 const telemetrySystemLiveLists = ["usage.total.history", "usage.parts", "usage.parts[].history", "usage.recent"];
 const telemetrySystemUsageLists = ["usage.total.history", "usage.parts", "usage.parts[].history", "usage.events"];
 const telemetryTraceListEnvelopeLists = ["data"];
-const telemetryTraceDetailEnvelopeLists = ["data.spans"];
+const telemetryTraceDetailEnvelopeLists = ["data.spans", "data.spans[].events"];
 /** Analytics queries and telemetry reads. */
 export class AnalyticsEventClient {
     constructor(request) {
@@ -60,6 +70,10 @@ export class AnalyticsEventClient {
         const sent = assertAnalyticsRangeQuery(body);
         return assertRangeQueryResponse(fillLists(await this.request("POST", "/analytics/query-range", sent, options), analyticsEventRangeQueryResponseLists));
     }
+    /** Report the tokens, cost and tools of coding agents. */
+    async getAgentUsage(query = {}, options) {
+        return fillLists(await this.request("GET", apiPath("/telemetry/agent-usage", {}, query), undefined, options), agentUsageLists);
+    }
     /** List service dependency edges. */
     async getTelemetryDependencies(query = {}, options) {
         return fillLists(await this.request("GET", apiPath("/telemetry/dependencies", {}, query), undefined, options), telemetryServiceDependencyListEnvelopeLists);
@@ -68,6 +82,10 @@ export class AnalyticsEventClient {
     async eventCount(query, options) {
         return this.request("GET", apiPath("/telemetry/event-count", {}, query), undefined, options);
     }
+    /** List slow and failing routes, slow queries and crashes, the worst first. */
+    async listTelemetryFindings(query = {}, options) {
+        return fillLists(await this.request("GET", apiPath("/telemetry/findings", {}, query), undefined, options), telemetryFindingsReportLists);
+    }
     /** Look up how routes run and how much of that is known. */
     async getTelemetryRuntimeHealth(body, options) {
         return fillLists(await this.request("POST", "/telemetry/health/lookup", body, options), telemetryRuntimeHealthResponseLists);
@@ -75,6 +93,31 @@ export class AnalyticsEventClient {
     /** Get correlated incident context. */
     async getTelemetryIncidentContext(body, options) {
         return fillLists(await this.request("POST", "/telemetry/incidents", body, options), telemetryIncidentContextLists);
+    }
+    /** List the rules that make metrics from log lines. */
+    async listLogRules(options) {
+        return fillLists(await this.request("GET", "/telemetry/log-rules", undefined, options), logRuleListEnvelopeLists);
+    }
+    /**
+     * Try a log rule on stored lines without keeping it.
+     * @param windowHours Hours to look at. 1 to 168. Default 24.
+     */
+    async previewLogRule(body, windowHours, options) {
+        return fillLists(await this.request("POST", apiPath("/telemetry/log-rules/preview", {}, { windowHours }), body, options), logRulePreviewLists);
+    }
+    /**
+     * Create or replace a log rule, for lines that arrive from now on.
+     * @param name Lower-case words with dots, such as orders.paid. The metric is log.orders.paid. At most 100 characters.
+     */
+    async saveLogRule(name, body, options) {
+        return fillLists(await this.request("PUT", apiPath("/telemetry/log-rules/{name}", { name }), body, options), logRuleLists);
+    }
+    /**
+     * Delete a log rule and keep the metrics it made.
+     * @param name Lower-case words with dots, such as orders.paid. The metric is log.orders.paid. At most 100 characters.
+     */
+    async deleteLogRule(name, options) {
+        return this.request("DELETE", apiPath("/telemetry/log-rules/{name}", { name }), undefined, options);
     }
     /** Get log context window. */
     async getTelemetryLogContext(body, options) {
@@ -95,6 +138,10 @@ export class AnalyticsEventClient {
     /** Read one metric over time. */
     async queryTelemetryMetric(body, options) {
         return fillLists(await this.request("POST", "/telemetry/metrics/query", body, options), telemetryMetricSeriesEnvelopeLists);
+    }
+    /** Say which errors and slower routes came with a release. */
+    async compareTelemetryRelease(query = {}, options) {
+        return fillLists(await this.request("GET", apiPath("/telemetry/releases/compare", {}, query), undefined, options), telemetryReleaseComparisonLists);
     }
     /** Save a telemetry query. */
     async upsertTelemetrySavedQuery(body, options) {

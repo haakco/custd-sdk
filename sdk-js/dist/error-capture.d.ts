@@ -66,6 +66,10 @@ export interface CaptureExceptionRequest {
     correlationId?: string;
     /** Lowercase SHA-256 hex digest from hashUserKey(). Never pass raw IDs or emails. */
     userKeyHash?: string;
+    /** W3C trace the error happened in, 32 lowercase hex characters, so Custd can show the request that failed. */
+    traceId?: string;
+    /** W3C span within that trace, 16 lowercase hex characters. */
+    spanId?: string;
 }
 export interface ErrorCaptureResult {
     outcome: "accepted" | "unavailable" | "rejected" | "limited";
@@ -90,6 +94,10 @@ export interface ErrorCaptureEvent {
     release?: string;
     correlationId?: string;
     userKeyHash?: string;
+    /** W3C trace the error happened in, 32 lowercase hex characters, so Custd can show the request that failed. */
+    traceId?: string;
+    /** W3C span within that trace, 16 lowercase hex characters. */
+    spanId?: string;
     /** Scrubbed error message of at most 1024 characters. A relay scrubs it again and may drop it. */
     message?: string;
 }

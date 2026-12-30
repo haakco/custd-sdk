@@ -156,6 +156,8 @@ pub fn rows() -> Vec<Row> {
                         correlation_id: None,
                         message: None,
                         user_key_hash: None,
+                        trace_id: None,
+                        span_id: None,
                     };
                     drop(collector(c).capture_error(&event))
                 },

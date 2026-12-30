@@ -71,6 +71,11 @@ pub struct ErrorCaptureEvent {
     pub correlation_id: Option<String>,
     pub message: Option<String>,
     pub user_key_hash: Option<String>,
+    /// The W3C trace the error happened in, 32 lowercase hex characters, so Custd can show the request that failed.
+    /// A malformed value is ignored.
+    pub trace_id: Option<String>,
+    /// The span within that trace, 16 lowercase hex characters.
+    pub span_id: Option<String>,
 }
 
 struct LimiterState {
@@ -303,7 +308,7 @@ impl SiteCollector {
     /// The three-line envelope: its header with the write-key DSN, the item type, then the event.
     fn error_envelope(&self, event: &ErrorCaptureEvent) -> Result<String> {
         if let Some(hash) = event.user_key_hash.as_deref()
-            && !is_valid_user_key_hash(hash)
+            && !is_lower_hex(hash, 64)
         {
             return Err(Error::InvalidInput(
                 "user_key_hash must be 64 lowercase hex characters".to_owned(),
@@ -352,6 +357,12 @@ impl SiteCollector {
             body["message"] = json!(scrubbed);
             body["exception"]["values"][0]["value"] = json!(scrubbed);
         }
+        if let Some(trace_id) = event.trace_id.as_deref().filter(|id| is_lower_hex(id, 32)) {
+            body["contexts"] = json!({"trace": {"trace_id": trace_id}});
+            if let Some(span_id) = event.span_id.as_deref().filter(|id| is_lower_hex(id, 16)) {
+                body["contexts"]["trace"]["span_id"] = json!(span_id);
+            }
+        }
         if let Some(hash) = &event.user_key_hash {
             body["user"] = json!({"id": hash});
         }
@@ -372,9 +383,9 @@ impl fmt::Debug for SiteCollector {
     }
 }
 
-fn is_valid_user_key_hash(hash: &str) -> bool {
-    hash.len() == 64
-        && hash
+fn is_lower_hex(value: &str, length: usize) -> bool {
+    value.len() == length
+        && value
             .bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }

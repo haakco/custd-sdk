@@ -580,6 +580,7 @@ export const notifyRows: RowArea = {
           state: "open",
           codePath: "src/cases.ts",
           codeFunction: "Case.close",
+          traceId: "trace-1",
           sort: "recent",
           limit: 20,
           cursor: "cursor-1",

@@ -1047,6 +1047,19 @@ types:
   admin-api:SiteEncryptionEndpointService: EncryptionService
   admin-api:MCPApprovalSummaryStatus: MCPApprovalStatus
   # A client's own systems and stored metrics.
+  analytics-api:ComparedWindow: TelemetryComparedWindow
+  analytics-api:Finding: TelemetryFinding
+  analytics-api:FindingSeverity: TelemetryFindingSeverity
+  analytics-api:FindingsReport: TelemetryFindingsReport
+  analytics-api:IncidentError: TelemetryIncidentError
+  analytics-api:Release: TelemetryRelease
+  analytics-api:ReleaseComparison: TelemetryReleaseComparison
+  analytics-api:RouteFigures: TelemetryRouteFigures
+  analytics-api:ServiceSystem: TelemetryServiceSystem
+  analytics-api:SpanEvent: TelemetrySpanEvent
+  analytics-api:WorseRoute: TelemetryWorseRoute
+  analytics-api:EnvelopeListLogRule: LogRuleListResponse
+  analytics-api:ServiceSystemKind: TelemetrySystemKind
   analytics-api:ClientSystem: TelemetrySystem
   analytics-api:ClientSystemKind: TelemetrySystemKind
   analytics-api:ListTelemetrySystemsKind: TelemetrySystemKind
@@ -1815,7 +1828,7 @@ types:
   analytics-api:SpanRecord: TelemetrySpan
   analytics-api:EnvelopeListTraceSummary: TelemetryTraceSearchResponse
   analytics-api:TraceFilter: TelemetryTraceFilter
-  analytics-api:EnvelopeListLogEntry: TelemetryLogSearchResponse
+  analytics-api:LogPage: TelemetryLogSearchResponse
   analytics-api:LogEntry: TelemetryLogEntry
   analytics-api:LogFilter: TelemetryLogFilter
   analytics-api:ContextWindowRequest: {takes: {window: timedelta}, name: TelemetryLogContextRequest}

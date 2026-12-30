@@ -1,9 +1,80 @@
 import { type ApiRequester, type RequestOptions } from "./request.js";
-import type { ResourceUsageLive, ResourceUsageRange, ResourceUsageReport, ResourceUsageSpeed, ResourceUsageState } from "./shared-types.js";
+import type { ResourceUsageEvent, ResourceUsageLimits, ResourceUsageLive, ResourceUsageRange, ResourceUsageReport, ResourceUsageSpeed, ResourceUsageState } from "./shared-types.js";
 /** Active now response. */
 export type AnalyticsActiveNow = {
     activeNow: number;
     windowSeconds: number;
+};
+/** Agent figures. */
+export type AgentFigures = {
+    /** Part of the input that came from the cache, 0 to 1. */
+    cachedShare?: number;
+    /** As the harness works it out. A subscription may cost less. */
+    costUsd?: number;
+    sessions?: number;
+    tokens?: AgentTokens;
+};
+/** Agent tokens. */
+export type AgentTokens = {
+    total: number;
+    /** Input. Harnesses that count the cache apart leave it out here. */
+    input: number;
+    cacheRead: number;
+    cacheWrite: number;
+    output: number;
+    /** Tokens of a harness that sends only a total. */
+    untyped: number;
+};
+/** Agent tool usage. */
+export type AgentToolUsage = {
+    harness: string;
+    tool: string;
+    calls?: number;
+    /** The MCP server of the tool. */
+    server?: string;
+    /** Tokens of the requests that the harness attributes to the tool. */
+    tokens?: number;
+};
+/** Agent usage. */
+export type AgentUsage = {
+    /** Start of the first UTC day. */
+    from: string;
+    to: string;
+    totals: AgentFigures;
+    days: AgentUsageDay[];
+    harnesses: AgentUsageLine[];
+    models: AgentUsageLine[];
+    repositories: AgentUsageLine[];
+    /** The most used first, at most 50. */
+    tools: AgentToolUsage[];
+    /** What nobody sent. It is unknown, not zero. */
+    notMeasured: AgentUsageBlank[];
+};
+/** Agent usage blank. */
+export type AgentUsageBlank = {
+    figure: string;
+    reason: string;
+};
+/** Agent usage day. */
+export type AgentUsageDay = {
+    day: string;
+    /** Part of the input that came from the cache, 0 to 1. */
+    cachedShare?: number;
+    /** As the harness works it out. A subscription may cost less. */
+    costUsd?: number;
+    sessions?: number;
+    tokens?: AgentTokens;
+};
+/** Agent usage line. */
+export type AgentUsageLine = {
+    /** Empty when the harness did not send it. */
+    name: string;
+    /** Part of the input that came from the cache, 0 to 1. */
+    cachedShare?: number;
+    /** As the harness works it out. A subscription may cost less. */
+    costUsd?: number;
+    sessions?: number;
+    tokens?: AgentTokens;
 };
 /** Analytics events query request. */
 export type AnalyticsEventQueryRequest = {
@@ -88,6 +159,13 @@ export type TelemetrySystemUsage = {
     usage: ResourceUsageReport;
     /** Parts over the 50 one answer holds. */
     omittedParts: number;
+};
+/** Compared window. */
+export type TelemetryComparedWindow = {
+    /** When the release first answered a request, or was recorded. */
+    startedAt: string;
+    /** Whole hours compared after the start, and as many before it. */
+    hours: number;
 };
 /** Context window request. */
 export type TelemetryLogContextRequest = {
@@ -192,9 +270,9 @@ export type TelemetrySystemUsageListEnvelope = {
     source: string;
     cursor?: string;
 };
-/** Envelope list log entry. */
-export type TelemetryLogListEnvelope = {
-    data: TelemetryLogEntry[];
+/** Envelope list log rule. */
+export type LogRuleListEnvelope = {
+    data: LogRule[];
     count: number;
     hasMore: boolean;
     source: string;
@@ -248,17 +326,60 @@ export type TelemetryTraceDetailEnvelope = {
     source: string;
     cursor?: string;
 };
+/** Finding. */
+export type TelemetryFinding = {
+    /** What kind of problem it is, such as telemetry.slow-route. */
+    code: string;
+    severity: TelemetryFindingSeverity;
+    serviceName: string;
+    /** The finding in one sentence. */
+    summary: string;
+    /** Milliseconds, a rate from 0 to 1, or a count, as the code says. */
+    value: number;
+    /** The limit that the value reached. */
+    threshold: number;
+    /** Requests, queries or crashes that the value was made from. */
+    count: number;
+    method?: string;
+    route?: string;
+    /** The query without its values, or the name of the crash. */
+    subject?: string;
+};
+/** Finding severity. */
+export type TelemetryFindingSeverity = "critical" | "warning";
+/** Findings report. */
+export type TelemetryFindingsReport = {
+    data: TelemetryFinding[];
+    from: string;
+    to: string;
+    /** Routes with a record in the window. With 0, no finding means no data. */
+    checkedRoutes: number;
+};
 /** Incident context. */
 export type TelemetryIncidentContext = {
     anchor: string;
     dependencies?: TelemetryServiceDependency[];
+    /** Error issues whose latest event has this trace. */
+    errors?: TelemetryIncidentError[];
     /** One entry for each route, or the worst of a service. */
     health?: TelemetryRuntimeHealth[];
     logs?: TelemetryLogEntry[];
     nextCalls?: string[];
     /** Sources that are missing or need a caution, and why. */
     sourceNotes?: TelemetrySourceNote[];
+    /** Where the service ran, around that time. */
+    systems?: TelemetryServiceSystem[];
     trace?: TelemetryTrace;
+};
+/** Incident error. */
+export type TelemetryIncidentError = {
+    issueUuid: string;
+    siteUuid: string;
+    title: string;
+    state: string;
+    eventCount: number;
+    lastSeenAt: string;
+    lastRelease?: string;
 };
 /** Incident request. */
 export type TelemetryIncidentContextRequest = {
@@ -314,9 +435,86 @@ export type TelemetryLogSearchRequest = {
     limit?: number;
     route?: string;
     serviceName?: string;
+    /** Other words for the same severity match too, such as warning for warn. */
     severity?: string;
     /** End of the window; omitted means now. */
     to?: string;
+    traceId?: string;
+};
+/** Log page. */
+export type TelemetryLogListEnvelope = {
+    data: TelemetryLogEntry[];
+    count: number;
+    hasMore: boolean;
+    source: string;
+    /** No match after this time is missing. Send the cursor for older ones. */
+    completeFrom?: string;
+    cursor?: string;
+};
+/** Log rule. */
+export type LogRule = {
+    name: string;
+    /** The metrics that the rule makes. */
+    metrics: string[];
+    createdAt: string;
+    updatedAt: string;
+    match: LogRuleMatch;
+    /** A field, or a named group of the pattern, that holds a number. At most 128 characters. */
+    number?: string;
+    /** Only lines of this service. At most 255 characters. */
+    service?: string;
+    /** A field or named group to split by. A day keeps 50 values apart. At most 128 characters. */
+    splitBy?: string;
+    /** Unit of the number, such as ms. At most 32 characters. */
+    unit?: string;
+};
+/** Log rule definition. */
+export type LogRuleDefinition = {
+    match: LogRuleMatch;
+    /** A field, or a named group of the pattern, that holds a number. At most 128 characters. */
+    number?: string;
+    /** Only lines of this service. At most 255 characters. */
+    service?: string;
+    /** A field or named group to split by. A day keeps 50 values apart. At most 128 characters. */
+    splitBy?: string;
+    /** Unit of the number, such as ms. At most 32 characters. */
+    unit?: string;
+};
+/** Log rule match. */
+export type LogRuleMatch = {
+    by: LogRuleMatchBy;
+    /** The event name, text, regular expression or value of the field. 1 to 500 characters. */
+    value: string;
+    /** Only with field: its name, such as queue or http.host. At most 128 characters. */
+    field?: string;
+};
+/** Log rule match by. */
+export type LogRuleMatchBy = "event" | "text" | "pattern" | "field";
+/** Log rule preview. */
+export type LogRulePreview = {
+    /** Lines that the rule counts, at most 500. */
+    matched: number;
+    /** The lines after this time were read. */
+    from: string;
+    to: string;
+    /** Counted lines where the rule's number was not found. */
+    withoutNumber: number;
+    /** Different values of the split field. */
+    splitValues: number;
+    /** The newest counted lines. */
+    lines: LogRulePreviewLine[];
+};
+/** Log rule preview line. */
+export type LogRulePreviewLine = {
+    timestamp: string;
+    serviceName: string;
+    body: string;
+    commitSha?: string;
+    environment?: string;
+    number?: number;
+    route?: string;
+    severity?: string;
+    split?: string;
     traceId?: string;
 };
 /** Metric info. */
@@ -348,10 +546,38 @@ export type AnalyticsEventRangeBucket = {
 };
 /** Range bucket source. */
 export type AnalyticsQuerySource = "auto" | "postgres" | "duckdb" | "rollup" | "materialized";
+/** Release. */
+export type TelemetryRelease = {
+    repository: string;
+    name: string;
+    commit: string;
+    recordedAt: string;
+};
+/** Release comparison. */
+export type TelemetryReleaseComparison = {
+    release: TelemetryRelease;
+    window: TelemetryComparedWindow;
+    /** Services whose traces name the release. */
+    services: string[];
+    newErrors: TelemetryIncidentError[];
+    /** Resolved errors that came back. */
+    returningErrors: TelemetryIncidentError[];
+    worseRoutes: TelemetryWorseRoute[];
+    /** What could not be compared, and why. */
+    notes?: string[];
+    /** The release before it in the same repository. */
+    previous?: TelemetryRelease;
+};
 /** Resource usage peaks. */
 export type ResourceUsagePeaks = {
     cpuCores?: number;
     memoryBytes?: number;
+};
+/** Route figures. */
+export type TelemetryRouteFigures = {
+    requests: number;
+    errorRate?: number;
+    p95Ms?: number;
 };
 /** Route key. */
 export type TelemetryRoute = {
@@ -484,6 +710,19 @@ export type TelemetryServiceDependency = {
     p95Ms: number;
     p99Ms: number;
 };
+/** Service system. */
+export type TelemetryServiceSystem = {
+    systemId: string;
+    kind: TelemetrySystemKind;
+    name: string;
+    /** The highest use inside the window. */
+    peaks: ResourceUsagePeaks;
+    limits: ResourceUsageLimits;
+    /** Restarts, and times at the CPU limit. */
+    events?: ResourceUsageEvent[];
+    /** The container of the service, when only that was measured here. */
+    part?: string;
+};
 /** Slow sql shape. */
 export type TelemetrySlowSql = {
     shape: string;
@@ -499,7 +738,7 @@ export type TelemetrySourceNote = {
     reason: string;
 };
 /** Source note source. */
-export type TelemetrySourceNoteSource = "issue" | "trace" | "logs" | "health" | "dependencies";
+export type TelemetrySourceNoteSource = "issue" | "trace" | "errors" | "logs" | "health" | "systems" | "dependencies";
 /** A failed source is not evidence of no data. */
 export type TelemetrySourceNoteState = "failed" | "not_found" | "skipped" | "site_unverified";
 /** Source summary. */
@@ -513,6 +752,12 @@ export type AnalyticsEventSourceSummary = {
     message?: string;
     parquetUriCount?: number;
 };
+/** Span event. */
+export type TelemetrySpanEvent = {
+    timestamp: string;
+    name: string;
+    attributes?: Record<string, unknown>;
+};
 /** Span record. */
 export type TelemetrySpan = {
     spanId: string;
@@ -525,10 +770,15 @@ export type TelemetrySpan = {
     commitSha?: string;
     dbSqlShape?: string;
     dbSystem?: string;
+    events?: TelemetrySpanEvent[];
     httpStatus?: number;
+    /** server, client, producer, consumer or internal. */
+    kind?: string;
+    name?: string;
     parentSpanId?: string;
     route?: string;
     statusCode?: string;
+    statusMessage?: string;
 };
 /** Timing summary. */
 export type AnalyticsEventTiming = {
@@ -553,6 +803,7 @@ export type TelemetryTraceSearchRequest = {
     errorsOnly?: boolean;
     /** Start of the window; omitted means 24 hours before to. */
     from?: string;
+    /** A route, or the path of a page: /orders/42 also finds /orders/{id}. */
     httpRoute?: string;
     limit?: number;
     minDurationMs?: number;
@@ -576,6 +827,28 @@ export type TelemetryTraceSummary = {
     siteUuid?: string;
     statusCode?: number;
 };
+/** Worse route. */
+export type TelemetryWorseRoute = {
+    serviceName: string;
+    slower: boolean;
+    failsMore: boolean;
+    before: TelemetryRouteFigures;
+    after: TelemetryRouteFigures;
+    route: string;
+    /** Empty means every method. In an answer UNKNOWN means none was recorded. */
+    method?: string;
+};
+/** What `getAgentUsage` asks for. */
+export type GetAgentUsageQuery = {
+    /** UTC days, today included. 1 to 90. Default 7. */
+    days?: number;
+    /** Only this harness, such as claude-code. */
+    harness?: string;
+    /** Only this model. */
+    model?: string;
+    /** Only this repository, as owner/name. */
+    repository?: string;
+};
 /** What `getTelemetryDependencies` asks for. */
 export type TelemetryDependenciesQuery = {
     /** Start of the window; omitted means 24 hours before to. */
@@ -589,6 +862,13 @@ export type AnalyticsEventCountQuery = {
     date: string;
     /** Restrict the count to one event type. */
     eventType?: string;
+};
+/** What `listTelemetryFindings` asks for. */
+export type ListTelemetryFindingsQuery = {
+    /** Hours to look at. 1 to 168. Default 24. */
+    windowHours?: number;
+    /** Only this service. */
+    service?: string;
 };
 /** What `listTelemetryMetrics` asks for. */
 export type TelemetryMetricListQuery = {
@@ -607,6 +887,15 @@ export type TelemetryMetricLabelsQuery = {
     label?: string;
     /** 1 to 1000. Default 200. */
     limit?: number;
+};
+/** What `compareTelemetryRelease` asks for. */
+export type CompareTelemetryReleaseQuery = {
+    /** Hours to look at. 1 to 168. Default 24. */
+    windowHours?: number;
+    /** Name or commit of the release; omitted means the newest. */
+    release?: string;
+    /** Its repository, such as acme/shop, when two use the same release name. */
+    repository?: string;
 };
 /** What `listTelemetrySystemUsage` asks for. */
 export type TelemetrySystemUsageListQuery = {
@@ -649,14 +938,35 @@ export declare class AnalyticsEventClient {
     query(body: AnalyticsEventQueryRequest, options?: RequestOptions): Promise<AnalyticsEventQueryResponse>;
     /** Query tenant event range. */
     queryRange(body: AnalyticsEventRangeQueryRequest, options?: RequestOptions): Promise<AnalyticsEventRangeQueryResponse>;
+    /** Report the tokens, cost and tools of coding agents. */
+    getAgentUsage(query?: GetAgentUsageQuery, options?: RequestOptions): Promise<AgentUsage>;
     /** List service dependency edges. */
     getTelemetryDependencies(query?: TelemetryDependenciesQuery, options?: RequestOptions): Promise<TelemetryServiceDependencyListEnvelope>;
     /** Count tenant events for one day. */
     eventCount(query: AnalyticsEventCountQuery, options?: RequestOptions): Promise<AnalyticsEventCount>;
+    /** List slow and failing routes, slow queries and crashes, the worst first. */
+    listTelemetryFindings(query?: ListTelemetryFindingsQuery, options?: RequestOptions): Promise<TelemetryFindingsReport>;
     /** Look up how routes run and how much of that is known. */
     getTelemetryRuntimeHealth(body: TelemetryRuntimeHealthLookup, options?: RequestOptions): Promise<TelemetryRuntimeHealthResponse>;
     /** Get correlated incident context. */
     getTelemetryIncidentContext(body: TelemetryIncidentContextRequest, options?: RequestOptions): Promise<TelemetryIncidentContext>;
+    /** List the rules that make metrics from log lines. */
+    listLogRules(options?: RequestOptions): Promise<LogRuleListEnvelope>;
+    /**
+     * Try a log rule on stored lines without keeping it.
+     * @param windowHours Hours to look at. 1 to 168. Default 24.
+     */
+    previewLogRule(body: LogRuleDefinition, windowHours?: number, options?: RequestOptions): Promise<LogRulePreview>;
+    /**
+     * Create or replace a log rule, for lines that arrive from now on.
+     * @param name Lower-case words with dots, such as orders.paid. The metric is log.orders.paid. At most 100 characters.
+     */
+    saveLogRule(name: string, body: LogRuleDefinition, options?: RequestOptions): Promise<LogRule>;
+    /**
+     * Delete a log rule and keep the metrics it made.
+     * @param name Lower-case words with dots, such as orders.paid. The metric is log.orders.paid. At most 100 characters.
+     */
+    deleteLogRule(name: string, options?: RequestOptions): Promise<void>;
     /** Get log context window. */
     getTelemetryLogContext(body: TelemetryLogContextRequest, options?: RequestOptions): Promise<TelemetryLogListEnvelope>;
     /** Search telemetry logs. */
@@ -667,6 +977,8 @@ export declare class AnalyticsEventClient {
     listTelemetryMetricLabels(query: TelemetryMetricLabelsQuery, options?: RequestOptions): Promise<TelemetryMetricLabelsEnvelope>;
     /** Read one metric over time. */
     queryTelemetryMetric(body: TelemetryMetricQuery, options?: RequestOptions): Promise<TelemetryMetricSeriesEnvelope>;
+    /** Say which errors and slower routes came with a release. */
+    compareTelemetryRelease(query?: CompareTelemetryReleaseQuery, options?: RequestOptions): Promise<TelemetryReleaseComparison>;
     /** Save a telemetry query. */
     upsertTelemetrySavedQuery(body: TelemetrySavedQueryUpsertRequest, options?: RequestOptions): Promise<TelemetrySavedQuery>;
     /** List saved telemetry queries. */

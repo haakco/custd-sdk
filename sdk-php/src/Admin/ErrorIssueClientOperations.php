@@ -44,6 +44,7 @@ trait ErrorIssueClientOperations
      * @param string|null $codePath Only issues whose newest own frame is in this file. At most 1024 characters.
      * @param string|null $codeFunction Only issues in this function: Type.Name, or Name for any type. At most
      *     512 characters.
+     * @param string|null $traceId Only issues whose latest event has this trace.
      */
     public function list(
         ?string $siteUuid = null,
@@ -55,11 +56,12 @@ trait ErrorIssueClientOperations
         ?string $appEnvironmentId = null,
         ?string $codePath = null,
         ?string $codeFunction = null,
+        ?string $traceId = null,
     ): ErrorIssueListResponse {
         return ErrorIssueListResponse::fromPayload($this->http->object(
             'GET',
             '/api/v1/error-issues',
-            ['siteUuid' => $siteUuid, 'appEnvironmentId' => $appEnvironmentId, 'state' => $state, 'codePath' => $codePath, 'codeFunction' => $codeFunction, 'sort' => $sort, 'limit' => $limit, 'cursor' => $cursor, 'companySlug' => $companySlug],
+            ['siteUuid' => $siteUuid, 'appEnvironmentId' => $appEnvironmentId, 'state' => $state, 'codePath' => $codePath, 'codeFunction' => $codeFunction, 'traceId' => $traceId, 'sort' => $sort, 'limit' => $limit, 'cursor' => $cursor, 'companySlug' => $companySlug],
         ));
     }
 

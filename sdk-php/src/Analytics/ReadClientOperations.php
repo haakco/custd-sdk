@@ -9,15 +9,22 @@ namespace HaakCo\Custd\Analytics;
 use HaakCo\Custd\Analytics\Read\AnalyticsActiveNow;
 use HaakCo\Custd\Analytics\Read\AnalyticsDashboardSummary;
 use HaakCo\Custd\Analytics\Read\AnalyticsTelemetryEventCount;
+use HaakCo\Custd\Analytics\Telemetry\AgentUsage;
+use HaakCo\Custd\Analytics\Telemetry\FindingsReport;
 use HaakCo\Custd\Analytics\Telemetry\IncidentContext;
 use HaakCo\Custd\Analytics\Telemetry\IncidentRequest;
 use HaakCo\Custd\Analytics\Telemetry\LogContextRequest;
 use HaakCo\Custd\Analytics\Telemetry\LogFilter;
+use HaakCo\Custd\Analytics\Telemetry\LogRule;
+use HaakCo\Custd\Analytics\Telemetry\LogRuleDefinition;
+use HaakCo\Custd\Analytics\Telemetry\LogRuleListResponse;
+use HaakCo\Custd\Analytics\Telemetry\LogRulePreview;
 use HaakCo\Custd\Analytics\Telemetry\LogSearchResponse;
 use HaakCo\Custd\Analytics\Telemetry\MetricLabelsResponse;
 use HaakCo\Custd\Analytics\Telemetry\MetricListResponse;
 use HaakCo\Custd\Analytics\Telemetry\MetricQuery;
 use HaakCo\Custd\Analytics\Telemetry\MetricSeriesResponse;
+use HaakCo\Custd\Analytics\Telemetry\ReleaseComparison;
 use HaakCo\Custd\Analytics\Telemetry\RuntimeHealthLookup;
 use HaakCo\Custd\Analytics\Telemetry\RuntimeHealthResponse;
 use HaakCo\Custd\Analytics\Telemetry\SavedQuery;
@@ -70,6 +77,27 @@ trait ReadClientOperations
     }
 
     /**
+     * Report the tokens, cost and tools of coding agents.
+     *
+     * @param int|null $days UTC days, today included. 1 to 90. Default 7.
+     * @param string|null $harness Only this harness, such as claude-code.
+     * @param string|null $model Only this model.
+     * @param string|null $repository Only this repository, as owner/name.
+     */
+    public function getAgentUsage(
+        ?int $days = null,
+        ?string $harness = null,
+        ?string $model = null,
+        ?string $repository = null,
+    ): AgentUsage {
+        return AgentUsage::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/telemetry/agent-usage',
+            ['days' => $days, 'harness' => $harness, 'model' => $model, 'repository' => $repository],
+        ));
+    }
+
+    /**
      * List service dependency edges.
      *
      * @param string|null $from Start of the window; omitted means 24 hours before to.
@@ -100,6 +128,21 @@ trait ReadClientOperations
     }
 
     /**
+     * List slow and failing routes, slow queries and crashes, the worst first.
+     *
+     * @param int|null $windowHours Hours to look at. 1 to 168. Default 24.
+     * @param string|null $service Only this service.
+     */
+    public function listTelemetryFindings(?int $windowHours = null, ?string $service = null): FindingsReport
+    {
+        return FindingsReport::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/telemetry/findings',
+            ['windowHours' => $windowHours, 'service' => $service],
+        ));
+    }
+
+    /**
      * Look up how routes run and how much of that is known.
      */
     public function telemetryRuntimeHealth(RuntimeHealthLookup $request): RuntimeHealthResponse
@@ -121,6 +164,55 @@ trait ReadClientOperations
             '/api/v1/telemetry/incidents',
             body: $request->serialise(),
         ));
+    }
+
+    /**
+     * List the rules that make metrics from log lines.
+     */
+    public function listLogRules(): LogRuleListResponse
+    {
+        return LogRuleListResponse::fromPayload($this->http->object('GET', '/api/v1/telemetry/log-rules'));
+    }
+
+    /**
+     * Try a log rule on stored lines without keeping it.
+     *
+     * @param int|null $windowHours Hours to look at. 1 to 168. Default 24.
+     */
+    public function previewLogRule(LogRuleDefinition $request, ?int $windowHours = null): LogRulePreview
+    {
+        return LogRulePreview::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/telemetry/log-rules/preview',
+            ['windowHours' => $windowHours],
+            $request->serialise(),
+        ));
+    }
+
+    /**
+     * Create or replace a log rule, for lines that arrive from now on.
+     *
+     * @param string $name Lower-case words with dots, such as orders.paid. The metric is log.orders.paid. At
+     *     most 100 characters.
+     */
+    public function saveLogRule(string $name, LogRuleDefinition $request): LogRule
+    {
+        return LogRule::fromPayload($this->http->object(
+            'PUT',
+            '/api/v1/telemetry/log-rules/' . Path::segment($name),
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Delete a log rule and keep the metrics it made.
+     *
+     * @param string $name Lower-case words with dots, such as orders.paid. The metric is log.orders.paid. At
+     *     most 100 characters.
+     */
+    public function deleteLogRule(string $name): void
+    {
+        $this->http->none('DELETE', '/api/v1/telemetry/log-rules/' . Path::segment($name));
     }
 
     /**
@@ -194,6 +286,25 @@ trait ReadClientOperations
             'POST',
             '/api/v1/telemetry/metrics/query',
             body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Say which errors and slower routes came with a release.
+     *
+     * @param int|null $windowHours Hours to look at. 1 to 168. Default 24.
+     * @param string|null $release Name or commit of the release; omitted means the newest.
+     * @param string|null $repository Its repository, such as acme/shop, when two use the same release name.
+     */
+    public function compareTelemetryRelease(
+        ?int $windowHours = null,
+        ?string $release = null,
+        ?string $repository = null,
+    ): ReleaseComparison {
+        return ReleaseComparison::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/telemetry/releases/compare',
+            ['windowHours' => $windowHours, 'release' => $release, 'repository' => $repository],
         ));
     }
 

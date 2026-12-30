@@ -140,6 +140,42 @@ export const telemetryRows: RowArea = {
         }),
     },
     {
+      id: `analytics-api GET ${root}/agent-usage`,
+      query: { days: "30", harness: "claude-code", model: "m1", repository: "acme/shop" },
+      call: (c) =>
+        c.custd.analytics.getAgentUsage({ days: 30, harness: "claude-code", model: "m1", repository: "acme/shop" }),
+    },
+    {
+      id: `analytics-api GET ${root}/findings`,
+      query: { windowHours: "48", service: "api" },
+      call: (c) => c.custd.analytics.listTelemetryFindings({ windowHours: 48, service: "api" }),
+    },
+    {
+      id: `analytics-api GET ${root}/releases/compare`,
+      query: { windowHours: "48", release: "v1", repository: "acme/shop" },
+      call: (c) =>
+        c.custd.analytics.compareTelemetryRelease({ windowHours: 48, release: "v1", repository: "acme/shop" }),
+    },
+    {
+      id: `analytics-api GET ${root}/log-rules`,
+      call: (c) => c.custd.analytics.listLogRules(),
+    },
+    {
+      id: `analytics-api POST ${root}/log-rules/preview`,
+      query: { windowHours: "48" },
+      call: (c) => c.custd.analytics.previewLogRule({ match: { by: "event", value: "job.done" } }, 48),
+    },
+    {
+      id: `analytics-api PUT ${root}/log-rules/{name}`,
+      params: { name: "jobs.done" },
+      call: (c) => c.custd.analytics.saveLogRule("jobs.done", { match: { by: "event", value: "job.done" } }),
+    },
+    {
+      id: `analytics-api DELETE ${root}/log-rules/{name}`,
+      params: { name: "jobs.done" },
+      call: (c) => c.custd.analytics.deleteLogRule("jobs.done"),
+    },
+    {
       id: `analytics-api GET ${root}/saved-queries`,
       call: (c) => c.custd.analytics.listTelemetrySavedQueries(),
     },

@@ -389,6 +389,19 @@ types:
   admin-api:SiteEncryptionEndpointService: EncryptionService
   admin-api:MCPApprovalSummaryStatus: MCPApprovalStatus
   # A client's own systems and stored metrics.
+  analytics-api:ComparedWindow: TelemetryComparedWindow
+  analytics-api:Finding: TelemetryFinding
+  analytics-api:FindingSeverity: TelemetryFindingSeverity
+  analytics-api:FindingsReport: TelemetryFindingsReport
+  analytics-api:IncidentError: TelemetryIncidentError
+  analytics-api:Release: TelemetryRelease
+  analytics-api:ReleaseComparison: TelemetryReleaseComparison
+  analytics-api:RouteFigures: TelemetryRouteFigures
+  analytics-api:ServiceSystem: TelemetryServiceSystem
+  analytics-api:SpanEvent: TelemetrySpanEvent
+  analytics-api:WorseRoute: TelemetryWorseRoute
+  analytics-api:EnvelopeListLogRule: LogRulePage
+  analytics-api:ServiceSystemKind: TelemetrySystemKind
   analytics-api:ClientSystem: TelemetrySystem
   analytics-api:ClientSystemKind: TelemetrySystemKind
   analytics-api:ListTelemetrySystemsKind: TelemetrySystemKind
@@ -1250,7 +1263,7 @@ types:
   analytics-api:EmailDeliveryRecipient: ReportingEmailDeliveryRecipient
   analytics-api:EmailDeliveryRecipientDeliveryRoute: ReportingEmailDeliveryRoute
   analytics-api:EmailDeliveryRecipients: ReportingEmailDeliveryRecipients
-  analytics-api:EnvelopeListLogEntry: TelemetryLogEntryPage
+  analytics-api:LogPage: TelemetryLogEntryPage
   analytics-api:EnvelopeListSavedQuery: TelemetrySavedQueryPage
   analytics-api:EnvelopeListServiceDependency: TelemetryServiceDependencyPage
   analytics-api:EnvelopeListTraceSummary: TelemetryTraceSummaryPage

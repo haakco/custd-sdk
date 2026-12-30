@@ -1011,6 +1011,8 @@ operations:
   createCompletedRunExport: {surface: plain}
   # telemetry
   getTelemetryDependencies: {method: TelemetryDependencies, args: [TelemetryDependenciesOptions]}
+  getAgentUsage: {args: [AgentUsageOptions]}
+  compareTelemetryRelease: {args: [TelemetryReleaseOptions]}
   countTelemetryEvents: {method: TelemetryEventCount}
   getTelemetryRuntimeHealth: {method: TelemetryRuntimeHealth}
   listTelemetryMetrics: {args: [TelemetryMetricListOptions]}
@@ -1187,6 +1189,19 @@ types:
   admin-api:GetAppHostingPrivateAccessIncludeTls: AppHostingPrivateAccessIncludeTLS
   admin-api:MCPApprovalSummaryStatus: MCPApprovalStatus
   # A client's own systems and stored metrics.
+  analytics-api:ComparedWindow: TelemetryComparedWindow
+  analytics-api:Finding: TelemetryFinding
+  analytics-api:FindingSeverity: TelemetryFindingSeverity
+  analytics-api:FindingsReport: TelemetryFindingsReport
+  analytics-api:IncidentError: TelemetryIncidentError
+  analytics-api:Release: TelemetryRelease
+  analytics-api:ReleaseComparison: TelemetryReleaseComparison
+  analytics-api:RouteFigures: TelemetryRouteFigures
+  analytics-api:ServiceSystem: TelemetryServiceSystem
+  analytics-api:SpanEvent: TelemetrySpanEvent
+  analytics-api:WorseRoute: TelemetryWorseRoute
+  analytics-api:EnvelopeListLogRule: LogRuleListEnvelope
+  analytics-api:ServiceSystemKind: TelemetrySystemKind
   analytics-api:ClientSystem: TelemetrySystem
   analytics-api:ClientSystemKind: TelemetrySystemKind
   analytics-api:ListTelemetrySystemsKind: TelemetrySystemKind
@@ -2575,7 +2590,7 @@ types:
   analytics-api:Decision: UncertaintyDecision
   analytics-api:EmailDeliveryRecipientDeliveryRoute: EmailDeliveryRoute
   analytics-api:EmailDeliveryRecipientOutcome: EmailDeliveryOutcome
-  analytics-api:EnvelopeListLogEntry: TelemetryLogEntryListEnvelope
+  analytics-api:LogPage: TelemetryLogEntryListEnvelope
   analytics-api:EnvelopeListSavedQuery: TelemetrySavedQueryListEnvelope
   analytics-api:EnvelopeListServiceDependency: TelemetryServiceDependencyListEnvelope
   analytics-api:EnvelopeListTraceSummary: TelemetryTraceSummaryListEnvelope

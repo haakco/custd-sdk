@@ -397,6 +397,8 @@ pub struct ErrorIssueListQuery {
     /// Only issues in this function: Type.Name, or Name for any type.
     /// At most 512 characters.
     pub code_function: Option<String>,
+    /// Only issues whose latest event has this trace.
+    pub trace_id: Option<String>,
     /// Most recently seen or most events first; default recent.
     pub sort: Option<ErrorIssuesSort>,
     /// Page size; default 50.
@@ -421,6 +423,7 @@ impl CustdClient {
                 ("state", query.state.map(|v| v.as_str().to_owned())),
                 ("codePath", query.code_path.clone()),
                 ("codeFunction", query.code_function.clone()),
+                ("traceId", query.trace_id.clone()),
                 ("sort", query.sort.map(|v| v.as_str().to_owned())),
                 ("limit", query.limit.map(|v| v.to_string())),
                 ("cursor", query.cursor.clone()),
