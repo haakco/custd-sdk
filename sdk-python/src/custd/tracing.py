@@ -16,6 +16,7 @@ import functools
 import heapq
 import inspect
 import json
+import logging
 import os
 import random
 import re
@@ -57,6 +58,8 @@ DEFAULT_TRACE_SLOW_MS = 500
 
 _KEY = re.compile(r"site_tk_[A-Za-z0-9_-]{48}")
 _RELEASE = re.compile(r"[a-zA-Z0-9@._+-]{1,200}")
+#: The same words in every SDK, and never a part of the key.
+_INVALID_WARNING = "custd: tracing is off, because the trace key or the server URL is not valid"
 _COMMIT = re.compile(r"[0-9a-fA-F]{7,40}")
 _NUMBER = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 _WHOLE_NUMBER = re.compile(r"[1-9][0-9]{0,8}")
@@ -109,7 +112,7 @@ class TraceConfig:
 
     def __post_init__(self) -> None:
         if not _KEY.fullmatch(self.key) or not _is_origin(self.base_url):
-            raise ValueError("custd: invalid trace configuration")
+            raise ValueError(_INVALID_WARNING)
         if not _RELEASE.fullmatch(self.release or ""):
             object.__setattr__(self, "release", None)
         if not _COMMIT.fullmatch(self.commit or ""):
@@ -342,10 +345,15 @@ class Tracer:
         commit: str | None = None,
         transport: AdminTransport | None = None,
     ) -> Self:
-        """Build a tracer from the settings that ``TraceConfig.from_env`` reads. It is off without a valid key."""
+        """Build a tracer from the settings that ``TraceConfig.from_env`` reads.
+
+        It is off without a key. With a key or a server URL that is not valid it is off too, and the ``custd`` logger
+        gets one warning.
+        """
         try:
             config = TraceConfig.from_env(service_name, environment=environment, release=release, commit=commit)
-        except ValueError:
+        except ValueError as error:
+            logging.getLogger("custd").warning("%s", error)
             config = None
         return cls(config, transport=transport)
 

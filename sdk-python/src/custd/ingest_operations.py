@@ -23,9 +23,11 @@ import time
 import uuid
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
+from http.client import HTTPException
 from typing import Any, Literal, NotRequired, Self, TypedDict, cast
 
 from ._error_frames import FrameReader
+from ._error_resend import SendAnswer, error_resender
 from ._wire import PUBLIC_TIMEOUT_SECONDS, PublicCaller, answer, decode, send
 from .client import EventEnvelope, apply_environment_label, prepare_event, validate_event
 from .errors import RequestError, RetryableError, ValidationError
@@ -42,6 +44,7 @@ from .transport import (
     TransportResult,
     assert_secure_or_local_http,
     default_admin_transport,
+    header,
     no_redirect_transport,
 )
 from .version import VERSION
@@ -101,21 +104,26 @@ class ErrorCaptureEvent(TypedDict):
 
 
 class ErrorCaptureResult(TypedDict):
+    """What became of one report. ``willResend``: this try failed, and the client sends the report again itself."""
+
     outcome: str
     status: NotRequired[int]
+    willResend: NotRequired[Literal[True]]
 
 
 class MobileErrorCaptureResult(TypedDict):
     """What became of one report.
 
     ``status`` is absent when Custd did not answer. ``eventId`` comes with an accepted report and
-    ``retryAfterSeconds`` with a limited one.
+    ``retryAfterSeconds`` with a limited one. ``willResend`` means that this try failed, and that the client sends the
+    report again itself.
     """
 
     outcome: Literal["accepted", "limited", "rejected", "unavailable"]
     status: NotRequired[int]
     eventId: NotRequired[str]
     retryAfterSeconds: NotRequired[int]
+    willResend: NotRequired[Literal[True]]
 
 
 def collect_event(
@@ -297,8 +305,9 @@ class ErrorCaptureClient:
 
     By default only the exception type, code locations and mode are sent, never a message. Opt in
     to scrubbed, capped error messages with ``include_error_message=True``. The client uses a
-    thread-safe refilling 20-capture burst bucket with at most four concurrent sends, never retries,
-    and reports capture failures as outcomes rather than exceptions.
+    thread-safe refilling 20-capture burst bucket with at most four concurrent sends, and reports
+    capture failures as outcomes rather than exceptions. A report that got no answer, 429 or 5xx is sent
+    again from a background thread, at most three times.
 
     ``repo_root`` is the application's folder on this machine: file paths are sent relative to it, and
     never in full. ``repo_path`` is where that folder lies in the repository, when it is not its root.
@@ -433,14 +442,13 @@ class ErrorCaptureClient:
             if len(body) > ERROR_CAPTURE_MAX_BYTES:
                 return ErrorCaptureResult(outcome="limited")
             url = self._base_url + "/api/v1/errors/api/1/envelope/"
-            try:
-                result = self._transport(
-                    "POST", url, body, {"Content-Type": "text/plain"}, ERROR_CAPTURE_TIMEOUT_SECONDS
-                )
-            except (OSError, RequestError):
-                return ErrorCaptureResult(outcome="unavailable")
-            status = int(result["status"])
-            return ErrorCaptureResult(outcome="accepted" if 200 <= status < 300 else "rejected", status=status)
+            answer = _try_to_send(self._transport, url, body, {"Content-Type": "text/plain"})
+            result = ErrorCaptureResult(outcome="unavailable")
+            if (status := _status_of(answer)) is not None:
+                result = ErrorCaptureResult(outcome="accepted" if 200 <= status < 300 else "rejected", status=status)
+            if _will_resend(answer, self._transport, url, body, {"Content-Type": "text/plain"}):
+                result["willResend"] = True
+            return result
         finally:
             self._release_slot()
 
@@ -479,6 +487,39 @@ class ErrorCaptureClient:
             payload["user"] = {"id": event["userKeyHash"]}
         lines = [json.dumps(header), json.dumps({"type": "event"}), json.dumps(payload, ensure_ascii=False)]
         return "\n".join(lines).encode("utf-8")
+
+
+def _try_to_send(
+    transport: AdminTransport, url: str, body: dict[str, Any] | bytes, headers: dict[str, str]
+) -> TransportResult | None:
+    """Send a report once. None when no answer came."""
+    try:
+        return transport("POST", url, body, headers, ERROR_CAPTURE_TIMEOUT_SECONDS)
+    except (OSError, HTTPException, RequestError, RetryableError):
+        return None
+
+
+def _status_of(answer: TransportResult | None) -> int | None:
+    return None if answer is None else int(answer["status"])
+
+
+def _will_resend(
+    first: TransportResult | None,
+    transport: AdminTransport,
+    url: str,
+    body: dict[str, Any] | bytes,
+    headers: dict[str, str],
+) -> bool:
+    def read(answer: TransportResult | None) -> SendAnswer:
+        return SendAnswer(_status_of(answer), header((answer or {}).get("headers"), "retry-after"))
+
+    def send() -> SendAnswer:
+        try:
+            return read(_try_to_send(transport, url, body, headers))
+        except Exception:  # an application's own transport may raise anything, and nobody could catch it here
+            return SendAnswer()
+
+    return error_resender.offer(read(first), send)
 
 
 def _error_text(error: BaseException) -> str:
@@ -536,7 +577,7 @@ def _valid_frame(frame: dict[str, Any]) -> bool:
 class MobileErrorCaptureClient:
     """Sends a mobile app's errors from before sign-in, with a Site's ``site_mk_`` mobile error key.
 
-    Like ``ErrorCaptureClient`` it never retries and reports failures as outcomes, not exceptions.
+    Like ``ErrorCaptureClient`` it reports failures as outcomes, not exceptions, and sends a failed report again.
     """
 
     def __init__(self, base_url: str, *, mobile_key: str, transport: AdminTransport | None = None) -> None:
@@ -555,13 +596,17 @@ class MobileErrorCaptureClient:
         if not _valid_mobile_report(payload) or not all(_valid_mobile_frame(frame) for frame in frames):
             return MobileErrorCaptureResult(outcome="rejected")
         payload["frames"] = [_allowlisted(frame, MobileErrorFrame) for frame in frames]
+        payload.setdefault("eventId", uuid.uuid4().hex)
         headers = {"Content-Type": "application/json", MOBILE_ERROR_KEY_HEADER: self._mobile_key}
         url = self._base_url + "/api/v1/errors/mobile/intake"
-        try:
-            result = self._transport("POST", url, payload, headers, ERROR_CAPTURE_TIMEOUT_SECONDS)
-        except (OSError, RequestError, RetryableError):
-            return MobileErrorCaptureResult(outcome="unavailable")
-        return _mobile_capture_result(result)
+        answer = _try_to_send(self._transport, url, payload, headers)
+        if answer is None:
+            result = MobileErrorCaptureResult(outcome="unavailable")
+        else:
+            result = _mobile_capture_result(answer)
+        if _will_resend(answer, self._transport, url, payload, headers):
+            result["willResend"] = True
+        return result
 
 
 def _allowlisted(value: Mapping[str, Any], dto: type) -> dict[str, Any]:

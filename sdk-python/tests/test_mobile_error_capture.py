@@ -50,6 +50,8 @@ class MobileErrorCaptureTest(unittest.TestCase):
         self.assertEqual({"outcome": "accepted", "status": 202, "eventId": "e1"}, outcome)
         method, url, payload, headers = transport.calls[0]
         self.assertEqual(("POST", BASE_URL + "/api/v1/errors/mobile/intake"), (method, url))
+        event_id = payload.pop("eventId")  # made here, so that a resend is known as the same report
+        self.assertRegex(event_id, "^[0-9a-f]{32}$")
         self.assertEqual(report(frames=[{"filename": "src/app.js", "lineno": 3}]), payload)
         self.assertEqual({"Content-Type": "application/json", "X-Custd-Mobile-Key": KEY}, headers)
 
@@ -78,13 +80,13 @@ class MobileErrorCaptureTest(unittest.TestCase):
         cases = [
             (
                 {"status": 429, "body": "", "headers": {"Retry-After": "7"}},
-                {"outcome": "limited", "status": 429, "retryAfterSeconds": 7},
+                {"outcome": "limited", "status": 429, "retryAfterSeconds": 7, "willResend": True},
             ),
             ({"status": 401, "body": ""}, {"outcome": "rejected", "status": 401}),
             ({"status": 302, "body": ""}, {"outcome": "rejected", "status": 302}),
-            ({"status": 503, "body": ""}, {"outcome": "unavailable", "status": 503}),
+            ({"status": 503, "body": ""}, {"outcome": "unavailable", "status": 503, "willResend": True}),
             ({"status": 202, "body": "not json"}, {"outcome": "accepted", "status": 202}),
-            (RetryableError("down"), {"outcome": "unavailable"}),
+            (RetryableError("down"), {"outcome": "unavailable", "willResend": True}),
         ]
         for result, expected in cases:
             with self.subTest(expected):
