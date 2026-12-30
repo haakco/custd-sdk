@@ -188,6 +188,22 @@ The SDK rejects plaintext non-local Custd/token URLs. Localhost HTTP is allowed 
   ]);
   ```
 
+## Send an error report again
+
+After no answer, 429 or 5xx, the result of an error capture has a `resend`. The SDK does not send it by itself, because
+PHP can only wait inside the request. Put it on your queue; it does not hold the Site key. The Laravel package can do this
+for you.
+
+```php
+$result = $errors->captureException(new CaptureRequest($error));
+if ($result->resend !== null) {
+    $queue->later($result->resend->delaySeconds, $result->resend);
+}
+
+// In the queue worker. Its result has the next `resend`, until the third one failed.
+$result = $errors->resend($resend);
+```
+
 ## Slow pages and queries
 
 Laravel applications only set `CUSTD_TRACE_KEY`: see the [Laravel package](../laravel-package/README.md#slow-pages-and-queries).
@@ -199,6 +215,7 @@ use HaakCo\Custd\Tracing\Config;
 use HaakCo\Custd\Tracing\Outcome;
 
 // Reads CUSTD_TRACE_KEY, CUSTD_TRACE_SAMPLE, CUSTD_TRACE_SLOW_MS and CUSTD_API_URL. Null without a key.
+// Throws an InvalidArgumentException when the key or the server URL is not valid.
 $config = Config::fromEnv('orders-api', environment: 'production', release: 'orders@1.4.0');
 if ($config !== null) {
     $traces = new Client($config);

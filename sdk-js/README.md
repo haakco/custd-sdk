@@ -944,7 +944,8 @@ root entry would add the whole SDK to the bundle.
 
 An app with no server relay of its own sends errors straight to Custd with a mobile error key (`site_mk_`), which is
 safe to ship in an app. `MobileErrorCaptureClient` and `installReactNativeErrorCapture` come from
-`@haakco/custd-sdk/mobile-error-capture`.
+`@haakco/custd-sdk/mobile-error-capture`. Both error clients send a report again after no answer, 429 or 5xx, at most
+three times. In a Cloudflare Worker they do so only when you pass `waitUntil` as the second argument.
 
 Use `createErrorCaptureEvent({ error, mode }, { environment, release })` to
 format a sanitized `ErrorCaptureEvent` for an application-authenticated relay.
@@ -972,7 +973,8 @@ crash capture is not provided by this JavaScript handler.
 ## Slow pages and queries
 
 Set the secret `CUSTD_TRACE_KEY` (`site_tk_...`) on your server, and slow pages, slow queries and failing routes show in
-Custd under **Logs and traces > Problems**. Without it, or with a malformed one, your code just runs. Import from
+Custd under **Logs and traces > Problems**. Without it, your code just runs. With a malformed key or server URL it runs
+too, and `console.warn` says once that tracing is off. Import from
 `@haakco/custd-sdk/tracing`, which is for servers: a browser or mobile bundle cannot import it.
 
 Express or Connect:

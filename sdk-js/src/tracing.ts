@@ -93,8 +93,9 @@ function current(): Running | undefined {
 
 /**
  * Traces the requests and jobs of a server. Make one for the whole process. Without CUSTD_TRACE_KEY it only runs your
- * code, and with a key or a server URL that is not valid it also says so once with console.warn. Workers do not promise shared memory between requests, so there the pause after
- * a failed send and the limit for each minute hold only within one isolate.
+ * code, and with a key or a server URL that is not valid it also says so once with console.warn. Workers do not promise
+ * shared memory between requests, so there the pause after a failed send and the limit for each minute hold only within
+ * one isolate.
  */
 export class Tracing {
   private tracer?: Tracer;

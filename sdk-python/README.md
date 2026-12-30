@@ -458,7 +458,8 @@ null list always comes back as `[]`.
 - Credential-free routes are module functions in `custd.ingest_operations`:
   `collect_event` / `collect_events` (a Site's public write key), `ErrorCaptureClient`
   (sends an exception with `capture_exception`, or relays error metadata with `capture_event`; set
-  `repo_root` so that Custd can count an error on its function), `read_shared_site_report` and
+  `repo_root` so that Custd can count an error on its function; after no answer, 429 or 5xx a
+  background thread sends the report again, at most three times), `read_shared_site_report` and
   `read_auth_domain_monitoring_inventory`. A published status page's own calls are
   `read_public_status_page`, `subscribe_to_public_status_page`,
   `confirm_public_status_page_subscription` and `unsubscribe_from_public_status_page`
@@ -476,7 +477,8 @@ null list always comes back as `[]`.
 ## Slow pages and queries
 
 Set one secret on the server, `CUSTD_TRACE_KEY=site_tk_...`, and wrap the application. Slow pages, slow queries and failing
-routes then show in Custd under **Logs and traces > Problems**. Without a key nothing is recorded. Never put the key in a
+routes then show in Custd under **Logs and traces > Problems**. Without a key nothing is recorded. With a key or server
+URL that is not valid nothing is recorded either, and the `custd` logger warns once at the start. Never put the key in a
 browser or a mobile app.
 
 ```python
