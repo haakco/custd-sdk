@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Custd\TaskImports;
+use App\Http\Middleware\SignedIn;
 use HaakCo\Custd\App\AppUserGateway;
 use HaakCo\Custd\App\AppUserGatewayImports;
 use HaakCo\Custd\App\AppUserImportField;
@@ -18,14 +19,14 @@ final class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(CustdClient::class, static fn (): CustdClient => CustdClient::fromEnvironment());
-        $this->app->singleton(AppUserGateway::class, static function ($app): AppUserGateway {
+        $this->app->bind(AppUserGateway::class, static function ($app): AppUserGateway {
             $imports = $app->make(TaskImports::class);
 
             return new AppUserGateway($app->make(CustdClient::class)->app(), new AppUserGatewayImports(
                 fields: [new AppUserImportField('title', 'string', required: true, label: 'Task title')],
                 onCommitted: $imports->create(...),
                 onUndone: $imports->delete(...),
-            ));
+            ), $app->make('request')->attributes->get(SignedIn::VERIFIER));
         });
     }
 

@@ -4,8 +4,8 @@ use std::{fmt::Display, sync::Arc};
 
 use axum::http::StatusCode;
 use custd_sdk::{
-    AppUserGateway, AppUserGatewayImports, AppUserImportField, ApplicationPrincipal, CustdClient,
-    FieldRule, NotifyRequest, NotifyResult,
+    AppClient, AppUserGateway, AppUserGatewayImports, AppUserImportField, ApplicationPrincipal,
+    CustdClient, FieldRule, NotifyRequest, NotifyResult,
 };
 use serde_json::Value;
 use tokio::{runtime::Handle, task::spawn_blocking};
@@ -56,12 +56,12 @@ pub fn send_email(
 }
 
 /// Serves Custd's ready-made screens (team, inbox, CSV import) to the web app.
-pub fn gateway(client: &CustdClient, store: &Arc<Store>) -> custd_sdk::Result<AppUserGateway> {
+pub fn gateway(app: AppClient, store: &Arc<Store>) -> custd_sdk::Result<AppUserGateway> {
     let (committed, undone) = (Arc::clone(store), Arc::clone(store));
     let runtime = Handle::current();
     let undo_runtime = runtime.clone();
     AppUserGateway::new(
-        client.app(),
+        app,
         AppUserGatewayImports {
             fields: vec![AppUserImportField {
                 rule: FieldRule {

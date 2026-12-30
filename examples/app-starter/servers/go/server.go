@@ -21,22 +21,24 @@ const maxJSONBytes = 1 << 20
 
 // Server answers the web app. Custd checks who is asking; the store holds the tasks.
 type Server struct {
-	custd    *custd.CustdClient
+	custd   *custd.CustdClient
+	signIns []signInCheck
+	store   TaskStore
+}
+
+// signInCheck checks the tokens of one audience. Its gateway accepts the same tokens.
+type signInCheck struct {
 	verifier *custd.ApplicationTokenVerifier
-	store    TaskStore
+	gateway  http.Handler
 }
 
 // NewHandler routes every request. Everything under /api/ needs a Custd sign-in.
 func NewHandler(client *custd.CustdClient, store TaskStore) (http.Handler, error) {
-	verifier, err := client.App.Verifier()
+	signIns, err := newSignIns(client.App, store)
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{custd: client, verifier: verifier, store: store}
-	gateway, err := newGateway(client.App, verifier, store)
-	if err != nil {
-		return nil, err
-	}
+	s := &Server{custd: client, signIns: signIns, store: store}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "storage": s.store.StorageName()})
@@ -50,15 +52,55 @@ func NewHandler(client *custd.CustdClient, store TaskStore) (http.Handler, error
 	mux.Handle("PUT /api/tasks/{id}/attachment", s.signedIn(s.uploadAttachment))
 	mux.Handle("GET /api/tasks/{id}/attachment", s.signedIn(s.linkAttachment))
 	mux.Handle("POST /api/tasks/{id}/notify", s.signedIn(administratorsOnly(s.sendReminder)))
-	mux.Handle(custd.AppUserGatewayPrefix+"/", s.signedIn(
-		func(w http.ResponseWriter, r *http.Request, _ custd.ApplicationPrincipal) error {
-			gateway.ServeHTTP(w, r)
-			return nil
-		}))
+	mux.HandleFunc(custd.AppUserGatewayPrefix+"/", s.serveGateway)
 	mux.Handle("/api/", s.signedIn(func(http.ResponseWriter, *http.Request, custd.ApplicationPrincipal) error {
 		return errTaskNotFound
 	}))
 	return mux, nil
+}
+
+// newSignIns accepts the tokens of the web app and, when the app has them, of its command line tool and desktop app:
+// Custd gives native apps their own audience.
+func newSignIns(app *custd.AppClient, store TaskStore) ([]signInCheck, error) {
+	builds := []func() (*custd.ApplicationTokenVerifier, error){app.Verifier}
+	if app.ApplicationNativeAudience != "" {
+		builds = append(builds, app.NativeVerifier)
+	}
+	signIns := make([]signInCheck, 0, len(builds))
+	for _, build := range builds {
+		verifier, err := build()
+		if err != nil {
+			return nil, err
+		}
+		gateway, err := newGateway(app, verifier, store)
+		if err != nil {
+			return nil, err
+		}
+		signIns = append(signIns, signInCheck{verifier: verifier, gateway: gateway})
+	}
+	return signIns, nil
+}
+
+// checkSignIn says who sent the request, and which gateway accepts them.
+func (s *Server) checkSignIn(r *http.Request) (custd.ApplicationPrincipal, http.Handler, error) {
+	scheme, token, _ := strings.Cut(r.Header.Get("Authorization"), " ")
+	if strings.EqualFold(scheme, "Bearer") {
+		for _, check := range s.signIns {
+			if principal, err := check.verifier.Verify(r.Context(), token); err == nil {
+				return principal, check.gateway, nil
+			}
+		}
+	}
+	return custd.ApplicationPrincipal{}, nil, refuse(http.StatusUnauthorized, "unauthorized")
+}
+
+func (s *Server) serveGateway(w http.ResponseWriter, r *http.Request) {
+	_, gateway, err := s.checkSignIn(r)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	gateway.ServeHTTP(w, r)
 }
 
 // handler answers a signed-in person. An error it returns becomes the reply: see writeError.
@@ -67,11 +109,8 @@ type handler func(w http.ResponseWriter, r *http.Request, p custd.ApplicationPri
 // signedIn checks the Custd sign-in before anything else, so a stranger's body is never read.
 func (s *Server) signedIn(next handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		scheme, token, _ := strings.Cut(r.Header.Get("Authorization"), " ")
-		principal, err := s.verifier.Verify(r.Context(), token)
-		if err != nil || !strings.EqualFold(scheme, "Bearer") {
-			err = refuse(http.StatusUnauthorized, "unauthorized")
-		} else {
+		principal, _, err := s.checkSignIn(r)
+		if err == nil {
 			err = next(w, r, principal)
 		}
 		if err != nil {

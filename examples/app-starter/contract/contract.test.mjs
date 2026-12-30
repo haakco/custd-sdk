@@ -128,6 +128,17 @@ describe(`${language}: requests`, () => {
     assert.equal(lowercase.status, 200);
   });
 
+  test("accepts a sign-in from the app's command line tool, and no other audience", async () => {
+    const native = custd.token("user-admin", "org-a", "administrator", "starter-native-api");
+    const other = custd.token("user-admin", "org-a", "administrator", "another-api");
+    assert.equal((await app.request("GET", "/api/me", { token: native })).json?.subject, "user-admin");
+    // The fake Custd has no answer for this screen, so anything but 401 means the gateway took the token.
+    assert.notEqual((await app.request("GET", "/api/custd/me/organisations", { token: native })).status, 401);
+    for (const url of ["/api/me", "/api/custd/me/organisations"]) {
+      assert.equal((await app.request("GET", url, { token: other })).status, 401, url);
+    }
+  });
+
   test("answers who is signed in", async () => {
     assert.deepEqual((await call("GET", "/api/me")).json, {
       subject: "user-admin",

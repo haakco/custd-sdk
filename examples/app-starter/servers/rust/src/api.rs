@@ -13,6 +13,7 @@ use axum::{
 use custd_sdk::{
     AppFileGrantRequest, AppFileUploadOptions, AppUserGateway, AppUserGatewayRequest,
     ApplicationPrincipal, ApplicationTokenVerifier, CustdClient,
+    ENV_CUSTD_APPLICATION_NATIVE_AUDIENCE,
 };
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
@@ -27,9 +28,14 @@ use crate::{
 
 struct App {
     client: CustdClient,
+    sign_ins: Vec<SignIn>,
+    store: Arc<Store>,
+}
+
+/// Checks the tokens of one audience. Its gateway accepts the same tokens.
+struct SignIn {
     verifier: ApplicationTokenVerifier,
     gateway: AppUserGateway,
-    store: Arc<Store>,
 }
 
 type Shared = State<Arc<App>>;
@@ -39,8 +45,7 @@ type Answer = Result<Response, Refusal>;
 pub fn router(client: CustdClient, store: Store) -> custd_sdk::Result<Router> {
     let store = Arc::new(store);
     let app = Arc::new(App {
-        verifier: client.app().verifier()?,
-        gateway: gateway(&client, &store)?,
+        sign_ins: sign_ins(&client, &store)?,
         client,
         store,
     });
@@ -65,13 +70,38 @@ pub fn router(client: CustdClient, store: Store) -> custd_sdk::Result<Router> {
         .with_state(app))
 }
 
+/// Accepts the tokens of the web app and, when the app has them, of its command line tool and desktop app: Custd gives
+/// native apps their own audience.
+fn sign_ins(client: &CustdClient, store: &Arc<Store>) -> custd_sdk::Result<Vec<SignIn>> {
+    let native = std::env::var(ENV_CUSTD_APPLICATION_NATIVE_AUDIENCE)
+        .ok()
+        .filter(|audience| !audience.trim().is_empty());
+    let web = client.app();
+    let mut apps = vec![web.clone()];
+    apps.extend(native.map(|audience| web.with_application_audience(audience.trim())));
+    apps.into_iter()
+        .map(|app| {
+            Ok(SignIn {
+                verifier: app.verifier()?,
+                gateway: gateway(app, store)?,
+            })
+        })
+        .collect()
+}
+
 /// Checks the sign-in before anything else, so a stranger's body is never read. Also logs why a request failed.
 async fn signed_in(State(app): Shared, mut request: Request, next: Next) -> Answer {
     let token = bearer_token(request.headers()).to_owned();
-    let principal = blocking(move || app.verifier.verify(&token))
-        .await?
-        .map_err(|_| Refusal::new(StatusCode::UNAUTHORIZED, "unauthorized"))?;
+    let (principal, gateway) = blocking(move || {
+        app.sign_ins.iter().find_map(|check| {
+            let principal = check.verifier.verify(&token).ok()?;
+            Some((principal, check.gateway.clone()))
+        })
+    })
+    .await?
+    .ok_or_else(|| Refusal::new(StatusCode::UNAUTHORIZED, "unauthorized"))?;
     request.extensions_mut().insert(principal);
+    request.extensions_mut().insert(gateway);
 
     let line = format!("{} /api{}", request.method(), request.uri().path());
     let response = next.run(request).await;
@@ -253,14 +283,14 @@ async fn send_reminder(
 }
 
 async fn custd_screens(
-    State(app): Shared,
+    Extension(gateway): Extension<AppUserGateway>,
     method: Method,
     uri: Uri,
     headers: HeaderMap,
     RawBody(body): RawBody,
 ) -> Answer {
     let reply = blocking(move || {
-        app.gateway.handle(&AppUserGatewayRequest {
+        gateway.handle(&AppUserGatewayRequest {
             method: method.as_str(),
             path: uri.path().trim_start_matches("/custd"),
             query: uri.query().unwrap_or_default(),

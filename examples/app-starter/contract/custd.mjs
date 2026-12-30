@@ -36,7 +36,8 @@ export async function startCustd() {
   return {
     origin,
     controls,
-    token: (subject, organisationId, role) => fake.mintToken({ subject, organisationId, role, roles: [role] }),
+    token: (subject, organisationId, role, audience) =>
+      fake.mintToken({ subject, organisationId, role, roles: [role], audience }),
     sentReminders: () =>
       fake.requests.filter((r) => r.method === "POST" && r.path.endsWith("/notify")).map((r) => r.json),
     env: {
@@ -49,6 +50,7 @@ export async function startCustd() {
       CUSTD_ISSUER: origin,
       CUSTD_JWKS_URL: `${origin}/__custd/.well-known/jwks.json`,
       CUSTD_APPLICATION_AUDIENCE: "starter-app-api",
+      CUSTD_APPLICATION_NATIVE_AUDIENCE: "starter-native-api",
     },
     close: () => {
       server.closeAllConnections();
