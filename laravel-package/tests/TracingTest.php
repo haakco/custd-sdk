@@ -125,7 +125,7 @@ final class TracingTest extends TestCase
         $this->assertSame(["0"], $this->attributes($this->spans(1)[0], "db.query.count"));
         $this->assertCount(1, $this->spans(1));
         $this->assertNotSame($this->spans(0)[0]["traceId"], $this->spans(1)[0]["traceId"]);
-        $this->assertNull($this->app->make(RequestTracer::class)->idsFor(new \RuntimeException()));
+        $this->assertNull($this->app->make(RequestTracer::class)->reportError(new \RuntimeException()));
         // Octane copies the application for each request, and the limit on kept traces must survive that.
         $this->assertSame($this->app->make(RequestTracer::class), (clone $this->app)->make(RequestTracer::class));
     }
@@ -141,6 +141,36 @@ final class TracingTest extends TestCase
         $request = $this->spans(0)[0];
         $this->assertSame(["trace_id" => $request["traceId"], "span_id" => $request["spanId"]], $this->errors[0]["contexts"]["trace"]);
         $this->assertArrayNotHasKey("contexts", $this->errors[1]);
+    }
+
+    public function testAHandledErrorThatIsReportedKeepsItsTrace(): void
+    {
+        $this->random = 0.9;
+        $this->captureErrors();
+        Route::get("/handled", static function (): string {
+            report(new \LogicException("private"));
+
+            return "ok";
+        });
+        $this->get("/handled")->assertOk();
+
+        $request = $this->spans(0)[0];
+        $this->assertSame(["error", null], $this->attributes($request, "custd.trace.kept", "error.type"));
+        $this->assertSame(["trace_id" => $request["traceId"], "span_id" => $request["spanId"]], $this->errors[0]["contexts"]["trace"]);
+    }
+
+    public function testAnErrorThatIsNotCapturedDoesNotKeepATrace(): void
+    {
+        $this->random = 0.9;
+        ErrorReporter::handles(new Exceptions($this->app->make(ExceptionHandler::class)));
+        Route::get("/handled", static function (): string {
+            report(new \LogicException("private"));
+
+            return "ok";
+        });
+        $this->get("/handled")->assertOk();
+
+        $this->assertCount(0, $this->deliveries);
     }
 
     public function testAQueuedJobIsATraceOfItsOwn(): void

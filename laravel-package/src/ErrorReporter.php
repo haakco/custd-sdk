@@ -67,10 +67,13 @@ final class ErrorReporter
 
     public function report(\Throwable $error): CaptureResult
     {
-        $ids = $this->tracer?->idsFor($error);
+        $client = $this->client();
+        if ($client === null) {
+            return new CaptureResult(CaptureOutcome::Unavailable);
+        }
+        $ids = $this->tracer?->reportError($error);
 
-        return $this->client()?->captureException(new CaptureRequest($error, CaptureMode::Unhandled, traceId: $ids?->traceId, spanId: $ids?->spanId))
-            ?? new CaptureResult(CaptureOutcome::Unavailable);
+        return $client->captureException(new CaptureRequest($error, CaptureMode::Unhandled, traceId: $ids?->traceId, spanId: $ids?->spanId));
     }
 
     private function client(): ?Client

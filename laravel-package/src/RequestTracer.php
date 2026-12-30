@@ -109,12 +109,12 @@ final class RequestTracer
         });
     }
 
-    /** The place in a trace that $error happened in, or null when that trace is not sent. */
-    public function idsFor(\Throwable $error): ?TraceIds
+    /** Keeps the trace that $error happened in, and returns its place there. Null when there is no trace or no room for it. */
+    public function reportError(\Throwable $error): ?TraceIds
     {
         $ids = null;
         $this->quietly(function () use ($error, &$ids): void {
-            $ids = $this->jobErrors[$error] ?? ($this->current !== null ? $this->client->idsFor($this->current) : null);
+            $ids = $this->jobErrors[$error] ?? ($this->current !== null ? $this->client->reportError($this->current) : null);
         });
 
         return $ids;
