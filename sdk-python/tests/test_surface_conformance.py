@@ -4373,6 +4373,38 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/admin/tenants/acme/metric-series-limit",
         lambda c: c.admin.tenants.update_metric_series_limit("acme", {"limit": 50_000}),
     ),
+    "analytics-api GET /api/v1/telemetry/agent-usage": RouteCase(
+        "/api/v1/telemetry/agent-usage",
+        lambda c: c.analytics.get_agent_usage(
+            days=30, harness="claude-code", model="m1", repository="acme/shop"
+        ),
+    ),
+    "analytics-api GET /api/v1/telemetry/findings": RouteCase(
+        "/api/v1/telemetry/findings",
+        lambda c: c.analytics.list_telemetry_findings(window_hours=48, service="api"),
+    ),
+    "analytics-api GET /api/v1/telemetry/releases/compare": RouteCase(
+        "/api/v1/telemetry/releases/compare",
+        lambda c: c.analytics.compare_telemetry_release(
+            window_hours=48, release="v1", repository="acme/shop"
+        ),
+    ),
+    "analytics-api GET /api/v1/telemetry/log-rules": RouteCase(
+        "/api/v1/telemetry/log-rules",
+        lambda c: c.analytics.list_log_rules(),
+    ),
+    "analytics-api POST /api/v1/telemetry/log-rules/preview": RouteCase(
+        "/api/v1/telemetry/log-rules/preview",
+        lambda c: c.analytics.preview_log_rule({"match": {"by": "event", "value": "job.done"}}, window_hours=48),
+    ),
+    "analytics-api PUT /api/v1/telemetry/log-rules/{name}": RouteCase(
+        "/api/v1/telemetry/log-rules/jobs.done",
+        lambda c: c.analytics.save_log_rule("jobs.done", {"match": {"by": "event", "value": "job.done"}}),
+    ),
+    "analytics-api DELETE /api/v1/telemetry/log-rules/{name}": RouteCase(
+        "/api/v1/telemetry/log-rules/jobs.done",
+        lambda c: c.analytics.delete_log_rule("jobs.done"),
+    ),
     "analytics-api GET /api/v1/telemetry/traces/{traceId}": RouteCase(
         "/api/v1/telemetry/traces/00000000000000000000000000000000",
         lambda c: c.analytics.get_telemetry_trace("0" * 32),
@@ -5395,6 +5427,7 @@ QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
         state="open",
         code_path="src/cases.py",
         code_function="Case.close",
+        trace_id="t-1",
         sort="last_seen",
         limit=10,
         cursor="next",

@@ -13,6 +13,8 @@ from ._wire import (
     send,
 )
 from .shared_types import (
+    ResourceUsageEvent,
+    ResourceUsageLimits,
     ResourceUsageLive,
     ResourceUsageRange,
     ResourceUsageReport,
@@ -25,6 +27,12 @@ AnalyticsQuerySource = Literal["auto", "duckdb"]
 
 # Client system kind.
 TelemetrySystemKind = Literal["host", "node", "workload", "container"]
+
+# Finding severity.
+TelemetryFindingSeverity = Literal["critical", "warning"]
+
+# Log rule match by.
+LogRuleMatchBy = Literal["event", "text", "pattern", "field"]
 
 # A counter only grows; a sum did not say if it does.
 TelemetryMetricKind = Literal["gauge", "counter", "delta", "sum"]
@@ -42,7 +50,7 @@ SavedQueryRequestSignalKind = Literal["traces", "logs", "incidents"]
 TelemetryMetricAggregate = Literal["avg", "min", "max", "sum", "rate", "last"]
 
 # Source note source.
-TelemetrySourceNoteSource = Literal["issue", "trace", "logs", "health", "dependencies"]
+TelemetrySourceNoteSource = Literal["issue", "trace", "errors", "logs", "health", "systems", "dependencies"]
 
 # A failed source is not evidence of no data.
 TelemetrySourceNoteState = Literal["failed", "not_found", "skipped", "site_unverified"]
@@ -53,6 +61,94 @@ class AnalyticsActiveNow(TypedDict):
 
     activeNow: int
     windowSeconds: int
+
+
+class AgentTokens(TypedDict):
+    """Agent tokens."""
+
+    total: int
+    # Input. Harnesses that count the cache apart leave it out here.
+    input: int
+    cacheRead: int
+    cacheWrite: int
+    output: int
+    # Tokens of a harness that sends only a total.
+    untyped: int
+
+
+class AgentFigures(TypedDict):
+    """Agent figures."""
+
+    # Part of the input that came from the cache, 0 to 1.
+    cachedShare: NotRequired[float]
+    # As the harness works it out. A subscription may cost less.
+    costUsd: NotRequired[float]
+    sessions: NotRequired[int]
+    tokens: NotRequired[AgentTokens]
+
+
+class AgentToolUsage(TypedDict):
+    """Agent tool usage."""
+
+    harness: str
+    tool: str
+    calls: NotRequired[int]
+    # The MCP server of the tool.
+    server: NotRequired[str]
+    # Tokens of the requests that the harness attributes to the tool.
+    tokens: NotRequired[int]
+
+
+class AgentUsageDay(TypedDict):
+    """Agent usage day."""
+
+    day: str
+    # Part of the input that came from the cache, 0 to 1.
+    cachedShare: NotRequired[float]
+    # As the harness works it out. A subscription may cost less.
+    costUsd: NotRequired[float]
+    sessions: NotRequired[int]
+    tokens: NotRequired[AgentTokens]
+
+
+class AgentUsageLine(TypedDict):
+    """Agent usage line."""
+
+    # Empty when the harness did not send it.
+    name: str
+    # Part of the input that came from the cache, 0 to 1.
+    cachedShare: NotRequired[float]
+    # As the harness works it out. A subscription may cost less.
+    costUsd: NotRequired[float]
+    sessions: NotRequired[int]
+    tokens: NotRequired[AgentTokens]
+
+
+class AgentUsageBlank(TypedDict):
+    """Agent usage blank."""
+
+    figure: str
+    reason: str
+
+
+# Agent usage.
+AgentUsage = TypedDict(
+    "AgentUsage",
+    {
+        # Start of the first UTC day.
+        "from": str,
+        "to": str,
+        "totals": AgentFigures,
+        "days": list[AgentUsageDay],
+        "harnesses": list[AgentUsageLine],
+        "models": list[AgentUsageLine],
+        "repositories": list[AgentUsageLine],
+        # The most used first, at most 50.
+        "tools": list[AgentToolUsage],
+        # What nobody sent. It is unknown, not zero.
+        "notMeasured": list[AgentUsageBlank],
+    },
+)
 
 
 class AnalyticsLabelFilter(TypedDict):
@@ -203,6 +299,15 @@ class TelemetrySystemUsage(TypedDict):
     omittedParts: int
 
 
+class TelemetryComparedWindow(TypedDict):
+    """Compared window."""
+
+    # When the release first answered a request, or was recorded.
+    startedAt: str
+    # Whole hours compared after the start, and as many before it.
+    hours: int
+
+
 class TelemetryLogContextRequest(TypedDict):
     """Context window request."""
 
@@ -340,23 +445,39 @@ class TelemetrySystemUsageListResponse(TypedDict):
     cursor: NotRequired[str]
 
 
-class TelemetryLogEntry(TypedDict):
-    """Log entry."""
+class LogRuleMatch(TypedDict):
+    """Log rule match."""
 
-    timestamp: str
-    serviceName: str
-    body: str
-    commitSha: NotRequired[str]
-    environment: NotRequired[str]
-    route: NotRequired[str]
-    severity: NotRequired[str]
-    traceId: NotRequired[str]
+    by: LogRuleMatchBy
+    # The event name, text, regular expression or value of the field. 1 to 500 characters.
+    value: str
+    # Only with field: its name, such as queue or http.host. At most 128 characters.
+    field: NotRequired[str]
 
 
-class TelemetryLogSearchResponse(TypedDict):
-    """Envelope list log entry."""
+class LogRule(TypedDict):
+    """Log rule."""
 
-    data: list[TelemetryLogEntry]
+    name: str
+    # The metrics that the rule makes.
+    metrics: list[str]
+    createdAt: str
+    updatedAt: str
+    match: LogRuleMatch
+    # A field, or a named group of the pattern, that holds a number. At most 128 characters.
+    number: NotRequired[str]
+    # Only lines of this service. At most 255 characters.
+    service: NotRequired[str]
+    # A field or named group to split by. A day keeps 50 values apart. At most 128 characters.
+    splitBy: NotRequired[str]
+    # Unit of the number, such as ms. At most 32 characters.
+    unit: NotRequired[str]
+
+
+class LogRuleListResponse(TypedDict):
+    """Envelope list log rule."""
+
+    data: list[LogRule]
     count: int
     hasMore: bool
     source: str
@@ -521,6 +642,14 @@ class TelemetryMetricSeriesResponse(TypedDict):
     cursor: NotRequired[str]
 
 
+class TelemetrySpanEvent(TypedDict):
+    """Span event."""
+
+    timestamp: str
+    name: str
+    attributes: NotRequired[dict[str, Any]]
+
+
 class TelemetrySpan(TypedDict):
     """Span record."""
 
@@ -534,10 +663,15 @@ class TelemetrySpan(TypedDict):
     commitSha: NotRequired[str]
     dbSqlShape: NotRequired[str]
     dbSystem: NotRequired[str]
+    events: NotRequired[list[TelemetrySpanEvent]]
     httpStatus: NotRequired[int]
+    # server, client, producer, consumer or internal.
+    kind: NotRequired[str]
+    name: NotRequired[str]
     parentSpanId: NotRequired[str]
     route: NotRequired[str]
     statusCode: NotRequired[str]
+    statusMessage: NotRequired[str]
 
 
 class TelemetryTrace(TypedDict):
@@ -556,6 +690,52 @@ class TelemetryTraceResponse(TypedDict):
     hasMore: bool
     source: str
     cursor: NotRequired[str]
+
+
+class TelemetryFinding(TypedDict):
+    """Finding."""
+
+    # What kind of problem it is, such as telemetry.slow-route.
+    code: str
+    severity: TelemetryFindingSeverity
+    serviceName: str
+    # The finding in one sentence.
+    summary: str
+    # Milliseconds, a rate from 0 to 1, or a count, as the code says.
+    value: float
+    # The limit that the value reached.
+    threshold: float
+    # Requests, queries or crashes that the value was made from.
+    count: int
+    method: NotRequired[str]
+    route: NotRequired[str]
+    # The query without its values, or the name of the crash.
+    subject: NotRequired[str]
+
+
+# Findings report.
+TelemetryFindingsReport = TypedDict(
+    "TelemetryFindingsReport",
+    {
+        "data": list[TelemetryFinding],
+        "from": str,
+        "to": str,
+        # Routes with a record in the window. With 0, no finding means no data.
+        "checkedRoutes": int,
+    },
+)
+
+
+class TelemetryIncidentError(TypedDict):
+    """Incident error."""
+
+    issueUuid: str
+    siteUuid: str
+    title: str
+    state: str
+    eventCount: int
+    lastSeenAt: str
+    lastRelease: NotRequired[str]
 
 
 class TelemetrySlowSQL(TypedDict):
@@ -584,6 +764,19 @@ class TelemetryRuntimeHealth(TypedDict):
     slowSql: NotRequired[list[TelemetrySlowSQL]]
 
 
+class TelemetryLogEntry(TypedDict):
+    """Log entry."""
+
+    timestamp: str
+    serviceName: str
+    body: str
+    commitSha: NotRequired[str]
+    environment: NotRequired[str]
+    route: NotRequired[str]
+    severity: NotRequired[str]
+    traceId: NotRequired[str]
+
+
 class TelemetrySourceNote(TypedDict):
     """Source note."""
 
@@ -593,17 +786,36 @@ class TelemetrySourceNote(TypedDict):
     reason: str
 
 
+class TelemetryServiceSystem(TypedDict):
+    """Service system."""
+
+    systemId: str
+    kind: TelemetrySystemKind
+    name: str
+    # The highest use inside the window.
+    peaks: ResourceUsagePeaks
+    limits: ResourceUsageLimits
+    # Restarts, and times at the CPU limit.
+    events: NotRequired[list[ResourceUsageEvent]]
+    # The container of the service, when only that was measured here.
+    part: NotRequired[str]
+
+
 class TelemetryIncidentContext(TypedDict):
     """Incident context."""
 
     anchor: str
     dependencies: NotRequired[list[TelemetryServiceDependency]]
+    # Error issues whose latest event has this trace.
+    errors: NotRequired[list[TelemetryIncidentError]]
     # One entry for each route, or the worst of a service.
     health: NotRequired[list[TelemetryRuntimeHealth]]
     logs: NotRequired[list[TelemetryLogEntry]]
     nextCalls: NotRequired[list[str]]
     # Sources that are missing or need a caution, and why.
     sourceNotes: NotRequired[list[TelemetrySourceNote]]
+    # Where the service ran, around that time.
+    systems: NotRequired[list[TelemetryServiceSystem]]
     trace: NotRequired[TelemetryTrace]
 
 
@@ -648,12 +860,120 @@ TelemetryLogFilter = TypedDict(
         "limit": NotRequired[int],
         "route": NotRequired[str],
         "serviceName": NotRequired[str],
+        # Other words for the same severity match too, such as warning for warn.
         "severity": NotRequired[str],
         # End of the window; omitted means now.
         "to": NotRequired[str],
         "traceId": NotRequired[str],
     },
 )
+
+
+class TelemetryLogSearchResponse(TypedDict):
+    """Log page."""
+
+    data: list[TelemetryLogEntry]
+    count: int
+    hasMore: bool
+    source: str
+    # No match after this time is missing. Send the cursor for older ones.
+    completeFrom: NotRequired[str]
+    cursor: NotRequired[str]
+
+
+class LogRuleDefinition(TypedDict):
+    """Log rule definition."""
+
+    match: LogRuleMatch
+    # A field, or a named group of the pattern, that holds a number. At most 128 characters.
+    number: NotRequired[str]
+    # Only lines of this service. At most 255 characters.
+    service: NotRequired[str]
+    # A field or named group to split by. A day keeps 50 values apart. At most 128 characters.
+    splitBy: NotRequired[str]
+    # Unit of the number, such as ms. At most 32 characters.
+    unit: NotRequired[str]
+
+
+class LogRulePreviewLine(TypedDict):
+    """Log rule preview line."""
+
+    timestamp: str
+    serviceName: str
+    body: str
+    commitSha: NotRequired[str]
+    environment: NotRequired[str]
+    number: NotRequired[float]
+    route: NotRequired[str]
+    severity: NotRequired[str]
+    split: NotRequired[str]
+    traceId: NotRequired[str]
+
+
+# Log rule preview.
+LogRulePreview = TypedDict(
+    "LogRulePreview",
+    {
+        # Lines that the rule counts, at most 500.
+        "matched": int,
+        # The lines after this time were read.
+        "from": str,
+        "to": str,
+        # Counted lines where the rule's number was not found.
+        "withoutNumber": int,
+        # Different values of the split field.
+        "splitValues": int,
+        # The newest counted lines.
+        "lines": list[LogRulePreviewLine],
+    },
+)
+
+
+class TelemetryRelease(TypedDict):
+    """Release."""
+
+    repository: str
+    name: str
+    commit: str
+    recordedAt: str
+
+
+class TelemetryRouteFigures(TypedDict):
+    """Route figures."""
+
+    requests: int
+    errorRate: NotRequired[float]
+    p95Ms: NotRequired[int]
+
+
+class TelemetryWorseRoute(TypedDict):
+    """Worse route."""
+
+    serviceName: str
+    slower: bool
+    failsMore: bool
+    before: TelemetryRouteFigures
+    after: TelemetryRouteFigures
+    route: str
+    # Empty means every method. In an answer UNKNOWN means none was recorded.
+    method: NotRequired[str]
+
+
+class TelemetryReleaseComparison(TypedDict):
+    """Release comparison."""
+
+    release: TelemetryRelease
+    window: TelemetryComparedWindow
+    # Services whose traces name the release.
+    services: list[str]
+    newErrors: list[TelemetryIncidentError]
+    # Resolved errors that came back.
+    returningErrors: list[TelemetryIncidentError]
+    worseRoutes: list[TelemetryWorseRoute]
+    # What could not be compared, and why.
+    notes: NotRequired[list[str]]
+    # The release before it in the same repository.
+    previous: NotRequired[TelemetryRelease]
 
 
 class TelemetryRoute(TypedDict):
@@ -727,6 +1047,7 @@ TelemetryTraceFilter = TypedDict(
         "errorsOnly": NotRequired[bool],
         # Start of the window; omitted means 24 hours before to.
         "from": NotRequired[str],
+        # A route, or the path of a page: /orders/42 also finds /orders/{id}.
         "httpRoute": NotRequired[str],
         "limit": NotRequired[int],
         "minDurationMs": NotRequired[int],
@@ -773,6 +1094,31 @@ class AnalyticsEventClient:
             )
         )
 
+    def get_agent_usage(
+        self,
+        *,
+        days: int | None = None,
+        harness: str | None = None,
+        model: str | None = None,
+        repository: str | None = None,
+    ) -> AgentUsage:
+        """Report the tokens, cost and tools of coding agents.
+
+        ``days``: UTC days, today included. 1 to 90. Default 7.
+        ``harness``: Only this harness, such as claude-code.
+        ``model``: Only this model.
+        ``repository``: Only this repository, as owner/name.
+        """
+        return decode(
+            AgentUsage,
+            send(
+                self._api,
+                "GET",
+                "/api/v1/telemetry/agent-usage",
+                query={"days": days, "harness": harness, "model": model, "repository": repository},
+            ),
+        )
+
     def get_telemetry_dependencies(
         self, *, from_time: str | None = None, to_time: str | None = None
     ) -> TelemetryDependenciesResponse:
@@ -797,6 +1143,21 @@ class AnalyticsEventClient:
             send(self._api, "GET", "/api/v1/telemetry/event-count", query={"date": date, "eventType": event_type}),
         )
 
+    def list_telemetry_findings(
+        self, *, window_hours: int | None = None, service: str | None = None
+    ) -> TelemetryFindingsReport:
+        """List slow and failing routes, slow queries and crashes, the worst first.
+
+        ``window_hours``: Hours to look at. 1 to 168. Default 24.
+        ``service``: Only this service.
+        """
+        return decode(
+            TelemetryFindingsReport,
+            send(
+                self._api, "GET", "/api/v1/telemetry/findings", query={"windowHours": window_hours, "service": service}
+            ),
+        )
+
     def get_telemetry_runtime_health(self, request: TelemetryRuntimeHealthLookup) -> TelemetryRuntimeHealthResponse:
         """Look up how routes run and how much of that is known."""
         return decode(
@@ -806,6 +1167,42 @@ class AnalyticsEventClient:
     def get_telemetry_incident_context(self, request: TelemetryIncidentRequest) -> TelemetryIncidentContext:
         """Get correlated incident context."""
         return decode(TelemetryIncidentContext, send(self._api, "POST", "/api/v1/telemetry/incidents", body=request))
+
+    def list_log_rules(self) -> LogRuleListResponse:
+        """List the rules that make metrics from log lines."""
+        return decode(LogRuleListResponse, send(self._api, "GET", "/api/v1/telemetry/log-rules"))
+
+    def preview_log_rule(self, request: LogRuleDefinition, *, window_hours: int | None = None) -> LogRulePreview:
+        """Try a log rule on stored lines without keeping it.
+
+        ``window_hours``: Hours to look at. 1 to 168. Default 24.
+        """
+        return decode(
+            LogRulePreview,
+            send(
+                self._api,
+                "POST",
+                "/api/v1/telemetry/log-rules/preview",
+                query={"windowHours": window_hours},
+                body=request,
+            ),
+        )
+
+    def save_log_rule(self, name: str, request: LogRuleDefinition) -> LogRule:
+        """Create or replace a log rule, for lines that arrive from now on.
+
+        ``name``: Lower-case words with dots, such as orders.paid. The metric is log.orders.paid. At most 100
+            characters.
+        """
+        return decode(LogRule, send(self._api, "PUT", f"/api/v1/telemetry/log-rules/{segment(name)}", body=request))
+
+    def delete_log_rule(self, name: str) -> None:
+        """Delete a log rule and keep the metrics it made.
+
+        ``name``: Lower-case words with dots, such as orders.paid. The metric is log.orders.paid. At most 100
+            characters.
+        """
+        send(self._api, "DELETE", f"/api/v1/telemetry/log-rules/{segment(name)}")
 
     def get_telemetry_log_context(self, request: TelemetryLogContextRequest) -> TelemetryLogSearchResponse:
         """Get log context window."""
@@ -862,6 +1259,25 @@ class AnalyticsEventClient:
         """Read one metric over time."""
         return decode(
             TelemetryMetricSeriesResponse, send(self._api, "POST", "/api/v1/telemetry/metrics/query", body=request)
+        )
+
+    def compare_telemetry_release(
+        self, *, window_hours: int | None = None, release: str | None = None, repository: str | None = None
+    ) -> TelemetryReleaseComparison:
+        """Say which errors and slower routes came with a release.
+
+        ``window_hours``: Hours to look at. 1 to 168. Default 24.
+        ``release``: Name or commit of the release; omitted means the newest.
+        ``repository``: Its repository, such as acme/shop, when two use the same release name.
+        """
+        return decode(
+            TelemetryReleaseComparison,
+            send(
+                self._api,
+                "GET",
+                "/api/v1/telemetry/releases/compare",
+                query={"windowHours": window_hours, "release": release, "repository": repository},
+            ),
         )
 
     def upsert_telemetry_saved_query(self, request: SavedQueryRequest) -> TelemetrySavedQuery:

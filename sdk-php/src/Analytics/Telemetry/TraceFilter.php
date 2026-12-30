@@ -12,6 +12,7 @@ namespace HaakCo\Custd\Analytics\Telemetry;
 final readonly class TraceFilter
 {
     /**
+     * @param string|null $httpRoute A route, or the path of a page: /orders/42 also finds /orders/{id}.
      * @param string|null $from Start of the window; omitted means 24 hours before to.
      * @param string|null $to End of the window; omitted means now.
      * @param string|null $cursor Cursor from the previous page.

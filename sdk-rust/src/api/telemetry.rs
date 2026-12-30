@@ -12,9 +12,120 @@ use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
 use crate::{
-    ResourceUsageLive, ResourceUsageRange, ResourceUsageReport, ResourceUsageSpeed,
-    ResourceUsageState, Result,
+    ResourceUsageEvent, ResourceUsageLimits, ResourceUsageLive, ResourceUsageRange,
+    ResourceUsageReport, ResourceUsageSpeed, ResourceUsageState, Result,
 };
+
+/// Agent figures.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentFigures {
+    /// Part of the input that came from the cache, 0 to 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cached_share: Option<f64>,
+    /// As the harness works it out. A subscription may cost less.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_usd: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sessions: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokens: Option<AgentTokens>,
+}
+
+/// Agent tokens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentTokens {
+    pub total: i64,
+    /// Input. Harnesses that count the cache apart leave it out here.
+    pub input: i64,
+    pub cache_read: i64,
+    pub cache_write: i64,
+    pub output: i64,
+    /// Tokens of a harness that sends only a total.
+    pub untyped: i64,
+}
+
+/// Agent tool usage.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AgentToolUsage {
+    pub harness: String,
+    pub tool: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calls: Option<i64>,
+    /// The MCP server of the tool.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server: Option<String>,
+    /// Tokens of the requests that the harness attributes to the tool.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokens: Option<i64>,
+}
+
+/// Agent usage.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentUsage {
+    /// Start of the first UTC day.
+    pub from: String,
+    pub to: String,
+    pub totals: AgentFigures,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub days: Vec<AgentUsageDay>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub harnesses: Vec<AgentUsageLine>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub models: Vec<AgentUsageLine>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub repositories: Vec<AgentUsageLine>,
+    /// The most used first, at most 50.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub tools: Vec<AgentToolUsage>,
+    /// What nobody sent. It is unknown, not zero.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub not_measured: Vec<AgentUsageBlank>,
+}
+
+/// Agent usage blank.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AgentUsageBlank {
+    pub figure: String,
+    pub reason: String,
+}
+
+/// Agent usage day.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentUsageDay {
+    pub day: String,
+    /// Part of the input that came from the cache, 0 to 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cached_share: Option<f64>,
+    /// As the harness works it out. A subscription may cost less.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_usd: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sessions: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokens: Option<AgentTokens>,
+}
+
+/// Agent usage line.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentUsageLine {
+    /// Empty when the harness did not send it.
+    pub name: String,
+    /// Part of the input that came from the cache, 0 to 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cached_share: Option<f64>,
+    /// As the harness works it out. A subscription may cost less.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_usd: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sessions: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokens: Option<AgentTokens>,
+}
 
 /// Client system.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,6 +185,16 @@ pub struct TelemetrySystemUsage {
     pub usage: ResourceUsageReport,
     /// Parts over the 50 one answer holds.
     pub omitted_parts: i64,
+}
+
+/// Compared window.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryComparedWindow {
+    /// When the release first answered a request, or was recorded.
+    pub started_at: String,
+    /// Whole hours compared after the start, and as many before it.
+    pub hours: i64,
 }
 
 /// Context window request.
@@ -138,12 +259,12 @@ pub struct TelemetrySystemUsagePage {
     pub cursor: Option<String>,
 }
 
-/// Envelope list log entry.
+/// Envelope list log rule.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct TelemetryLogEntryPage {
+pub struct LogRulePage {
     #[serde(default, deserialize_with = "null_as_empty")]
-    pub data: Vec<TelemetryLogEntry>,
+    pub data: Vec<LogRule>,
     pub count: i64,
     pub has_more: bool,
     pub source: String,
@@ -226,6 +347,62 @@ pub struct TelemetryTraceDetailResult {
     pub cursor: Option<String>,
 }
 
+/// Finding.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryFinding {
+    /// What kind of problem it is, such as telemetry.slow-route.
+    pub code: String,
+    pub severity: TelemetryFindingSeverity,
+    pub service_name: String,
+    /// The finding in one sentence.
+    pub summary: String,
+    /// Milliseconds, a rate from 0 to 1, or a count, as the code says.
+    pub value: f64,
+    /// The limit that the value reached.
+    pub threshold: f64,
+    /// Requests, queries or crashes that the value was made from.
+    pub count: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub route: Option<String>,
+    /// The query without its values, or the name of the crash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+}
+
+/// Finding severity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TelemetryFindingSeverity {
+    #[serde(rename = "critical")]
+    Critical,
+    #[serde(rename = "warning")]
+    Warning,
+}
+
+impl TelemetryFindingSeverity {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Critical => "critical",
+            Self::Warning => "warning",
+        }
+    }
+}
+
+/// Findings report.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryFindingsReport {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub data: Vec<TelemetryFinding>,
+    pub from: String,
+    pub to: String,
+    /// Routes with a record in the window. With 0, no finding means no data.
+    pub checked_routes: i64,
+}
+
 /// Incident context.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -237,6 +414,13 @@ pub struct TelemetryIncidentContext {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub dependencies: Vec<TelemetryServiceDependency>,
+    /// Error issues whose latest event has this trace.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub errors: Vec<TelemetryIncidentError>,
     /// One entry for each route, or the worst of a service.
     #[serde(
         default,
@@ -263,8 +447,29 @@ pub struct TelemetryIncidentContext {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub source_notes: Vec<TelemetrySourceNote>,
+    /// Where the service ran, around that time.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub systems: Vec<TelemetryServiceSystem>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trace: Option<TelemetryTraceDetail>,
+}
+
+/// Incident error.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryIncidentError {
+    pub issue_uuid: String,
+    pub site_uuid: String,
+    pub title: String,
+    pub state: String,
+    pub event_count: i64,
+    pub last_seen_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_release: Option<String>,
 }
 
 /// Incident request.
@@ -348,11 +553,159 @@ pub struct TelemetryLogFilter {
     pub route: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub service_name: Option<String>,
+    /// Other words for the same severity match too, such as warning for warn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub severity: Option<String>,
     /// End of the window; omitted means now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trace_id: Option<String>,
+}
+
+/// Log page.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryLogEntryPage {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub data: Vec<TelemetryLogEntry>,
+    pub count: i64,
+    pub has_more: bool,
+    pub source: String,
+    /// No match after this time is missing. Send the cursor for older ones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub complete_from: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+}
+
+/// Log rule.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LogRule {
+    pub name: String,
+    /// The metrics that the rule makes.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub metrics: Vec<String>,
+    pub created_at: String,
+    pub updated_at: String,
+    pub r#match: LogRuleMatch,
+    /// A field, or a named group of the pattern, that holds a number.
+    /// At most 128 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<String>,
+    /// Only lines of this service.
+    /// At most 255 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service: Option<String>,
+    /// A field or named group to split by. A day keeps 50 values apart.
+    /// At most 128 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub split_by: Option<String>,
+    /// Unit of the number, such as ms.
+    /// At most 32 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+}
+
+/// Log rule definition.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LogRuleDefinition {
+    pub r#match: LogRuleMatch,
+    /// A field, or a named group of the pattern, that holds a number.
+    /// At most 128 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<String>,
+    /// Only lines of this service.
+    /// At most 255 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service: Option<String>,
+    /// A field or named group to split by. A day keeps 50 values apart.
+    /// At most 128 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub split_by: Option<String>,
+    /// Unit of the number, such as ms.
+    /// At most 32 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+}
+
+/// Log rule match.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LogRuleMatch {
+    pub by: LogRuleMatchBy,
+    /// The event name, text, regular expression or value of the field.
+    /// 1 to 500 characters.
+    pub value: String,
+    /// Only with field: its name, such as queue or http.host.
+    /// At most 128 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
+}
+
+/// Log rule match by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum LogRuleMatchBy {
+    #[serde(rename = "event")]
+    Event,
+    #[serde(rename = "text")]
+    Text,
+    #[serde(rename = "pattern")]
+    Pattern,
+    #[serde(rename = "field")]
+    Field,
+}
+
+impl LogRuleMatchBy {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Event => "event",
+            Self::Text => "text",
+            Self::Pattern => "pattern",
+            Self::Field => "field",
+        }
+    }
+}
+
+/// Log rule preview.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LogRulePreview {
+    /// Lines that the rule counts, at most 500.
+    pub matched: i64,
+    /// The lines after this time were read.
+    pub from: String,
+    pub to: String,
+    /// Counted lines where the rule's number was not found.
+    pub without_number: i64,
+    /// Different values of the split field.
+    pub split_values: i64,
+    /// The newest counted lines.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub lines: Vec<LogRulePreviewLine>,
+}
+
+/// Log rule preview line.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LogRulePreviewLine {
+    pub timestamp: String,
+    pub service_name: String,
+    pub body: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commit_sha: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub route: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub severity: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub split: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trace_id: Option<String>,
 }
@@ -404,6 +757,44 @@ pub struct TelemetryMetricList {
     pub limits: TelemetryMetricLimits,
 }
 
+/// Release.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryRelease {
+    pub repository: String,
+    pub name: String,
+    pub commit: String,
+    pub recorded_at: String,
+}
+
+/// Release comparison.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryReleaseComparison {
+    pub release: TelemetryRelease,
+    pub window: TelemetryComparedWindow,
+    /// Services whose traces name the release.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub services: Vec<String>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub new_errors: Vec<TelemetryIncidentError>,
+    /// Resolved errors that came back.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub returning_errors: Vec<TelemetryIncidentError>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub worse_routes: Vec<TelemetryWorseRoute>,
+    /// What could not be compared, and why.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub notes: Vec<String>,
+    /// The release before it in the same repository.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous: Option<TelemetryRelease>,
+}
+
 /// Resource usage peaks.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -412,6 +803,17 @@ pub struct ResourceUsagePeaks {
     pub cpu_cores: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory_bytes: Option<f64>,
+}
+
+/// Route figures.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryRouteFigures {
+    pub requests: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_rate: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub p95_ms: Option<i64>,
 }
 
 /// Route key.
@@ -672,6 +1074,28 @@ pub struct TelemetryServiceDependency {
     pub p99_ms: i64,
 }
 
+/// Service system.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryServiceSystem {
+    pub system_id: String,
+    pub kind: TelemetrySystemKind,
+    pub name: String,
+    /// The highest use inside the window.
+    pub peaks: ResourceUsagePeaks,
+    pub limits: ResourceUsageLimits,
+    /// Restarts, and times at the CPU limit.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub events: Vec<ResourceUsageEvent>,
+    /// The container of the service, when only that was measured here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<String>,
+}
+
 /// Slow sql shape.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -698,10 +1122,14 @@ pub enum TelemetrySourceNoteSource {
     Issue,
     #[serde(rename = "trace")]
     Trace,
+    #[serde(rename = "errors")]
+    Errors,
     #[serde(rename = "logs")]
     Logs,
     #[serde(rename = "health")]
     Health,
+    #[serde(rename = "systems")]
+    Systems,
     #[serde(rename = "dependencies")]
     Dependencies,
 }
@@ -712,8 +1140,10 @@ impl TelemetrySourceNoteSource {
         match self {
             Self::Issue => "issue",
             Self::Trace => "trace",
+            Self::Errors => "errors",
             Self::Logs => "logs",
             Self::Health => "health",
+            Self::Systems => "systems",
             Self::Dependencies => "dependencies",
         }
     }
@@ -744,6 +1174,19 @@ impl TelemetrySourceNoteState {
     }
 }
 
+/// Span event.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct TelemetrySpanEvent {
+    pub timestamp: String,
+    pub name: String,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub attributes: BTreeMap<String, Value>,
+}
+
 /// Span record.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -764,14 +1207,27 @@ pub struct TelemetrySpan {
     pub db_sql_shape: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub db_system: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub events: Vec<TelemetrySpanEvent>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub http_status: Option<i64>,
+    /// server, client, producer, consumer or internal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent_span_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub route: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status_code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status_message: Option<String>,
 }
 
 /// Trace detail.
@@ -795,6 +1251,7 @@ pub struct TelemetryTraceFilter {
     /// Start of the window; omitted means 24 hours before to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
+    /// A route, or the path of a page: /orders/42 also finds /orders/{id}.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub http_route: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -831,6 +1288,21 @@ pub struct TelemetryTraceSummary {
     pub site_uuid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status_code: Option<i64>,
+}
+
+/// Worse route.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryWorseRoute {
+    pub service_name: String,
+    pub slower: bool,
+    pub fails_more: bool,
+    pub before: TelemetryRouteFigures,
+    pub after: TelemetryRouteFigures,
+    pub route: String,
+    /// Empty means every method. In an answer UNKNOWN means none was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
 }
 
 /// What to read: list metrics and how many series are stored.
@@ -886,6 +1358,27 @@ pub struct TelemetrySystemListQuery {
 }
 
 impl CustdClient {
+    /// Report the tokens, cost and tools of coding agents.
+    pub fn get_agent_usage(
+        &self,
+        days: Option<i64>,
+        harness: Option<&str>,
+        model: Option<&str>,
+        repository: Option<&str>,
+    ) -> Result<AgentUsage> {
+        let path = api_path(
+            "/api/v1/telemetry/agent-usage".to_owned(),
+            &[
+                ("days", days.map(|v| v.to_string())),
+                ("harness", harness.map(str::to_owned)),
+                ("model", model.map(str::to_owned)),
+                ("repository", repository.map(str::to_owned)),
+            ],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
     /// List service dependency edges.
     pub fn get_telemetry_dependencies(
         &self,
@@ -920,6 +1413,23 @@ impl CustdClient {
         self.call(Method::Get, &path, NO_BODY)
     }
 
+    /// List slow and failing routes, slow queries and crashes, the worst first.
+    pub fn list_telemetry_findings(
+        &self,
+        window_hours: Option<i64>,
+        service: Option<&str>,
+    ) -> Result<TelemetryFindingsReport> {
+        let path = api_path(
+            "/api/v1/telemetry/findings".to_owned(),
+            &[
+                ("windowHours", window_hours.map(|v| v.to_string())),
+                ("service", service.map(str::to_owned)),
+            ],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
     /// Look up how routes run and how much of that is known.
     pub fn get_telemetry_runtime_health(
         &self,
@@ -938,6 +1448,38 @@ impl CustdClient {
         request: &TelemetryIncidentRequest,
     ) -> Result<TelemetryIncidentContext> {
         self.call(Method::Post, "/api/v1/telemetry/incidents", Some(request))
+    }
+
+    /// List the rules that make metrics from log lines.
+    pub fn list_log_rules(&self) -> Result<LogRulePage> {
+        self.call(Method::Get, "/api/v1/telemetry/log-rules", NO_BODY)
+    }
+
+    /// Try a log rule on stored lines without keeping it.
+    pub fn preview_log_rule(
+        &self,
+        request: &LogRuleDefinition,
+        window_hours: Option<i64>,
+    ) -> Result<LogRulePreview> {
+        let path = api_path(
+            "/api/v1/telemetry/log-rules/preview".to_owned(),
+            &[("windowHours", window_hours.map(|v| v.to_string()))],
+            None,
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Create or replace a log rule, for lines that arrive from now on.
+    pub fn save_log_rule(&self, name: &str, request: &LogRuleDefinition) -> Result<LogRule> {
+        let path = format!("/api/v1/telemetry/log-rules/{}", path_value(name)?);
+        self.call(Method::Put, &path, Some(request))
+    }
+
+    /// Delete a log rule and keep the metrics it made.
+    pub fn delete_log_rule(&self, name: &str) -> Result<()> {
+        let path = format!("/api/v1/telemetry/log-rules/{}", path_value(name)?);
+        self.call(Method::Delete, &path, NO_BODY)
+            .map(|_: IgnoredAny| ())
     }
 
     /// Get log context window.
@@ -1004,6 +1546,25 @@ impl CustdClient {
             "/api/v1/telemetry/metrics/query",
             Some(request),
         )
+    }
+
+    /// Say which errors and slower routes came with a release.
+    pub fn compare_telemetry_release(
+        &self,
+        window_hours: Option<i64>,
+        release: Option<&str>,
+        repository: Option<&str>,
+    ) -> Result<TelemetryReleaseComparison> {
+        let path = api_path(
+            "/api/v1/telemetry/releases/compare".to_owned(),
+            &[
+                ("windowHours", window_hours.map(|v| v.to_string())),
+                ("release", release.map(str::to_owned)),
+                ("repository", repository.map(str::to_owned)),
+            ],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
     }
 
     /// Save a telemetry query.

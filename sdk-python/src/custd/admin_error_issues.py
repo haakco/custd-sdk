@@ -203,6 +203,7 @@ class ErrorIssueAdminClient:
         state: ErrorIssueStateFilter | None = None,
         code_path: str | None = None,
         code_function: str | None = None,
+        trace_id: str | None = None,
         sort: ErrorIssueSort | None = None,
         limit: int | None = None,
         cursor: str | None = None,
@@ -215,6 +216,7 @@ class ErrorIssueAdminClient:
         ``state``: Issue state filter; default open.
         ``code_path``: Only issues whose newest own frame is in this file. At most 1024 characters.
         ``code_function``: Only issues in this function: Type.Name, or Name for any type. At most 512 characters.
+        ``trace_id``: Only issues whose latest event has this trace.
         ``sort``: Most recently seen or most events first; default recent.
         ``limit``: Page size; default 50. 1 to 200.
         ``cursor``: nextCursor from the previous page.
@@ -232,6 +234,7 @@ class ErrorIssueAdminClient:
                     "state": state,
                     "codePath": code_path,
                     "codeFunction": code_function,
+                    "traceId": trace_id,
                     "sort": sort,
                     "limit": limit,
                     "cursor": cursor,

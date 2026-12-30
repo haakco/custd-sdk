@@ -14,7 +14,9 @@ final class SourceNoteSource
 {
     public const ISSUE = 'issue';
     public const TRACE = 'trace';
+    public const ERRORS = 'errors';
     public const LOGS = 'logs';
     public const HEALTH = 'health';
+    public const SYSTEMS = 'systems';
     public const DEPENDENCIES = 'dependencies';
 }

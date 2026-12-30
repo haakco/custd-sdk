@@ -12,6 +12,7 @@ namespace HaakCo\Custd\Analytics\Telemetry;
 final readonly class LogFilter
 {
     /**
+     * @param string|null $severity Other words for the same severity match too, such as warning for warn.
      * @param string|null $contains Text the log body must contain.
      * @param string|null $from Start of the window; omitted means 24 hours before to.
      * @param string|null $to End of the window; omitted means now.
