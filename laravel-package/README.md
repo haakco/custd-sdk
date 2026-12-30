@@ -147,12 +147,15 @@ mobile app. Without a key nothing is recorded.
 
 Requests that fail, or report an error, are always sent too. An Octane or queue worker sends at most 120 slow or failed
 ones a minute; PHP-FPM starts fresh for each request, so it has no such limit. Queued jobs are recorded in the same way.
+A job has not failed when it is released to try again with `release()`, or throws an exception that your application
+never reports (`ShouldntReport`, `dontReport()`). A job that calls `fail()` has, and so has an answer of 500 or higher.
 The service is named after `APP_NAME`, and the environment, release and commit are those of error tracking above.
 
 Custd gets the route template (`/users/{user}`), the method, the status, how long it took, and each query with its
 values replaced by `?`. It never gets addresses, query values, headers, bodies, users or exception messages. Health
 checks (`/up`, `/metrics`, `/health`, `/healthz`, `/health/...`, and the same for `ready` and `live`) are left out.
 
-The trace is sent once, after the response, with a two-second limit. If that fails it is lost, your application does
-not notice, and nothing is sent for the next 30 seconds. An error that is captured during a traced request links to its
+The trace is sent once, after the response, with a two-second limit. If that fails it is lost, and your application does
+not notice. After a failed send, or one that took longer than half a second, nothing is sent for 30 seconds, because the
+worker waits for each send before it takes the next request. An error that is captured during a traced request links to its
 trace.

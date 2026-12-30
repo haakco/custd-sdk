@@ -16,6 +16,7 @@ use Illuminate\Contracts\Http\Kernel as HttpKernelContract;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Http\Kernel as HttpKernel;
 use Illuminate\Queue\Events\JobExceptionOccurred;
+use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\ServiceProvider;
@@ -98,6 +99,7 @@ final class CustdServiceProvider extends ServiceProvider
         $events = $this->app["events"];
         $events->listen(QueryExecuted::class, static fn (QueryExecuted $event) => $tracer->recordQuery($event));
         $events->listen(JobProcessing::class, static fn (JobProcessing $event) => $tracer->startJob($event->job));
+        $events->listen(JobFailed::class, static fn (JobFailed $event) => $tracer->failJob($event->job, $event->exception));
         $events->listen(JobProcessed::class, static fn (JobProcessed $event) => $tracer->finishJob($event->job));
         $events->listen(JobExceptionOccurred::class, static fn (JobExceptionOccurred $event) => $tracer->finishJob($event->job, $event->exception));
     }

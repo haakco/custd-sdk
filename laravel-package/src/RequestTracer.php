@@ -31,6 +31,9 @@ final class RequestTracer
 
     private ?Job $job = null;
 
+    /** The exception that the running job gave to fail(). */
+    private ?\Throwable $jobFailure = null;
+
     private ?Delivery $delivery = null;
 
     /** @var \WeakMap<\Throwable, TraceIds> A queue worker reports a job's exception after the job has ended. */
@@ -76,10 +79,20 @@ final class RequestTracer
             if ($this->current === null || ($this->job !== null && !$job instanceof SyncJob)) {
                 $this->current = $this->client->start();
                 $this->job = $job;
+                $this->jobFailure = null;
             }
         });
     }
 
+    /** Laravel says this before it says that the job ended. */
+    public function failJob(Job $job, \Throwable $error): void
+    {
+        if ($this->job === $job) {
+            $this->jobFailure = $error;
+        }
+    }
+
+    /** @param ?\Throwable $error What the job threw. It is no failure when the application never reports it. */
     public function finishJob(Job $job, ?\Throwable $error = null): void
     {
         $this->quietly(function () use ($job, $error): void {
@@ -87,10 +100,12 @@ final class RequestTracer
                 return;
             }
             $ids = $this->current->ids;
+            $failure = $error ?? $this->jobFailure;
+            $hasFailed = $error !== null ? !ExpectedError::matches($error) : $job->hasFailed();
             $this->finish(Outcome::job(
                 $this->jobClass($job),
-                $error !== null || $job->hasFailed(),
-                $error !== null ? Outcome::errorTypeOf($error) : null,
+                $hasFailed,
+                $hasFailed && $failure !== null ? Outcome::errorTypeOf($failure) : null,
             ));
             if ($error !== null && $this->delivery !== null) {
                 $this->jobErrors[$error] = $ids;
@@ -137,6 +152,7 @@ final class RequestTracer
         $trace = $this->current;
         $this->current = null;
         $this->job = null;
+        $this->jobFailure = null;
         $this->delivery = $trace !== null ? $this->client->finish($trace, $outcome) : null;
     }
 

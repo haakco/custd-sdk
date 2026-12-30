@@ -227,8 +227,27 @@ def error_type_of(error: BaseException) -> str:
     return kind.__qualname__ if kind.__module__ == "builtins" else f"{kind.__module__}.{kind.__qualname__}"
 
 
+#: What a job raises to tell its queue to run it later or to leave it. By name, because the SDK needs none of them.
+_QUEUE_SIGNALS = frozenset(
+    {
+        "celery.exceptions.TaskPredicate",  # Retry, Ignore and Reject
+        "dramatiq.errors.Retry",
+        "arq.worker.Retry",
+        "arq.worker.RetryJob",
+        "huey.exceptions.RetryTask",
+        "huey.exceptions.CancelExecution",
+    }
+)
+
+
 def is_failure(error: BaseException) -> bool:
-    """A cancelled task, a closed generator, Ctrl-C and a normal exit are not failures of the application."""
+    """Whether the application went wrong.
+
+    A cancelled task, a closed generator, Ctrl-C, a normal exit and a job that asks its queue to try again are not
+    failures.
+    """
+    if any(f"{kind.__module__}.{kind.__qualname__}" in _QUEUE_SIGNALS for kind in type(error).__mro__):
+        return False
     if isinstance(error, SystemExit):
         return error.code not in (None, 0)
     return not isinstance(error, (asyncio.CancelledError, GeneratorExit, KeyboardInterrupt))

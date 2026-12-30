@@ -16,6 +16,10 @@ function quietly(step) {
 const isObject = (value) => typeof value === "object" && value !== null;
 /** The name that error capture sends too. Never the message. */
 const errorTypeOf = (error) => error instanceof Error && /^[A-Za-z_$][A-Za-z0-9_$.]{0,127}$/u.test(error.name) ? error.name : "Error";
+/** What a BullMQ job throws when it moved itself back to wait, for a delay, a limit or its children. */
+function isQueueSignal(error) {
+    return error instanceof Error && error.message.startsWith("bullmq:");
+}
 /** The running request or job, or undefined after it has ended. */
 function current() {
     const running = storage.getStore();
@@ -91,7 +95,7 @@ export class Tracing {
             return result;
         }
         catch (error) {
-            this.finish(running, () => jobOutcome(name, true, errorTypeOf(error)), scope.ctx, error);
+            this.finish(running, () => jobOutcome(name, !isQueueSignal(error), errorTypeOf(error)), scope.ctx, error);
             throw error;
         }
     }

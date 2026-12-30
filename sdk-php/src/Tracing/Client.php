@@ -19,6 +19,9 @@ final class Client
 
     private const CONNECT_TIMEOUT_MS = 1000;
 
+    /** The process that sends waits for the answer, and with it the next request, so a slower send counts as a failed one. */
+    private const MAX_SEND_NS = 500_000_000;
+
     /** A job is expected to take longer than a request, so it is slow from this many times the limit. */
     private const JOB_SLOW_FACTOR = 10;
 
@@ -95,17 +98,19 @@ final class Client
     }
 
     /**
-     * Tries once, and not at all for 30 seconds after a failure. False means that Custd did not get the trace; it is
-     * lost, and nothing is thrown.
+     * Tries once, and not at all for 30 seconds after a failure or a send that took longer than half a second. False
+     * means that Custd did not get the trace; it is lost, and nothing is thrown.
      */
     public function send(Delivery $delivery): bool
     {
-        if ($this->pause->isOn($this->now())) {
+        $startNs = $this->now();
+        if ($this->pause->isOn($startNs)) {
             return false;
         }
         $isAccepted = $this->isAccepted($delivery);
-        if (! $isAccepted) {
-            $this->pause->start($this->now());
+        $endNs = $this->now();
+        if (! $isAccepted || $endNs - $startNs > self::MAX_SEND_NS) {
+            $this->pause->start($endNs);
         }
 
         return $isAccepted;

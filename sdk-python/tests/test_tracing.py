@@ -326,6 +326,22 @@ class TracingTest(unittest.TestCase):
                 self.assertEqual(error_type is not None, "status" in root)
                 self.assertNotIn(b"secret", runtime.bodies[0])
 
+    def test_a_job_that_asks_its_queue_to_try_again_has_not_failed(self) -> None:
+        # Celery's own Retry is a subclass of its TaskPredicate.
+        predicate = type("TaskPredicate", (Exception,), {"__module__": "celery.exceptions"})
+        celery_retry = type("Retry", (predicate,), {"__module__": "celery.exceptions"})
+        arq_retry = type("Retry", (RuntimeError,), {"__module__": "arq.worker"})
+        own_retry = type("Retry", (Exception,), {"__module__": "shop.errors"})
+        for kind, has_failed in ((celery_retry, False), (arq_retry, False), (own_retry, True)):
+            with self.subTest(kind.__module__):
+                runtime = FakeRuntime()
+                tracer = runtime.tracer()
+                with self.assertRaises(kind), tracer.job("SendInvoice"):
+                    raise kind
+                (root,) = runtime.roots(tracer)
+                self.assertEqual(has_failed, "status" in root)
+                self.assertEqual(has_failed, "error.type" in attributes(root))
+
     def test_a_decorated_function_is_a_job_each_time_and_keeps_its_answer(self) -> None:
         tracer = self.runtime.tracer()
 

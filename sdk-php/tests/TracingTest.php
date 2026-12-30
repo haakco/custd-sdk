@@ -261,6 +261,34 @@ final class TracingTest extends TestCase
         }
     }
 
+    #[DataProvider('pauses')]
+    public function test_a_slow_send_is_followed_by_the_same_pause(bool $isKeptInAFile): void
+    {
+        $marker = $isKeptInAFile ? self::markerPath() : null;
+        $config = new Config(self::key(), 'api', clock: fn (): int => $this->nowNs);
+        $delivery = new Delivery($config->url, [], '{}');
+        $sendMs = 500;
+        $transport = function () use (&$sendMs): int {
+            $this->nowNs += $sendMs * 1_000_000;
+
+            return 202;
+        };
+        $client = new Client($config, $transport, new SendPause($marker));
+
+        self::assertTrue($client->send($delivery));
+        $sendMs = 501;
+        self::assertTrue($client->send($delivery), 'half a second is not slow, and a slow send still arrived');
+        $client = $isKeptInAFile ? new Client($config, $transport, new SendPause($marker)) : $client;
+        // The file holds whole seconds.
+        $this->nowNs += 28_000_000_000;
+        self::assertFalse($client->send($delivery));
+        $this->nowNs += 2_000_000_000;
+        self::assertTrue($client->send($delivery));
+        if ($marker !== null) {
+            unlink($marker);
+        }
+    }
+
     /** @return iterable<string, array{bool}> */
     public static function pauses(): iterable
     {

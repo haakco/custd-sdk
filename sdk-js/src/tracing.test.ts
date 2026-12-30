@@ -188,6 +188,14 @@ describe("a job", () => {
     expect(reportError(error)).toEqual({ traceId: sent[0].traceId, spanId: sent[0].spanId });
   });
 
+  it("has not failed when it only goes back to its queue", async () => {
+    const { sent, tracing } = recording();
+    const delayed = new Error("bullmq:movedToDelayed");
+    await expect(tracing.runJob("SendInvoice", () => Promise.reject(delayed))).rejects.toBe(delayed);
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].attributes["error.type"]).toBeUndefined();
+  });
+
   it("is a part of the request it runs in, and a trace of its own after that", async () => {
     const { sent, tracing } = recording();
     let later: Promise<unknown> = Promise.resolve();

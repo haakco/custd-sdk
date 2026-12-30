@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Tracing;
 
 /**
- * Stops sending for 30 seconds after a failed send, so that requests do not each wait for a server that is not there.
+ * Stops sending for 30 seconds after a failed or slow send, so that requests do not each wait for a server that does not answer.
  * PHP-FPM forgets everything when a request ends, so there the time of the failure is also kept as the modification
  * time of an empty file. A file that cannot be used means only that the next request tries again.
  */
