@@ -942,6 +942,10 @@ subject identifiers outside opaque IDs.
 Import from `@haakco/custd-sdk/error-capture` in a mobile app. Metro does not remove unused code, so the
 root entry would add the whole SDK to the bundle.
 
+An app with no server relay of its own sends errors straight to Custd with a mobile error key (`site_mk_`), which is
+safe to ship in an app. `MobileErrorCaptureClient` and `installReactNativeErrorCapture` come from
+`@haakco/custd-sdk/mobile-error-capture`.
+
 Use `createErrorCaptureEvent({ error, mode }, { environment, release })` to
 format a sanitized `ErrorCaptureEvent` for an application-authenticated relay.
 It keeps only the exception type and bounded code basenames/line/column locations,

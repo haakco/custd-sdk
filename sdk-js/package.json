@@ -1,6 +1,6 @@
 {
   "name": "@haakco/custd-sdk",
-  "version": "3.219.1",
+  "version": "3.219.2",
   "type": "module",
   "engines": {
     "node": ">=24 <27"
@@ -33,6 +33,11 @@
       "types": "./dist/error-capture.d.ts",
       "import": "./dist/error-capture.js",
       "default": "./dist/error-capture.js"
+    },
+    "./mobile-error-capture": {
+      "types": "./dist/mobile-error-capture.d.ts",
+      "import": "./dist/mobile-error-capture.js",
+      "default": "./dist/mobile-error-capture.js"
     },
     "./testing": {
       "types": "./dist/testing.d.ts",
