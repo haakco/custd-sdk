@@ -43,7 +43,8 @@ export type BrowserTrackerConfig = {
     /**
      * The event schema version every tracked event declares, as the collector
      * knows it. It must name a version the collector has enabled for the event
-     * type, so a Site whose `page-view` schema is not `1.0.0` sets it here.
+     * type, so a Site whose `page-view` schema is not `1.0.0` sets it here. The
+     * `web-vitals` event keeps its own version, because the tracker builds it.
      */
     schemaVersion?: string;
     /**

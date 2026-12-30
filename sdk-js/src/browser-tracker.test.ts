@@ -1033,7 +1033,12 @@ describe("landing-page signals", () => {
     const page = { ...document, visibilityState: "visible" };
     vi.stubGlobal("document", page);
 
-    const tracker = createBrowserTracker({ ...baseConfig, webVitals: true, trackInitialPageView: false });
+    const tracker = createBrowserTracker({
+      ...baseConfig,
+      schemaVersion: "1.0.1",
+      webVitals: true,
+      trackInitialPageView: false,
+    });
     observers.emit("largest-contentful-paint", [{ startTime: 1234.4 }]);
     window.history.pushState({}, "", "https://example.com/pricing");
     page.visibilityState = "hidden";

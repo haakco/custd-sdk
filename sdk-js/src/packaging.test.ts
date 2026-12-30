@@ -37,6 +37,10 @@ describe("published package integrity", () => {
     expect(manifest.exports["./error-capture"].import).toBe("./dist/error-capture.js");
     const source = readFileSync(new URL("../dist/error-capture.js", import.meta.url), "utf8");
     expect([...source.matchAll(/from "(.+?)"/gu)].map((match) => match[1])).toEqual(["./version.js"]);
+
+    expect(manifest.exports["./mobile-error-capture"].import).toBe("./dist/mobile-error-capture.js");
+    const mobile = readFileSync(new URL("../dist/mobile-error-capture.js", import.meta.url), "utf8");
+    expect([...mobile.matchAll(/from "(.+?)"/gu)].map((match) => match[1])).toEqual(["./error-capture.js"]);
   });
 
   it("ships committed dist entrypoints for GitHub installs", () => {

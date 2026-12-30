@@ -60,7 +60,8 @@ export type BrowserTrackerConfig = {
   /**
    * The event schema version every tracked event declares, as the collector
    * knows it. It must name a version the collector has enabled for the event
-   * type, so a Site whose `page-view` schema is not `1.0.0` sets it here.
+   * type, so a Site whose `page-view` schema is not `1.0.0` sets it here. The
+   * `web-vitals` event keeps its own version, because the tracker builds it.
    */
   schemaVersion?: string;
   /**
@@ -122,6 +123,8 @@ export type BrowserTracker = {
 const defaultSchemaVersion = "1.0.0";
 const pageViewEventType = "page-view";
 const webVitalsEventType = "web-vitals";
+/** The schema version of the payload this tracker builds; Custd registers it for every tenant. */
+const webVitalsSchemaVersion = "1.0.0";
 const aiAssistantReferrerClass = "ai-assistant";
 
 /**
@@ -368,7 +371,7 @@ class DefaultBrowserTracker implements BrowserTracker {
     const page = this.pageContext();
     const event: EventEnvelope = {
       eventTypeSlug,
-      schemaVersion: eventTypeSlug === pageViewEventType ? this.pageViewSchemaVersion : this.schemaVersion,
+      schemaVersion: this.schemaVersionOf(eventTypeSlug),
       timestamp: new Date().toISOString(),
       ...identity,
       context: browserContext(page),
@@ -397,6 +400,13 @@ class DefaultBrowserTracker implements BrowserTracker {
     this.referrerClassified = true;
     const assistant = aiAssistantReferrer(document.referrer);
     return assistant ? { referrerClass: aiAssistantReferrerClass, aiAssistant: assistant } : {};
+  }
+
+  private schemaVersionOf(eventTypeSlug: string): string {
+    if (eventTypeSlug === webVitalsEventType) {
+      return webVitalsSchemaVersion;
+    }
+    return eventTypeSlug === pageViewEventType ? this.pageViewSchemaVersion : this.schemaVersion;
   }
 
   /** Queue this document's one `web-vitals` event; true when one was queued. */
