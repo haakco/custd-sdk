@@ -36,6 +36,8 @@
 //! - [`DeviceLogin`] signs a person in with the RFC 8628 device flow, the same way `custdctl` does.
 //! - [`NativeSignIn`] runs the whole native session for a hosted app's desktop or CLI client:
 //!   discovery, browser or device sign-in, keychain storage, refresh and sign-out.
+//! - The `tracing-capture` feature's `tracing_capture::Tracer` sends an application's slow and failed
+//!   requests, with their queries, to Custd.
 //!
 //! Every call is blocking. Every request reports this release in `X-Custd-Sdk`.
 
@@ -145,6 +147,8 @@ mod support_sorting;
 pub mod testing;
 #[cfg(feature = "testing")]
 mod testing_steps_2_to_6;
+#[cfg(feature = "tracing-capture")]
+pub mod tracing_capture;
 mod transport;
 mod uploads;
 mod wire;

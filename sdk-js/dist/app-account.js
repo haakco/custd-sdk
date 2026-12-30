@@ -134,7 +134,8 @@ function requestWithAppGrant(fetcher, token, url, init) {
         throw new TypeError("custd: application access token is required");
     const headers = new Headers(init.headers);
     headers.set("Authorization", `Bearer ${token}`);
-    return fetcher(url, { ...init, headers, redirect: "error", credentials: "omit", cache: "no-store" });
+    // Workers refuse "error". With "manual" a redirect is not followed, and its answer is not a success.
+    return fetcher(url, { ...init, headers, redirect: "manual", credentials: "omit", cache: "no-store" });
 }
 function validatePhoto(photo) {
     if (!["image/png", "image/webp"].includes(photo.type) || photo.size === 0 || photo.size > maxPhotoBytes) {

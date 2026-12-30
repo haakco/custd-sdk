@@ -1,6 +1,6 @@
 {
   "name": "@haakco/custd-sdk",
-  "version": "3.219.2",
+  "version": "3.220.0",
   "type": "module",
   "engines": {
     "node": ">=24 <27"
@@ -38,6 +38,14 @@
       "types": "./dist/mobile-error-capture.d.ts",
       "import": "./dist/mobile-error-capture.js",
       "default": "./dist/mobile-error-capture.js"
+    },
+    "./tracing": {
+      "types": "./dist/tracing.d.ts",
+      "workerd": "./dist/tracing.js",
+      "browser": "./dist/server-only.js",
+      "react-native": "./dist/server-only.js",
+      "import": "./dist/tracing.js",
+      "default": "./dist/tracing.js"
     },
     "./testing": {
       "types": "./dist/testing.d.ts",

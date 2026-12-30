@@ -17,6 +17,13 @@ declare module "node:fs" {
   export function writeFileSync(path: string, data: string | Uint8Array, options?: { mode?: number }): void;
 }
 
+declare module "node:async_hooks" {
+  export class AsyncLocalStorage<T> {
+    getStore(): T | undefined;
+    run<R>(store: T, callback: () => R): R;
+  }
+}
+
 declare module "node:buffer" {
   export const Buffer: {
     byteLength(text: string): number;
@@ -98,9 +105,13 @@ declare module "node:http" {
 
   export interface IncomingMessage {
     url?: string;
+    method?: string;
+    headers: Record<string, string | string[] | undefined>;
   }
 
   export interface ServerResponse {
+    statusCode: number;
+    once(event: string, listener: () => void): ServerResponse;
     writeHead(statusCode: number, headers?: Record<string, string>): ServerResponse;
     end(body?: string): void;
   }

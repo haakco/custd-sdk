@@ -9,7 +9,7 @@ import json, sys
 
 [package] = json.load(sys.stdin)["packages"]
 features = package["features"]
-opt_in = {"testing", "realtime"}
+opt_in = {"testing", "realtime", "tracing-capture"}
 missing = set(features) - {"default", "full"} - opt_in - set(features["full"])
 if missing or features["default"] != ["full"]:
     sys.exit(f"sdk-rust/Cargo.toml: default must be full, and full must hold every API area; missing: {sorted(missing)}")

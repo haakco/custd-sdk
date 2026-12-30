@@ -79,7 +79,7 @@ describe("MobileErrorCaptureClient", () => {
     const headers = init?.headers as Record<string, string>;
     expect(headers["Content-Type"]).toBe("application/json");
     expect(headers["X-Custd-Mobile-Key"]).toBe(VALID_MOBILE_KEY);
-    expect(init).toMatchObject({ credentials: "omit", redirect: "error", referrerPolicy: "no-referrer" });
+    expect(init).toMatchObject({ credentials: "omit", redirect: "manual", referrerPolicy: "no-referrer" });
 
     const bodyText = String(init?.body);
     const parsed = JSON.parse(bodyText) as Record<string, unknown>;
