@@ -1,6 +1,7 @@
 import unittest
 
-from fixtures import CLIENTS, STRING, contract, document, operation, spec, types
+from description import Unsupported
+from fixtures import CLIENTS, CONFIG, PATH, STRING, contract, document, json_content, operation, ref, spec, thing, types
 from languages import rust
 from names import Names, select
 
@@ -11,7 +12,7 @@ COMPANY_HEADER = {"in": "header", "name": "X-Custd-Company-Id", "schema": STRING
 def module(description: dict, op: dict | None = None, kind: dict | None = None, client: dict | None = None,
            **config: object) -> str:
     """The module of one described call. op, kind and client are its entries in the names file."""
-    entries = {"clients": {"things": CLIENTS["things"] | (client or {})}, "operations": {"saveThing": op or {}},
+    entries = {"clients": {"things": CLIENTS["things"] | {"feature": "admin"} | (client or {})}, "operations": {"saveThing": op or {}},
                "types": {"admin-api:Thing": kind or {}}}
     api = contract(description, **config)
     names = Names("rust", entries, api)
@@ -49,6 +50,47 @@ class TypeTest(unittest.TestCase):
     def test_a_type_can_be_checked_by_a_handwritten_one(self) -> None:
         self.assertIn('#[serde(try_from = "crate::x::Record")]',
                       module(spec({"name": STRING}), kind={"read_as": "crate::x::Record"}))
+
+
+class FeatureTest(unittest.TestCase):
+    """Two areas of different features: both use Part, and only `things` uses Own."""
+
+    def files(self, things: str | list[str] | None = "admin", **features: list[str]) -> dict[str, str]:
+        described = spec({"part": ref("Part"), "own": ref("Own")}, Part=thing({"id": STRING}), Own=thing({"id": STRING}))
+        described["paths"][PATH + "/parts"] = {"get": operation("getPart", requestBody=None, responses={
+            "200": {"description": "Found", "content": json_content(ref("Part"))}, "default": {"description": "No"}})}
+        parts = {"service": "admin-api", "title": "Parts.", "paths": [PATH + "/parts"]}
+        api = contract(described, areas=CONFIG["areas"] | {"parts": parts})
+        clients = {"things": {"client": "CustdClient", "file": "things", "feature": things},
+                   "parts": {"client": "CustdClient", "file": "parts", "feature": "sites"}}
+        names = Names("rust", {"clients": clients, "features": features}, api)
+        files = rust.render(*select(api, names, rust), names, {})
+        return {path.rsplit("/", 1)[1]: text for path, text in files.items()}
+
+    def test_a_module_and_its_shared_types_compile_with_the_features_that_use_them(self) -> None:
+        files = self.files()
+        self.assertIn('#[cfg(feature = "admin")]\nmod things;', files["mod.rs"])
+        self.assertIn('#[cfg(feature = "sites")]\nmod parts;', files["mod.rs"])
+        self.assertIn('#[cfg(any(feature = "admin", feature = "sites"))]\n#[derive(', files["shared.rs"])
+        self.assertIn('#[cfg(any(feature = "admin", feature = "sites"))]\nuse serde::', files["shared.rs"])
+        self.assertIn("pub struct Own", files["things.rs"])
+
+    def test_a_type_that_handwritten_code_uses_compiles_with_its_feature(self) -> None:
+        files = self.files(app=["Own"])
+        self.assertNotIn("pub struct Own", files["things.rs"])
+        self.assertIn('/// A thing.\n#[cfg(any(feature = "admin", feature = "app"))]\n', files["shared.rs"])
+
+    def test_what_every_app_needs_has_no_feature(self) -> None:
+        files = self.files(things="always")
+        self.assertTrue(files["mod.rs"].index("mod things;") > 0)
+        self.assertNotIn("cfg", files["shared.rs"])
+
+    def test_a_missing_or_unknown_feature_or_type_stops(self) -> None:
+        for error, arguments in (("things needs a `feature`", {"things": None}),
+                                 ("Cargo.toml does not have: gone", {"things": "gone"}),
+                                 ("feature app uses unknown types: Gone", {"app": ["Gone"]})):
+            with self.subTest(error), self.assertRaisesRegex(Unsupported, error):
+                self.files(**arguments)
 
 
 class CallTest(unittest.TestCase):

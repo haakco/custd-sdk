@@ -7,7 +7,7 @@ use crate::api_path::{NO_BODY, path_value};
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
-use crate::{AppItemInputSource, Result};
+use crate::{AppItemInputSource, AppModelQuantityResult, Result};
 
 /// Bound input.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -58,15 +58,6 @@ pub struct UncertaintyModelDecision {
     pub value_per_unit: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub minimum_worthwhile: Option<f64>,
-}
-
-/// Histogram.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-pub struct AppModelHistogram {
-    pub min: f64,
-    pub max: f64,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub counts: Vec<i64>,
 }
 
 /// Information.
@@ -122,43 +113,6 @@ pub struct UncertaintyModelInputSensitivity {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub scatter: Vec<UncertaintyModelScatterPoint>,
-}
-
-/// Percentiles.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
-pub struct AppModelPercentiles {
-    pub p5: f64,
-    pub p25: f64,
-    pub p50: f64,
-    pub p75: f64,
-    pub p95: f64,
-}
-
-/// Quantity error.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct AppModelQuantityError {
-    pub code: String,
-    pub detail: String,
-}
-
-/// Quantity result.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-pub struct AppModelQuantityResult {
-    pub name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<AppModelQuantityError>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub summary: Option<AppModelQuantitySummary>,
-}
-
-/// Quantity summary.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppModelQuantitySummary {
-    pub mean: f64,
-    pub std_dev: f64,
-    pub percentiles: AppModelPercentiles,
-    pub histogram: AppModelHistogram,
 }
 
 /// Run detail.

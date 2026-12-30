@@ -8,7 +8,7 @@ from types import ModuleType
 
 from description import Body, Field, Model, Operation, Result, Type, Unsupported, named, pascal, reached
 
-SECTIONS = ("clients", "operations", "types", "handwritten")
+SECTIONS = ("clients", "operations", "types", "handwritten", "features")
 # Not a name for a constant in at least one language.
 RESERVED = ("Self", "Class")
 
@@ -62,7 +62,7 @@ class Names:
     def __init__(self, language: str, data: dict | None, contract: Contract) -> None:
         self.file = f"names/{language}.yaml"
         data = data or {}
-        self.clients_by_area, self.operations, self.types, self.handwritten = \
+        self.clients_by_area, self.operations, self.types, self.handwritten, self.features = \
             (data.get(section) or {} for section in SECTIONS)
         types = {key: value if isinstance(value, dict) else {"name": value} for key, value in self.types.items()}
         self.types = types

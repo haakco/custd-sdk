@@ -3,9 +3,11 @@
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
+use crate::ResourceUsageLive;
+#[cfg(feature = "telemetry")]
+use crate::TelemetrySystemLive;
 use crate::error::Error;
 use crate::rfc3339::parse_rfc3339;
-use crate::{ResourceUsageLive, TelemetrySystemLive};
 
 /// Keeps an answer without a usable interval from becoming a tight loop.
 const MIN_INTERVAL: Duration = Duration::from_secs(5);
@@ -26,6 +28,7 @@ impl ResourceUsageReading for ResourceUsageLive {
     }
 }
 
+#[cfg(feature = "telemetry")]
 impl ResourceUsageReading for TelemetrySystemLive {
     fn usage(&self) -> &ResourceUsageLive {
         &self.usage

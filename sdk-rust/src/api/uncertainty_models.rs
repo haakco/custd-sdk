@@ -8,7 +8,7 @@ use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
-use crate::{AppItemInputSource, Result};
+use crate::{AppItemQuantity, Result};
 
 /// Copy model request.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -44,82 +44,6 @@ pub struct UncertaintyModelVersionCreateRequest {
     pub quantities: Vec<AppItemQuantity>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
-}
-
-/// Input.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AppItemInput {
-    pub shape: AppItemInputShape,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub distribution: Option<AppItemInputDistribution>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub high: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub low: Option<f64>,
-    #[serde(
-        default,
-        deserialize_with = "null_as_empty",
-        skip_serializing_if = "Vec::is_empty"
-    )]
-    pub samples: Vec<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source: Option<AppItemInputSource>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub successes: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub trials: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub value: Option<f64>,
-}
-
-/// Input distribution.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AppItemInputDistribution {
-    #[serde(rename = "normal")]
-    Normal,
-    #[serde(rename = "lognormal")]
-    Lognormal,
-    #[serde(rename = "uniform")]
-    Uniform,
-}
-
-impl AppItemInputDistribution {
-    /// The wire value.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Normal => "normal",
-            Self::Lognormal => "lognormal",
-            Self::Uniform => "uniform",
-        }
-    }
-}
-
-/// Input shape.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AppItemInputShape {
-    #[serde(rename = "point")]
-    Point,
-    #[serde(rename = "range")]
-    Range,
-    #[serde(rename = "proportion")]
-    Proportion,
-    #[serde(rename = "samples")]
-    Samples,
-    #[serde(rename = "bound")]
-    Bound,
-}
-
-impl AppItemInputShape {
-    /// The wire value.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Point => "point",
-            Self::Range => "range",
-            Self::Proportion => "proportion",
-            Self::Samples => "samples",
-            Self::Bound => "bound",
-        }
-    }
 }
 
 /// admin, app (hosted apps' items) or all; at most 500 each.
@@ -177,40 +101,6 @@ pub struct UncertaintyModelDetail {
 pub struct UncertaintyModelList {
     #[serde(default, deserialize_with = "null_as_empty")]
     pub models: Vec<UncertaintyModel>,
-}
-
-/// Quantity.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AppItemQuantity {
-    pub name: String,
-    pub kind: AppItemQuantityKind,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub formula: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub input: Option<AppItemInput>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unit: Option<String>,
-}
-
-/// Quantity kind.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AppItemQuantityKind {
-    #[serde(rename = "input")]
-    Input,
-    #[serde(rename = "formula")]
-    Formula,
-}
-
-impl AppItemQuantityKind {
-    /// The wire value.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Input => "input",
-            Self::Formula => "formula",
-        }
-    }
 }
 
 /// Queued run failure.

@@ -8,7 +8,9 @@
 # a free function that takes `base_url` first. Every other call is a method of CustdClient; `file` is the module under
 # src/api.
 #
-# clients:    group: the struct that carries the first two path parameters of a call below an environment.
+# clients:    feature: the Cargo feature that compiles the file, or a list when any one of several does. `always` compiles
+#             it in every app; keep that for what every app needs.
+#             group: the struct that carries the first two path parameters of a call below an environment.
 #             acting_company: the client gives `companySlug` on every call that describes it, so it is not an argument.
 # operations: args: the whole argument list when it differs. `request` is the body, `a=body.b` one field of it, `a!` a
 #             required argument the API leaves optional, `a=extra` a count only the check uses. A described query
@@ -28,131 +30,138 @@
 #             send_null: an Option that is sent as null, not left out.
 #             read_as: the handwritten type it is read as first, whose TryFrom checks it.
 #             unknown: an enum that reads a value this version does not know as `Unknown`.
+# features:   the generated types that handwritten code uses, by the feature of that code. Its module does not compile
+#             with only that feature when one is missing. `always` is the code outside every feature.
 
 clients:
-  account_help: {client: CustdClient, file: account_help}
-  app_profile: {client: CustdClient, file: app_profile}
-  tenants: {client: CustdClient, file: tenants}
-  tenant_manifest: {client: CustdClient, file: tenant_manifest}
-  client_setup: {client: CustdClient, file: client_setup}
-  users: {client: CustdClient, file: users}
-  superusers: {client: CustdClient, file: superusers}
-  mcp_approvals: {client: CustdClient, file: mcp_approvals}
-  company_roles: {client: CustdClient, file: company_roles}
-  machine_access: {client: CustdClient, file: machine_access}
-  impersonation: {client: CustdClient, file: impersonation}
-  oauth_clients: {client: CustdClient, file: oauth_clients}
-  oauth_client_admissions: {client: CustdClient, file: oauth_client_admissions}
-  producers: {client: CustdClient, file: producers}
-  audit: {client: CustdClient, file: audit}
-  managed_audit: {client: CustdClient, file: managed_audit}
-  apps: {client: CustdClient, file: apps}
-  environment_server_credentials: {client: CustdClient, file: environment_server_credentials}
-  environment_runtime: {client: CustdClient, file: environment_runtime}
-  environment_policy: {client: CustdClient, file: environment_policy}
-  auth_projects: {client: CustdClient, file: auth_projects}
-  auth_project_domains: {client: CustdClient, file: auth_project_domains}
-  auth_project_releases: {client: CustdClient, file: auth_project_releases}
-  auth_project_roles: {client: CustdClient, file: auth_project_roles}
-  auth_project_principals: {client: CustdClient, file: auth_project_principals}
-  auth_directories: {client: CustdClient, file: auth_directories}
-  auth_domain_monitoring: {client: CustdClient, file: auth_domain_monitoring}
-  company_domains: {client: CustdClient, file: company_domains}
-  domain_releases: {client: CustdClient, file: domain_releases}
-  protected_domains: {client: CustdClient, file: protected_domains}
-  protected_domain_sync: {client: CustdClient, file: protected_domain_sync}
-  app_hosting: {client: CustdClient, file: app_hosting, group: AppHostingEnvironment}
-  app_hosting_databases: {client: CustdClient, file: app_hosting_databases, group: AppHostingEnvironment}
-  data_spaces: {client: CustdClient, file: data_spaces}
-  producer_reservations: {client: CustdClient, file: producer_reservations}
-  data_labels: {client: CustdClient, file: data_labels}
-  data_scopes: {client: CustdClient, file: data_scopes}
-  event_types: {client: CustdClient, file: event_types}
-  schema_admin: {client: CustdClient, file: schema_admin}
-  privacy: {client: CustdClient, file: privacy}
-  privacy_erasures: {client: CustdClient, file: privacy_erasures}
-  subject_exports: {client: CustdClient, file: subject_exports}
-  offboarding: {client: CustdClient, file: offboarding}
-  retention: {client: CustdClient, file: retention}
-  tenant_storage: {client: CustdClient, file: tenant_storage}
-  storage_alerts: {client: CustdClient, file: storage_alerts}
-  usage: {client: CustdClient, file: usage}
-  system: {client: CustdClient, file: system}
-  rls: {client: CustdClient, file: rls}
-  ingest_claims: {client: CustdClient, file: ingest_claims}
-  sdk_usage: {client: CustdClient, file: sdk_usage}
-  data_cleanup: {client: CustdClient, file: data_cleanup}
-  site_access_logs: {client: CustdClient, file: site_access_logs}
-  error_capture: {client: CustdClient, file: error_capture}
-  error_issues: {client: CustdClient, file: error_issues}
-  error_issue_exports: {client: CustdClient, file: error_issue_exports}
-  error_releases: {client: CustdClient, file: error_releases}
-  notification_webhooks: {client: CustdClient, file: notification_webhooks}
-  notification_destinations: {client: CustdClient, file: notification_destinations}
-  alert_recipients: {client: CustdClient, file: alert_recipients}
-  email_relay: {client: CustdClient, file: email_relay}
-  campaign_email: {client: CustdClient, file: campaign_email}
-  data_space_campaign_email: {client: CustdClient, file: data_space_campaign_email}
-  campaign_email_contacts: {client: CustdClient, file: campaign_email_contacts}
-  campaign_email_journeys: {client: CustdClient, file: campaign_email_journeys}
-  campaign_email_crm: {client: CustdClient, file: campaign_email_crm}
-  campaign_email_delivery: {client: CustdClient, file: campaign_email_delivery}
-  campaign_email_messages: {client: CustdClient, file: campaign_email_delivery}
-  sites: {client: CustdClient, file: sites}
-  site_app_links: {client: CustdClient, file: site_app_links}
-  site_config: {client: CustdClient, file: site_config}
-  site_domains: {client: CustdClient, file: site_domains}
-  site_ai: {client: CustdClient, file: site_ai}
-  site_ai_owner: {client: CustdClient, file: site_ai_owner}
-  site_insights: {client: CustdClient, file: site_insights}
-  site_alerts: {client: CustdClient, file: site_alerts}
-  site_analytics: {client: CustdClient, file: site_analytics}
-  site_checks: {client: CustdClient, file: site_checks}
-  site_dns: {client: CustdClient, file: site_dns}
-  site_mail: {client: CustdClient, file: site_mail}
-  site_monitoring: {client: CustdClient, file: site_monitoring}
-  site_status_page: {client: CustdClient, file: site_status_page}
-  site_reports: {client: CustdClient, file: site_reports}
-  site_search: {client: CustdClient, file: site_search}
-  site_market_search: {client: CustdClient, file: site_market_search}
-  site_monitor_reports: {client: CustdClient, file: site_monitor_reports}
-  app_discovery: {client: CustdClient, file: app_discovery}
-  public_status_pages: {client: CustdClient, file: public_status_pages}
-  shared_site_reports: {client: CustdClient, file: shared_site_reports}
-  accounting_evidence: {client: CustdClient, file: accounting_evidence}
-  measurement_projects: {client: CustdClient, file: measurement_projects}
-  prediction_admin: {client: CustdClient, file: prediction_admin}
-  uncertainty_models: {client: CustdClient, file: uncertainty_models}
-  reporting_packs: {client: CustdClient, file: reporting_packs}
-  time_plans: {client: CustdClient, file: time_plans}
-  workflow_timings: {client: CustdClient, file: workflow_timings}
-  analytics: {client: CustdClient, file: analytics}
-  measurement_overview: {client: CustdClient, file: measurement_overview}
-  measurement_predictions: {client: CustdClient, file: measurement_predictions}
-  measurement_project_runs: {client: CustdClient, file: measurement_project_runs}
-  uncertainty_model_runs: {client: CustdClient, file: uncertainty_model_runs}
-  reporting: {client: CustdClient, file: reporting}
-  time_plan_exports: {client: CustdClient, file: time_plan_exports}
-  telemetry: {client: CustdClient, file: telemetry}
-  merchant: {client: CustdClient, file: merchant, acting_company: true}
-  partners: {client: CustdClient, file: partners, acting_company: true}
-  storefront_admin: {client: CustdClient, file: storefront_admin, acting_company: true}
-  storefront: {client: CustdClient, file: storefront, acting_company: true}
-  storefront_usage: {client: CustdClient, file: storefront_usage, acting_company: true}
-  files: {client: CustdClient, file: files}
-  file_buckets: {client: CustdClient, file: file_buckets}
-  ingest: {client: CustdClient, file: ingest}
-  collector: {client: CustdClient, file: collector}
-  parser_preview: {client: CustdClient, file: parser_preview}
-  ingest_operations: {client: CustdClient, file: ingest_operations}
-  account: {client: CustdClient, file: account}
-  mobile_errors: {client: CustdClient, file: mobile_errors}
-  app_notifications: {client: CustdClient, file: app_notifications}
-  app_processing: {client: CustdClient, file: app_processing}
-  accounting: {client: CustdClient, file: accounting}
-  project_secrets: {client: CustdClient, file: project_secrets}
-  schemas: {client: CustdClient, file: schemas}
-  parsers: {client: CustdClient, file: parsers}
+  account_help: {client: CustdClient, file: account_help, feature: support}
+  app_profile: {client: CustdClient, file: app_profile, feature: app}
+  tenants: {client: CustdClient, file: tenants, feature: admin}
+  tenant_manifest: {client: CustdClient, file: tenant_manifest, feature: admin}
+  client_setup: {client: CustdClient, file: client_setup, feature: app-hosting}
+  users: {client: CustdClient, file: users, feature: admin}
+  superusers: {client: CustdClient, file: superusers, feature: admin}
+  mcp_approvals: {client: CustdClient, file: mcp_approvals, feature: admin}
+  company_roles: {client: CustdClient, file: company_roles, feature: admin}
+  machine_access: {client: CustdClient, file: machine_access, feature: admin}
+  impersonation: {client: CustdClient, file: impersonation, feature: admin}
+  oauth_clients: {client: CustdClient, file: oauth_clients, feature: admin}
+  oauth_client_admissions: {client: CustdClient, file: oauth_client_admissions, feature: admin}
+  producers: {client: CustdClient, file: producers, feature: admin}
+  audit: {client: CustdClient, file: audit, feature: [admin, app]}
+  managed_audit: {client: CustdClient, file: managed_audit, feature: admin}
+  apps: {client: CustdClient, file: apps, feature: app}
+  environment_server_credentials: {client: CustdClient, file: environment_server_credentials, feature: app-hosting}
+  environment_runtime: {client: CustdClient, file: environment_runtime, feature: app}
+  environment_policy: {client: CustdClient, file: environment_policy, feature: app-hosting}
+  auth_projects: {client: CustdClient, file: auth_projects, feature: auth-projects}
+  auth_project_domains: {client: CustdClient, file: auth_project_domains, feature: auth-projects}
+  auth_project_releases: {client: CustdClient, file: auth_project_releases, feature: auth-projects}
+  auth_project_roles: {client: CustdClient, file: auth_project_roles, feature: auth-projects}
+  auth_project_principals: {client: CustdClient, file: auth_project_principals, feature: auth-projects}
+  auth_directories: {client: CustdClient, file: auth_directories, feature: auth-projects}
+  auth_domain_monitoring: {client: CustdClient, file: auth_domain_monitoring, feature: auth-projects}
+  company_domains: {client: CustdClient, file: company_domains, feature: auth-projects}
+  domain_releases: {client: CustdClient, file: domain_releases, feature: auth-projects}
+  protected_domains: {client: CustdClient, file: protected_domains, feature: auth-projects}
+  protected_domain_sync: {client: CustdClient, file: protected_domain_sync, feature: auth-projects}
+  app_hosting: {client: CustdClient, file: app_hosting, group: AppHostingEnvironment, feature: app-hosting}
+  app_hosting_databases: {client: CustdClient, file: app_hosting_databases, group: AppHostingEnvironment, feature: app-hosting}
+  data_spaces: {client: CustdClient, file: data_spaces, feature: admin}
+  producer_reservations: {client: CustdClient, file: producer_reservations, feature: admin}
+  data_labels: {client: CustdClient, file: data_labels, feature: admin}
+  data_scopes: {client: CustdClient, file: data_scopes, feature: admin}
+  event_types: {client: CustdClient, file: event_types, feature: admin}
+  schema_admin: {client: CustdClient, file: schema_admin, feature: admin}
+  privacy: {client: CustdClient, file: privacy, feature: admin}
+  privacy_erasures: {client: CustdClient, file: privacy_erasures, feature: admin}
+  subject_exports: {client: CustdClient, file: subject_exports, feature: admin}
+  offboarding: {client: CustdClient, file: offboarding, feature: admin}
+  retention: {client: CustdClient, file: retention, feature: admin}
+  tenant_storage: {client: CustdClient, file: tenant_storage, feature: admin}
+  storage_alerts: {client: CustdClient, file: storage_alerts, feature: admin}
+  usage: {client: CustdClient, file: usage, feature: [admin, app]}
+  system: {client: CustdClient, file: system, feature: admin}
+  rls: {client: CustdClient, file: rls, feature: admin}
+  ingest_claims: {client: CustdClient, file: ingest_claims, feature: admin}
+  sdk_usage: {client: CustdClient, file: sdk_usage, feature: admin}
+  data_cleanup: {client: CustdClient, file: data_cleanup, feature: admin}
+  site_access_logs: {client: CustdClient, file: site_access_logs, feature: sites}
+  error_capture: {client: CustdClient, file: error_capture, feature: error-issues}
+  error_issues: {client: CustdClient, file: error_issues, feature: error-issues}
+  error_issue_exports: {client: CustdClient, file: error_issue_exports, feature: error-issues}
+  error_releases: {client: CustdClient, file: error_releases, feature: error-issues}
+  notification_webhooks: {client: CustdClient, file: notification_webhooks, feature: admin}
+  notification_destinations: {client: CustdClient, file: notification_destinations, feature: admin}
+  alert_recipients: {client: CustdClient, file: alert_recipients, feature: admin}
+  email_relay: {client: CustdClient, file: email_relay, feature: admin}
+  campaign_email: {client: CustdClient, file: campaign_email, feature: campaign-email}
+  data_space_campaign_email: {client: CustdClient, file: data_space_campaign_email, feature: campaign-email}
+  campaign_email_contacts: {client: CustdClient, file: campaign_email_contacts, feature: campaign-email}
+  campaign_email_journeys: {client: CustdClient, file: campaign_email_journeys, feature: campaign-email}
+  campaign_email_crm: {client: CustdClient, file: campaign_email_crm, feature: campaign-email}
+  campaign_email_delivery: {client: CustdClient, file: campaign_email_delivery, feature: campaign-email}
+  campaign_email_messages: {client: CustdClient, file: campaign_email_delivery, feature: campaign-email}
+  sites: {client: CustdClient, file: sites, feature: sites}
+  site_app_links: {client: CustdClient, file: site_app_links, feature: sites}
+  site_config: {client: CustdClient, file: site_config, feature: sites}
+  site_domains: {client: CustdClient, file: site_domains, feature: sites}
+  site_ai: {client: CustdClient, file: site_ai, feature: sites}
+  site_ai_owner: {client: CustdClient, file: site_ai_owner, feature: sites}
+  site_insights: {client: CustdClient, file: site_insights, feature: sites}
+  site_alerts: {client: CustdClient, file: site_alerts, feature: sites}
+  site_analytics: {client: CustdClient, file: site_analytics, feature: sites}
+  site_checks: {client: CustdClient, file: site_checks, feature: sites}
+  site_dns: {client: CustdClient, file: site_dns, feature: sites}
+  site_mail: {client: CustdClient, file: site_mail, feature: sites}
+  site_monitoring: {client: CustdClient, file: site_monitoring, feature: sites}
+  site_status_page: {client: CustdClient, file: site_status_page, feature: sites}
+  site_reports: {client: CustdClient, file: site_reports, feature: sites}
+  site_search: {client: CustdClient, file: site_search, feature: sites}
+  site_market_search: {client: CustdClient, file: site_market_search, feature: sites}
+  site_monitor_reports: {client: CustdClient, file: site_monitor_reports, feature: sites}
+  app_discovery: {client: CustdClient, file: app_discovery, feature: always}
+  public_status_pages: {client: CustdClient, file: public_status_pages, feature: sites}
+  shared_site_reports: {client: CustdClient, file: shared_site_reports, feature: sites}
+  accounting_evidence: {client: CustdClient, file: accounting_evidence, feature: accounting}
+  measurement_projects: {client: CustdClient, file: measurement_projects, feature: measurement}
+  prediction_admin: {client: CustdClient, file: prediction_admin, feature: measurement}
+  uncertainty_models: {client: CustdClient, file: uncertainty_models, feature: measurement}
+  reporting_packs: {client: CustdClient, file: reporting_packs, feature: measurement}
+  time_plans: {client: CustdClient, file: time_plans, feature: measurement}
+  workflow_timings: {client: CustdClient, file: workflow_timings, feature: measurement}
+  analytics: {client: CustdClient, file: analytics, feature: measurement}
+  measurement_overview: {client: CustdClient, file: measurement_overview, feature: measurement}
+  measurement_predictions: {client: CustdClient, file: measurement_predictions, feature: measurement}
+  measurement_project_runs: {client: CustdClient, file: measurement_project_runs, feature: measurement}
+  uncertainty_model_runs: {client: CustdClient, file: uncertainty_model_runs, feature: measurement}
+  reporting: {client: CustdClient, file: reporting, feature: measurement}
+  time_plan_exports: {client: CustdClient, file: time_plan_exports, feature: measurement}
+  telemetry: {client: CustdClient, file: telemetry, feature: telemetry}
+  merchant: {client: CustdClient, file: merchant, acting_company: true, feature: commerce}
+  partners: {client: CustdClient, file: partners, acting_company: true, feature: commerce}
+  storefront_admin: {client: CustdClient, file: storefront_admin, acting_company: true, feature: commerce}
+  storefront: {client: CustdClient, file: storefront, acting_company: true, feature: commerce}
+  storefront_usage: {client: CustdClient, file: storefront_usage, acting_company: true, feature: commerce}
+  files: {client: CustdClient, file: files, feature: app}
+  file_buckets: {client: CustdClient, file: file_buckets, feature: app}
+  ingest: {client: CustdClient, file: ingest, feature: ingest}
+  collector: {client: CustdClient, file: collector, feature: ingest}
+  parser_preview: {client: CustdClient, file: parser_preview, feature: ingest}
+  ingest_operations: {client: CustdClient, file: ingest_operations, feature: ingest}
+  account: {client: CustdClient, file: account, feature: always}
+  mobile_errors: {client: CustdClient, file: mobile_errors, feature: ingest}
+  app_notifications: {client: CustdClient, file: app_notifications, feature: app}
+  app_processing: {client: CustdClient, file: app_processing, feature: app}
+  accounting: {client: CustdClient, file: accounting, feature: accounting}
+  project_secrets: {client: CustdClient, file: project_secrets, feature: app-hosting}
+  schemas: {client: CustdClient, file: schemas, feature: ingest}
+  parsers: {client: CustdClient, file: parsers, feature: ingest}
+
+features:
+  always: [Problem]
+  app: [AppItemInput, AppItemProjectUpdateRequest, AppItemQuantity, AppModelQuantityResult, MeasurementForecastWarning,
+        MeasurementProject, MeasurementSeriesCreateRequest, MeasurementTargetCreateRequest, ProjectEstimateList]
 
 operations:
   listAccountHelpTickets: {query: AccountHelpTicketQuery}
