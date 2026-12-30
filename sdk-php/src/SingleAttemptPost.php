@@ -11,15 +11,15 @@ final class SingleAttemptPost
 
     /**
      * @param list<string> $headers
-     * @return int the HTTP status
      */
-    public static function send(string $url, string $body, array $headers, int $connectTimeoutMs): int
+    public static function send(string $url, string $body, array $headers, int $connectTimeoutMs): DeliveryAnswer
     {
         $handle = curl_init($url);
         if ($handle === false) {
             throw new \RuntimeException('custd: transport unavailable');
         }
         $received = 0;
+        $retryAfter = null;
         curl_setopt_array($handle, [
             CURLOPT_CUSTOMREQUEST => 'POST',
             CURLOPT_POSTFIELDS => $body,
@@ -28,6 +28,13 @@ final class SingleAttemptPost
             CURLOPT_TIMEOUT_MS => 2000,
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_PROTOCOLS => CURLPROTO_HTTPS | CURLPROTO_HTTP,
+            CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$retryAfter): int {
+                if (stripos($line, 'Retry-After:') === 0) {
+                    $retryAfter = trim(substr($line, strlen('Retry-After:')));
+                }
+
+                return strlen($line);
+            },
             CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$received): int {
                 $received += strlen($chunk);
 
@@ -38,6 +45,6 @@ final class SingleAttemptPost
             throw new \RuntimeException('custd: transport unavailable');
         }
 
-        return (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
+        return new DeliveryAnswer((int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE), $retryAfter);
     }
 }

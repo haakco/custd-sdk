@@ -5,6 +5,10 @@ import { apiPath, fillLists } from "./request.js";
 const adminSiteCreateResponseLists = ["allowedOrigins", "allowedEnvironments"];
 const adminSiteListResponseLists = ["sites", "sites[].allowedOrigins", "sites[].allowedEnvironments"];
 const adminSiteLists = ["allowedOrigins", "allowedEnvironments"];
+const traceKeyCreateResponseLists = ["key.signals"];
+const traceKeyListResponseLists = ["keys", "keys[].signals"];
+const traceKeyLists = ["signals"];
+const traceKeyRotateResponseLists = ["key.signals", "previousKey.signals"];
 /** Analytics Sites and their write keys. */
 export class AdminSiteNamespace {
     constructor(request) {
@@ -42,5 +46,43 @@ export class AdminSiteNamespace {
      */
     async rotateWriteKey(siteUuid, options) {
         return this.request("POST", apiPath("/admin/sites/{siteUuid}/rotate-write-key", { siteUuid }), undefined, options);
+    }
+    /**
+     * Create a secret key that can only send traces, and metrics if you choose so, for a Site.
+     * @param siteUuid Site UUID.
+     */
+    async createTraceKey(siteUuid, body, options) {
+        return fillLists(await this.request("POST", apiPath("/sites/{siteUuid}/trace-keys", { siteUuid }, { companySlug: options?.companySlug }), body, options), traceKeyCreateResponseLists);
+    }
+    /**
+     * List the trace keys of a Site.
+     * @param siteUuid Site UUID.
+     */
+    async listTraceKeys(siteUuid, options) {
+        return fillLists(await this.request("GET", apiPath("/sites/{siteUuid}/trace-keys", { siteUuid }, { companySlug: options?.companySlug }), undefined, options), traceKeyListResponseLists);
+    }
+    /**
+     * Revoke a trace key, which stops working within a minute.
+     * @param siteUuid Site UUID.
+     * @param keyUuid Trace key UUID.
+     */
+    async revokeTraceKey(siteUuid, keyUuid, options) {
+        return this.request("DELETE", apiPath("/sites/{siteUuid}/trace-keys/{keyUuid}", { siteUuid, keyUuid }, { companySlug: options?.companySlug }), undefined, options);
+    }
+    /**
+     * Enable or disable a trace key.
+     * @param siteUuid Site UUID.
+     * @param keyUuid Trace key UUID.
+     */
+    async setTraceKeyEnabled(siteUuid, keyUuid, body, options) {
+        return fillLists(await this.request("PUT", apiPath("/sites/{siteUuid}/trace-keys/{keyUuid}/enabled", { siteUuid, keyUuid }, { companySlug: options?.companySlug }), body, options), traceKeyLists);
+    }
+    /**
+     * Replace a trace key, with an optional overlap period.
+     * @param siteUuid Site UUID.
+     * @param keyUuid Trace key UUID.
+     */
+    async rotateTraceKey(siteUuid, keyUuid, body, options) {
+        return fillLists(await this.request("POST", apiPath("/sites/{siteUuid}/trace-keys/{keyUuid}/rotate", { siteUuid, keyUuid }, { companySlug: options?.companySlug }), body, options), traceKeyRotateResponseLists);
     }
 }

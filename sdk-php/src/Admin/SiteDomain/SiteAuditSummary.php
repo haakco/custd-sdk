@@ -13,6 +13,9 @@ use HaakCo\Custd\Fields;
  */
 final readonly class SiteAuditSummary
 {
+    /**
+     * @param SummaryStoppedBy::*|null $stoppedBy Why the audit ended early: its own limit, or a busy site.
+     */
     public function __construct(
         public int $high,
         public int $medium,
@@ -21,6 +24,7 @@ final readonly class SiteAuditSummary
         public int $pagesChecked,
         public int $requests,
         public bool $truncated,
+        public ?string $stoppedBy = null,
     ) {
     }
 
@@ -34,6 +38,7 @@ final readonly class SiteAuditSummary
             Fields::integer($payload, 'pagesChecked'),
             Fields::integer($payload, 'requests'),
             Fields::boolean($payload, 'truncated'),
+            Fields::optionalString($payload, 'stoppedBy'),
         );
     }
 }

@@ -51,7 +51,8 @@ final class TracingTest extends TestCase
         foreach ($fixture['keys'] as $case) {
             try {
                 $config = Config::fromEnv('api', env: ['CUSTD_TRACE_KEY' => $case['value']]);
-            } catch (\InvalidArgumentException) {
+            } catch (\InvalidArgumentException $error) {
+                self::assertSame($fixture['invalidWarning'], $error->getMessage());
                 $config = null;
             }
             self::assertSame($case['valid'], $config !== null, json_encode($case, JSON_THROW_ON_ERROR));

@@ -139,8 +139,12 @@ struct Active {
 }
 
 impl Tracer {
-    /// It is off, and costs nothing, when the key is absent or not valid, or the server is not one that may get it.
+    /// It is off, and costs nothing, without a key. It is off too, and says so once on standard error, when the key is
+    /// not valid or the server is not one that may get it.
     pub fn new(config: &TraceConfig) -> Self {
+        if let Some(warning) = config.warning() {
+            eprintln!("{warning}");
+        }
         Self(Active::new(config).map(Arc::new))
     }
 

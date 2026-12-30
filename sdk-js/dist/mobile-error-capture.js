@@ -1,4 +1,5 @@
-import { stackLineFunction } from "./error-capture.js";
+import { createOpaqueEventId, stackLineFunction } from "./error-capture.js";
+import { errorResender } from "./error-resend.js";
 const MOBILE_ERROR_INTAKE_PATH = "/api/v1/errors/mobile/intake";
 const MOBILE_KEY_HEADER = "X-Custd-Mobile-Key";
 const DEFAULT_TIMEOUT_MS = 2000;
@@ -38,16 +39,28 @@ export class MobileErrorCaptureClient {
      * Forbidden fields such as message, extra, user, request, and breadcrumbs are never sent.
      */
     async capture(payload) {
-        const sanitized = buildAllowlistedMobileErrorPayload(payload);
+        const eventId = payload.eventId ?? createOpaqueEventId();
+        const body = JSON.stringify(buildAllowlistedMobileErrorPayload({ ...payload, eventId }));
         let response;
+        const post = async () => {
+            response = await this.post(body);
+            return { status: response?.status, retryAfter: response?.headers.get("Retry-After") };
+        };
+        const willResend = errorResender.offer(await post(), post);
+        const result = response ? await mapMobileIntakeResponse(response, eventId) : { status: "failed" };
+        if (!willResend || result.status === "accepted" || result.status === "unauthorized")
+            return result;
+        return { ...result, willResend };
+    }
+    async post(body) {
         try {
-            response = await this.send(this.endpoint, {
+            return await this.send(this.endpoint, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
                     [MOBILE_KEY_HEADER]: this.mobileKey,
                 },
-                body: JSON.stringify(sanitized),
+                body,
                 credentials: "omit",
                 // Workers refuse "error". With "manual" a redirect is not followed, and its answer is not a success.
                 redirect: "manual",
@@ -56,9 +69,8 @@ export class MobileErrorCaptureClient {
             });
         }
         catch {
-            return { status: "failed" };
+            return undefined;
         }
-        return mapMobileIntakeResponse(response, sanitized.eventId);
     }
 }
 /**

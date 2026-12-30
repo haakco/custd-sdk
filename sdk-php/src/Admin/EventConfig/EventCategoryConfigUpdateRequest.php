@@ -15,7 +15,7 @@ final readonly class EventCategoryConfigUpdateRequest
 {
     /**
      * @param bool $isAudit Omitted means false.
-     * @param int|null $retentionDays Retention override in days; omit to clear it.
+     * @param int|null $retentionDays No effect; retention policies apply instead.
      */
     public function __construct(
         public bool $isAudit,

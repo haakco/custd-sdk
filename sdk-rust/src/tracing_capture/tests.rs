@@ -179,7 +179,13 @@ fn settings() {
         });
         let recorder = Recorder::new(&config, Sources::system());
         assert_eq!(Some(recorder.is_some()), case["valid"].as_bool(), "{case}");
+        let is_malformed =
+            case["valid"] == false && case["value"].as_str().is_some_and(|key| !key.is_empty());
+        let expected = is_malformed.then(|| text(&fixture["invalidWarning"]));
+        assert_eq!(config.warning(), expected, "{case}");
     }
+    let elsewhere = TraceConfig::new(key(), "api").with_base_url("http://custd.example.test");
+    assert_eq!(elsewhere.warning(), fixture["invalidWarning"].as_str());
 }
 
 #[test]

@@ -10,6 +10,7 @@ use HaakCo\Custd\ErrorTracking\CaptureRequest;
 use HaakCo\Custd\ErrorTracking\CaptureResult;
 use HaakCo\Custd\ErrorTracking\Client;
 use HaakCo\Custd\ErrorTracking\Config;
+use HaakCo\Custd\ErrorTracking\Resend;
 use Illuminate\Foundation\Configuration\Exceptions;
 
 /**
@@ -21,11 +22,15 @@ final class ErrorReporter
 {
     private ?Client $client = null;
 
-    /** @param null|callable(\HaakCo\Custd\ErrorTracking\DeliveryRequest):int $transport */
+    /**
+     * @param null|callable(\HaakCo\Custd\ErrorTracking\DeliveryRequest):(int|\HaakCo\Custd\DeliveryAnswer) $transport
+     * @param null|\Closure(Resend):mixed $queue Puts a report that Custd could not take on a queue. Null gives it up.
+     */
     public function __construct(
         private readonly ?Config $config,
         private readonly mixed $transport = null,
         private readonly ?RequestTracer $tracer = null,
+        private readonly ?\Closure $queue = null,
     ) {
     }
 
@@ -43,9 +48,10 @@ final class ErrorReporter
 
     /**
      * @param array<string, mixed> $config The `custd` configuration.
-     * @param null|callable(\HaakCo\Custd\ErrorTracking\DeliveryRequest):int $transport
+     * @param null|callable(\HaakCo\Custd\ErrorTracking\DeliveryRequest):(int|\HaakCo\Custd\DeliveryAnswer) $transport
+     * @param null|\Closure(Resend):mixed $queue
      */
-    public static function fromConfig(array $config, ?callable $transport = null, ?RequestTracer $tracer = null): self
+    public static function fromConfig(array $config, ?callable $transport = null, ?RequestTracer $tracer = null, ?\Closure $queue = null): self
     {
         $errors = is_array($config["errors"] ?? null) ? $config["errors"] : [];
         $release = (string) ($errors["release"] ?? "");
@@ -58,7 +64,7 @@ final class ErrorReporter
                 repoRoot: (string) ($errors["repo_root"] ?? ""),
                 commit: (string) ($errors["commit"] ?? ""),
                 repoPath: (string) ($errors["repo_path"] ?? ""),
-            ), $transport, $tracer);
+            ), $transport, $tracer, $queue);
         } catch (\InvalidArgumentException) {
             // Missing or malformed configuration means error tracking is off.
             return new self(null);
@@ -73,7 +79,30 @@ final class ErrorReporter
         }
         $ids = $this->tracer?->reportError($error);
 
-        return $client->captureException(new CaptureRequest($error, CaptureMode::Unhandled, traceId: $ids?->traceId, spanId: $ids?->spanId));
+        return $this->queued($client->captureException(
+            new CaptureRequest($error, CaptureMode::Unhandled, traceId: $ids?->traceId, spanId: $ids?->spanId),
+        ));
+    }
+
+    /** The queued job calls this. */
+    public function resend(Resend $resend): CaptureResult
+    {
+        $client = $this->client();
+
+        return $client === null ? new CaptureResult(CaptureOutcome::Unavailable) : $this->queued($client->resend($resend));
+    }
+
+    private function queued(CaptureResult $result): CaptureResult
+    {
+        if ($result->resend !== null && $this->queue !== null) {
+            try {
+                ($this->queue)($result->resend);
+            } catch (\Throwable) {
+                // The queue can be down for the same reason. The report is lost, and the application goes on.
+            }
+        }
+
+        return $result;
     }
 
     private function client(): ?Client

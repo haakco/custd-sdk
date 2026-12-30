@@ -59,6 +59,58 @@ export type AdminSiteWriteKeyResponse = {
     /** Secret: never log it. */
     writeKey: string;
 };
+/** Trace key. */
+export type TraceKey = {
+    keyUuid: string;
+    siteUuid: string;
+    name: string;
+    keyPrefix: string;
+    enabled: boolean;
+    createdAt: string;
+    updatedAt: string;
+    /** What the key may send. */
+    signals: TraceKeySignals[];
+    expiresAt?: string;
+    revokedAt?: string;
+};
+/** Trace key create request. */
+export type TraceKeyCreateRequest = {
+    /** Optional label, for example the server that uses the key. */
+    name?: string;
+    /** What the key may send. Default: traces only. */
+    signals?: TraceKeyCreateRequestSignals[];
+};
+/** Trace key create request signals. */
+export type TraceKeyCreateRequestSignals = "traces" | "metrics";
+/** Trace key create response. */
+export type TraceKeyCreateResponse = {
+    key: TraceKey;
+    /** Secret: never log it. */
+    traceKey: string;
+};
+/** Trace key enabled request. */
+export type TraceKeyEnabledRequest = {
+    /** Omitted means false. */
+    enabled?: boolean;
+};
+/** Trace key list response. */
+export type TraceKeyListResponse = {
+    keys: TraceKey[];
+};
+/** Trace key rotate request. */
+export type TraceKeyRotateRequest = {
+    /** Hours the old key still works (default 24, 0 is none). 0 to 168. */
+    overlapHours?: number;
+};
+/** Trace key rotate response. */
+export type TraceKeyRotateResponse = {
+    key: TraceKey;
+    /** Secret: never log it. */
+    traceKey: string;
+    previousKey: TraceKey;
+};
+/** Trace key signals. */
+export type TraceKeySignals = "traces" | "metrics";
 /** Analytics Sites and their write keys. */
 export declare class AdminSiteNamespace {
     private readonly request;
@@ -84,4 +136,32 @@ export declare class AdminSiteNamespace {
      * @param siteUuid Site UUID.
      */
     rotateWriteKey(siteUuid: string, options?: RequestOptions): Promise<AdminSiteWriteKeyResponse>;
+    /**
+     * Create a secret key that can only send traces, and metrics if you choose so, for a Site.
+     * @param siteUuid Site UUID.
+     */
+    createTraceKey(siteUuid: string, body: TraceKeyCreateRequest, options?: CompanyRequestOptions): Promise<TraceKeyCreateResponse>;
+    /**
+     * List the trace keys of a Site.
+     * @param siteUuid Site UUID.
+     */
+    listTraceKeys(siteUuid: string, options?: CompanyRequestOptions): Promise<TraceKeyListResponse>;
+    /**
+     * Revoke a trace key, which stops working within a minute.
+     * @param siteUuid Site UUID.
+     * @param keyUuid Trace key UUID.
+     */
+    revokeTraceKey(siteUuid: string, keyUuid: string, options?: CompanyRequestOptions): Promise<void>;
+    /**
+     * Enable or disable a trace key.
+     * @param siteUuid Site UUID.
+     * @param keyUuid Trace key UUID.
+     */
+    setTraceKeyEnabled(siteUuid: string, keyUuid: string, body: TraceKeyEnabledRequest, options?: CompanyRequestOptions): Promise<TraceKey>;
+    /**
+     * Replace a trace key, with an optional overlap period.
+     * @param siteUuid Site UUID.
+     * @param keyUuid Trace key UUID.
+     */
+    rotateTraceKey(siteUuid: string, keyUuid: string, body: TraceKeyRotateRequest, options?: CompanyRequestOptions): Promise<TraceKeyRotateResponse>;
 }

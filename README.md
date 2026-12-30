@@ -1107,8 +1107,23 @@ By default, only exception types, bounded code filenames/line numbers, release/e
 optional application ULID are sent. Messages, absolute paths, query strings, request/response bodies, users, cookies, arguments and source content
 are excluded before transport. Capture never throws: the result distinguishes accepted, rejected, unavailable and
 limited. Each client captures at most 20 errors; JavaScript allows at most four concurrent sends. Payloads are capped
-at 16 KiB, sends time out after two seconds and are never retried. Own one client per server request or browser page,
-not a global server singleton. Browser listeners have an explicit detach function and never cancel browser events.
+at 16 KiB and a send times out after two seconds. Own one client per server request or browser page, not a global server
+singleton. Browser listeners have an explicit detach function and never cancel browser events.
+
+When Custd gives no answer, 429 or 5xx, the SDK sends the same report again: at most three times, about 2, 10 and 30
+seconds after each failure, or later when Custd asks for that with `Retry-After`. At most ten reports wait, in memory
+only, and your code never waits for them. The event ID stays the same, so Custd does not store a report twice. A result
+with `willResend` means that the SDK does this itself: do not send that report again.
+
+| Runtime | Who sends it again |
+| --- | --- |
+| Browser, Python | The SDK. A page or process that closes gives the waiting reports one last try. |
+| Node, React Native | The SDK, only while the process runs. |
+| Go | `ErrorReporter`. `Close` gives the waiting reports one last try. `ErrorCaptureClient` tries once. |
+| Rust | A background thread, only while the process runs. |
+| Cloudflare Workers | The SDK, when you pass `waitUntil`: `captureException(request, { waitUntil: ctx.waitUntil.bind(ctx) })`. |
+| PHP | Your queue. `$result->resend` holds what to send, and after how many seconds. |
+| Laravel | The default queue, when `CUSTD_ERROR_RESEND=true`. |
 
 To link an error to its source, also configure these. All three are optional, and a malformed commit or repository
 path is ignored:
@@ -1126,8 +1141,7 @@ The native client uses Custd's existing envelope intake contract; this preserves
 alerts without shipping any third-party collector. Go exposes `NewErrorCaptureClient` for request-scoped capture
 and `NewErrorReporter` for bounded, nonblocking process reporting. The reporter validates JavaScript relay events
 and offers confirmed delivery for authenticated application relays. JavaScript exports `createErrorCaptureEvent`
-and `installNativeErrorCapture` for Expo/React Native integration without exposing server write keys. Python native
-capture is not implemented.
+and `installNativeErrorCapture` for Expo/React Native integration without exposing server write keys.
 
 An authenticated application relay forwards the event its browser or mobile app formatted, using the relay's own
 server Site key: Go `CaptureEvent`, Python `capture_event`, Rust `capture_error`, JavaScript

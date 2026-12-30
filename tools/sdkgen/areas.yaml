@@ -12,6 +12,8 @@ secrets:
   admin-api:MCPApprovalProofStart: [confirmUrl]
   admin-api:SignInResetStart: [confirmUrl]
   admin-api:PurchaseHandoffCredential: [clientSecret]
+  admin-api:TraceKeyCreateResponse: [traceKey]
+  admin-api:TraceKeyRotateResponse: [traceKey]
   admin-api:ServerCredential: [clientSecret]
   admin-api:SocialProvider: [clientSecret]
   admin-api:InvitationIssued: [inviteUrl]
@@ -432,6 +434,12 @@ areas:
     service: admin-api
     title: Analytics Sites and their write keys.
     paths: [/api/v1/admin/sites]
+  site_trace_keys:
+    service: admin-api
+    title: >-
+      The secret keys that let a server send its traces, and metrics if you choose so, for a Site. A key is returned
+      only on create and rotate: store it and never log it.
+    paths: ["/api/v1/sites/{siteUuid}/trace-keys"]
   site_app_links:
     service: admin-api
     title: Links a Site to its application environment.

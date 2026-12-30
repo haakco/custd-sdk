@@ -81,7 +81,7 @@ class AgentFigures(TypedDict):
 
     # Part of the input that came from the cache, 0 to 1.
     cachedShare: NotRequired[float]
-    # As the harness works it out. A subscription may cost less.
+    # Value at API prices, from the harness. Not what a subscription pays.
     costUsd: NotRequired[float]
     sessions: NotRequired[int]
     tokens: NotRequired[AgentTokens]
@@ -105,7 +105,7 @@ class AgentUsageDay(TypedDict):
     day: str
     # Part of the input that came from the cache, 0 to 1.
     cachedShare: NotRequired[float]
-    # As the harness works it out. A subscription may cost less.
+    # Value at API prices, from the harness. Not what a subscription pays.
     costUsd: NotRequired[float]
     sessions: NotRequired[int]
     tokens: NotRequired[AgentTokens]
@@ -118,7 +118,7 @@ class AgentUsageLine(TypedDict):
     name: str
     # Part of the input that came from the cache, 0 to 1.
     cachedShare: NotRequired[float]
-    # As the harness works it out. A subscription may cost less.
+    # Value at API prices, from the harness. Not what a subscription pays.
     costUsd: NotRequired[float]
     sessions: NotRequired[int]
     tokens: NotRequired[AgentTokens]

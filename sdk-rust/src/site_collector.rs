@@ -12,9 +12,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use url::Url;
 
-use crate::client::{decode, execute, json_request, trim_base_url};
+use crate::client::{checked, decode, execute, json_request, trim_base_url};
+use crate::error_resend::{ErrorResender, SendAnswer};
 use crate::ingest::{check_batch_size, check_receipt, checked_batch};
-use crate::transport::{Method, UreqTransport};
+use crate::transport::{HttpResponse, Method, Transport, TransportError, UreqTransport};
 use crate::{
     CollectorBatch, CollectorEvent, Error, EventIngestReceipt, Result, SendEventsResponse, VERSION,
 };
@@ -27,6 +28,7 @@ const ERROR_CAPTURE_MAX_CAPTURES: f64 = 20.0;
 const ERROR_CAPTURE_DEFAULT_REFILL_PER_MINUTE: u32 = 20;
 const ERROR_CAPTURE_MAX_CONCURRENT: usize = 4;
 const ERROR_CAPTURE_MAX_MESSAGE_LENGTH: usize = 1024;
+const ERROR_CAPTURE_TIMEOUT: Duration = Duration::from_secs(2);
 const SCRUB_MAX_INPUT_LENGTH: usize = 4096;
 
 type Clock = Arc<dyn Fn() -> Duration + Send + Sync>;
@@ -279,6 +281,10 @@ impl SiteCollector {
     }
 
     /// Send one error to the Site's error tracking. Any 2xx answer means it was accepted.
+    ///
+    /// It waits at most two seconds. After no answer, 429 or 5xx it returns the error of this try, and a background
+    /// thread sends the same report again, at most three times and only while the process runs. Do not send it again
+    /// yourself: without an `event_id` of your own, Custd would count it twice.
     pub fn capture_error(&self, event: &ErrorCaptureEvent) -> Result<()> {
         let body = self.error_envelope(event)?;
         let _guard = self.limiter.try_acquire()?;
@@ -288,7 +294,12 @@ impl SiteCollector {
             .headers
             .push(("Content-Type", "text/plain".to_owned()));
         request.body = Some(body.into_bytes());
-        execute(&UreqTransport::new(), &request).map(|_| ())
+        let transport = UreqTransport::with_timeout(ERROR_CAPTURE_TIMEOUT);
+        let result = transport.send(&request);
+        ErrorResender::shared().offer(answer_of(&result), move || {
+            answer_of(&transport.send(&request))
+        });
+        checked(result.map_err(TransportError::into_error)?).map(|_| ())
     }
 
     fn post<T: serde::de::DeserializeOwned>(&self, path: &str, body: &impl Serialize) -> Result<T> {
@@ -369,6 +380,13 @@ impl SiteCollector {
         let header = json!({"event_id": event_id, "dsn": dsn.as_str()});
         Ok(format!("{header}\n{{\"type\":\"event\"}}\n{body}"))
     }
+}
+
+fn answer_of(result: &std::result::Result<HttpResponse, TransportError>) -> SendAnswer {
+    result.as_ref().map_or_else(
+        |_| SendAnswer::default(),
+        |response| SendAnswer::new(response.status, response.header("retry-after")),
+    )
 }
 
 impl fmt::Debug for SiteCollector {

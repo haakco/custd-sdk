@@ -132,6 +132,7 @@ describe("a fetch handler", () => {
   });
 
   it("is off without a key and with a malformed one", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     for (const badKey of [undefined, "site_pk_wrong"]) {
       const { fetch, tracing } = recording({ key: badKey, env: {} });
       const handler = tracing.wrapFetch(async (_request: Request) => {
@@ -142,7 +143,35 @@ describe("a fetch handler", () => {
       expect(await (await handler(get("/"))).text()).toBe("7");
       expect(await tracing.runJob("Nightly", () => 3)).toBe(3);
       expect(fetch).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledTimes(badKey ? 1 : 0);
     }
+    expect(warn).toHaveBeenCalledWith("custd: tracing is off, because the trace key or the server URL is not valid");
+    warn.mockRestore();
+  });
+
+  it("reads only its own settings, and only at the start and at the first request", async () => {
+    const read: string[] = [];
+    const env = new Proxy<Record<string, string | undefined>>(
+      {},
+      {
+        get: (_target, name) => void read.push(String(name)),
+        ownKeys: () => {
+          throw new Error("the whole environment was copied");
+        },
+      },
+    );
+    const { tracing } = recording({ key: undefined, env });
+    for (let request = 0; request < 3; request += 1) await tracing.runJob("Nightly", () => 3);
+    expect(read).toHaveLength(8);
+    expect(new Set(read).size).toBe(4);
+  });
+
+  it("finds a key that the application loads after it made the tracing", async () => {
+    const env: Record<string, string | undefined> = {};
+    const { sent, tracing } = recording({ key: undefined, env });
+    env.CUSTD_TRACE_KEY = key;
+    await tracing.runJob("Nightly", () => 3);
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
   });
 
   it("skips health checks", async () => {

@@ -69,6 +69,7 @@ export {
   type ErrorCaptureResult,
   installBrowserErrorCapture,
 } from "./error-capture.js";
+export type { ErrorResendOptions } from "./error-resend.js";
 export {
   APP_EVENT_OUTCOMES,
   type AppEventMap,

@@ -1461,7 +1461,11 @@ export type SiteAuditSummary = {
     pagesChecked: number;
     requests: number;
     truncated: boolean;
+    /** Why the audit ended early: its own limit, or a busy site. */
+    stoppedBy?: SiteAuditSummaryStoppedBy;
 };
+/** Why the audit ended early: its own limit, or a busy site. */
+export type SiteAuditSummaryStoppedBy = "limit" | "site_busy";
 /** Temporal trust. */
 export type ReportingTemporalTrust = {
     calculationVersion?: string;

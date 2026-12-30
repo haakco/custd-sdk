@@ -2113,6 +2113,7 @@ export {
   type NativeErrorSource,
   type NativeRejectionTracker,
 } from "./error-capture.js";
+export type { ErrorResendOptions } from "./error-resend.js";
 export * from "./generated.js";
 export * from "./ingest-operations.js";
 export * from "./measurement.js";

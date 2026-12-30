@@ -17,7 +17,7 @@ final class SendPause
 
     private ?int $failedAtNs = null;
 
-    public function __construct(private readonly ?string $marker = null)
+    public function __construct(private readonly ?string $marker = null, private readonly int $seconds = self::SECONDS)
     {
     }
 
@@ -38,12 +38,12 @@ final class SendPause
 
     public function isOn(int $nowNs): bool
     {
-        if ($this->failedAtNs !== null && self::covers($this->failedAtNs, $nowNs)) {
+        if ($this->failedAtNs !== null && $this->covers($this->failedAtNs, $nowNs)) {
             return true;
         }
 
         return self::quietly(fn (): bool => $this->hasOwnMarker()
-            && self::covers((int) filemtime((string) $this->marker) * self::NS, $nowNs));
+            && $this->covers((int) filemtime((string) $this->marker) * self::NS, $nowNs));
     }
 
     public function start(int $nowNs): void
@@ -55,9 +55,9 @@ final class SendPause
     }
 
     /** A time in the future is not a failure that this SDK saw. */
-    private static function covers(int $failedAtNs, int $nowNs): bool
+    private function covers(int $failedAtNs, int $nowNs): bool
     {
-        return $nowNs >= $failedAtNs && $nowNs - $failedAtNs < self::SECONDS * self::NS;
+        return $nowNs >= $failedAtNs && $nowNs - $failedAtNs < $this->seconds * self::NS;
     }
 
     /** A link, or a file of another user, is not ours to read or to change. */

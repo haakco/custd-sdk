@@ -5,19 +5,23 @@ export type MobileErrorCaptureConfig = {
     fetch?: typeof fetch;
     timeoutMs?: number;
 };
+/** `willResend` means that the client sends the report again by itself, so the application does not have to. */
 export type MobileErrorCaptureResult = {
     status: "accepted";
     eventId: string;
 } | {
     status: "rate_limited";
     retryAfterSeconds: number;
+    willResend?: true;
 } | {
     status: "unauthorized";
 } | {
     status: "disabled";
+    willResend?: true;
 } | {
     status: "failed";
     httpStatus?: number;
+    willResend?: true;
 };
 export type ReactNativeErrorUtils = {
     getGlobalHandler?: () => ((error: unknown, isFatal?: boolean) => void) | undefined;
@@ -62,6 +66,7 @@ export declare class MobileErrorCaptureClient {
      * Forbidden fields such as message, extra, user, request, and breadcrumbs are never sent.
      */
     capture(payload: MobileErrorPayload): Promise<MobileErrorCaptureResult>;
+    private post;
 }
 /**
  * Installs React Native unhandled error and optional promise-rejection capture using a

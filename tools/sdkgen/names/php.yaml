@@ -97,6 +97,7 @@ clients:
   campaign_email_delivery: {client: Admin\CampaignEmailClient, file: Admin/CampaignEmailClientOperations, namespace: Admin\CampaignEmail}
   campaign_email_messages: {client: Admin\CampaignEmailClient, file: Admin/CampaignEmailClientOperations, namespace: Admin\CampaignEmail}
   sites: {client: Admin\SiteClient, file: Admin/SiteClientOperations, namespace: Admin\Site}
+  site_trace_keys: {client: Admin\SiteClient, file: Admin/SiteClientOperations, namespace: Admin\Site}
   site_app_links: {client: Admin\SiteClient, file: Admin/SiteClientOperations, namespace: Admin\Site}
   site_config: {client: App\PublicReadClient, file: App/PublicReadClientOperations, namespace: App, public: true}
   site_domains: {client: Admin\SiteDomainClient, file: Admin/SiteDomainClientOperations, namespace: Admin\SiteDomain}
@@ -485,6 +486,11 @@ operations:
   revokeSiteMobileErrorKey: {method: revokeMobileErrorKey}
   setSiteMobileErrorKeyEnabled: {method: setMobileErrorKeyEnabled}
   rotateSiteMobileErrorKey: {method: rotateMobileErrorKey}
+  createSiteTraceKey: {method: createTraceKey}
+  listSiteTraceKeys: {method: listTraceKeys}
+  revokeSiteTraceKey: {method: revokeTraceKey}
+  setSiteTraceKeyEnabled: {method: setTraceKeyEnabled}
+  rotateSiteTraceKey: {method: rotateTraceKey}
   listErrorIssues: {method: list, args: [siteUuid, state, sort, limit, cursor, companySlug, appEnvironmentId, codePath, codeFunction]}
   getErrorIssue: {method: get}
   updateErrorIssueState: {method: updateState}

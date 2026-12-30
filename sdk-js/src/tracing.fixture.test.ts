@@ -7,6 +7,7 @@ import {
   Tracer,
   type TracerConfig,
   tracerFromEnv,
+  traceSettingsOf,
 } from "./tracing-client.js";
 import { callerOf } from "./tracing-ids.js";
 import { sqlWithoutValues } from "./tracing-sql.js";
@@ -20,6 +21,7 @@ interface EnvCase<T> {
 interface Fixtures {
   sql: { cases: Array<{ name: string; system: string; sql: string; expected: string }> };
   settings: {
+    invalidWarning: string;
     keys: Array<{ value: string | null; valid: boolean }>;
     sample: EnvCase<number>[];
     slowMs: EnvCase<number>[];
@@ -112,18 +114,19 @@ describe("trace fixtures", () => {
   });
 
   it.each(fixture("settings").keys)("key $value is valid: $valid", ({ value, valid }) => {
-    const env = { CUSTD_TRACE_KEY: value ?? undefined };
-    expect(tracerFromEnv({ serviceName: "api" }, env) !== undefined).toBe(valid);
+    const open = () => tracerFromEnv({ serviceName: "api" }, traceSettingsOf({ CUSTD_TRACE_KEY: value }));
+    if (value && !valid) expect(open).toThrow(fixture("settings").invalidWarning);
+    else expect(open() !== undefined).toBe(valid);
   });
 
   it.each(fixture("settings").sample)("sample $value means $expected", ({ value, expected }) => {
-    const env = { CUSTD_TRACE_KEY: key, CUSTD_TRACE_SAMPLE: value ?? undefined };
-    expect(tracerFromEnv({ serviceName: "api" }, env)?.sample).toBe(expected);
+    const env = { CUSTD_TRACE_KEY: key, CUSTD_TRACE_SAMPLE: value };
+    expect(tracerFromEnv({ serviceName: "api" }, traceSettingsOf(env))?.sample).toBe(expected);
   });
 
   it.each(fixture("settings").slowMs)("slow $value means $expected", ({ value, expected }) => {
-    const env = { CUSTD_TRACE_KEY: key, CUSTD_TRACE_SLOW_MS: value ?? undefined };
-    expect(tracerFromEnv({ serviceName: "api" }, env)?.slowMs).toBe(expected);
+    const env = { CUSTD_TRACE_KEY: key, CUSTD_TRACE_SLOW_MS: value };
+    expect(tracerFromEnv({ serviceName: "api" }, traceSettingsOf(env))?.slowMs).toBe(expected);
   });
 
   it("knows health checks by their path", () => {
@@ -276,7 +279,7 @@ describe("tracer", () => {
   it.each(["http://custd.example.test", "https://custd.example.test/path", "https://user:pass@custd.example.test"])(
     "refuses to send the key to %s",
     (baseUrl) => {
-      expect(() => new Tracer({ key, serviceName: "api", baseUrl })).toThrow("custd: invalid trace configuration");
+      expect(() => new Tracer({ key, serviceName: "api", baseUrl })).toThrow(fixture("settings").invalidWarning);
     },
   );
 

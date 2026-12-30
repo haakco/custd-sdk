@@ -36,11 +36,19 @@ describe("published package integrity", () => {
     const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
     expect(manifest.exports["./error-capture"].import).toBe("./dist/error-capture.js");
     const source = readFileSync(new URL("../dist/error-capture.js", import.meta.url), "utf8");
-    expect([...source.matchAll(/from "(.+?)"/gu)].map((match) => match[1])).toEqual(["./version.js"]);
+    expect([...source.matchAll(/from "(.+?)"/gu)].map((match) => match[1])).toEqual([
+      "./error-resend.js",
+      "./version.js",
+    ]);
+    const resend = readFileSync(new URL("../dist/error-resend.js", import.meta.url), "utf8");
+    expect(resend).not.toMatch(/from "/u);
 
     expect(manifest.exports["./mobile-error-capture"].import).toBe("./dist/mobile-error-capture.js");
     const mobile = readFileSync(new URL("../dist/mobile-error-capture.js", import.meta.url), "utf8");
-    expect([...mobile.matchAll(/from "(.+?)"/gu)].map((match) => match[1])).toEqual(["./error-capture.js"]);
+    expect([...mobile.matchAll(/from "(.+?)"/gu)].map((match) => match[1])).toEqual([
+      "./error-capture.js",
+      "./error-resend.js",
+    ]);
   });
 
   it("offers tracing on its own, and to servers only", () => {

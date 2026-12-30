@@ -128,6 +128,9 @@ let site = SiteCollector::new("https://api.custd.com", "<site_pk_ key>", "https:
 let receipt = site.collect_event(&CollectorEvent { /* … */ ..Default::default() })?;
 ```
 
+`site.capture_error` waits at most two seconds. When Custd gives no answer, 429 or 5xx, it returns the error, and a
+background thread sends the same report again, at most three times while the process runs. Do not send it again yourself.
+
 `site.capture_error` sends the frames you build. Custd counts an error on a function only when its frame has the
 file's path in the repository, `function` and `in_app: Some(true)`; leave `in_app` out when you cannot tell.
 
@@ -211,7 +214,8 @@ if let Err(Error::Api(api)) = &result {
 
 The `tracing-capture` feature sends an application's slow and failed requests, with their queries, to Custd, where they
 show under **Logs and traces > Problems**. It adds `tokio` (only its runtime part), `tower-layer` and `tower-service`,
-which an axum application already has. Add `features = ["tracing-capture"]` to the dependency.
+which an axum application already has. Add `features = ["tracing-capture"]` to the dependency. `MatchedPath` below needs
+axum's `matched-path` feature, which is on by default: name it when you use axum with `default-features = false`.
 
 In an axum application with sqlx:
 
@@ -239,7 +243,7 @@ tracer.trace_job("SendInvoice", send_invoice(id)).await?;
 
 | Setting | Meaning | Default |
 | --- | --- | --- |
-| `CUSTD_TRACE_KEY` | The Site's trace key, `site_tk_`. It is a server secret. Without a valid one nothing is recorded. | |
+| `CUSTD_TRACE_KEY` | The Site's trace key, `site_tk_`. It is a server secret. Without one nothing is recorded, and with one that is not valid the application says so once on standard error. | |
 | `CUSTD_TRACE_SAMPLE` | The part of all requests that is sent, 0 to 1. | `0.01` |
 | `CUSTD_TRACE_SLOW_MS` | Requests that take this long are always sent, and jobs that take 10 times this long. | `500` |
 | `CUSTD_API_URL` | The Custd server. | `https://custd.com` |

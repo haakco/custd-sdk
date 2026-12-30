@@ -5659,7 +5659,8 @@
     "info",
     "pagesChecked",
     "requests",
-    "truncated"
+    "truncated",
+    "stoppedBy"
   ],
   "Admin\\SiteDomain\\SiteBrowserCollector": [
     "siteUuid",
@@ -7642,6 +7643,40 @@
   ],
   "Admin\\Site\\SiteWriteKeyResponse": [
     "writeKey"
+  ],
+  "Admin\\Site\\TraceKey": [
+    "createdAt",
+    "enabled",
+    "keyPrefix",
+    "keyUuid",
+    "name",
+    "signals",
+    "siteUuid",
+    "updatedAt",
+    "expiresAt",
+    "revokedAt"
+  ],
+  "Admin\\Site\\TraceKeyCreateRequest": [
+    "name",
+    "signals"
+  ],
+  "Admin\\Site\\TraceKeyCreateResponse": [
+    "key",
+    "traceKey"
+  ],
+  "Admin\\Site\\TraceKeyEnabledRequest": [
+    "enabled"
+  ],
+  "Admin\\Site\\TraceKeyListResponse": [
+    "keys"
+  ],
+  "Admin\\Site\\TraceKeyRotateRequest": [
+    "overlapHours"
+  ],
+  "Admin\\Site\\TraceKeyRotateResponse": [
+    "key",
+    "previousKey",
+    "traceKey"
   ],
   "Admin\\Storage\\StorageAlertDelivery": [
     "state",

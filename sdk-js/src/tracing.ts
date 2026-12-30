@@ -1,12 +1,15 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
+  invalidTracingWarning,
   isHealthPath,
   jobOutcome,
   requestOutcome,
   type Trace,
   type Tracer,
   type TracerEnvConfig,
+  type TraceSettings,
   tracerFromEnv,
+  traceSettingsOf,
 } from "./tracing-client.js";
 import { type ExpressRequest, expressRoute, withoutQuestionMarks } from "./tracing-express.js";
 import type { TraceIds } from "./tracing-ids.js";
@@ -89,14 +92,21 @@ function current(): Running | undefined {
 }
 
 /**
- * Traces the requests and jobs of a server. Make one for the whole process. Without CUSTD_TRACE_KEY, or with one that
- * is not valid, it only runs your code. Workers do not promise shared memory between requests, so there the pause after
- * a failed send and the limit for each minute hold only within one isolate.
+ * Traces the requests and jobs of a server. Make one for the whole process. Without CUSTD_TRACE_KEY it only runs your
+ * code, and with a key or a server URL that is not valid it also says so once with console.warn. Workers do not promise
+ * shared memory between requests, so there the pause after a failed send and the limit for each minute hold only within
+ * one isolate.
  */
 export class Tracing {
   private tracer?: Tracer;
+  private isInvalid = false;
+  /** What the process environment says, read once at the first request or job. */
+  private settings?: TraceSettings;
 
-  constructor(private readonly options: TracingOptions) {}
+  constructor(private readonly options: TracingOptions) {
+    // For the warning at the start. An application may still load its environment after this.
+    this.open(this.processSettings());
+  }
 
   /**
    * Middleware for Express, Connect and Node's own server. Add it first. Give it no arguments: `app.use(tracing.middleware)`.
@@ -171,11 +181,30 @@ export class Tracing {
   /** Undefined when there is nothing to trace: tracing is off, a health check, or a part of what already runs. */
   private start(path: string, traceparent?: string | null, workerEnv?: unknown): Running | undefined {
     if (current() || isHealthPath(path)) return undefined;
-    this.tracer ??= tracerFromEnv(this.options, {
-      ...(this.options.env ?? (globalThis as { process?: { env?: Record<string, unknown> } }).process?.env),
-      ...(isObject(workerEnv) ? workerEnv : {}),
-    });
+    if (!this.tracer) {
+      this.settings ??= this.processSettings();
+      this.open(
+        isObject(workerEnv)
+          ? { ...this.settings, ...traceSettingsOf(workerEnv as Record<string, unknown>) }
+          : this.settings,
+      );
+    }
     return this.tracer && { tracer: this.tracer, trace: this.tracer.start(traceparent) };
+  }
+
+  private processSettings(): TraceSettings {
+    const env = this.options.env ?? (globalThis as { process?: { env?: Record<string, unknown> } }).process?.env ?? {};
+    return traceSettingsOf(env);
+  }
+
+  private open(settings: TraceSettings): void {
+    if (this.isInvalid) return;
+    try {
+      this.tracer = tracerFromEnv(this.options, settings);
+    } catch {
+      this.isInvalid = true;
+      console.warn(invalidTracingWarning);
+    }
   }
 
   private finish(

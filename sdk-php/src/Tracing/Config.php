@@ -14,6 +14,9 @@ final readonly class Config
 
     public const DEFAULT_SLOW_MS = 500;
 
+    /** The same words in every SDK, and never a part of the key. */
+    public const INVALID_WARNING = 'custd: tracing is off, because the trace key or the server URL is not valid';
+
     public string $url;
 
     public ?string $release;
@@ -54,7 +57,7 @@ final readonly class Config
     ) {
         $server = ServerOrigin::parse($baseUrl);
         if ($server === null || preg_match('/^site_tk_[A-Za-z0-9_-]{48}$/D', $key) !== 1) {
-            throw new \InvalidArgumentException('custd: invalid trace configuration');
+            throw new \InvalidArgumentException(self::INVALID_WARNING);
         }
         $this->url = $server->url('/v1/traces');
         $this->release = preg_match('/^[a-zA-Z0-9@._+-]{1,200}$/D', $release ?? '') === 1 ? $release : null;
@@ -66,6 +69,7 @@ final readonly class Config
 
     /**
      * Read CUSTD_TRACE_KEY, CUSTD_TRACE_SAMPLE, CUSTD_TRACE_SLOW_MS and CUSTD_API_URL. Null without a key: tracing is off.
+     * Throws when the key or the server URL is not valid.
      *
      * @param null|array<string, null|false|string> $env
      */

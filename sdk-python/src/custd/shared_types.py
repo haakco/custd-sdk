@@ -346,6 +346,9 @@ SourceReconciliationMode = Literal["priority", "freshness", "availability", "agr
 # Stepped rate schedule billing boundary.
 BillingBoundary = Literal["calendar_month", "calendar_day"]
 
+# Why the audit ended early: its own limit, or a busy site.
+SiteAuditSummaryStoppedBy = Literal["limit", "site_busy"]
+
 # System tenant hotspot rank reason.
 SystemTenantRankReason = Literal["largest-storage", "most-rejects"]
 
@@ -1878,6 +1881,8 @@ class SiteAuditSummary(TypedDict):
     pagesChecked: int
     requests: int
     truncated: bool
+    # Why the audit ended early: its own limit, or a busy site.
+    stoppedBy: NotRequired[SiteAuditSummaryStoppedBy]
 
 
 class SiteReportAudit(TypedDict):

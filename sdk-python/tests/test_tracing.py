@@ -96,8 +96,11 @@ class TracingFixtureTest(unittest.TestCase):
         for case in settings["keys"]:
             with self.subTest("key", value=case["value"]):
                 env = {} if case["value"] is None else {"CUSTD_TRACE_KEY": case["value"]}
-                with mock.patch.dict("os.environ", env, clear=True):
+                is_malformed = bool(case["value"]) and not case["valid"]
+                with mock.patch.dict("os.environ", env, clear=True), mock.patch("logging.Logger.warning") as warning:
                     self.assertEqual(case["valid"], Tracer.from_env("api").is_on)
+                said = [call.args[0] % call.args[1:] for call in warning.call_args_list]
+                self.assertEqual([settings["invalidWarning"]] if is_malformed else [], said)
 
     def test_which_traces_are_sent(self) -> None:
         for case in fixture("decisions")["cases"]:

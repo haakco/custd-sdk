@@ -342,13 +342,18 @@ describe("native error capture", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("isolates transport failures and caps repeated captures without retrying", async () => {
+  it("isolates transport failures and caps repeated captures", async () => {
+    vi.useFakeTimers();
     const send = vi.fn<typeof fetch>().mockRejectedValue(new Error("private provider response"));
     const client = new ErrorCaptureClient({ ...config, fetch: send });
     for (let attempt = 0; attempt < 20; attempt += 1)
-      expect(await client.captureException({ error: new Error("secret") })).toEqual({ outcome: "unavailable" });
+      expect(await client.captureException({ error: new Error("secret") })).toMatchObject({ outcome: "unavailable" });
     expect(await client.captureException({ error: new Error() })).toEqual({ outcome: "limited" });
     expect(send).toHaveBeenCalledTimes(20);
+    // Only the 10 that may wait are sent again, 3 times each.
+    await vi.runAllTimersAsync();
+    expect(send).toHaveBeenCalledTimes(50);
+    vi.useRealTimers();
     expect(() => new ErrorCaptureClient({ ...config, baseUrl: "http://remote.example.test" })).toThrow(
       "invalid error capture configuration",
     );

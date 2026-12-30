@@ -23,7 +23,7 @@ pub struct AgentFigures {
     /// Part of the input that came from the cache, 0 to 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cached_share: Option<f64>,
-    /// As the harness works it out. A subscription may cost less.
+    /// Value at API prices, from the harness. Not what a subscription pays.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost_usd: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -100,7 +100,7 @@ pub struct AgentUsageDay {
     /// Part of the input that came from the cache, 0 to 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cached_share: Option<f64>,
-    /// As the harness works it out. A subscription may cost less.
+    /// Value at API prices, from the harness. Not what a subscription pays.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost_usd: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -118,7 +118,7 @@ pub struct AgentUsageLine {
     /// Part of the input that came from the cache, 0 to 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cached_share: Option<f64>,
-    /// As the harness works it out. A subscription may cost less.
+    /// Value at API prices, from the harness. Not what a subscription pays.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost_usd: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

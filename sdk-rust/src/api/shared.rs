@@ -6900,6 +6900,30 @@ pub struct SiteSummary {
     pub pages_checked: i64,
     pub requests: i64,
     pub truncated: bool,
+    /// Why the audit ended early: its own limit, or a busy site.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopped_by: Option<SiteSummaryStoppedBy>,
+}
+
+/// Why the audit ended early: its own limit, or a busy site.
+#[cfg(feature = "sites")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteSummaryStoppedBy {
+    #[serde(rename = "limit")]
+    Limit,
+    #[serde(rename = "site_busy")]
+    SiteBusy,
+}
+
+#[cfg(feature = "sites")]
+impl SiteSummaryStoppedBy {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Limit => "limit",
+            Self::SiteBusy => "site_busy",
+        }
+    }
 }
 
 /// Temporal trust.

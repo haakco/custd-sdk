@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace HaakCo\Custd\ErrorTracking;
 
 use HaakCo\Custd\CustdClient;
+use HaakCo\Custd\DeliveryAnswer;
 use HaakCo\Custd\SingleAttemptPost;
 
-/** Native bounded error capture with a refilling 20-event burst bucket. No global scope or retry queue. */
+/** Native bounded error capture with a refilling 20-event burst bucket. No global scope or retry queue: see Resend. */
 final class Client
 {
     private const MAX_CAPTURES = 20.0;
@@ -40,7 +41,7 @@ final class Client
 
     private float $lastRefill;
 
-    /** @param null|callable(DeliveryRequest):int $transport Returns an HTTP status; throws on transport failure. */
+    /** @param null|callable(DeliveryRequest):(int|DeliveryAnswer) $transport Returns an HTTP status or an answer; throws on transport failure. */
     public function __construct(private readonly Config $config, private readonly mixed $transport = null)
     {
         $this->lastRefill = $this->now();
@@ -49,7 +50,7 @@ final class Client
     /**
      * Build a client using CUSTD_ERROR_WRITE_KEY and CUSTD_API_URL defaults.
      *
-     * @param null|callable(DeliveryRequest):int $transport
+     * @param null|callable(DeliveryRequest):(int|DeliveryAnswer) $transport
      * @param null|array<string, null|false|string> $env
      * @param null|\Closure():float $clock
      */
@@ -277,10 +278,8 @@ final class Client
             if (strlen($body) > self::MAX_ENVELOPE_BYTES) {
                 return new CaptureResult(CaptureOutcome::Limited);
             }
-            $delivery = new DeliveryRequest($this->config->origin.'/api/v1/errors/api/1/envelope/', $body);
-            $status = $this->transport !== null ? ($this->transport)($delivery) : self::send($delivery);
 
-            return new CaptureResult($status >= 200 && $status < 300 ? CaptureOutcome::Accepted : CaptureOutcome::Rejected, $status);
+            return $this->post($id, $body, 0);
         } catch (\Throwable) {
             return new CaptureResult(CaptureOutcome::Unavailable);
         } finally {
@@ -288,11 +287,40 @@ final class Client
         }
     }
 
+    /** Send a report again. Its result has the next Resend, when there is one. Call this from a queue, never in a request. */
+    public function resend(Resend $resend): CaptureResult
+    {
+        return $this->post($resend->eventId, $this->envelopeHead($resend->eventId).$resend->event, $resend->resends + 1);
+    }
+
+    private function post(string $id, string $body, int $resends): CaptureResult
+    {
+        $delivery = new DeliveryRequest($this->config->origin.'/api/v1/errors/api/1/envelope/', $body);
+        try {
+            $answer = $this->transport !== null ? ($this->transport)($delivery) : self::send($delivery);
+            $answer = $answer instanceof DeliveryAnswer ? $answer : new DeliveryAnswer($answer);
+        } catch (\Throwable) {
+            $answer = null;
+        }
+        $wait = Resend::waitSeconds($resends, $answer?->status, $answer?->retryAfter, mt_rand() / mt_getrandmax());
+        $resend = $wait !== null ? new Resend($id, substr($body, strlen($this->envelopeHead($id))), $resends, (int) ceil($wait)) : null;
+        if ($answer === null) {
+            return new CaptureResult(CaptureOutcome::Unavailable, resend: $resend);
+        }
+        $isAccepted = $answer->status >= 200 && $answer->status < 300;
+
+        return new CaptureResult($isAccepted ? CaptureOutcome::Accepted : CaptureOutcome::Rejected, $answer->status, $resend);
+    }
+
     /** @param array<string, mixed> $event */
     private function envelope(string $id, array $event): string
     {
-        return json_encode(['event_id' => $id, 'dsn' => $this->config->dsn], JSON_THROW_ON_ERROR)
-            ."\n{\"type\":\"event\"}\n".json_encode($event, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+        return $this->envelopeHead($id).json_encode($event, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
+    private function envelopeHead(string $id): string
+    {
+        return json_encode(['event_id' => $id, 'dsn' => $this->config->dsn], JSON_THROW_ON_ERROR)."\n{\"type\":\"event\"}\n";
     }
 
     /**
@@ -442,7 +470,7 @@ final class Client
             && preg_match('/^(?:[A-Za-z0-9_.+\[\]-]+\/)*[A-Za-z0-9_.+\[\]-]{1,128}\.php$/D', $path) === 1;
     }
 
-    private static function send(DeliveryRequest $request): int
+    private static function send(DeliveryRequest $request): DeliveryAnswer
     {
         return SingleAttemptPost::send($request->url, $request->body, ['Content-Type: text/plain'], 500);
     }

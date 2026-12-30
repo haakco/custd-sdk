@@ -14,7 +14,7 @@ use HaakCo\Custd\Admin\ClientSetup\RollupDimensionProfile;
 final readonly class EventTypeConfigUpdateRequest
 {
     /**
-     * @param int|null $retentionDays Retention override in days; omit to clear it.
+     * @param int|null $retentionDays No effect; retention policies apply instead.
      */
     public function __construct(
         public ?int $retentionDays = null,

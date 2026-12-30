@@ -104,9 +104,15 @@ export declare class Tracer {
 export type TracerEnvConfig = Omit<TracerConfig, "key"> & {
     key?: string;
 };
+declare const settingNames: readonly ["CUSTD_TRACE_KEY", "CUSTD_TRACE_SAMPLE", "CUSTD_TRACE_SLOW_MS", "CUSTD_API_URL"];
+export type TraceSettings = Partial<Record<(typeof settingNames)[number], string>>;
+/** Only the settings of tracing, because a copy of a whole Node environment is slow. */
+export declare function traceSettingsOf(env: Record<string, unknown>): TraceSettings;
+/** What to say when tracing was asked for and cannot run. It never shows a part of the key. */
+export declare const invalidTracingWarning = "custd: tracing is off, because the trace key or the server URL is not valid";
 /**
- * Reads CUSTD_TRACE_KEY, CUSTD_TRACE_SAMPLE, CUSTD_TRACE_SLOW_MS and CUSTD_API_URL for what the configuration leaves
- * out. Undefined without a valid key: tracing is off.
+ * Takes from the settings what the configuration leaves out. Undefined without a key: tracing is off. Throws when the
+ * key or the server URL is not valid.
  */
-export declare function tracerFromEnv(config: TracerEnvConfig, env: Record<string, unknown>): Tracer | undefined;
+export declare function tracerFromEnv(config: TracerEnvConfig, settings: TraceSettings): Tracer | undefined;
 export {};

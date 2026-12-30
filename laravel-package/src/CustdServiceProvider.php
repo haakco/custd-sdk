@@ -8,10 +8,13 @@ use HaakCo\Custd\App\Client as AppClient;
 use HaakCo\Custd\Auth\ApplicationTokenVerifier;
 use HaakCo\Custd\Auth\ApplicationTokenVerifierConfig;
 use HaakCo\Custd\CustdClient;
+use HaakCo\Custd\ErrorTracking\Resend;
 use HaakCo\Custd\FileQueueStore;
 use HaakCo\Custd\QueueStore;
 use HaakCo\Custd\Tracing\Client as TraceClient;
 use HaakCo\Custd\Tracing\Config as TraceConfig;
+use HaakCo\Custd\Tracing\SendPause;
+use HaakCo\LaravelCustd\Jobs\ResendErrorReport;
 use Illuminate\Contracts\Http\Kernel as HttpKernelContract;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Http\Kernel as HttpKernel;
@@ -19,10 +22,17 @@ use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 final class CustdServiceProvider extends ServiceProvider
 {
+    private const WARNING_SECONDS = 3600;
+
+    private const RESENDS_PER_MINUTE = 10;
+
+    private const DRIVERS_THAT_DO_NOT_WAIT = [null, "null", "sync", "deferred", "background"];
+
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__ . "/../config/custd.php", "custd");
@@ -63,6 +73,7 @@ final class CustdServiceProvider extends ServiceProvider
             fn (): ErrorReporter => ErrorReporter::fromConfig(
                 $this->app["config"]->get("custd", []),
                 tracer: $this->app->bound(RequestTracer::class) ? $this->app->make(RequestTracer::class) : null,
+                queue: $this->errorQueue(),
             ),
         );
 
@@ -87,6 +98,8 @@ final class CustdServiceProvider extends ServiceProvider
             // Made here and not when first used, because Octane copies the application for each request.
             $tracer = new RequestTracer($this->app->make(TraceClient::class));
         } catch (\InvalidArgumentException) {
+            $this->warnOfInvalidTracing();
+
             return;
         }
         $this->app->instance(RequestTracer::class, $tracer);
@@ -102,6 +115,38 @@ final class CustdServiceProvider extends ServiceProvider
         $events->listen(JobFailed::class, static fn (JobFailed $event) => $tracer->failJob($event->job, $event->exception));
         $events->listen(JobProcessed::class, static fn (JobProcessed $event) => $tracer->finishJob($event->job));
         $events->listen(JobExceptionOccurred::class, static fn (JobExceptionOccurred $event) => $tracer->finishJob($event->job, $event->exception));
+    }
+
+    /** PHP-FPM starts the application for each request, so there it is said once an hour. */
+    private function warnOfInvalidTracing(): void
+    {
+        $key = (string) $this->app["config"]->get("custd.traces.key");
+        $said = new SendPause(SendPause::markerFor($key, PHP_SAPI, $_SERVER), self::WARNING_SECONDS);
+        $now = time() * 1_000_000_000;
+        if ($said->isOn($now)) {
+            return;
+        }
+        $said->start($now);
+        $this->app->make("log")->warning(TraceConfig::INVALID_WARNING);
+    }
+
+    /**
+     * Null when reports are not sent again: it is off, or the queue would run the job inside this request.
+     *
+     * @return null|\Closure(Resend):mixed
+     */
+    private function errorQueue(): ?\Closure
+    {
+        $config = $this->app["config"];
+        $driver = $config->get("queue.connections." . $config->get("queue.default") . ".driver");
+        if (!$config->get("custd.errors.resend", false) || in_array($driver, self::DRIVERS_THAT_DO_NOT_WAIT, true)) {
+            return null;
+        }
+
+        // Only first tries are counted, so an outage adds a bounded number of jobs.
+        return static fn (Resend $resend): mixed => $resend->resends > 0
+            ? ResendErrorReport::dispatch($resend)
+            : RateLimiter::attempt("custd-error-resend", self::RESENDS_PER_MINUTE, static fn () => ResendErrorReport::dispatch($resend));
     }
 
     private function traceConfig(): TraceConfig

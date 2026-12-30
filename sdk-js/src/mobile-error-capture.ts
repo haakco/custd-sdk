@@ -1,4 +1,5 @@
-import { stackLineFunction } from "./error-capture.js";
+import { createOpaqueEventId, stackLineFunction } from "./error-capture.js";
+import { type ErrorSendAnswer, errorResender } from "./error-resend.js";
 import type { MobileErrorFrame, MobileErrorMode, MobileErrorPayload, MobileErrorPlatform } from "./ingest-types.js";
 
 export type MobileErrorCaptureConfig = {
@@ -8,12 +9,13 @@ export type MobileErrorCaptureConfig = {
   timeoutMs?: number;
 };
 
+/** `willResend` means that the client sends the report again by itself, so the application does not have to. */
 export type MobileErrorCaptureResult =
   | { status: "accepted"; eventId: string }
-  | { status: "rate_limited"; retryAfterSeconds: number }
+  | { status: "rate_limited"; retryAfterSeconds: number; willResend?: true }
   | { status: "unauthorized" }
-  | { status: "disabled" }
-  | { status: "failed"; httpStatus?: number };
+  | { status: "disabled"; willResend?: true }
+  | { status: "failed"; httpStatus?: number; willResend?: true };
 
 export type ReactNativeErrorUtils = {
   getGlobalHandler?: () => ((error: unknown, isFatal?: boolean) => void) | undefined;
@@ -100,16 +102,28 @@ export class MobileErrorCaptureClient {
    * Forbidden fields such as message, extra, user, request, and breadcrumbs are never sent.
    */
   async capture(payload: MobileErrorPayload): Promise<MobileErrorCaptureResult> {
-    const sanitized = buildAllowlistedMobileErrorPayload(payload);
-    let response: Response;
+    const eventId = payload.eventId ?? createOpaqueEventId();
+    const body = JSON.stringify(buildAllowlistedMobileErrorPayload({ ...payload, eventId }));
+    let response: Response | undefined;
+    const post = async (): Promise<ErrorSendAnswer> => {
+      response = await this.post(body);
+      return { status: response?.status, retryAfter: response?.headers.get("Retry-After") };
+    };
+    const willResend = errorResender.offer(await post(), post);
+    const result = response ? await mapMobileIntakeResponse(response, eventId) : { status: "failed" as const };
+    if (!willResend || result.status === "accepted" || result.status === "unauthorized") return result;
+    return { ...result, willResend };
+  }
+
+  private async post(body: string): Promise<Response | undefined> {
     try {
-      response = await this.send(this.endpoint, {
+      return await this.send(this.endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           [MOBILE_KEY_HEADER]: this.mobileKey,
         },
-        body: JSON.stringify(sanitized),
+        body,
         credentials: "omit",
         // Workers refuse "error". With "manual" a redirect is not followed, and its answer is not a success.
         redirect: "manual",
@@ -117,9 +131,8 @@ export class MobileErrorCaptureClient {
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch {
-      return { status: "failed" };
+      return undefined;
     }
-    return mapMobileIntakeResponse(response, sanitized.eventId);
   }
 }
 

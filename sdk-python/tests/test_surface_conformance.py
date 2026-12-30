@@ -3226,6 +3226,26 @@ ROUTES: dict[str, RouteCase] = {
         f"/api/v1/sites/{U}/mobile-error-keys/{U}",
         lambda c: c.admin.revoke_site_mobile_error_key(U, U),
     ),
+    "admin-api GET /api/v1/sites/{siteUuid}/trace-keys": RouteCase(
+        f"/api/v1/sites/{U}/trace-keys",
+        lambda c: c.admin.sites.list_trace_keys(U),
+    ),
+    "admin-api POST /api/v1/sites/{siteUuid}/trace-keys": RouteCase(
+        f"/api/v1/sites/{U}/trace-keys",
+        lambda c: c.admin.sites.create_trace_key(U, {"signals": ["metrics"]}),
+    ),
+    "admin-api POST /api/v1/sites/{siteUuid}/trace-keys/{keyUuid}/rotate": RouteCase(
+        f"/api/v1/sites/{U}/trace-keys/{U}/rotate",
+        lambda c: c.admin.sites.rotate_trace_key(U, U, {"overlapHours": 24}),
+    ),
+    "admin-api PUT /api/v1/sites/{siteUuid}/trace-keys/{keyUuid}/enabled": RouteCase(
+        f"/api/v1/sites/{U}/trace-keys/{U}/enabled",
+        lambda c: c.admin.sites.set_trace_key_enabled(U, U, {"enabled": False}),
+    ),
+    "admin-api DELETE /api/v1/sites/{siteUuid}/trace-keys/{keyUuid}": RouteCase(
+        f"/api/v1/sites/{U}/trace-keys/{U}",
+        lambda c: c.admin.sites.revoke_trace_key(U, U),
+    ),
     "admin-api PUT /api/v1/sites/{siteUuid}/mobile-error-intake": RouteCase(
         f"/api/v1/sites/{U}/mobile-error-intake",
         lambda c: c.admin.set_site_mobile_error_intake_enabled(U, {"enabled": True}),
@@ -5138,6 +5158,7 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "admin-api PUT /api/v1/sites/{siteUuid}/app-environment": ("allowedEnvironments",),
     "admin-api PUT /api/v1/sites/{siteUuid}/error-message-capture": ("allowedEnvironments",),
     "admin-api GET /api/v1/sites/{siteUuid}/mobile-error-keys": ("keys",),
+    "admin-api GET /api/v1/sites/{siteUuid}/trace-keys": ("keys",),
     "admin-api POST /api/v1/admin/environments/{environmentId}/server-error-site": ("site", "allowedEnvironments"),
     "admin-api PUT /api/v1/admin/environments/{environmentId}/server-error-site/enabled": ("allowedEnvironments",),
     "admin-api GET /api/v1/sites/{siteUuid}/config": ("allowedOrigins",),

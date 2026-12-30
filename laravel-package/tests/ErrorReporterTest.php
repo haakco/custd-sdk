@@ -9,8 +9,10 @@ use HaakCo\Custd\ErrorTracking\Config;
 use HaakCo\Custd\ErrorTracking\DeliveryRequest;
 use HaakCo\LaravelCustd\CustdServiceProvider;
 use HaakCo\LaravelCustd\ErrorReporter;
+use HaakCo\LaravelCustd\Jobs\ResendErrorReport;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Configuration\Exceptions;
+use Illuminate\Support\Facades\Queue;
 use Orchestra\Testbench\TestCase;
 
 final class ErrorReporterTest extends TestCase
@@ -57,6 +59,65 @@ final class ErrorReporterTest extends TestCase
         $handler->report(new \RuntimeException("the real failure"));
 
         $this->addToAssertionCount(1);
+    }
+
+    public function testAReportThatCustdCouldNotTakeIsSentAgainThroughTheQueue(): void
+    {
+        Queue::fake();
+        $bodies = [];
+        $reporter = $this->reporterWithQueue("database", static function (DeliveryRequest $request) use (&$bodies): int {
+            $bodies[] = $request->body;
+
+            return count($bodies) < 3 ? 503 : 200;
+        });
+
+        $reporter->report(new \RuntimeException("private"));
+        for ($jobs = 0; $jobs < Queue::pushed(ResendErrorReport::class)->count(); $jobs++) {
+            $job = Queue::pushed(ResendErrorReport::class)[$jobs];
+            $this->assertGreaterThanOrEqual(2, $job->delay);
+            $this->assertStringNotContainsString("site_pk_", serialize($job));
+            $job->handle($reporter);
+        }
+
+        $this->assertSame(2, $jobs);
+        $this->assertCount(3, $bodies);
+        $this->assertCount(1, array_unique($bodies));
+    }
+
+    public function testAnOutageAddsABoundedNumberOfJobs(): void
+    {
+        Queue::fake();
+        $reporter = $this->reporterWithQueue("database", static fn (): int => 503);
+        for ($error = 0; $error < 15; $error++) {
+            $reporter->report(new \RuntimeException());
+        }
+
+        Queue::assertPushed(ResendErrorReport::class, 10);
+    }
+
+    public function testNothingIsSentAgainInsideTheRequest(): void
+    {
+        $tries = 0;
+        $transport = static function () use (&$tries): int {
+            $tries++;
+
+            return 503;
+        };
+        $this->reporterWithQueue("sync", $transport)->report(new \RuntimeException());
+        $this->reporterWithQueue("database", $transport, isOn: false)->report(new \RuntimeException());
+
+        $this->assertSame(2, $tries);
+    }
+
+    public function testAQueueThatIsDownDoesNotReachTheApplication(): void
+    {
+        $reporter = new ErrorReporter(
+            new Config("https://custd.example.test", "site_pk_" . str_repeat("a", 48), "testing"),
+            static fn (): int => 503,
+            queue: static fn () => throw new \RuntimeException("the queue is down"),
+        );
+
+        $this->assertSame(503, $reporter->report(new \RuntimeException())->status);
     }
 
     public function testTheCeilingRestartsForEachRequestOrJob(): void
@@ -123,5 +184,19 @@ final class ErrorReporterTest extends TestCase
     protected function getPackageProviders($app): array
     {
         return [CustdServiceProvider::class];
+    }
+
+    /** The reporter with the queue that the service provider gives it, and a transport of the test. */
+    private function reporterWithQueue(string $connection, \Closure $transport, bool $isOn = true): ErrorReporter
+    {
+        $this->app["config"]->set("queue.default", $connection);
+        $this->app["config"]->set("custd.errors.resend", $isOn);
+        $queue = (new \ReflectionMethod(CustdServiceProvider::class, "errorQueue"))->invoke(new CustdServiceProvider($this->app));
+
+        return new ErrorReporter(
+            new Config("https://custd.example.test", "site_pk_" . str_repeat("a", 48), "testing"),
+            $transport,
+            queue: $queue,
+        );
     }
 }

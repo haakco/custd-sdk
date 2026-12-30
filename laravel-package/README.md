@@ -108,6 +108,7 @@ CUSTD_ERROR_WRITE_KEY=site_pk_...
 CUSTD_ERROR_RELEASE=my-app@1.4.0   # optional
 CUSTD_ERROR_COMMIT=0a1b2c3d4e5f    # optional: the commit this build was made from
 CUSTD_ERROR_REPO_PATH=api          # optional: the application's folder, when it is not the repository's root
+CUSTD_ERROR_RESEND=true            # optional: send a report again through your queue, when a queue worker runs
 # CUSTD_ERROR_ENVIRONMENT defaults to APP_ENV
 ```
 
@@ -126,8 +127,12 @@ Laravel still logs every exception as before, and exceptions it does not report 
 so on) are not sent. Only the exception class, the commit, and code locations leave the application (file,
 line, function and whether it is your own code or `vendor/`): no message, argument, request or user. Paths are relative to `custd.errors.repo_root`, which is
 `base_path()`, so the server's own folders are never sent. If you published `config/custd.php` before
-3.190.0, add its new `errors` keys. One request or one queued job sends at most 20
-errors, each with a two-second limit and no retry. Without a write key, error tracking is off.
+3.222.0, add its new `errors` keys. One request or one queued job sends at most 20
+errors, each with a two-second limit. Without a write key, error tracking is off.
+
+With `CUSTD_ERROR_RESEND=true`, a report that got no answer, 429 or 5xx goes on your default queue and is sent again, at
+most three times. An outage adds at most ten reports a minute to the queue. Turn it on only when a queue worker runs. It
+does nothing with a queue that runs jobs inside the request (`sync`, `deferred`, `background`).
 
 ## Slow pages and queries
 
@@ -138,7 +143,8 @@ CUSTD_TRACE_KEY=site_tk_...
 ```
 
 That is all: no code and no middleware to add. Keep the key in your secret manager, and never put it in a browser or a
-mobile app. Without a key nothing is recorded.
+mobile app. Without a key nothing is recorded. With a key or server URL that is not valid nothing is recorded either, and
+your log gets a warning, at most once an hour.
 
 | Optional setting | Meaning | Default |
 | --- | --- | --- |

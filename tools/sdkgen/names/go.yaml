@@ -98,6 +98,7 @@ clients:
   campaign_email_delivery: {client: CampaignEmailAdminClient, file: campaign_email_admin, surface: admin, company: argument}
   campaign_email_messages: {client: CampaignEmailAdminClient, file: campaign_email_admin, surface: admin, company: argument}
   sites: {client: SiteAdminClient, file: site_admin, surface: admin, company: argument}
+  site_trace_keys: {client: SiteAdminClient, file: site_admin, surface: admin, company: argument}
   site_app_links: {client: SiteAdminClient, file: site_admin, surface: admin, company: argument}
   site_config: {client: SiteAdminClient, file: site_admin, surface: admin, company: argument}
   site_domains: {client: SiteDomainAdminClient, file: site_domain_admin, surface: admin, company: config}
@@ -601,6 +602,11 @@ operations:
   revokeSiteMobileErrorKey: {method: RevokeMobileErrorKey}
   setSiteMobileErrorKeyEnabled: {method: SetMobileErrorKeyEnabled}
   rotateSiteMobileErrorKey: {method: RotateMobileErrorKey}
+  createSiteTraceKey: {method: CreateTraceKey}
+  listSiteTraceKeys: {method: ListTraceKeys}
+  revokeSiteTraceKey: {method: RevokeTraceKey}
+  setSiteTraceKeyEnabled: {method: SetTraceKeyEnabled}
+  rotateSiteTraceKey: {method: RotateTraceKey}
   # error_issues
   listErrorIssues: {method: List, args: [ErrorIssueListOptions]}
   getErrorIssue: {method: Get}

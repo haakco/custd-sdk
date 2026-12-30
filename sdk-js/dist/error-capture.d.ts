@@ -1,3 +1,4 @@
+import { type ErrorResendOptions } from "./error-resend.js";
 /** A registered browser Site and a server-only Site must use different write keys. */
 export interface ErrorCaptureConfig {
     baseUrl: string;
@@ -74,6 +75,8 @@ export interface CaptureExceptionRequest {
 export interface ErrorCaptureResult {
     outcome: "accepted" | "unavailable" | "rejected" | "limited";
     status?: number;
+    /** This try failed, and the client sends the report again by itself. */
+    willResend?: true;
 }
 export interface ErrorFrame {
     filename: string;
@@ -112,7 +115,10 @@ export interface ErrorCaptureEventConfig {
 export declare function createErrorCaptureEvent(request: CaptureExceptionRequest, config: ErrorCaptureEventConfig): ErrorCaptureEvent;
 /** Pure lowercase SHA-256 hex digest of a trimmed non-empty user key (no node:crypto import). */
 export declare function hashUserKey(key: string): string;
-/** Native Custd collector with a refilling 20-event burst bucket. No persisted queue or retries. */
+/**
+ * Native Custd collector with a refilling 20-event burst bucket. A report that got no answer, 429 or 5xx is sent again
+ * in the background, at most three times. Nothing is stored on the device.
+ */
 export declare class ErrorCaptureClient {
     private readonly config;
     private readonly origin;
@@ -125,19 +131,21 @@ export declare class ErrorCaptureClient {
     constructor(config: ErrorCaptureConfig);
     private tryAcquire;
     /** Always resolves: optional diagnostics never changes the operation that failed. */
-    captureException(request: CaptureExceptionRequest): Promise<ErrorCaptureResult>;
+    captureException(request: CaptureExceptionRequest, resend?: ErrorResendOptions): Promise<ErrorCaptureResult>;
     /** Sends an exception-less message event matching Custd's rich error-occurred schema when includeErrorMessage is enabled. */
-    captureMessage(request: CaptureMessageRequest): Promise<ErrorCaptureResult>;
+    captureMessage(request: CaptureMessageRequest, resend?: ErrorResendOptions): Promise<ErrorCaptureResult>;
     /**
      * Relay one event an application formatted with createErrorCaptureEvent. The environment and
      * Site key are this client's own; its release replaces the event's when set. An unknown field
      * or an unsafe value is rejected without a request. Its message is scrubbed again, and dropped
      * unless this client has includeErrorMessage.
      */
-    captureEvent(event: ErrorCaptureEvent): Promise<ErrorCaptureResult>;
+    captureEvent(event: ErrorCaptureEvent, resend?: ErrorResendOptions): Promise<ErrorCaptureResult>;
     private deliver;
     private sendEnvelope;
+    private post;
 }
+export declare function createOpaqueEventId(): string;
 /**
  * The function of one stack line, as V8, Hermes, Firefox and Safari write it: `Case.close`. It leaves out the marks of
  * a constructor, an async call and an alias. Undefined for an anonymous function.

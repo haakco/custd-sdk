@@ -95,6 +95,7 @@ clients:
   campaign_email_delivery: {client: CampaignEmailCalls, file: admin-campaign-email-calls}
   campaign_email_messages: {client: CampaignEmailCalls, file: admin-campaign-email-calls}
   sites: {client: AdminSiteNamespace, file: admin-sites}
+  site_trace_keys: {client: AdminSiteNamespace, file: admin-sites}
   site_app_links: {client: ErrorIssueAdminClient, file: admin-error-issue-calls}
   site_domains: {client: SiteDomainCalls, file: admin-site-domain-calls}
   site_ai: {client: SiteDomainCalls, file: admin-site-domain-calls}
@@ -481,6 +482,11 @@ operations:
   setSiteErrorMessageCapture: {args: [siteUuid, body.enabled, companySlug, options], check: withoutWriteKey}
   setSiteMobileErrorIntakeEnabled: {args: [siteUuid, body.enabled, companySlug, options]}
   setSiteMobileErrorKeyEnabled: {args: [siteUuid, keyUuid, body.enabled, companySlug, options]}
+  createSiteTraceKey: {method: createTraceKey}
+  listSiteTraceKeys: {method: listTraceKeys}
+  revokeSiteTraceKey: {method: revokeTraceKey}
+  setSiteTraceKeyEnabled: {method: setTraceKeyEnabled}
+  rotateSiteTraceKey: {method: rotateTraceKey}
   listErrorIssues: {method: list, query: ErrorIssueListQuery, company: query}
   getErrorIssue: {method: get, args: [issueUuid, companySlug, options]}
   updateErrorIssueState: {method: setState, args: [issueUuid, body.state, companySlug, options]}

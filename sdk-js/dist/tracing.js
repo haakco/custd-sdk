@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { isHealthPath, jobOutcome, requestOutcome, tracerFromEnv, } from "./tracing-client.js";
+import { invalidTracingWarning, isHealthPath, jobOutcome, requestOutcome, tracerFromEnv, traceSettingsOf, } from "./tracing-client.js";
 import { expressRoute, withoutQuestionMarks } from "./tracing-express.js";
 const storage = new AsyncLocalStorage();
 /** An error that nothing handled is often reported after its request or job has ended. */
@@ -26,13 +26,15 @@ function current() {
     return running?.trace ? running : undefined;
 }
 /**
- * Traces the requests and jobs of a server. Make one for the whole process. Without CUSTD_TRACE_KEY, or with one that
- * is not valid, it only runs your code. Workers do not promise shared memory between requests, so there the pause after
- * a failed send and the limit for each minute hold only within one isolate.
+ * Traces the requests and jobs of a server. Make one for the whole process. Without CUSTD_TRACE_KEY it only runs your
+ * code, and with a key or a server URL that is not valid it also says so once with console.warn. Workers do not promise
+ * shared memory between requests, so there the pause after a failed send and the limit for each minute hold only within
+ * one isolate.
  */
 export class Tracing {
     constructor(options) {
         this.options = options;
+        this.isInvalid = false;
         /**
          * Middleware for Express, Connect and Node's own server. Add it first. Give it no arguments: `app.use(tracing.middleware)`.
          * The route is what nameRoute says, or else Express's own template. A route in a mounted router is unmatched when
@@ -56,6 +58,8 @@ export class Tracing {
             else
                 next();
         };
+        // For the warning at the start. An application may still load its environment after this.
+        this.open(this.processSettings());
     }
     /**
      * Wraps a fetch handler, such as a Worker's or a Hono app's. A trace is sent through `ctx.waitUntil` where there is
@@ -103,11 +107,28 @@ export class Tracing {
     start(path, traceparent, workerEnv) {
         if (current() || isHealthPath(path))
             return undefined;
-        this.tracer ?? (this.tracer = tracerFromEnv(this.options, {
-            ...(this.options.env ?? globalThis.process?.env),
-            ...(isObject(workerEnv) ? workerEnv : {}),
-        }));
+        if (!this.tracer) {
+            this.settings ?? (this.settings = this.processSettings());
+            this.open(isObject(workerEnv)
+                ? { ...this.settings, ...traceSettingsOf(workerEnv) }
+                : this.settings);
+        }
         return this.tracer && { tracer: this.tracer, trace: this.tracer.start(traceparent) };
+    }
+    processSettings() {
+        const env = this.options.env ?? globalThis.process?.env ?? {};
+        return traceSettingsOf(env);
+    }
+    open(settings) {
+        if (this.isInvalid)
+            return;
+        try {
+            this.tracer = tracerFromEnv(this.options, settings);
+        }
+        catch {
+            this.isInvalid = true;
+            console.warn(invalidTracingWarning);
+        }
     }
     finish(running, outcome, ctx, thrown) {
         quietly(() => {
