@@ -147,7 +147,7 @@ export class Tracer {
   constructor(private readonly config: TracerConfig) {
     const server = secureOrLocalUrl(config.baseUrl ?? defaultBaseUrl);
     if (server?.pathname !== "/" || !/^site_tk_[A-Za-z0-9_-]{48}$/u.test(config.key)) {
-      throw new Error("custd: invalid trace configuration");
+      throw new Error(invalidTracingWarning);
     }
     this.url = `${server.origin}/v1/traces`;
     this.sample = config.sample ?? defaultSample;
@@ -318,28 +318,36 @@ const toNanos = (us: number): string => `${us}000`;
 
 export type TracerEnvConfig = Omit<TracerConfig, "key"> & { key?: string };
 
-/**
- * Reads CUSTD_TRACE_KEY, CUSTD_TRACE_SAMPLE, CUSTD_TRACE_SLOW_MS and CUSTD_API_URL for what the configuration leaves
- * out. Undefined without a valid key: tracing is off.
- */
-export function tracerFromEnv(config: TracerEnvConfig, env: Record<string, unknown>): Tracer | undefined {
-  const lookup = (name: string): string => {
+const settingNames = ["CUSTD_TRACE_KEY", "CUSTD_TRACE_SAMPLE", "CUSTD_TRACE_SLOW_MS", "CUSTD_API_URL"] as const;
+export type TraceSettings = Partial<Record<(typeof settingNames)[number], string>>;
+
+/** Only the settings of tracing, because a copy of a whole Node environment is slow. */
+export function traceSettingsOf(env: Record<string, unknown>): TraceSettings {
+  const settings: TraceSettings = {};
+  for (const name of settingNames) {
     const value = env[name];
-    return typeof value === "string" ? value.trim() : "";
-  };
-  const key = config.key ?? lookup("CUSTD_TRACE_KEY");
-  if (!key) return undefined;
-  try {
-    return new Tracer({
-      ...config,
-      key,
-      baseUrl: config.baseUrl ?? (lookup("CUSTD_API_URL") || defaultBaseUrl),
-      sample: config.sample ?? sampleFrom(lookup("CUSTD_TRACE_SAMPLE")),
-      slowMs: config.slowMs ?? slowMsFrom(lookup("CUSTD_TRACE_SLOW_MS")),
-    });
-  } catch {
-    return undefined;
+    if (typeof value === "string" && value.trim()) settings[name] = value.trim();
   }
+  return settings;
+}
+
+/** What to say when tracing was asked for and cannot run. It never shows a part of the key. */
+export const invalidTracingWarning = "custd: tracing is off, because the trace key or the server URL is not valid";
+
+/**
+ * Takes from the settings what the configuration leaves out. Undefined without a key: tracing is off. Throws when the
+ * key or the server URL is not valid.
+ */
+export function tracerFromEnv(config: TracerEnvConfig, settings: TraceSettings): Tracer | undefined {
+  const key = config.key ?? settings.CUSTD_TRACE_KEY;
+  if (!key) return undefined;
+  return new Tracer({
+    ...config,
+    key,
+    baseUrl: config.baseUrl ?? settings.CUSTD_API_URL,
+    sample: config.sample ?? sampleFrom(settings.CUSTD_TRACE_SAMPLE ?? ""),
+    slowMs: config.slowMs ?? slowMsFrom(settings.CUSTD_TRACE_SLOW_MS ?? ""),
+  });
 }
 
 /** The default when the text is not a number from 0 to 1. */

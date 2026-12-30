@@ -154,13 +154,45 @@ describe("MobileErrorCaptureClient", () => {
       status: "accepted",
       eventId: "fedcba9876543210fedcba9876543210",
     });
-    expect(await client.capture(BASE_PAYLOAD)).toEqual({ status: "rate_limited", retryAfterSeconds: 17 });
-    expect(await client.capture(BASE_PAYLOAD)).toEqual({ status: "rate_limited", retryAfterSeconds: 1 });
+    expect(await client.capture(BASE_PAYLOAD)).toEqual({
+      status: "rate_limited",
+      retryAfterSeconds: 17,
+      willResend: true,
+    });
+    expect(await client.capture(BASE_PAYLOAD)).toEqual({
+      status: "rate_limited",
+      retryAfterSeconds: 1,
+      willResend: true,
+    });
     expect(await client.capture(BASE_PAYLOAD)).toEqual({ status: "unauthorized" });
     expect(await client.capture(BASE_PAYLOAD)).toEqual({ status: "unauthorized" });
-    expect(await client.capture(BASE_PAYLOAD)).toEqual({ status: "disabled" });
+    expect(await client.capture(BASE_PAYLOAD)).toEqual({ status: "disabled", willResend: true });
     expect(await client.capture(BASE_PAYLOAD)).toEqual({ status: "failed", httpStatus: 400 });
-    expect(await client.capture(BASE_PAYLOAD)).toEqual({ status: "failed" });
+    expect(await client.capture(BASE_PAYLOAD)).toEqual({ status: "failed", willResend: true });
+  });
+
+  it("sends a report again with the event ID of the first try", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockRejectedValueOnce(new TypeError("offline"))
+        .mockResolvedValue(new Response(null, { status: 202 }));
+      const { eventId: _eventId, ...report } = BASE_PAYLOAD;
+      const client = new MobileErrorCaptureClient({
+        baseUrl: "https://ingest.example.test",
+        mobileKey: VALID_MOBILE_KEY,
+        fetch: fetchMock,
+      });
+      expect(await client.capture(report)).toEqual({ status: "failed", willResend: true });
+      await vi.advanceTimersByTimeAsync(200_000);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const [first, second] = fetchMock.mock.calls.map(([, init]) => String(init?.body));
+      expect(second).toBe(first);
+      expect(JSON.parse(first).eventId).toMatch(/^[0-9a-f]{32}$/u);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

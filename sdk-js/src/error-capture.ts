@@ -1,3 +1,4 @@
+import { type ErrorResendOptions, type ErrorSendAnswer, errorResender } from "./error-resend.js";
 import { SDK_VERSION } from "./version.js";
 
 /** A registered browser Site and a server-only Site must use different write keys. */
@@ -97,6 +98,8 @@ export interface CaptureExceptionRequest {
 export interface ErrorCaptureResult {
   outcome: "accepted" | "unavailable" | "rejected" | "limited";
   status?: number;
+  /** This try failed, and the client sends the report again by itself. */
+  willResend?: true;
 }
 
 export interface ErrorFrame {
@@ -219,7 +222,10 @@ const repoFramePath =
   /^(?!.*\.\.)(?:[A-Za-z0-9_.+[\]-]+\/)*[A-Za-z0-9_.+[\]-]{1,128}\.(?:go|[cm]?js|jsx|tsx?|bundle)$/u;
 const repoFolderPath = /^(?!(?:.*\/)?\.{1,2}(?:\/|$))(?:[A-Za-z0-9_.+[\]-]+\/)*[A-Za-z0-9_.+[\]-]+$/u;
 
-/** Native Custd collector with a refilling 20-event burst bucket. No persisted queue or retries. */
+/**
+ * Native Custd collector with a refilling 20-event burst bucket. A report that got no answer, 429 or 5xx is sent again
+ * in the background, at most three times. Nothing is stored on the device.
+ */
 export class ErrorCaptureClient {
   private readonly origin: string;
   private readonly send: typeof fetch;
@@ -268,7 +274,7 @@ export class ErrorCaptureClient {
   }
 
   /** Always resolves: optional diagnostics never changes the operation that failed. */
-  async captureException(request: CaptureExceptionRequest): Promise<ErrorCaptureResult> {
+  async captureException(request: CaptureExceptionRequest, resend?: ErrorResendOptions): Promise<ErrorCaptureResult> {
     if (request.userKeyHash !== undefined && !hex64.test(request.userKeyHash)) {
       return { outcome: "rejected" };
     }
@@ -284,13 +290,14 @@ export class ErrorCaptureClient {
           this.config,
           exceptionFrames(request.error, repositoryFolder(repoRoot, repoPath)),
         ),
+      resend,
       commit !== undefined && commitSha.test(commit) ? commit : undefined,
       mechanismType,
     );
   }
 
   /** Sends an exception-less message event matching Custd's rich error-occurred schema when includeErrorMessage is enabled. */
-  async captureMessage(request: CaptureMessageRequest): Promise<ErrorCaptureResult> {
+  async captureMessage(request: CaptureMessageRequest, resend?: ErrorResendOptions): Promise<ErrorCaptureResult> {
     if (
       !this.config.includeErrorMessage ||
       !request.message ||
@@ -329,7 +336,7 @@ export class ErrorCaptureClient {
       if (Object.keys(contexts).length > 0) event.contexts = contexts;
       if (request.breadcrumbs?.length) event.breadcrumbs = { values: request.breadcrumbs };
       if (request.extra && Object.keys(request.extra).length > 0) event.extra = request.extra;
-      return await this.sendEnvelope(id, event);
+      return await this.sendEnvelope(id, event, resend);
     } catch {
       return { outcome: "unavailable" };
     } finally {
@@ -343,18 +350,22 @@ export class ErrorCaptureClient {
    * or an unsafe value is rejected without a request. Its message is scrubbed again, and dropped
    * unless this client has includeErrorMessage.
    */
-  async captureEvent(event: ErrorCaptureEvent): Promise<ErrorCaptureResult> {
+  async captureEvent(event: ErrorCaptureEvent, resend?: ErrorResendOptions): Promise<ErrorCaptureResult> {
     if (!validErrorCaptureEvent(event)) return { outcome: "rejected" };
-    return this.deliver(() => ({
-      ...event,
-      message: this.config.includeErrorMessage ? scrubErrorMessage(event.message ?? "") : undefined,
-      environment: this.config.environment,
-      ...(this.config.release === undefined ? {} : { release: this.config.release }),
-    }));
+    return this.deliver(
+      () => ({
+        ...event,
+        message: this.config.includeErrorMessage ? scrubErrorMessage(event.message ?? "") : undefined,
+        environment: this.config.environment,
+        ...(this.config.release === undefined ? {} : { release: this.config.release }),
+      }),
+      resend,
+    );
   }
 
   private async deliver(
     format: () => ErrorCaptureEvent,
+    resend?: ErrorResendOptions,
     commit?: string,
     mechanismType?: BrowserCaptureMechanism,
   ): Promise<ErrorCaptureResult> {
@@ -402,7 +413,7 @@ export class ErrorCaptureClient {
           ],
         },
       };
-      return await this.sendEnvelope(id, event);
+      return await this.sendEnvelope(id, event, resend);
     } catch {
       return { outcome: "unavailable" };
     } finally {
@@ -410,28 +421,46 @@ export class ErrorCaptureClient {
     }
   }
 
-  private async sendEnvelope(id: string, event: Record<string, unknown>): Promise<ErrorCaptureResult> {
+  private async sendEnvelope(
+    id: string,
+    event: Record<string, unknown>,
+    resend?: ErrorResendOptions,
+  ): Promise<ErrorCaptureResult> {
     const header = {
       event_id: id,
       dsn: `${this.origin.replace("://", `://${this.config.writeKey}@`)}/api/v1/errors/1`,
     };
     const body = [JSON.stringify(header), '{"type":"event"}', JSON.stringify(event)].join("\n");
     if (new TextEncoder().encode(body).length > maxEnvelopeBytes) return { outcome: "limited" };
-    const response = await this.send(`${this.origin}/api/v1/errors/api/1/envelope/`, {
-      method: "POST",
-      body,
-      headers: { "Content-Type": "text/plain" },
-      credentials: "omit",
-      // Workers refuse "error". With "manual" a redirect is not followed, and its answer is not a success.
-      redirect: "manual",
-      referrerPolicy: "no-referrer",
-      signal: AbortSignal.timeout(2000),
-    });
-    return { outcome: response.ok ? "accepted" : "rejected", status: response.status };
+    const post = (isClosing: boolean) => this.post(body, isClosing);
+    const answer = await post(false);
+    const { status } = answer;
+    const willResend = errorResender.offer(answer, post, resend) ? { willResend: true as const } : {};
+    if (status === undefined) return { outcome: "unavailable", ...willResend };
+    return { outcome: status >= 200 && status < 300 ? "accepted" : "rejected", status, ...willResend };
+  }
+
+  private async post(body: string, keepalive: boolean): Promise<ErrorSendAnswer> {
+    try {
+      const response = await this.send(`${this.origin}/api/v1/errors/api/1/envelope/`, {
+        method: "POST",
+        body,
+        headers: { "Content-Type": "text/plain" },
+        credentials: "omit",
+        // Workers refuse "error". With "manual" a redirect is not followed, and its answer is not a success.
+        redirect: "manual",
+        referrerPolicy: "no-referrer",
+        signal: AbortSignal.timeout(2000),
+        ...(keepalive ? { keepalive } : {}),
+      });
+      return { status: response.status, retryAfter: response.headers.get("Retry-After") };
+    } catch {
+      return {};
+    }
   }
 }
 
-function createOpaqueEventId(): string {
+export function createOpaqueEventId(): string {
   if (typeof globalThis.crypto?.randomUUID === "function") {
     return globalThis.crypto.randomUUID().replace(/-/gu, "");
   }
