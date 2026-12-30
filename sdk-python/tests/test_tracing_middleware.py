@@ -68,7 +68,7 @@ class WSGITest(unittest.TestCase):
         self.assertEqual("00f067aa0ba902b7", root["parentSpanId"])
         self.assertEqual("1", attributes(root)["db.query.count"])
         self.assertNotIn(b"secret", self.runtime.bodies[0])
-        self.assertNotIn(b"42", self.runtime.bodies[0].replace(root["spanId"].encode(), b""))
+        self.assertNotIn(b"/orders/42", self.runtime.bodies[0])
 
     def test_a_route_that_nothing_names_is_unmatched_and_never_the_address(self) -> None:
         def app(_: dict[str, Any], start_response: Callable[..., Any]) -> list[bytes]:

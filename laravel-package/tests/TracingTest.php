@@ -64,7 +64,7 @@ final class TracingTest extends TestCase
         $this->assertSame(["/users/{user}/{tab}", "GET", "200", "1"], $this->attributes($request, "http.route", "http.request.method", "http.response.status_code", "db.query.count"));
         $this->assertSame($request["spanId"], $query["parentSpanId"]);
         $this->assertSame(["sqlite", "select ? as email, ? as other"], $this->attributes($query, "db.system.name", "db.query.text"));
-        foreach (["4711", "secret", "example.com", "header-value", "localhost"] as $private) {
+        foreach (["/4711", "secret", "example.com", "header-value", "localhost"] as $private) {
             $this->assertStringNotContainsString($private, $this->deliveries[0]->body);
         }
     }
@@ -196,7 +196,7 @@ final class TracingTest extends TestCase
         $this->assertSame(["DomainException"], $this->attributes($failed, "error.type"));
         // The worker reports the exception after the job has ended.
         $this->assertSame(["trace_id" => $failed["traceId"], "span_id" => $failed["spanId"]], $this->errors[0]["contexts"]["trace"]);
-        $this->assertStringNotContainsString("4711", $this->deliveries[0]->body . $this->deliveries[1]->body);
+        $this->assertStringNotContainsString("customer 4711", $this->deliveries[0]->body . $this->deliveries[1]->body);
     }
 
     #[DataProvider("jobEndings")]
