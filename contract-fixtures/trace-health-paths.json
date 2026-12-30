@@ -1,0 +1,26 @@
+{
+  "description": "Request paths that are never traced, and look-alikes that are.",
+  "skipped": [
+    "/up",
+    "/health",
+    "/healthz",
+    "/healthcheck",
+    "/health/ready",
+    "/ready",
+    "/readyz",
+    "/ready/db",
+    "/live",
+    "/livez",
+    "/live/db",
+    "/metrics"
+  ],
+  "traced": [
+    "/",
+    "/upload",
+    "/up/stairs",
+    "/metrics/daily",
+    "/api/health",
+    "/orders",
+    "/a/ready"
+  ]
+}
