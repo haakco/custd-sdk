@@ -14,6 +14,8 @@ final class Trace
 
     private int $queryNs = 0;
 
+    private bool $hasReportedError = false;
+
     /** @var \SplMinHeap<array{int, int, Query}> Length and order first, so the shortest and then the earliest is on top. */
     private \SplMinHeap $longest;
 
@@ -37,6 +39,17 @@ final class Trace
             $this->longest->extract();
         }
         $this->longest->insert([$query->durationNs, $this->queryCount, $query]);
+    }
+
+    /** An application can report an error and still answer well. */
+    public function markErrorReported(): void
+    {
+        $this->hasReportedError = true;
+    }
+
+    public function hasReportedError(): bool
+    {
+        return $this->hasReportedError;
     }
 
     public function queryCount(): int

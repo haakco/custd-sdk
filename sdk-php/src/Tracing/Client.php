@@ -19,15 +19,21 @@ final class Client
 
     private const CONNECT_TIMEOUT_MS = 1000;
 
+    /** A job is expected to take longer than a request, so it is slow from this many times the limit. */
+    private const JOB_SLOW_FACTOR = 10;
+
     private readonly OtlpEncoder $encoder;
+
+    private readonly SendPause $pause;
 
     private int $minute = 0;
 
     private int $keptThisMinute = 0;
 
     /** @param null|callable(Delivery):int $transport Returns an HTTP status; throws on transport failure. */
-    public function __construct(private readonly Config $config, private readonly mixed $transport = null)
+    public function __construct(private readonly Config $config, private readonly mixed $transport = null, ?SendPause $pause = null)
     {
+        $this->pause = $pause ?? new SendPause(SendPause::markerFor($config->key, PHP_SAPI, $_SERVER));
         $this->encoder = new OtlpEncoder($config);
     }
 
@@ -57,9 +63,14 @@ final class Client
         $trace->add(new Query($system, $sql, $this->now() - $durationNs, $durationNs));
     }
 
-    /** The ids for an error captured in this trace, or null when the trace can no longer be sent. */
-    public function idsFor(Trace $trace): ?TraceIds
+    /**
+     * Call this for an error that is captured while the trace goes on. The trace is then sent, also when the request
+     * ends well. Returns the ids for the error, or null when this minute's limit leaves no room for the trace.
+     */
+    public function reportError(Trace $trace): ?TraceIds
     {
+        $trace->markErrorReported();
+
         return $trace->isSampled || $this->hasRoomToKeep() ? $trace->ids : null;
     }
 
@@ -83,8 +94,24 @@ final class Client
         );
     }
 
-    /** Tries once. False means that Custd did not take the trace; it is lost, and nothing is thrown. */
+    /**
+     * Tries once, and not at all for 30 seconds after a failure. False means that Custd did not get the trace; it is
+     * lost, and nothing is thrown.
+     */
     public function send(Delivery $delivery): bool
+    {
+        if ($this->pause->isOn($this->now())) {
+            return false;
+        }
+        $isAccepted = $this->isAccepted($delivery);
+        if (! $isAccepted) {
+            $this->pause->start($this->now());
+        }
+
+        return $isAccepted;
+    }
+
+    private function isAccepted(Delivery $delivery): bool
     {
         try {
             $status = $this->transport !== null ? ($this->transport)($delivery) : self::post($delivery);
@@ -97,11 +124,12 @@ final class Client
 
     private function reasonToKeep(Trace $trace, Outcome $outcome, int $endNs): ?KeptReason
     {
-        if ($outcome->hasFailed) {
+        if ($outcome->hasFailed || $trace->hasReportedError()) {
             return KeptReason::Error;
         }
+        $slowMs = $this->config->slowMs * ($outcome->kind === SpanKind::Consumer ? self::JOB_SLOW_FACTOR : 1);
 
-        return $endNs - $trace->startNs >= $this->config->slowMs * 1_000_000 ? KeptReason::Slow : null;
+        return $endNs - $trace->startNs >= $slowMs * 1_000_000 ? KeptReason::Slow : null;
     }
 
     private function hasRoomToKeep(): bool

@@ -9,6 +9,7 @@ use HaakCo\Custd\Tracing\Config;
 use HaakCo\Custd\Tracing\Delivery;
 use HaakCo\Custd\Tracing\HealthPath;
 use HaakCo\Custd\Tracing\Outcome;
+use HaakCo\Custd\Tracing\SendPause;
 use HaakCo\Custd\Tracing\SqlText;
 use HaakCo\Custd\Tracing\TraceIds;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -21,6 +22,9 @@ final class TracingTest extends TestCase
     private int $nowNs = self::START_NS;
 
     private float $random = 0.0;
+
+    /** The status that the server gives, or null when it cannot be reached. */
+    private ?int $answer = null;
 
     /** @param array{name: string, system: string, sql: string, expected: string} $case */
     #[DataProvider('sqlCases')]
@@ -80,10 +84,17 @@ final class TracingTest extends TestCase
         $trace = $client->start();
         $client->recordQuery($trace, 'sqlite', 'select 1', 1);
         $this->nowNs += $case['durationMs'] * 1_000_000;
-        $delivery = $client->finish($trace, Outcome::request('GET', '/', $case['statusCode']));
+        if ($case['errorReported']) {
+            self::assertSame($trace->ids, $client->reportError($trace));
+        }
+        $delivery = $client->finish($trace, $case['kind'] === 'job'
+            ? Outcome::job('App\\Jobs\\SendInvoice', $case['failed'])
+            : Outcome::request('GET', '/', $case['statusCode']));
 
         self::assertSame($case['expected']['sent'], $delivery !== null);
-        foreach (self::spans($delivery) as $span) {
+        $spans = self::spans($delivery);
+        self::assertSame($delivery !== null && ($case['failed'] ?? $case['statusCode'] >= 500), isset($spans[0]['status']));
+        foreach ($spans as $span) {
             self::assertSame($case['expected']['kept'], self::attribute($span, 'custd.trace.kept'));
         }
     }
@@ -103,7 +114,7 @@ final class TracingTest extends TestCase
             $sent = 0;
             for ($i = 0; $i < $step['count']; $i++) {
                 $trace = $client->start();
-                $mayBeSent = $client->idsFor($trace) !== null;
+                $mayBeSent = $client->reportError($trace) !== null;
                 $isSent = $client->finish($trace, Outcome::request('GET', '/', 500)) !== null;
                 self::assertSame($mayBeSent, $isSent, 'an error gets the ids of a trace only when that trace can be sent');
                 $sent += (int) $isSent;
@@ -222,6 +233,85 @@ final class TracingTest extends TestCase
         self::assertSame("select \u{FFFD}(", self::attribute($spans[1], 'db.query.text'));
     }
 
+    #[DataProvider('pauses')]
+    public function test_nothing_is_sent_for_a_while_after_a_failed_send(bool $isKeptInAFile): void
+    {
+        $marker = $isKeptInAFile ? self::markerPath() : null;
+        $config = new Config(self::key(), 'api', clock: fn (): int => $this->nowNs);
+        $attempts = 0;
+        $transport = function () use (&$attempts): int {
+            $attempts++;
+
+            return $this->answer ?? throw new \RuntimeException('no network');
+        };
+        $client = new Client($config, $transport, new SendPause($marker));
+        foreach (self::fixture('send-pause')['steps'] as $step) {
+            // Where state ends with the request, each request starts with a new client.
+            $client = $isKeptInAFile ? new Client($config, $transport, new SendPause($marker)) : $client;
+            $this->nowNs = self::START_NS + $step['atMs'] * 1_000_000;
+            $this->answer = $step['answer'];
+            $before = $attempts;
+            $isAccepted = $client->send(new Delivery($config->url, [], '{}'));
+            self::assertSame($step['expectedAttempted'], $attempts > $before, json_encode($step, JSON_THROW_ON_ERROR));
+            self::assertSame($step['expectedAttempted'] && $this->answer === 202, $isAccepted);
+        }
+        if ($marker !== null) {
+            self::assertSame(0, filesize($marker));
+            unlink($marker);
+        }
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function pauses(): iterable
+    {
+        yield 'in memory' => [false];
+        yield 'in a file' => [true];
+    }
+
+    public function test_a_marker_that_cannot_be_used_is_ignored(): void
+    {
+        $target = self::markerPath();
+        touch($target, 1);
+        $link = self::markerPath();
+        symlink($target, $link);
+        $future = self::markerPath();
+        touch($future, intdiv(self::START_NS, 1_000_000_000) + 3600);
+        foreach ([self::markerPath().'/no/such/folder', sys_get_temp_dir(), $link, $future] as $marker) {
+            self::assertFalse((new SendPause($marker))->isOn(self::START_NS), $marker);
+            $pause = new SendPause($marker);
+            $pause->start(self::START_NS);
+            self::assertTrue($pause->isOn(self::START_NS + 1), 'the process itself still remembers');
+        }
+        clearstatcache();
+        self::assertSame(1, filemtime($target), 'a link is never followed');
+        array_map(unlink(...), [$target, $link, $future]);
+    }
+
+    public function test_a_marker_of_another_user_is_ignored(): void
+    {
+        $foreign = (string) realpath('/bin/sh');
+        if ($foreign === '' || is_writable($foreign)) {
+            self::markTestSkipped('needs a file that this user may not change');
+        }
+        $changedAt = (int) filemtime($foreign);
+        $changedAtNs = $changedAt * 1_000_000_000;
+
+        self::assertFalse((new SendPause($foreign))->isOn($changedAtNs));
+        (new SendPause($foreign))->start($changedAtNs + 5_000_000_000);
+        clearstatcache();
+        self::assertSame($changedAt, filemtime($foreign));
+    }
+
+    public function test_only_a_runtime_that_forgets_uses_a_file(): void
+    {
+        self::assertNull(SendPause::markerFor('key', 'cli', []));
+        self::assertNull(SendPause::markerFor('key', 'frankenphp', ['FRANKENPHP_WORKER' => '1']));
+        $marker = SendPause::markerFor('key', 'fpm-fcgi', []);
+        self::assertStringStartsWith(sys_get_temp_dir(), (string) $marker);
+        self::assertNotSame($marker, SendPause::markerFor('other key', 'fpm-fcgi', []));
+        self::assertSame($marker, SendPause::markerFor('key', 'frankenphp', []));
+    }
+
     public function test_a_failed_delivery_is_dropped(): void
     {
         $attempts = 0;
@@ -234,13 +324,17 @@ final class TracingTest extends TestCase
 
         self::assertFalse($broken->send($delivery));
         self::assertSame(1, $attempts);
-        self::assertFalse((new Client($config, static fn (): int => 401))->send($delivery));
         self::assertTrue((new Client($config, static fn (): int => 202))->send($delivery));
     }
 
     private function client(float $sample = 0.01, int $slowMs = 500): Client
     {
         return new Client(new Config(self::key(), 'api', sample: $sample, slowMs: $slowMs, clock: fn (): int => $this->nowNs, random: fn (): float => $this->random));
+    }
+
+    private static function markerPath(): string
+    {
+        return sys_get_temp_dir().'/custd-trace-test-'.bin2hex(random_bytes(8));
     }
 
     private static function key(): string

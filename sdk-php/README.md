@@ -217,9 +217,11 @@ if ($config !== null) {
 }
 ```
 
-A sample of all requests is sent (`CUSTD_TRACE_SAMPLE`, 0.01), and every one that failed or took `CUSTD_TRACE_SLOW_MS`
-(500) or longer. `send()` tries once and never throws. Use `Outcome::job()` for a queued job, `HealthPath::matches()` to
-skip health checks, and `$traces->idsFor($trace)` for the `traceId` and `spanId` of an error you capture. Keep one
+A sample of all requests is sent (`CUSTD_TRACE_SAMPLE`, 0.01), and every one that failed, reported an error or took
+`CUSTD_TRACE_SLOW_MS` (500) or longer. `send()` tries once and never throws; after a failure it sends nothing for 30
+seconds. Use `Outcome::job()` for a queued job, which is slow from 10 times the limit, and `HealthPath::matches()` to skip
+health checks. When you capture an error, `$traces->reportError($trace)` keeps the trace and gives the `traceId` and
+`spanId` for it. Keep one
 `Client` for the whole process, because it limits how many slow and failed traces are sent each minute.
 
 ## WordPress Plugin

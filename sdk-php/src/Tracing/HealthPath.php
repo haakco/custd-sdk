@@ -9,6 +9,6 @@ final class HealthPath
 {
     public static function matches(string $path): bool
     {
-        return preg_match('#^/(?:up/?$|metrics/?$|health|ready|live)#D', $path) === 1;
+        return preg_match('#^/(?:up/?|metrics/?|(?:health|ready|live)(?:z|/.*)?)$#D', $path) === 1;
     }
 }

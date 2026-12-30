@@ -34,7 +34,7 @@ final readonly class Config
      *
      * @param string $key A Custd trace key, site_tk_. It is a server secret.
      * @param float $sample The part of all requests that is sent, 0 to 1.
-     * @param int $slowMs Requests that take this long are always sent.
+     * @param int $slowMs Requests that take this long are always sent, and jobs that take 10 times this long.
      * @param null|\Closure():int $clock
      * @param null|\Closure():float $random
      * @param null|\Closure(int<1, max>):string $newId
