@@ -1,4 +1,4 @@
-import type { EventEnvelope } from "./index.js";
+import type { EventEnvelope } from "./event-envelope.js";
 
 // AsyncQueueStorage permits runtime adapters such as Expo AsyncStorage without
 // imposing a mobile storage dependency on other SDK consumers.

@@ -62,6 +62,21 @@ import {
   type VerifiedDownloadStream,
   verifiedResponseDownloadStream,
 } from "./download-stream.js";
+import {
+  applyEnvironmentLabel,
+  createEventId,
+  type EventEnvelope,
+  prepareEvent,
+  validateEvent,
+} from "./event-envelope.js";
+import {
+  MemoryQueueStorage,
+  normalizeRetryOptions,
+  type QueueStorage,
+  RetryableError,
+  type RetryOptions,
+  withRetry,
+} from "./event-queue.js";
 import { createHttpEndpointTimingEvent, type HttpEndpointTimingInput } from "./http-endpoint-timing.js";
 import { IngestOperationsClient } from "./ingest-operations.js";
 import type { EventBatchResponse, EventResult, IngestProblem, RawIngestResult } from "./ingest-types.js";
@@ -398,6 +413,8 @@ export {
   verifyCustdSignature,
 } from "./custd-signature.js";
 export type { CustdDownloadStream } from "./download-stream.js";
+export * from "./event-envelope.js";
+export * from "./event-queue.js";
 export {
   type CreateEndpointTimingMiddlewareOptions,
   createEndpointTimingMiddleware,
@@ -419,6 +436,25 @@ export {
   sanitizeEndpointTimingRoute,
   statusClassFromHttpStatus,
 } from "./http-endpoint-timing.js";
+export {
+  createMobileAsyncQueueStorage,
+  createMobileFlushTriggers,
+  type MobileAppState,
+  type MobileFlushTriggerOptions,
+  type MobileKeyValueStorage,
+  type MobileNetwork,
+  type MobileNetworkState,
+  type MobileSubscription,
+} from "./mobile-adapter.js";
+export {
+  createMobileEvent,
+  type MobileEventContext,
+  type MobileEventInput,
+  type MobileNetworkState as MobileEventNetworkState,
+  type MobilePlatform,
+  type MobileSubject,
+} from "./mobile-context.js";
+export { AsyncEventQueue, type AsyncQueueStorage } from "./mobile-queue.js";
 export {
   DEFAULT_HOSTING_DATABASE_CREDENTIALS_DIR,
   DEFAULT_ORG_DB_IDLE_TTL_MS,
@@ -563,71 +599,6 @@ export {
   type UpdateSupportMailboxRequest,
 } from "./support.js";
 
-export type EventContext = {
-  page?: {
-    url?: string;
-    path?: string;
-    title?: string;
-    referrer?: string;
-  };
-  /** Custd refuses an event without a known device type, such as `server`, `desktop` or `mobile`. */
-  device: {
-    type: string;
-    os?: string;
-    browser?: string;
-  };
-  locale?: string;
-  timezone?: string;
-  ip?: string;
-  appVersion?: string;
-  networkState?: "offline" | "online" | "unknown";
-};
-
-export type EventEnvelope = {
-  eventUuid?: string;
-  eventTypeSlug: string;
-  schemaVersion: string;
-  timestamp: string;
-  sessionId?: string;
-  anonymousId?: string;
-  userUuid?: string | null;
-  /**
-   * Leave it out: Custd uses the credential's own company. A different company is refused.
-   * The client's `actingCompanySlug` does not apply to events.
-   */
-  companySlug?: string;
-  /**
-   * The environment this event came from. One credential serves every
-   * environment, so this is how a preview build, a staging deploy, or a local
-   * machine declares itself without provisioning another credential. It is sent
-   * as the reserved `custd.environment` label, not as a field of its own.
-   */
-  environment?: string;
-  labels?: Record<string, string>;
-  context: EventContext;
-  payload: Record<string, unknown>;
-};
-
-export {
-  createMobileAsyncQueueStorage,
-  createMobileFlushTriggers,
-  type MobileAppState,
-  type MobileFlushTriggerOptions,
-  type MobileKeyValueStorage,
-  type MobileNetwork,
-  type MobileNetworkState,
-  type MobileSubscription,
-} from "./mobile-adapter.js";
-export {
-  createMobileEvent,
-  type MobileEventContext,
-  type MobileEventInput,
-  type MobileNetworkState as MobileEventNetworkState,
-  type MobilePlatform,
-  type MobileSubject,
-} from "./mobile-context.js";
-export { AsyncEventQueue, type AsyncQueueStorage } from "./mobile-queue.js";
-
 export type DogfoodEventInput = {
   eventTypeSlug: string;
   schemaVersion: string;
@@ -690,7 +661,7 @@ export type RawRequestIdempotencyKey = string;
  * needs a new request object and therefore a new key.
  */
 export function createRawRequestIdempotencyKey(): RawRequestIdempotencyKey {
-  return `${Date.now()}:${randomUUID()}`;
+  return `${Date.now()}:${createEventId()}`;
 }
 
 /** Mint one prepared request with a fresh, retained idempotency key. */
@@ -847,14 +818,6 @@ export type CompressionOptions = {
   thresholdBytes?: number;
 };
 
-export type RetryOptions = {
-  maxAttempts?: number;
-  baseDelayMs?: number;
-  maxDelayMs?: number;
-  jitter?: number;
-  retryOnStatuses?: number[];
-};
-
 export type BatchOptions = {
   maxBatchSize?: number;
   flushIntervalMs?: number;
@@ -868,12 +831,6 @@ export type QueueOptions = {
   flushTriggers?: Array<(flush: () => Promise<void>) => () => void>;
 };
 
-export type QueueStorage = {
-  load: () => EventEnvelope[];
-  save: (events: EventEnvelope[]) => void;
-  clear: () => void;
-};
-
 /** A 404 on schema audit: the named tenant does not exist. */
 export const SCHEMA_AUDIT_TENANT_NOT_FOUND_CODE = "schema_audit_tenant_not_found";
 /** A 400 on schema audit: the request names no tenantSlug. */
@@ -883,63 +840,6 @@ export type SendTestEventResponse = {
   success: boolean;
   eventUuid: string;
 };
-
-export class MemoryQueueStorage implements QueueStorage {
-  private events: EventEnvelope[] = [];
-
-  load(): EventEnvelope[] {
-    return [...this.events];
-  }
-
-  save(events: EventEnvelope[]): void {
-    this.events = [...events];
-  }
-
-  clear(): void {
-    this.events = [];
-  }
-}
-
-export class LocalStorageQueueStorage implements QueueStorage {
-  private key: string;
-
-  constructor(key = "custd_event_queue") {
-    this.key = key;
-  }
-
-  load(): EventEnvelope[] {
-    if (typeof localStorage === "undefined") {
-      return [];
-    }
-    const raw = localStorage.getItem(this.key);
-    if (!raw) {
-      return [];
-    }
-    try {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        return parsed as EventEnvelope[];
-      }
-    } catch {
-      return [];
-    }
-    return [];
-  }
-
-  save(events: EventEnvelope[]): void {
-    if (typeof localStorage === "undefined") {
-      return;
-    }
-    localStorage.setItem(this.key, JSON.stringify(events));
-  }
-
-  clear(): void {
-    if (typeof localStorage === "undefined") {
-      return;
-    }
-    localStorage.removeItem(this.key);
-  }
-}
 
 export class CustdClient {
   public readonly admin: AdminNamespace;
@@ -1867,12 +1767,6 @@ class ProvisioningNamespace {
   }
 }
 
-export type PrepareEventMode = "producer" | "browser-cookieless";
-
-export type PrepareEventOptions = {
-  mode?: PrepareEventMode;
-};
-
 // redactedProvisionedProducer returns the display-safe view of a provisioned
 // producer bundle, omitting the client secret so it is safe for dashboards.
 export function redactedProvisionedProducer(
@@ -1880,110 +1774,6 @@ export function redactedProvisionedProducer(
 ): RedactedProvisionedProducerCredentials {
   const { clientSecret: _clientSecret, ...rest } = credentials;
   return rest;
-}
-
-export function validateEvent(event: EventEnvelope): void {
-  const missing: string[] = [];
-
-  if (!event.eventUuid) missing.push("eventUuid");
-  if (!event.eventTypeSlug) missing.push("eventTypeSlug");
-  if (!event.schemaVersion) missing.push("schemaVersion");
-  if (!event.timestamp) missing.push("timestamp");
-  if (!event.sessionId) missing.push("sessionId");
-  if (!event.anonymousId) missing.push("anonymousId");
-  if (!event.context) missing.push("context");
-  if (!event.payload) missing.push("payload");
-
-  const deviceType = event.context?.device?.type;
-  if (!deviceType) missing.push("context.device.type");
-
-  if (missing.length > 0) {
-    throw new Error(`custd: missing required fields: ${missing.join(", ")}`);
-  }
-  validateEnvironmentValue(event.environment ?? "");
-  validateProducerLabels(event as EventEnvelope & Record<string, unknown>);
-}
-
-const labelKeyPattern = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/;
-
-/** Reserved envelope label carrying a declared environment. */
-export const environmentLabelKey = "custd.environment";
-
-const environmentValuePattern = /^[a-z][a-z0-9-]{0,31}$/;
-
-/**
- * Checks a declared environment against the contract ingest applies, so a
- * rejected declaration fails locally instead of failing the event at the API.
- */
-export function validateEnvironmentValue(value: string): void {
-  if (value === "") return;
-  if (value !== value.trim() || !environmentValuePattern.test(value)) {
-    throw new Error(
-      `custd: environment ${JSON.stringify(value)} must be lowercase letters, digits and hyphens, at most 32 characters`,
-    );
-  }
-  if (value === "unclassified") {
-    throw new Error('custd: environment "unclassified" is reserved');
-  }
-}
-
-/**
- * Stamps the effective environment onto the envelope labels. An event-level
- * declaration wins over the client default, and a label the caller set is never
- * overwritten.
- */
-export function applyEnvironmentLabel(event: EventEnvelope, clientEnvironment?: string): void {
-  const effective = event.environment || clientEnvironment || "";
-  if (effective === "") return;
-  event.labels = { ...(event.labels ?? {}) };
-  if (event.labels[environmentLabelKey] === undefined) {
-    event.labels[environmentLabelKey] = effective;
-  }
-}
-
-function validateProducerLabels(event: EventEnvelope & Record<string, unknown>): void {
-  if ("resolvedLabels" in event || "vocabularyFingerprint" in event) {
-    throw new Error("custd: server-owned label fields are not accepted");
-  }
-  if (event.labels === undefined) return;
-  if (event.labels === null || typeof event.labels !== "object" || Array.isArray(event.labels)) {
-    throw new Error("custd: labels must be an object of strings");
-  }
-  const entries = Object.entries(event.labels);
-  if (entries.length > 16) throw new Error("custd: labels may contain at most 16 entries");
-  for (const [key, value] of entries) {
-    if (!labelKeyPattern.test(key) || utf8Bytes(key) > 64 || key.startsWith("custd.")) {
-      throw new Error(`custd: labels.${key} has an invalid key`);
-    }
-    if (typeof value !== "string" || value === "" || value !== value.trim() || utf8Bytes(value) > 128) {
-      throw new Error(`custd: labels.${key} has an invalid value`);
-    }
-  }
-}
-
-function utf8Bytes(value: string): number {
-  return new TextEncoder().encode(value).length;
-}
-
-export function validateBrowserEvent(event: EventEnvelope): void {
-  const missing: string[] = [];
-
-  if (!event.eventUuid) missing.push("eventUuid");
-  if (!event.eventTypeSlug) missing.push("eventTypeSlug");
-  if (!event.schemaVersion) missing.push("schemaVersion");
-  if (!event.timestamp) missing.push("timestamp");
-  if (!event.context) missing.push("context");
-  if (!event.payload) missing.push("payload");
-  if (!event.payload?.siteUuid) missing.push("payload.siteUuid");
-
-  const deviceType = event.context?.device?.type;
-  if (!deviceType) missing.push("context.device.type");
-
-  if (missing.length > 0) {
-    throw new Error(`custd: missing required browser fields: ${missing.join(", ")}`);
-  }
-  validateEnvironmentValue(event.environment ?? "");
-  validateProducerLabels(event as EventEnvelope & Record<string, unknown>);
 }
 
 export function createDogfoodEvent(input: DogfoodEventInput): EventEnvelope {
@@ -2018,23 +1808,6 @@ export function createDogfoodEvent(input: DogfoodEventInput): EventEnvelope {
     context: { device: { type: "server" } },
     payload,
   });
-}
-
-export function prepareEvent(event: EventEnvelope, options: PrepareEventOptions = {}): EventEnvelope {
-  if (options.mode === "browser-cookieless") {
-    return {
-      ...event,
-      eventUuid: event.eventUuid || randomUUID(),
-      sessionId: event.sessionId ?? "",
-      anonymousId: event.anonymousId ?? "",
-    };
-  }
-  return {
-    ...event,
-    eventUuid: event.eventUuid || randomUUID(),
-    sessionId: event.sessionId || randomUUID(),
-    anonymousId: event.anonymousId || randomUUID(),
-  };
 }
 
 const RAW_PARSER_UUID_PATTERN = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -2088,8 +1861,6 @@ function requireNonNegativeInteger(value: unknown, operationKey?: RawRequestIdem
   }
   return value;
 }
-
-export class RetryableError extends Error {}
 
 const REQUEST_ID_HEADER = "x-request-id";
 
@@ -2285,44 +2056,6 @@ function assertSecureOrLocalHTTP(rawUrl: string, field: string): void {
   throw new Error(`custd: ${field} must use https unless it targets localhost`);
 }
 
-export function normalizeRetryOptions(options?: RetryOptions): Required<RetryOptions> {
-  return {
-    maxAttempts: options?.maxAttempts ?? 3,
-    baseDelayMs: options?.baseDelayMs ?? 200,
-    maxDelayMs: options?.maxDelayMs ?? 2000,
-    jitter: options?.jitter ?? 0.2,
-    retryOnStatuses: options?.retryOnStatuses ?? [408, 429, 500, 502, 503, 504],
-  };
-}
-
-export async function withRetry<T>(options: Required<RetryOptions>, op: () => Promise<T>): Promise<T> {
-  let attempt = 0;
-  for (;;) {
-    attempt++;
-    try {
-      return await op();
-    } catch (err) {
-      const retryable = err instanceof RetryableError || err instanceof TypeError;
-      if (!retryable || attempt >= options.maxAttempts) {
-        throw err;
-      }
-      const delay = backoffDelay(options, attempt);
-      await sleep(delay);
-    }
-  }
-}
-
-function backoffDelay(options: Required<RetryOptions>, attempt: number): number {
-  const exp = options.baseDelayMs * 2 ** (attempt - 1);
-  const capped = Math.min(exp, options.maxDelayMs);
-  const jitter = capped * options.jitter * (Math.random() * 2 - 1);
-  return Math.max(0, capped + jitter);
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 function isOnline(): boolean {
   if (typeof navigator === "undefined") {
     return true;
@@ -2331,20 +2064,6 @@ function isOnline(): boolean {
     return true;
   }
   return navigator.onLine;
-}
-
-/** Opaque per-event identity, including runtimes without Web Crypto. Not an authentication token. */
-export function createEventId(): string {
-  return randomUUID();
-}
-
-function randomUUID(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) =>
-    (Number(c) ^ ((Math.random() * 16) >> (Number(c) / 4))).toString(16),
-  );
 }
 
 export type { AdminAuditExportResponse } from "./admin-audit.js";

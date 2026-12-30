@@ -1,4 +1,4 @@
-import type { EventEnvelope } from "./index.js";
+import type { EventEnvelope } from "./event-envelope.js";
 
 const mobilePlatforms = ["android", "ios"] as const;
 const mobileNetworkStates = ["offline", "online", "unknown"] as const;

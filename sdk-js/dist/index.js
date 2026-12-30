@@ -57,6 +57,8 @@ import { AppHostingClient } from "./app-hosting.js";
 import { AppNotificationsClient } from "./app-notifications.js";
 import { BackendLifecycleClient } from "./backend-lifecycle.js";
 import { responseDownloadStream, verifiedResponseDownloadStream, } from "./download-stream.js";
+import { applyEnvironmentLabel, createEventId, prepareEvent, validateEvent, } from "./event-envelope.js";
+import { MemoryQueueStorage, normalizeRetryOptions, RetryableError, withRetry, } from "./event-queue.js";
 import { createHttpEndpointTimingEvent } from "./http-endpoint-timing.js";
 import { IngestOperationsClient } from "./ingest-operations.js";
 import { MeasurementClient } from "./measurement.js";
@@ -116,22 +118,24 @@ export { APPLICATION_TOKEN_ERROR_CODES, ApplicationTokenKeysUnavailableError, Ap
 export { BackendLifecycleClient, createVerifiedOffboardingExportReceiver, } from "./backend-lifecycle.js";
 export { BrowserSignIn, createSignInCodeChallenge, DEFAULT_SIGN_IN_SCOPES, SIGN_IN_ERROR_CODES, SIGN_IN_STATUSES, SignInError, signInConfigFromDiscovery, } from "./browser-sign-in.js";
 export { CUSTD_JOB_SIGNATURE_HEADER, CUSTD_JOB_SIGNATURE_PREVIOUS_HEADER, CUSTD_NOTIFICATION_SIGNATURE_HEADER, CUSTD_NOTIFICATION_TIMESTAMP_HEADER, CUSTD_WEBHOOK_SIGNATURE_HEADER, verifyCustdNotificationSignature, verifyCustdSignature, } from "./custd-signature.js";
+export * from "./event-envelope.js";
+export * from "./event-queue.js";
 export { createEndpointTimingMiddleware, createHttpEndpointTimingEvent, HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG, HTTP_ENDPOINT_TIMING_MAX_OCCURRED_AT_LENGTH, HTTP_ENDPOINT_TIMING_MAX_ROUTE_LENGTH, HTTP_ENDPOINT_TIMING_MAX_SERVICE_LENGTH, HTTP_ENDPOINT_TIMING_METHODS, HTTP_ENDPOINT_TIMING_SCHEMA_VERSION, HTTP_ENDPOINT_TIMING_STATUS_CLASSES, sanitizeEndpointTimingRoute, statusClassFromHttpStatus, } from "./http-endpoint-timing.js";
+export { createMobileAsyncQueueStorage, createMobileFlushTriggers, } from "./mobile-adapter.js";
+export { createMobileEvent, } from "./mobile-context.js";
+export { AsyncEventQueue } from "./mobile-queue.js";
 export { DEFAULT_HOSTING_DATABASE_CREDENTIALS_DIR, DEFAULT_ORG_DB_IDLE_TTL_MS, DEFAULT_ORG_DB_REFRESH_INTERVAL_MS, defaultOrgDBRouterConfig, ENV_HOSTING_DATABASE_CREDENTIALS_DIR, formatOrgDatabaseCredential, ORG_DATABASE_SCHEMA_VERSION, OrgDatabaseInvalidKeyError, OrgDatabaseRouterClosedError, OrgDatabaseUnavailableError, OrgDBRouter, readOrgDatabaseMeta, validateOrgDatabaseKey, } from "./org-db-router.js";
 export { DEFAULT_PARSER_FRAMING_MAX_LINES, DEFAULT_PARSER_FRAMING_MAX_RECORD_BYTES, MAX_PARSER_FRAMING_LINES, MAX_PARSER_FRAMING_RECORD_BYTES, } from "./parsers-checks.js";
 export { classifyReportingData, getReportingViewState, reportingQueryKey, } from "./reporting-state.js";
 export { checkRuntimeReadiness, } from "./runtime-readiness.js";
 export { isSupportUnavailableError, SUPPORT_ERROR_CODES, SupportClient, SupportEnvironmentClient, SupportError, supportActorFromSignInToken, } from "./support.js";
-export { createMobileAsyncQueueStorage, createMobileFlushTriggers, } from "./mobile-adapter.js";
-export { createMobileEvent, } from "./mobile-context.js";
-export { AsyncEventQueue } from "./mobile-queue.js";
 /**
  * Mint a fresh key from the current time and a random UUIDv4. Mint it ONCE per
  * request object so a resend reuses the key; a genuinely repeated occurrence
  * needs a new request object and therefore a new key.
  */
 export function createRawRequestIdempotencyKey() {
-    return `${Date.now()}:${randomUUID()}`;
+    return `${Date.now()}:${createEventId()}`;
 }
 /** Mint one prepared request with a fresh, retained idempotency key. */
 export function createRawIngestRequest(input) {
@@ -198,56 +202,6 @@ export class CustdRawAcceptanceUnknownError extends Error {
 export const SCHEMA_AUDIT_TENANT_NOT_FOUND_CODE = "schema_audit_tenant_not_found";
 /** A 400 on schema audit: the request names no tenantSlug. */
 export const SCHEMA_AUDIT_TENANT_SLUG_REQUIRED_CODE = "schema_audit_tenant_slug_required";
-export class MemoryQueueStorage {
-    constructor() {
-        this.events = [];
-    }
-    load() {
-        return [...this.events];
-    }
-    save(events) {
-        this.events = [...events];
-    }
-    clear() {
-        this.events = [];
-    }
-}
-export class LocalStorageQueueStorage {
-    constructor(key = "custd_event_queue") {
-        this.key = key;
-    }
-    load() {
-        if (typeof localStorage === "undefined") {
-            return [];
-        }
-        const raw = localStorage.getItem(this.key);
-        if (!raw) {
-            return [];
-        }
-        try {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed)) {
-                return parsed;
-            }
-        }
-        catch {
-            return [];
-        }
-        return [];
-    }
-    save(events) {
-        if (typeof localStorage === "undefined") {
-            return;
-        }
-        localStorage.setItem(this.key, JSON.stringify(events));
-    }
-    clear() {
-        if (typeof localStorage === "undefined") {
-            return;
-        }
-        localStorage.removeItem(this.key);
-    }
-}
 export class CustdClient {
     constructor(config) {
         this.queue = [];
@@ -952,114 +906,6 @@ export function redactedProvisionedProducer(credentials) {
     const { clientSecret: _clientSecret, ...rest } = credentials;
     return rest;
 }
-export function validateEvent(event) {
-    const missing = [];
-    if (!event.eventUuid)
-        missing.push("eventUuid");
-    if (!event.eventTypeSlug)
-        missing.push("eventTypeSlug");
-    if (!event.schemaVersion)
-        missing.push("schemaVersion");
-    if (!event.timestamp)
-        missing.push("timestamp");
-    if (!event.sessionId)
-        missing.push("sessionId");
-    if (!event.anonymousId)
-        missing.push("anonymousId");
-    if (!event.context)
-        missing.push("context");
-    if (!event.payload)
-        missing.push("payload");
-    const deviceType = event.context?.device?.type;
-    if (!deviceType)
-        missing.push("context.device.type");
-    if (missing.length > 0) {
-        throw new Error(`custd: missing required fields: ${missing.join(", ")}`);
-    }
-    validateEnvironmentValue(event.environment ?? "");
-    validateProducerLabels(event);
-}
-const labelKeyPattern = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/;
-/** Reserved envelope label carrying a declared environment. */
-export const environmentLabelKey = "custd.environment";
-const environmentValuePattern = /^[a-z][a-z0-9-]{0,31}$/;
-/**
- * Checks a declared environment against the contract ingest applies, so a
- * rejected declaration fails locally instead of failing the event at the API.
- */
-export function validateEnvironmentValue(value) {
-    if (value === "")
-        return;
-    if (value !== value.trim() || !environmentValuePattern.test(value)) {
-        throw new Error(`custd: environment ${JSON.stringify(value)} must be lowercase letters, digits and hyphens, at most 32 characters`);
-    }
-    if (value === "unclassified") {
-        throw new Error('custd: environment "unclassified" is reserved');
-    }
-}
-/**
- * Stamps the effective environment onto the envelope labels. An event-level
- * declaration wins over the client default, and a label the caller set is never
- * overwritten.
- */
-export function applyEnvironmentLabel(event, clientEnvironment) {
-    const effective = event.environment || clientEnvironment || "";
-    if (effective === "")
-        return;
-    event.labels = { ...(event.labels ?? {}) };
-    if (event.labels[environmentLabelKey] === undefined) {
-        event.labels[environmentLabelKey] = effective;
-    }
-}
-function validateProducerLabels(event) {
-    if ("resolvedLabels" in event || "vocabularyFingerprint" in event) {
-        throw new Error("custd: server-owned label fields are not accepted");
-    }
-    if (event.labels === undefined)
-        return;
-    if (event.labels === null || typeof event.labels !== "object" || Array.isArray(event.labels)) {
-        throw new Error("custd: labels must be an object of strings");
-    }
-    const entries = Object.entries(event.labels);
-    if (entries.length > 16)
-        throw new Error("custd: labels may contain at most 16 entries");
-    for (const [key, value] of entries) {
-        if (!labelKeyPattern.test(key) || utf8Bytes(key) > 64 || key.startsWith("custd.")) {
-            throw new Error(`custd: labels.${key} has an invalid key`);
-        }
-        if (typeof value !== "string" || value === "" || value !== value.trim() || utf8Bytes(value) > 128) {
-            throw new Error(`custd: labels.${key} has an invalid value`);
-        }
-    }
-}
-function utf8Bytes(value) {
-    return new TextEncoder().encode(value).length;
-}
-export function validateBrowserEvent(event) {
-    const missing = [];
-    if (!event.eventUuid)
-        missing.push("eventUuid");
-    if (!event.eventTypeSlug)
-        missing.push("eventTypeSlug");
-    if (!event.schemaVersion)
-        missing.push("schemaVersion");
-    if (!event.timestamp)
-        missing.push("timestamp");
-    if (!event.context)
-        missing.push("context");
-    if (!event.payload)
-        missing.push("payload");
-    if (!event.payload?.siteUuid)
-        missing.push("payload.siteUuid");
-    const deviceType = event.context?.device?.type;
-    if (!deviceType)
-        missing.push("context.device.type");
-    if (missing.length > 0) {
-        throw new Error(`custd: missing required browser fields: ${missing.join(", ")}`);
-    }
-    validateEnvironmentValue(event.environment ?? "");
-    validateProducerLabels(event);
-}
 export function createDogfoodEvent(input) {
     const missing = [];
     if (!input.eventTypeSlug)
@@ -1095,22 +941,6 @@ export function createDogfoodEvent(input) {
         context: { device: { type: "server" } },
         payload,
     });
-}
-export function prepareEvent(event, options = {}) {
-    if (options.mode === "browser-cookieless") {
-        return {
-            ...event,
-            eventUuid: event.eventUuid || randomUUID(),
-            sessionId: event.sessionId ?? "",
-            anonymousId: event.anonymousId ?? "",
-        };
-    }
-    return {
-        ...event,
-        eventUuid: event.eventUuid || randomUUID(),
-        sessionId: event.sessionId || randomUUID(),
-        anonymousId: event.anonymousId || randomUUID(),
-    };
 }
 const RAW_PARSER_UUID_PATTERN = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 // assertRawParserUuid rejects a missing or malformed parser UUID before a
@@ -1156,8 +986,6 @@ function requireNonNegativeInteger(value, operationKey) {
         throw new CustdRawAcceptanceUnknownError({ operationKey });
     }
     return value;
-}
-export class RetryableError extends Error {
 }
 const REQUEST_ID_HEADER = "x-request-id";
 function transportRequestError(error) {
@@ -1318,41 +1146,6 @@ function assertSecureOrLocalHTTP(rawUrl, field) {
     }
     throw new Error(`custd: ${field} must use https unless it targets localhost`);
 }
-export function normalizeRetryOptions(options) {
-    return {
-        maxAttempts: options?.maxAttempts ?? 3,
-        baseDelayMs: options?.baseDelayMs ?? 200,
-        maxDelayMs: options?.maxDelayMs ?? 2000,
-        jitter: options?.jitter ?? 0.2,
-        retryOnStatuses: options?.retryOnStatuses ?? [408, 429, 500, 502, 503, 504],
-    };
-}
-export async function withRetry(options, op) {
-    let attempt = 0;
-    for (;;) {
-        attempt++;
-        try {
-            return await op();
-        }
-        catch (err) {
-            const retryable = err instanceof RetryableError || err instanceof TypeError;
-            if (!retryable || attempt >= options.maxAttempts) {
-                throw err;
-            }
-            const delay = backoffDelay(options, attempt);
-            await sleep(delay);
-        }
-    }
-}
-function backoffDelay(options, attempt) {
-    const exp = options.baseDelayMs * 2 ** (attempt - 1);
-    const capped = Math.min(exp, options.maxDelayMs);
-    const jitter = capped * options.jitter * (Math.random() * 2 - 1);
-    return Math.max(0, capped + jitter);
-}
-function sleep(ms) {
-    return new Promise((resolve) => setTimeout(resolve, ms));
-}
 function isOnline() {
     if (typeof navigator === "undefined") {
         return true;
@@ -1361,16 +1154,6 @@ function isOnline() {
         return true;
     }
     return navigator.onLine;
-}
-/** Opaque per-event identity, including runtimes without Web Crypto. Not an authentication token. */
-export function createEventId() {
-    return randomUUID();
-}
-function randomUUID() {
-    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-        return crypto.randomUUID();
-    }
-    return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (Number(c) ^ ((Math.random() * 16) >> (Number(c) / 4))).toString(16));
 }
 export * from "./admin-auth-project-deletion-constants.js";
 export * from "./admin-auth-project-domains-constants.js";

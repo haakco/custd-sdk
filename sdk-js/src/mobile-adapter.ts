@@ -1,4 +1,4 @@
-import type { EventEnvelope } from "./index.js";
+import type { EventEnvelope } from "./event-envelope.js";
 import type { AsyncQueueStorage } from "./mobile-queue.js";
 
 // These narrow interfaces match the AsyncStorage, AppState, and NetInfo seams

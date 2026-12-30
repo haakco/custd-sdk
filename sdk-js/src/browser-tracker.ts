@@ -1,18 +1,15 @@
 import { startWebVitals, type WebVitalsCollector } from "./browser-web-vitals.js";
-import { getSiteConfigLists } from "./handwritten-lists.js";
-import type { EventEnvelope } from "./index.js";
+import { applyEnvironmentLabel, type EventEnvelope, prepareEvent, validateBrowserEvent } from "./event-envelope.js";
 import {
-  applyEnvironmentLabel,
   LocalStorageQueueStorage,
   MemoryQueueStorage,
   normalizeRetryOptions,
-  prepareEvent,
   type QueueStorage,
   RetryableError,
   type RetryOptions,
-  validateBrowserEvent,
   withRetry,
-} from "./index.js";
+} from "./event-queue.js";
+import { getSiteConfigLists } from "./handwritten-lists.js";
 import { fillLists } from "./request.js";
 import { isLocalHostname } from "./secure-url.js";
 import type { BrowserIdentityMode, BrowserSiteConfig } from "./site-config-types.js";

@@ -1,4 +1,4 @@
-import type { EventEnvelope } from "./index.js";
+import type { EventEnvelope } from "./event-envelope.js";
 export type AsyncQueueStorage = {
     load: () => Promise<EventEnvelope[]>;
     save: (events: EventEnvelope[]) => Promise<void>;
