@@ -207,6 +207,8 @@ mod site_search;
 #[cfg(feature = "sites")]
 mod site_status_page;
 #[cfg(feature = "sites")]
+mod site_trace_keys;
+#[cfg(feature = "sites")]
 mod sites;
 #[cfg(feature = "admin")]
 mod storage_alerts;
@@ -444,6 +446,8 @@ pub use site_reports::*;
 pub use site_search::*;
 #[cfg(feature = "sites")]
 pub use site_status_page::*;
+#[cfg(feature = "sites")]
+pub use site_trace_keys::*;
 #[cfg(feature = "sites")]
 pub use sites::*;
 #[cfg(feature = "admin")]

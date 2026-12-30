@@ -33,13 +33,17 @@ export interface NodeResponse {
     once(event: "close", listener: () => void): unknown;
 }
 /**
- * Traces the requests and jobs of a server. Make one for the whole process. Without CUSTD_TRACE_KEY, or with one that
- * is not valid, it only runs your code. Workers do not promise shared memory between requests, so there the pause after
- * a failed send and the limit for each minute hold only within one isolate.
+ * Traces the requests and jobs of a server. Make one for the whole process. Without CUSTD_TRACE_KEY it only runs your
+ * code, and with a key or a server URL that is not valid it also says so once with console.warn. Workers do not promise
+ * shared memory between requests, so there the pause after a failed send and the limit for each minute hold only within
+ * one isolate.
  */
 export declare class Tracing {
     private readonly options;
     private tracer?;
+    private isInvalid;
+    /** What the process environment says, read once at the first request or job. */
+    private settings?;
     constructor(options: TracingOptions);
     /**
      * Middleware for Express, Connect and Node's own server. Add it first. Give it no arguments: `app.use(tracing.middleware)`.
@@ -63,6 +67,8 @@ export declare class Tracing {
     runJob<T>(name: string, work: () => T | Promise<T>, scope?: WorkerScope): Promise<T>;
     /** Undefined when there is nothing to trace: tracing is off, a health check, or a part of what already runs. */
     private start;
+    private processSettings;
+    private open;
     private finish;
 }
 /** Turns tracing on when CUSTD_TRACE_KEY is set. */

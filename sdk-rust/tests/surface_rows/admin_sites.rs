@@ -1,6 +1,7 @@
 use custd_sdk::{
     Site, SiteCreateRequest, SiteCreateResponse, SiteListResponse, SiteUpdateRequest,
-    SiteWriteKeyResponse,
+    SiteWriteKeyResponse, TraceKey, TraceKeyCreateRequest, TraceKeyCreateResponse,
+    TraceKeyEnabledRequest, TraceKeyListResponse, TraceKeyRotateRequest, TraceKeyRotateResponse,
 };
 
 use super::{body, round_trip};
@@ -8,6 +9,55 @@ use crate::{Row, bodiless, row};
 
 pub fn rows() -> Vec<Row> {
     vec![
+        row(
+            "admin-api GET /api/v1/sites/{siteUuid}/trace-keys",
+            "/api/v1/sites/s-1/trace-keys?companySlug=acme",
+            |c| drop(c.custd.list_site_trace_keys("s-1", Some("acme"))),
+            round_trip::<TraceKeyListResponse>,
+        ),
+        row(
+            "admin-api POST /api/v1/sites/{siteUuid}/trace-keys",
+            "/api/v1/sites/s-1/trace-keys?companySlug=acme",
+            |c| {
+                drop(c.custd.create_site_trace_key(
+                    "s-1",
+                    &body::<TraceKeyCreateRequest>(r#"{"signals":["metrics"]}"#),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<TraceKeyCreateResponse>,
+        ),
+        row(
+            "admin-api POST /api/v1/sites/{siteUuid}/trace-keys/{keyUuid}/rotate",
+            "/api/v1/sites/s-1/trace-keys/k-1/rotate?companySlug=acme",
+            |c| {
+                drop(c.custd.rotate_site_trace_key(
+                    "s-1",
+                    "k-1",
+                    &body::<TraceKeyRotateRequest>(r#"{"overlapHours":24}"#),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<TraceKeyRotateResponse>,
+        ),
+        row(
+            "admin-api PUT /api/v1/sites/{siteUuid}/trace-keys/{keyUuid}/enabled",
+            "/api/v1/sites/s-1/trace-keys/k-1/enabled?companySlug=acme",
+            |c| {
+                drop(c.custd.set_site_trace_key_enabled(
+                    "s-1",
+                    "k-1",
+                    &body::<TraceKeyEnabledRequest>(r#"{"enabled":false}"#),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<TraceKey>,
+        ),
+        bodiless(
+            "admin-api DELETE /api/v1/sites/{siteUuid}/trace-keys/{keyUuid}",
+            "/api/v1/sites/s-1/trace-keys/k-1?companySlug=acme",
+            |c| drop(c.custd.revoke_site_trace_key("s-1", "k-1", Some("acme"))),
+        ),
         row(
             "admin-api GET /api/v1/admin/sites",
             "/api/v1/admin/sites?companySlug=acme",

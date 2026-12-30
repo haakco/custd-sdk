@@ -30,6 +30,13 @@ use HaakCo\Custd\Admin\Site\SiteCreateResponse;
 use HaakCo\Custd\Admin\Site\SiteListResponse;
 use HaakCo\Custd\Admin\Site\SiteUpdateRequest;
 use HaakCo\Custd\Admin\Site\SiteWriteKeyResponse;
+use HaakCo\Custd\Admin\Site\TraceKey;
+use HaakCo\Custd\Admin\Site\TraceKeyCreateRequest;
+use HaakCo\Custd\Admin\Site\TraceKeyCreateResponse;
+use HaakCo\Custd\Admin\Site\TraceKeyEnabledRequest;
+use HaakCo\Custd\Admin\Site\TraceKeyListResponse;
+use HaakCo\Custd\Admin\Site\TraceKeyRotateRequest;
+use HaakCo\Custd\Admin\Site\TraceKeyRotateResponse;
 use HaakCo\Custd\Path;
 
 /**
@@ -345,6 +352,98 @@ trait SiteClientOperations
         return SiteWriteKeyResponse::fromPayload($this->http->object(
             'POST',
             '/api/v1/admin/sites/' . Path::segment($siteUuid) . '/rotate-write-key',
+        ));
+    }
+
+    /**
+     * Create a secret key that can only send traces, and metrics if you choose so, for a Site.
+     *
+     * @param string $siteUuid Site UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function createTraceKey(
+        string $siteUuid,
+        TraceKeyCreateRequest $request = new TraceKeyCreateRequest(),
+        ?string $companySlug = null,
+    ): TraceKeyCreateResponse {
+        return TraceKeyCreateResponse::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/sites/' . Path::segment($siteUuid) . '/trace-keys',
+            ['companySlug' => $companySlug],
+            $request->serialise(),
+        ));
+    }
+
+    /**
+     * List the trace keys of a Site.
+     *
+     * @param string $siteUuid Site UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function listTraceKeys(string $siteUuid, ?string $companySlug = null): TraceKeyListResponse
+    {
+        return TraceKeyListResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/sites/' . Path::segment($siteUuid) . '/trace-keys',
+            ['companySlug' => $companySlug],
+        ));
+    }
+
+    /**
+     * Revoke a trace key, which stops working within a minute.
+     *
+     * @param string $siteUuid Site UUID.
+     * @param string $keyUuid Trace key UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function revokeTraceKey(string $siteUuid, string $keyUuid, ?string $companySlug = null): void
+    {
+        $this->http->none(
+            'DELETE',
+            '/api/v1/sites/' . Path::segment($siteUuid) . '/trace-keys/' . Path::segment($keyUuid),
+            ['companySlug' => $companySlug],
+        );
+    }
+
+    /**
+     * Enable or disable a trace key.
+     *
+     * @param string $siteUuid Site UUID.
+     * @param string $keyUuid Trace key UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function setTraceKeyEnabled(
+        string $siteUuid,
+        string $keyUuid,
+        TraceKeyEnabledRequest $request = new TraceKeyEnabledRequest(),
+        ?string $companySlug = null,
+    ): TraceKey {
+        return TraceKey::fromPayload($this->http->object(
+            'PUT',
+            '/api/v1/sites/' . Path::segment($siteUuid) . '/trace-keys/' . Path::segment($keyUuid) . '/enabled',
+            ['companySlug' => $companySlug],
+            $request->serialise(),
+        ));
+    }
+
+    /**
+     * Replace a trace key, with an optional overlap period.
+     *
+     * @param string $siteUuid Site UUID.
+     * @param string $keyUuid Trace key UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function rotateTraceKey(
+        string $siteUuid,
+        string $keyUuid,
+        TraceKeyRotateRequest $request = new TraceKeyRotateRequest(),
+        ?string $companySlug = null,
+    ): TraceKeyRotateResponse {
+        return TraceKeyRotateResponse::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/sites/' . Path::segment($siteUuid) . '/trace-keys/' . Path::segment($keyUuid) . '/rotate',
+            ['companySlug' => $companySlug],
+            $request->serialise(),
         ));
     }
 

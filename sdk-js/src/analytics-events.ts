@@ -26,7 +26,7 @@ export type AnalyticsActiveNow = {
 export type AgentFigures = {
   /** Part of the input that came from the cache, 0 to 1. */
   cachedShare?: number;
-  /** As the harness works it out. A subscription may cost less. */
+  /** Value at API prices, from the harness. Not what a subscription pays. */
   costUsd?: number;
   sessions?: number;
   tokens?: AgentTokens;
@@ -82,7 +82,7 @@ export type AgentUsageDay = {
   day: string;
   /** Part of the input that came from the cache, 0 to 1. */
   cachedShare?: number;
-  /** As the harness works it out. A subscription may cost less. */
+  /** Value at API prices, from the harness. Not what a subscription pays. */
   costUsd?: number;
   sessions?: number;
   tokens?: AgentTokens;
@@ -94,7 +94,7 @@ export type AgentUsageLine = {
   name: string;
   /** Part of the input that came from the cache, 0 to 1. */
   cachedShare?: number;
-  /** As the harness works it out. A subscription may cost less. */
+  /** Value at API prices, from the harness. Not what a subscription pays. */
   costUsd?: number;
   sessions?: number;
   tokens?: AgentTokens;

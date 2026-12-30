@@ -15,7 +15,7 @@ final readonly class AgentUsageDay
 {
     /**
      * @param float|null $cachedShare Part of the input that came from the cache, 0 to 1.
-     * @param float|null $costUsd As the harness works it out. A subscription may cost less.
+     * @param float|null $costUsd Value at API prices, from the harness. Not what a subscription pays.
      */
     public function __construct(
         public string $day,

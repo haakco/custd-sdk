@@ -1,3 +1,4 @@
+import { errorResender } from "./error-resend.js";
 import { SDK_VERSION } from "./version.js";
 /** Reads server error capture defaults from CUSTD_ERROR_WRITE_KEY and CUSTD_API_URL. */
 export function createErrorCaptureConfigFromEnv(overrides = {}) {
@@ -85,7 +86,10 @@ const scrubSecret = /\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|acce
 const scrubDigits = /\d{8,}/gu;
 const repoFramePath = /^(?!.*\.\.)(?:[A-Za-z0-9_.+[\]-]+\/)*[A-Za-z0-9_.+[\]-]{1,128}\.(?:go|[cm]?js|jsx|tsx?|bundle)$/u;
 const repoFolderPath = /^(?!(?:.*\/)?\.{1,2}(?:\/|$))(?:[A-Za-z0-9_.+[\]-]+\/)*[A-Za-z0-9_.+[\]-]+$/u;
-/** Native Custd collector with a refilling 20-event burst bucket. No persisted queue or retries. */
+/**
+ * Native Custd collector with a refilling 20-event burst bucket. A report that got no answer, 429 or 5xx is sent again
+ * in the background, at most three times. Nothing is stored on the device.
+ */
 export class ErrorCaptureClient {
     constructor(config) {
         this.config = config;
@@ -125,7 +129,7 @@ export class ErrorCaptureClient {
         return true;
     }
     /** Always resolves: optional diagnostics never changes the operation that failed. */
-    async captureException(request) {
+    async captureException(request, resend) {
         if (request.userKeyHash !== undefined && !hex64.test(request.userKeyHash)) {
             return { outcome: "rejected" };
         }
@@ -133,10 +137,10 @@ export class ErrorCaptureClient {
         const mechanismType = request.mechanismType !== undefined && browserCaptureMechanismValues.has(request.mechanismType)
             ? request.mechanismType
             : undefined;
-        return this.deliver(() => formatErrorCaptureEvent(request, this.config, exceptionFrames(request.error, repositoryFolder(repoRoot, repoPath))), commit !== undefined && commitSha.test(commit) ? commit : undefined, mechanismType);
+        return this.deliver(() => formatErrorCaptureEvent(request, this.config, exceptionFrames(request.error, repositoryFolder(repoRoot, repoPath))), resend, commit !== undefined && commitSha.test(commit) ? commit : undefined, mechanismType);
     }
     /** Sends an exception-less message event matching Custd's rich error-occurred schema when includeErrorMessage is enabled. */
-    async captureMessage(request) {
+    async captureMessage(request, resend) {
         if (!this.config.includeErrorMessage ||
             !request.message ||
             typeof request.message !== "string" ||
@@ -181,7 +185,7 @@ export class ErrorCaptureClient {
                 event.breadcrumbs = { values: request.breadcrumbs };
             if (request.extra && Object.keys(request.extra).length > 0)
                 event.extra = request.extra;
-            return await this.sendEnvelope(id, event);
+            return await this.sendEnvelope(id, event, resend);
         }
         catch {
             return { outcome: "unavailable" };
@@ -196,7 +200,7 @@ export class ErrorCaptureClient {
      * or an unsafe value is rejected without a request. Its message is scrubbed again, and dropped
      * unless this client has includeErrorMessage.
      */
-    async captureEvent(event) {
+    async captureEvent(event, resend) {
         if (!validErrorCaptureEvent(event))
             return { outcome: "rejected" };
         return this.deliver(() => ({
@@ -204,9 +208,9 @@ export class ErrorCaptureClient {
             message: this.config.includeErrorMessage ? scrubErrorMessage(event.message ?? "") : undefined,
             environment: this.config.environment,
             ...(this.config.release === undefined ? {} : { release: this.config.release }),
-        }));
+        }), resend);
     }
-    async deliver(format, commit, mechanismType) {
+    async deliver(format, resend, commit, mechanismType) {
         if (!this.tryAcquire())
             return { outcome: "limited" };
         try {
@@ -252,7 +256,7 @@ export class ErrorCaptureClient {
                     ],
                 },
             };
-            return await this.sendEnvelope(id, event);
+            return await this.sendEnvelope(id, event, resend);
         }
         catch {
             return { outcome: "unavailable" };
@@ -261,7 +265,7 @@ export class ErrorCaptureClient {
             this.concurrent -= 1;
         }
     }
-    async sendEnvelope(id, event) {
+    async sendEnvelope(id, event, resend) {
         const header = {
             event_id: id,
             dsn: `${this.origin.replace("://", `://${this.config.writeKey}@`)}/api/v1/errors/1`,
@@ -269,20 +273,35 @@ export class ErrorCaptureClient {
         const body = [JSON.stringify(header), '{"type":"event"}', JSON.stringify(event)].join("\n");
         if (new TextEncoder().encode(body).length > maxEnvelopeBytes)
             return { outcome: "limited" };
-        const response = await this.send(`${this.origin}/api/v1/errors/api/1/envelope/`, {
-            method: "POST",
-            body,
-            headers: { "Content-Type": "text/plain" },
-            credentials: "omit",
-            // Workers refuse "error". With "manual" a redirect is not followed, and its answer is not a success.
-            redirect: "manual",
-            referrerPolicy: "no-referrer",
-            signal: AbortSignal.timeout(2000),
-        });
-        return { outcome: response.ok ? "accepted" : "rejected", status: response.status };
+        const post = (isClosing) => this.post(body, isClosing);
+        const answer = await post(false);
+        const { status } = answer;
+        const willResend = errorResender.offer(answer, post, resend) ? { willResend: true } : {};
+        if (status === undefined)
+            return { outcome: "unavailable", ...willResend };
+        return { outcome: status >= 200 && status < 300 ? "accepted" : "rejected", status, ...willResend };
+    }
+    async post(body, keepalive) {
+        try {
+            const response = await this.send(`${this.origin}/api/v1/errors/api/1/envelope/`, {
+                method: "POST",
+                body,
+                headers: { "Content-Type": "text/plain" },
+                credentials: "omit",
+                // Workers refuse "error". With "manual" a redirect is not followed, and its answer is not a success.
+                redirect: "manual",
+                referrerPolicy: "no-referrer",
+                signal: AbortSignal.timeout(2000),
+                ...(keepalive ? { keepalive } : {}),
+            });
+            return { status: response.status, retryAfter: response.headers.get("Retry-After") };
+        }
+        catch {
+            return {};
+        }
     }
 }
-function createOpaqueEventId() {
+export function createOpaqueEventId() {
     if (typeof globalThis.crypto?.randomUUID === "function") {
         return globalThis.crypto.randomUUID().replace(/-/gu, "");
     }

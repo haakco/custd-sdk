@@ -16,6 +16,12 @@ from .shared_types import AdminSite, AdminSiteIngestTarget, BrowserIdentityMode
 # Defaults to cookieless.
 AdminSiteCreateRequestIdentityMode = Literal["cookieless", "extended"]
 
+# Trace key create request signals.
+TraceKeyCreateRequestSignals = Literal["traces", "metrics"]
+
+# Trace key signals.
+TraceKeySignals = Literal["traces", "metrics"]
+
 
 class PublicSiteConfig(TypedDict):
     """Site config response."""
@@ -88,6 +94,66 @@ class AdminSiteWriteKey(TypedDict):
     writeKey: Annotated[str, SECRET]
 
 
+class TraceKey(TypedDict):
+    """Trace key."""
+
+    keyUuid: str
+    siteUuid: str
+    name: str
+    keyPrefix: str
+    enabled: bool
+    createdAt: str
+    updatedAt: str
+    # What the key may send.
+    signals: list[TraceKeySignals]
+    expiresAt: NotRequired[str]
+    revokedAt: NotRequired[str]
+
+
+class TraceKeyCreateRequest(TypedDict):
+    """Trace key create request."""
+
+    # Optional label, for example the server that uses the key.
+    name: NotRequired[str]
+    # What the key may send. Default: traces only.
+    signals: NotRequired[list[TraceKeyCreateRequestSignals]]
+
+
+class TraceKeyCreateResponse(TypedDict):
+    """Trace key create response."""
+
+    key: TraceKey
+    traceKey: Annotated[str, SECRET]
+
+
+class TraceKeyEnabledRequest(TypedDict):
+    """Trace key enabled request."""
+
+    # Omitted means false.
+    enabled: NotRequired[bool]
+
+
+class TraceKeyListResponse(TypedDict):
+    """Trace key list response."""
+
+    keys: list[TraceKey]
+
+
+class TraceKeyRotateRequest(TypedDict):
+    """Trace key rotate request."""
+
+    # Hours the old key still works (default 24, 0 is none). 0 to 168.
+    overlapHours: NotRequired[int]
+
+
+class TraceKeyRotateResponse(TypedDict):
+    """Trace key rotate response."""
+
+    key: TraceKey
+    traceKey: Annotated[str, SECRET]
+    previousKey: TraceKey
+
+
 class SiteAdminClient:
     """Analytics Sites and their write keys."""
 
@@ -132,6 +198,92 @@ class SiteAdminClient:
         """
         return decode(
             AdminSiteWriteKey, send(self._api, "POST", f"/api/v1/admin/sites/{segment(site_uuid)}/rotate-write-key")
+        )
+
+    def create_trace_key(
+        self, site_uuid: str, request: TraceKeyCreateRequest, *, company_slug: str | None = None
+    ) -> TraceKeyCreateResponse:
+        """Create a secret key that can only send traces, and metrics if you choose so, for a Site.
+
+        ``site_uuid``: Site UUID.
+        ``company_slug``: Tenant override for system administrators.
+        """
+        return decode(
+            TraceKeyCreateResponse,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/sites/{segment(site_uuid)}/trace-keys",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
+        )
+
+    def list_trace_keys(self, site_uuid: str, *, company_slug: str | None = None) -> TraceKeyListResponse:
+        """List the trace keys of a Site.
+
+        ``site_uuid``: Site UUID.
+        ``company_slug``: Tenant override for system administrators.
+        """
+        return decode(
+            TraceKeyListResponse,
+            send(
+                self._api, "GET", f"/api/v1/sites/{segment(site_uuid)}/trace-keys", query={"companySlug": company_slug}
+            ),
+        )
+
+    def revoke_trace_key(self, site_uuid: str, key_uuid: str, *, company_slug: str | None = None) -> None:
+        """Revoke a trace key, which stops working within a minute.
+
+        ``site_uuid``: Site UUID.
+        ``key_uuid``: Trace key UUID.
+        ``company_slug``: Tenant override for system administrators.
+        """
+        send(
+            self._api,
+            "DELETE",
+            f"/api/v1/sites/{segment(site_uuid)}/trace-keys/{segment(key_uuid)}",
+            query={"companySlug": company_slug},
+        )
+
+    def set_trace_key_enabled(
+        self, site_uuid: str, key_uuid: str, request: TraceKeyEnabledRequest, *, company_slug: str | None = None
+    ) -> TraceKey:
+        """Enable or disable a trace key.
+
+        ``site_uuid``: Site UUID.
+        ``key_uuid``: Trace key UUID.
+        ``company_slug``: Tenant override for system administrators.
+        """
+        return decode(
+            TraceKey,
+            send(
+                self._api,
+                "PUT",
+                f"/api/v1/sites/{segment(site_uuid)}/trace-keys/{segment(key_uuid)}/enabled",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
+        )
+
+    def rotate_trace_key(
+        self, site_uuid: str, key_uuid: str, request: TraceKeyRotateRequest, *, company_slug: str | None = None
+    ) -> TraceKeyRotateResponse:
+        """Replace a trace key, with an optional overlap period.
+
+        ``site_uuid``: Site UUID.
+        ``key_uuid``: Trace key UUID.
+        ``company_slug``: Tenant override for system administrators.
+        """
+        return decode(
+            TraceKeyRotateResponse,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/sites/{segment(site_uuid)}/trace-keys/{segment(key_uuid)}/rotate",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
         )
 
     def get_public_config(self, site_uuid: str) -> PublicSiteConfig:

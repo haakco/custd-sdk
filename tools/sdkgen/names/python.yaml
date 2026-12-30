@@ -90,6 +90,7 @@ clients:
   campaign_email_delivery: {client: CampaignEmailCalls, file: admin_campaign_email_calls}
   campaign_email_messages: {client: CampaignEmailCalls, file: admin_campaign_email_calls}
   sites: {client: SiteAdminClient, file: admin_sites, body: site}
+  site_trace_keys: {client: SiteAdminClient, file: admin_sites, body: request}
   site_app_links: {client: AdminCalls, file: admin_calls}
   site_config: {client: SiteAdminClient, file: admin_sites}
   site_domains: {client: SiteDomainAdminClient, file: admin_site_domains, body: request}
@@ -1019,6 +1020,11 @@ operations:
   createPurchaseHandoff: {check: storefront_money}
   getTelemetryLogContext: {prepare: log_context}
   rotateSiteMobileErrorKey: {args: [site_uuid, key_uuid, 'body=body?', '*', company_slug], prepare: key_overlap}
+  createSiteTraceKey: {method: create_trace_key}
+  listSiteTraceKeys: {method: list_trace_keys}
+  revokeSiteTraceKey: {method: revoke_trace_key}
+  setSiteTraceKeyEnabled: {method: set_trace_key_enabled}
+  rotateSiteTraceKey: {method: rotate_trace_key}
 
 types:
   admin-api:SiteRegionPlaceStatus: SiteRegionStatus
