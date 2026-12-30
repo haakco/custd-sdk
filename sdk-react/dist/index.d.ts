@@ -45,7 +45,7 @@ export { MeasureNextPanel, type MeasureNextPanelLabels, type MeasureNextPanelPro
 export { ModelCalculator, type ModelCalculatorInput, type ModelCalculatorLabels, type ModelCalculatorProps, type ModelCalculatorRequest, type ModelCalculatorResult, } from "./model-calculator.js";
 export { downloadSummaryCsv } from "./model-csv.js";
 export { ModelEditor, type ModelEditorLabels, type ModelEditorProps } from "./model-editor.js";
-export { formatModelNumber, formatModelValue, type ModelValue, type ModelValueParse, parseModelValue, } from "./model-shorthand.js";
+export { formatModelNumber, formatModelValue, isValidModelQuantityName, type ModelValue, type ModelValueParse, normalizeModelQuantityName, parseModelValue, } from "./model-shorthand.js";
 export { CUSTD_DEFAULT_NOTIFICATION_CHANNELS, type CustdInboxNotification, type CustdInboxPage, type CustdNotificationChannelOption, CustdNotificationInbox, type CustdNotificationInboxHandlers, type CustdNotificationInboxProps, CustdNotificationPreferences, type CustdNotificationPreferencesData, type CustdNotificationPreferencesHandlers, type CustdNotificationPreferencesProps, createNotificationInboxHandlers, createNotificationPreferencesHandlers, } from "./notifications.js";
 export { QuantityHistogram, type QuantityHistogramLabels, type QuantityHistogramProps, } from "./quantity-histogram.js";
 export { SafeMarkdown, type SafeMarkdownProps } from "./safe-markdown.js";

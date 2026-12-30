@@ -1,7 +1,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { APP_MODEL_INPUT_SHAPES, APP_MODEL_QUANTITY_KINDS, APP_MODEL_RANGE_DISTRIBUTIONS, AppItemError, } from "@haakco/custd-sdk/browser";
 import { useEffect, useId, useRef, useState } from "react";
-import { formatModelValue, parseModelValue, rangeDistributionOf } from "./model-shorthand.js";
+import { formatModelValue, isValidModelQuantityName, normalizeModelQuantityName, parseModelValue, rangeDistributionOf, } from "./model-shorthand.js";
 import { SafeMarkdown } from "./safe-markdown.js";
 const DEFAULT_LABELS = {
     title: "Quantities",
@@ -19,11 +19,10 @@ const DEFAULT_LABELS = {
     save: "Save version",
     saving: "Saving…",
     saved: "Saved.",
-    nameInvalid: "Start with a letter or _, then letters, digits or _.",
+    nameInvalid: "Start with a letter or _, then letters, digits, _ or single spaces.",
     nameTaken: "Another quantity has this name.",
     saveFailed: "The version was not saved.",
 };
-const NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 /**
  * Edits a model's quantities in one list: name, value shorthand, unit and a Markdown description
  * shown back safely. Saving sends the whole list as a new version; the server's validation
@@ -135,12 +134,13 @@ function checkRows(rows, labels) {
     const quantities = [];
     for (const row of rows) {
         const rowErrors = {};
-        if (!NAME.test(row.name))
+        const name = normalizeModelQuantityName(row.name);
+        if (!isValidModelQuantityName(name))
             rowErrors.name = labels.nameInvalid;
-        else if (seen.has(row.name))
+        else if (seen.has(name))
             rowErrors.name = labels.nameTaken;
-        seen.add(row.name);
-        const base = { name: row.name, ...optional("unit", row.unit), ...optional("description", row.description) };
+        seen.add(name);
+        const base = { name, ...optional("unit", row.unit), ...optional("description", row.description) };
         if (row.bound) {
             quantities.push({ ...base, kind: APP_MODEL_QUANTITY_KINDS.input, input: row.bound });
         }
@@ -167,7 +167,7 @@ function placeFieldErrors(error, rows) {
     const fieldErrors = error instanceof AppItemError ? (error.problem?.fieldErrors ?? []) : [];
     const placed = {};
     for (const fieldError of fieldErrors) {
-        const row = rows.find((candidate) => candidate.name === fieldError.subject);
+        const row = rows.find((candidate) => normalizeModelQuantityName(candidate.name) === fieldError.subject);
         if (!row)
             continue;
         const slot = fieldError.field === "name" ? "name" : "value";

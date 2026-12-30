@@ -114,7 +114,7 @@ export function ModelCalculator({
       <fieldset>
         <legend>{labels.inputs}</legend>
         {fields.map((field, index) => {
-          const id = `${formId}-${field.quantity.name}`;
+          const id = `${formId}-${index}`;
           const error = errors[field.quantity.name];
           return (
             <div key={field.quantity.name} style={{ display: "grid" }}>
