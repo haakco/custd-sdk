@@ -1030,7 +1030,8 @@ export default { fetch: tracing.wrapFetch(app.fetch) };
 - A request without a name is `unmatched`.
 - `recordQuery(system, sql, durationMs)` adds a query that you timed yourself. The systems are `postgresql`, `mysql`,
   `mariadb`, `sqlite` and `microsoft.sql_server`; for any other one only the time is sent.
-- `runJob(name, work)` records a queued or scheduled job. It is slow from 10 times the limit.
+- `runJob(name, work)` records a queued or scheduled job. It is slow from 10 times the limit. It has failed when it throws,
+  unless BullMQ throws to move the job back to its queue.
 - A sample of all requests is sent (`CUSTD_TRACE_SAMPLE`, 0.01), and every one that failed, reported an error or took
   `CUSTD_TRACE_SLOW_MS` (500) or longer, at most 120 of those a minute. The time ends when a fetch handler returns its
   response, so a body that is streamed after that is not in it.

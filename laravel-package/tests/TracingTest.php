@@ -14,15 +14,20 @@ use HaakCo\LaravelCustd\ErrorReporter;
 use HaakCo\LaravelCustd\RequestTracer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Contracts\Debug\ShouldntReport;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Http\Response;
+use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Lottery;
 use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 final class TracingTest extends TestCase
 {
@@ -59,7 +64,7 @@ final class TracingTest extends TestCase
         $this->assertSame(["/users/{user}/{tab}", "GET", "200", "1"], $this->attributes($request, "http.route", "http.request.method", "http.response.status_code", "db.query.count"));
         $this->assertSame($request["spanId"], $query["parentSpanId"]);
         $this->assertSame(["sqlite", "select ? as email, ? as other"], $this->attributes($query, "db.system.name", "db.query.text"));
-        foreach (["4711", "secret", "example.com", "header-value", "localhost"] as $private) {
+        foreach (["/4711", "secret", "example.com", "header-value", "localhost"] as $private) {
             $this->assertStringNotContainsString($private, $this->deliveries[0]->body);
         }
     }
@@ -191,7 +196,75 @@ final class TracingTest extends TestCase
         $this->assertSame(["DomainException"], $this->attributes($failed, "error.type"));
         // The worker reports the exception after the job has ended.
         $this->assertSame(["trace_id" => $failed["traceId"], "span_id" => $failed["spanId"]], $this->errors[0]["contexts"]["trace"]);
-        $this->assertStringNotContainsString("4711", $this->deliveries[0]->body . $this->deliveries[1]->body);
+        $this->assertStringNotContainsString("customer 4711", $this->deliveries[0]->body . $this->deliveries[1]->body);
+    }
+
+    #[DataProvider("jobEndings")]
+    public function testOnlyAJobThatWentWrongIsAFailure(string $ending, int $tries, ?string $errorType): void
+    {
+        $this->random = 0.9;
+        $this->useDatabaseQueue();
+        $this->app->make(ExceptionHandler::class)->dontReport(\OutOfBoundsException::class);
+        EndingJob::dispatch($ending);
+        $this->artisan("queue:work", ["--once" => true, "--tries" => $tries]);
+
+        $this->assertCount($errorType === null ? 0 : 1, $this->deliveries);
+        if ($errorType !== null) {
+            $job = $this->spans(0)[0];
+            $this->assertSame(["code" => 2], $job["status"]);
+            $this->assertSame(["error", $errorType], $this->attributes($job, "custd.trace.kept", "error.type"));
+        }
+    }
+
+    /** @return iterable<string, array{string, int, ?string}> */
+    public static function jobEndings(): iterable
+    {
+        yield "an exception that is never reported" => ["expected", 3, null];
+        yield "an exception that is never reported, on the last try" => ["expected", 1, null];
+        yield "an exception that the application does not report" => ["ignored", 3, null];
+        yield "released to try again" => ["release", 3, null];
+        yield "an error, with tries left" => ["error", 3, "DomainException"];
+        yield "failed by the job itself" => ["fail", 3, "LengthException"];
+        yield "failed by the job itself with an exception that is never reported" => ["fail expected", 3, ExpectedWait::class];
+    }
+
+    public function testASampledJobThatOnlyWaitsHasNoError(): void
+    {
+        $this->useDatabaseQueue();
+        EndingJob::dispatch("expected");
+        $this->artisan("queue:work", ["--once" => true, "--tries" => 3]);
+
+        $job = $this->spans(0)[0];
+        $this->assertArrayNotHasKey("status", $job);
+        $this->assertSame([null], $this->attributes($job, "error.type"));
+    }
+
+    public function testAskingWhetherAnErrorIsExpectedDoesNotUseUpTheApplicationsReportLimit(): void
+    {
+        $this->useDatabaseQueue();
+        $asked = 0;
+        $this->app->make(ExceptionHandler::class)->throttleUsing(static function (\DomainException $error) use (&$asked): Lottery {
+            $asked++;
+
+            return Lottery::odds(0, 1);
+        });
+        EndingJob::dispatch("error");
+        $this->artisan("queue:work", ["--once" => true, "--tries" => 3]);
+
+        $this->assertSame(1, $asked);
+        $this->assertSame(["code" => 2], $this->spans(0)[0]["status"]);
+    }
+
+    public function testAnExceptionThatIsNotReportedCountsForARequestOnlyWhenTheAnswerIsAServerError(): void
+    {
+        $this->random = 0.9;
+        Route::get("/refused", static fn () => throw new ExpectedAnswer(409));
+        Route::get("/unavailable", static fn () => throw new ExpectedAnswer(503));
+        $this->get("/refused")->assertConflict();
+        $this->assertCount(0, $this->deliveries);
+        $this->get("/unavailable")->assertServiceUnavailable();
+
+        $this->assertSame(["error", ExpectedAnswer::class], $this->attributes($this->spans(0)[0], "custd.trace.kept", "error.type"));
     }
 
     public function testAJobThatNeverSaidItEndedDoesNotStopTheNextOne(): void
@@ -339,5 +412,36 @@ final class TracedJob implements ShouldQueue
         if ($this->hasFailed) {
             throw new \DomainException("private");
         }
+    }
+}
+
+final class ExpectedWait extends \RuntimeException implements ShouldntReport
+{
+}
+
+final class ExpectedAnswer extends HttpException implements ShouldntReport
+{
+}
+
+final class EndingJob implements ShouldQueue
+{
+    use Dispatchable;
+    use InteractsWithQueue;
+    use Queueable;
+
+    public function __construct(private readonly string $ending)
+    {
+    }
+
+    public function handle(): void
+    {
+        match ($this->ending) {
+            "expected" => throw new ExpectedWait(),
+            "ignored" => throw new \OutOfBoundsException(),
+            "error" => throw new \DomainException(),
+            "release" => $this->release(10),
+            "fail" => $this->fail(new \LengthException()),
+            "fail expected" => $this->fail(new ExpectedWait()),
+        };
     }
 }

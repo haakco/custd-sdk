@@ -551,6 +551,8 @@ with tracer.job("SendInvoice"):
 def nightly_import(): ...
 ```
 
+A job that raises has failed, unless it asks Celery, Dramatiq, arq or Huey to try again or to leave it.
+
 | Optional setting | Meaning | Default |
 | --- | --- | --- |
 | `CUSTD_TRACE_SAMPLE` | The part of all requests that is sent, 0 to 1. | `0.01` |

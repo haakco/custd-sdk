@@ -77,6 +77,11 @@ const isObject = (value: unknown): value is object => typeof value === "object" 
 const errorTypeOf = (error: unknown): string =>
   error instanceof Error && /^[A-Za-z_$][A-Za-z0-9_$.]{0,127}$/u.test(error.name) ? error.name : "Error";
 
+/** What a BullMQ job throws when it moved itself back to wait, for a delay, a limit or its children. */
+function isQueueSignal(error: unknown): boolean {
+  return error instanceof Error && error.message.startsWith("bullmq:");
+}
+
 /** The running request or job, or undefined after it has ended. */
 function current(): Running | undefined {
   const running = storage.getStore();
@@ -158,7 +163,7 @@ export class Tracing {
       this.finish(running, () => jobOutcome(name, false), scope.ctx);
       return result;
     } catch (error) {
-      this.finish(running, () => jobOutcome(name, true, errorTypeOf(error)), scope.ctx, error);
+      this.finish(running, () => jobOutcome(name, !isQueueSignal(error), errorTypeOf(error)), scope.ctx, error);
       throw error;
     }
   }

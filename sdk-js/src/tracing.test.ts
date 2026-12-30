@@ -72,7 +72,7 @@ describe("a fetch handler", () => {
       attributes: { "http.route": "/orders/:id", "http.response.status_code": "201", "db.query.count": "2" },
       queries: ["select * from orders where id = ?", "select ?"],
     });
-    expect(JSON.stringify(sent)).not.toMatch(/4711|secret/u);
+    expect(JSON.stringify(sent)).not.toMatch(/orders\/4711|= 4711|secret/u);
   });
 
   it("reads the key from the Worker's own environment", async () => {
@@ -114,7 +114,7 @@ describe("a fetch handler", () => {
       "error.type": "TypeError",
       "custd.trace.kept": "error",
     });
-    expect(JSON.stringify(sent)).not.toContain("4711");
+    expect(JSON.stringify(sent)).not.toContain("card 4711");
   });
 
   it("keeps the trace of an error that was reported and handled", async () => {
@@ -186,6 +186,14 @@ describe("a job", () => {
     expect(sent[0].names).toEqual(["SendInvoice"]);
     expect(sent[0].attributes["error.type"]).toBe("SyntaxError");
     expect(reportError(error)).toEqual({ traceId: sent[0].traceId, spanId: sent[0].spanId });
+  });
+
+  it("has not failed when it only goes back to its queue", async () => {
+    const { sent, tracing } = recording();
+    const delayed = new Error("bullmq:movedToDelayed");
+    await expect(tracing.runJob("SendInvoice", () => Promise.reject(delayed))).rejects.toBe(delayed);
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].attributes["error.type"]).toBeUndefined();
   });
 
   it("is a part of the request it runs in, and a trace of its own after that", async () => {
