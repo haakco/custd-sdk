@@ -1213,16 +1213,15 @@ const (
 
 type AppHostingSiteCopy struct {
 	UUID string `json:"uuid"`
-	// A copy only moves forward. It can be used while ready.
+	// Only moves forward.
 	State     AppHostingSiteCopyState `json:"state"`
 	CreatedAt time.Time               `json:"createdAt"`
 	// When Custd deletes the copy by itself. It cannot be moved.
 	ExpiresAt time.Time `json:"expiresAt"`
 	// The private https address, only while the copy is ready.
-	Address   string     `json:"address,omitempty"`
-	DeletedAt *time.Time `json:"deletedAt,omitempty"`
-	// Why the copy is being or was deleted.
-	Reason AppHostingSiteCopyReason `json:"reason,omitempty"`
+	Address   string                   `json:"address,omitempty"`
+	DeletedAt *time.Time               `json:"deletedAt,omitempty"`
+	Reason    AppHostingSiteCopyReason `json:"reason,omitempty"`
 }
 
 type AppHostingSiteCopyList struct {
@@ -1231,7 +1230,6 @@ type AppHostingSiteCopyList struct {
 	Limit int64 `json:"limit"`
 }
 
-// AppHostingSiteCopyReason: Why the copy is being or was deleted.
 type AppHostingSiteCopyReason string
 
 const (
@@ -1247,7 +1245,7 @@ type AppHostingSiteCopyRequest struct {
 	ExpiresInMinutes *int64 `json:"expiresInMinutes,omitempty"`
 }
 
-// AppHostingSiteCopyState: A copy only moves forward. It can be used while ready.
+// AppHostingSiteCopyState: Only moves forward.
 type AppHostingSiteCopyState string
 
 const (

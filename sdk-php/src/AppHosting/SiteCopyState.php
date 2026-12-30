@@ -7,7 +7,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\AppHosting;
 
 /**
- * A copy only moves forward. It can be used while ready.
+ * Only moves forward.
  * A value Custd adds later still decodes as a plain string.
  */
 final class SiteCopyState

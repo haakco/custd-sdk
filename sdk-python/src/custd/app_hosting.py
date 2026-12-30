@@ -113,12 +113,12 @@ AppHostingServerDeployTrigger = Literal["push", "manual"]
 # App hosting server runtime.
 AppHostingServerRuntime = Literal["dotnet", "go", "laravel", "node", "python", "ruby", "rust"]
 
-# Why the copy is being or was deleted.
+# App hosting site copy reason.
 AppHostingSiteCopyReason = Literal[
     "requested", "expired", "isolation_unavailable", "hosting_refused", "environment_missing"
 ]
 
-# A copy only moves forward. It can be used while ready.
+# Only moves forward.
 AppHostingSiteCopyState = Literal["creating", "protecting", "ready", "deleting", "deleted"]
 
 # App hosting status reason code.
@@ -1248,7 +1248,7 @@ class AppHostingSiteCopy(TypedDict):
     """App hosting site copy."""
 
     uuid: str
-    # A copy only moves forward. It can be used while ready.
+    # Only moves forward.
     state: AppHostingSiteCopyState
     createdAt: str
     # When Custd deletes the copy by itself. It cannot be moved.
@@ -1256,7 +1256,6 @@ class AppHostingSiteCopy(TypedDict):
     # The private https address, only while the copy is ready.
     address: NotRequired[str]
     deletedAt: NotRequired[str]
-    # Why the copy is being or was deleted.
     reason: NotRequired[AppHostingSiteCopyReason]
 
 

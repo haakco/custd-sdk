@@ -1092,7 +1092,7 @@ export type AppHostingServerRuntime = "dotnet" | "go" | "laravel" | "node" | "py
 /** App hosting site copy. */
 export type AppHostingSiteCopy = {
   uuid: string;
-  /** A copy only moves forward. It can be used while ready. */
+  /** Only moves forward. */
   state: AppHostingSiteCopyState;
   createdAt: string;
   /** When Custd deletes the copy by itself. It cannot be moved. */
@@ -1100,7 +1100,6 @@ export type AppHostingSiteCopy = {
   /** The private https address, only while the copy is ready. */
   address?: string;
   deletedAt?: string;
-  /** Why the copy is being or was deleted. */
   reason?: AppHostingSiteCopyReason;
 };
 
@@ -1111,7 +1110,7 @@ export type AppHostingSiteCopyList = {
   limit: number;
 };
 
-/** Why the copy is being or was deleted. */
+/** App hosting site copy reason. */
 export type AppHostingSiteCopyReason =
   | "requested"
   | "expired"
@@ -1125,7 +1124,7 @@ export type AppHostingSiteCopyRequest = {
   expiresInMinutes?: number;
 };
 
-/** A copy only moves forward. It can be used while ready. */
+/** Only moves forward. */
 export type AppHostingSiteCopyState = "creating" | "protecting" | "ready" | "deleting" | "deleted";
 
 /** App hosting status. */

@@ -1,11 +1,11 @@
 {
   "source": {
-    "apiReviewedAt": "2026-12-29",
+    "apiReviewedAt": "2026-12-30",
     "sha256": {
       "accounting-api.openapi.yaml": "8407a94883eb0339cc071d82082b2e53376e49d94e09c4d188b491ac18a0ebe5",
-      "admin-api.openapi.yaml": "c86b5abc7664dd646bfc04a2d6e868bb503d1a2d3a4dc5829d85387ff27c63eb",
+      "admin-api.openapi.yaml": "20d6d2a41485684fdca77e7ce5125cb21d7f8be13b60072cd792499863a25ef7",
       "analytics-api.openapi.yaml": "2a0442a1c9a548a17c0379b7f9a682a47f40b869deb60acf39008c8e4190edeb",
-      "api-operations.json": "83aca268f77b54446dce4f21a863db7067355ef98b153b7accfcf7f4ea051070",
+      "api-operations.json": "dbae9a835d9f3b881df7e9ebe7df5f6bb03db4eb067ab4dcae0c799b5f5abe46",
       "billing.openapi.yaml": "11291625e74c27be4979f01a5d14a212812009bb25e9e3a71e4b84809de421f8",
       "files-api.openapi.yaml": "b29dd7560f47126712058f8e92d921db3ed2867f62249f4a292634c6a0f71590",
       "ingest-api.openapi.yaml": "6840dd56690e2d313805518204a30c7bd48b486ff7efe9cd76da0eab5f6ee5a9",
@@ -20575,6 +20575,38 @@
       "example": "examples/listCompanyWorkflowRuns.json"
     },
     {
+      "id": "workflow-api GET /health/live",
+      "service": "workflow-api",
+      "method": "GET",
+      "path": "/health/live",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
+      "id": "workflow-api GET /health/ready",
+      "service": "workflow-api",
+      "method": "GET",
+      "path": "/health/ready",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
+      "id": "workflow-api GET /healthz",
+      "service": "workflow-api",
+      "method": "GET",
+      "path": "/healthz",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
+      "id": "workflow-api GET /metrics",
+      "service": "workflow-api",
+      "method": "GET",
+      "path": "/metrics",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
       "id": "workflow-api POST /api/v1/reviews/environments/{environmentUuid}/items",
       "service": "workflow-api",
       "method": "POST",
@@ -20692,6 +20724,14 @@
         }
       ],
       "example": "examples/rotateWorkflowSigningSecret.json"
+    },
+    {
+      "id": "workflow-api POST /internal/workflows/removals",
+      "service": "workflow-api",
+      "method": "POST",
+      "path": "/internal/workflows/removals",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
     },
     {
       "id": "workflow-api PUT /api/v1/reviews/environments/{environmentUuid}/types/{typeKey}",

@@ -7,7 +7,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\AppHosting;
 
 /**
- * Why the copy is being or was deleted.
+ * App hosting site copy reason.
  * A value Custd adds later still decodes as a plain string.
  */
 final class SiteCopyReason

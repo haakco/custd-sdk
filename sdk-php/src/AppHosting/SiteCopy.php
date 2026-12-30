@@ -15,9 +15,9 @@ final readonly class SiteCopy
 {
     /**
      * @param string $expiresAt When Custd deletes the copy by itself. It cannot be moved.
-     * @param SiteCopyState::* $state A copy only moves forward. It can be used while ready.
+     * @param SiteCopyState::* $state Only moves forward.
      * @param string|null $address The private https address, only while the copy is ready.
-     * @param SiteCopyReason::*|null $reason Why the copy is being or was deleted.
+     * @param SiteCopyReason::*|null $reason
      */
     public function __construct(
         public string $createdAt,
