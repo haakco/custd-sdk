@@ -34,7 +34,7 @@ class EventCategoryConfigUpdateRequest(TypedDict):
 
     # Omitted means false.
     isAudit: NotRequired[bool]
-    # No effect; retention policies apply instead.
+    # Retention override in days; omit to clear it.
     retentionDays: NotRequired[int | None]
     rollupDimensions: NotRequired[RollupDimensionProfile]
 
@@ -61,7 +61,7 @@ class EventTypeConfigListResponse(TypedDict):
 class EventTypeConfigUpdateRequest(TypedDict):
     """Event type config update request."""
 
-    # No effect; retention policies apply instead.
+    # Retention override in days; omit to clear it.
     retentionDays: NotRequired[int | None]
     rollupDimensions: NotRequired[RollupDimensionProfile]
 

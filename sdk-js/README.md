@@ -969,6 +969,76 @@ the installer does not create a queue, retry, persist, or modify native globals.
 Caught React errors still belong in the application's error boundary. Native OS
 crash capture is not provided by this JavaScript handler.
 
+## Slow pages and queries
+
+Set the secret `CUSTD_TRACE_KEY` (`site_tk_...`) on your server, and slow pages, slow queries and failing routes show in
+Custd under **Logs and traces > Problems**. Without it, or with a malformed one, your code just runs. Import from
+`@haakco/custd-sdk/tracing`, which is for servers: a browser or mobile bundle cannot import it.
+
+Express or Connect:
+
+```ts
+import { createTracing, reportError, traceQuery } from "@haakco/custd-sdk/tracing";
+
+const tracing = createTracing({ serviceName: "orders-api", environment: "production", release: "orders@1.4.0" });
+app.use(tracing.middleware); // first
+
+const sql = "select * from orders where id = $1"; // pg; use "mysql" for mysql2
+const { rows } = await traceQuery("postgresql", sql, () => pool.query(sql, [id]));
+
+app.use((error, _request, _response, next) => {
+  void errors.captureException({ error, ...reportError(error) }); // joins the error to its trace
+  next(error);
+});
+```
+
+Cloudflare Workers, with the `nodejs_als` or `nodejs_compat` compatibility flag:
+
+```ts
+import { createTracing, nameRoute, traceQuery } from "@haakco/custd-sdk/tracing";
+
+const tracing = createTracing({ serviceName: "shop" }); // reads the key from the Worker's own secrets
+
+export default {
+  fetch: tracing.wrapFetch(async (request: Request, env: Env, ctx: ExecutionContext) => {
+    nameRoute("/orders/:id");
+    const sql = "select * from orders where id = ?";
+    const order = await traceQuery("sqlite", sql, () => env.DB.prepare(sql).bind(id).first()); // D1
+    return Response.json(order);
+  }),
+  scheduled: (_event: ScheduledController, env: Env, ctx: ExecutionContext) =>
+    tracing.runJob("Nightly", () => nightly(env), { env, ctx }),
+};
+```
+
+Hono: name each request by its matched route, and wrap the app.
+
+```ts
+import { routePath } from "hono/route";
+
+app.use(async (c, next) => {
+  await next();
+  if (c.res.status !== 404) nameRoute(routePath(c, -1));
+});
+export default { fetch: tracing.wrapFetch(app.fetch) };
+```
+
+- **Name routes by their template, never by the address.** Express gives the template. For a route in a mounted
+  router it does so from version 2.3 of its `router` package, which Express 5 uses. With an older one that route is
+  `unmatched`, as is one in a mounted application or in a router that is mounted twice: call `nameRoute("/orders/:id")`
+  in its handler.
+- A request without a name is `unmatched`.
+- `recordQuery(system, sql, durationMs)` adds a query that you timed yourself. The systems are `postgresql`, `mysql`,
+  `mariadb`, `sqlite` and `microsoft.sql_server`; for any other one only the time is sent.
+- `runJob(name, work)` records a queued or scheduled job. It is slow from 10 times the limit. It has failed when it throws,
+  unless BullMQ throws to move the job back to its queue.
+- A sample of all requests is sent (`CUSTD_TRACE_SAMPLE`, 0.01), and every one that failed, reported an error or took
+  `CUSTD_TRACE_SLOW_MS` (500) or longer, at most 120 of those a minute. The time ends when a fetch handler returns its
+  response, so a body that is streamed after that is not in it.
+- Custd never gets addresses, query values, headers, bodies, users or exception messages. Health checks are left out.
+- A trace is sent once, in the background, with a two-second limit. If that fails it is lost, and nothing is sent for 30
+  seconds. Workers do not promise shared memory, so there this pause and the limit of 120 are best effort.
+
 ## Local development tunneling (`custdctl apps dev`)
 
 Webhook and durable job URLs that target `localhost` are tunneled over the open `custdctl apps dev` WebSocket, so no

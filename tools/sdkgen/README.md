@@ -75,6 +75,8 @@ handwritten:        # Calls that stay by hand, each with its reason. Their types
   give its `file` too, in the entry of one of its operations; it takes its other keys from the operation's area.
   Without a `file`, the call goes in that client's first file.
 - `title` on a client replaces its documentation. The extra keys of a client's file come from its first area there.
+- Rust needs a `feature` on every client: the Cargo feature that compiles its file. A type that several files use
+  compiles with the features of all of them. `features` lists the types that handwritten code of a feature uses.
 - Keys a language adds, such as `flatten` or `namespace`, go in the entry they affect. The shared code ignores
   them; the language module documents them in its names file.
 - The run stops on an unknown area, operation or type, on two methods of one client with one name, and on two
@@ -192,6 +194,7 @@ A model may contain itself through a list.
 
 ## Add an area
 
-1. Give it a client in the names file, and names for what the derived ones would break.
+1. Give it a client in the names file, and names for what the derived ones would break. In Rust also give it a
+   `feature`; a new one goes in `sdk-rust/Cargo.toml` and in `full` there.
 2. Run `just generate-clients --sdk <l>` and export the new client.
 3. Run the SDK's tests, the surface conformance suite included.

@@ -19,7 +19,7 @@ it("issues an account entry for the exact issuer and refuses a different form ac
       expect(request.url).toBe(`${actionUrl}/ticket`);
       expect(await request.json()).toEqual({ applicationOrigin });
       expect(request.headers.get("Authorization")).toBe("Bearer test-token");
-      expect(request.redirect).toBe("error");
+      expect(request.redirect).toBe("manual");
       expect(request.cache).toBe("no-store");
       expect(request.credentials).toBe("omit");
       return Response.json({ actionUrl, ticket });
@@ -139,7 +139,7 @@ describe("current application profile", () => {
       "Bearer test-token-4",
       "Bearer test-token-5",
     ]);
-    expect(calls.every((request) => request.credentials === "omit" && request.redirect === "error")).toBe(true);
+    expect(calls.every((request) => request.credentials === "omit" && request.redirect === "manual")).toBe(true);
     expect(await calls[1]?.json()).toEqual(update);
     expect(await calls[3]?.blob()).toEqual(photo);
   });

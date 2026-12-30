@@ -188,6 +188,42 @@ The SDK rejects plaintext non-local Custd/token URLs. Localhost HTTP is allowed 
   ]);
   ```
 
+## Slow pages and queries
+
+Laravel applications only set `CUSTD_TRACE_KEY`: see the [Laravel package](../laravel-package/README.md#slow-pages-and-queries).
+In other PHP applications, record each request yourself:
+
+```php
+use HaakCo\Custd\Tracing\Client;
+use HaakCo\Custd\Tracing\Config;
+use HaakCo\Custd\Tracing\Outcome;
+
+// Reads CUSTD_TRACE_KEY, CUSTD_TRACE_SAMPLE, CUSTD_TRACE_SLOW_MS and CUSTD_API_URL. Null without a key.
+$config = Config::fromEnv('orders-api', environment: 'production', release: 'orders@1.4.0');
+if ($config !== null) {
+    $traces = new Client($config);
+    $trace = $traces->start($_SERVER['HTTP_TRACEPARENT'] ?? null);
+
+    // After each query, with the time it took. Its values are taken out before anything is sent.
+    $traces->recordQuery($trace, 'postgresql', $sql, $durationMs);
+
+    // When the request ends: the route template, never the address.
+    $delivery = $traces->finish($trace, Outcome::request('GET', '/orders/{order}', 200));
+
+    // After the response is out. Null means that this trace is not one to send.
+    if ($delivery !== null) {
+        $traces->send($delivery);
+    }
+}
+```
+
+A sample of all requests is sent (`CUSTD_TRACE_SAMPLE`, 0.01), and every one that failed, reported an error or took
+`CUSTD_TRACE_SLOW_MS` (500) or longer. `send()` tries once and never throws. After a failure, or a send that took longer than half a second, it sends nothing
+for 30 seconds, because your process waits for each send. Use `Outcome::job()` for a queued job, which is slow from 10 times the limit, and `HealthPath::matches()` to skip
+health checks. When you capture an error, `$traces->reportError($trace)` keeps the trace and gives the `traceId` and
+`spanId` for it. Keep one
+`Client` for the whole process, because it limits how many slow and failed traces are sent each minute.
+
 ## WordPress Plugin
 
 WordPress sites can use the first-party plugin under `wordpress-plugin/`. It

@@ -6,7 +6,7 @@
     "test": "playwright test"
   },
   "devDependencies": {
-    "@haakco/custd-sdk": "^3.219.0",
+    "@haakco/custd-sdk": "^3.221.0",
     "@playwright/test": "^1.66.0",
     "yaml": "^2.8.0"
   }

@@ -1,6 +1,6 @@
 [package]
 name = "custd-sdk"
-version = "3.219.2"
+version = "3.221.1"
 edition = "2024"
 description = "Typed, blocking Custd API client: the Admin, Analytics, ingest and schema-registry routes, app item links and device-code login."
 license = "MIT"
@@ -12,10 +12,46 @@ publish = false
 name = "custd_sdk"
 
 [features]
-default = []
+# Every API area, so an app that names no feature keeps the whole client. An app that sets
+# `default-features = false` and names its areas compiles much less (README.md, "Compile only what you use").
+default = ["full"]
+full = [
+    "accounting",
+    "admin",
+    "app",
+    "app-hosting",
+    "auth-projects",
+    "campaign-email",
+    "commerce",
+    "error-issues",
+    "ingest",
+    "measurement",
+    "native-sign-in",
+    "sites",
+    "support",
+    "telemetry",
+]
+# One feature for each API area. tools/sdkgen/names/rust.yaml says which generated file is in which.
+accounting = []
+admin = []
+app = []
+app-hosting = []
+auth-projects = []
+campaign-email = []
+commerce = []
+error-issues = []
+ingest = ["dep:regex"]
+measurement = []
+# NativeSignIn with the system keychain. Device and browser sign-in need no feature.
+native-sign-in = ["dep:keyring"]
+sites = []
+support = []
+telemetry = []
 # The in-memory FakeCustd, for an app's own tests.
-testing = ["dep:jiff"]
-realtime = ["dep:futures-util", "dep:tokio", "dep:tokio-tungstenite"]
+testing = ["app", "dep:jiff"]
+realtime = ["app", "dep:futures-util", "dep:tokio", "dep:tokio-tungstenite", "tokio/macros", "tokio/net", "tokio/sync", "tokio/time"]
+# Sends slow and failed requests with their queries to Custd. Apps that leave it off compile nothing extra.
+tracing-capture = ["ingest", "dep:tokio", "dep:tower-layer", "dep:tower-service"]
 
 [dependencies]
 base64 = "0.23.1"
@@ -24,14 +60,16 @@ jiff = { version = "1", default-features = false, features = ["std", "tzdb-bundl
 ring = "0.17.14"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
-keyring = { version = "3.6", features = ["apple-native", "windows-native", "async-secret-service", "async-io", "crypto-rust"] }
-tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time"], optional = true }
+keyring = { version = "3.6", features = ["apple-native", "windows-native", "async-secret-service", "async-io", "crypto-rust"], optional = true }
+tokio = { version = "1", default-features = false, features = ["rt"], optional = true }
 tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect", "handshake", "rustls-tls-webpki-roots"], optional = true }
+tower-layer = { version = "0.3", optional = true }
+tower-service = { version = "0.3", optional = true }
 ureq = { version = "3.6.0", default-features = false, features = ["rustls"] }
 url = "2.5.9"
-regex = { version = "1.13.2", default-features = false, features = ["std", "unicode-case", "unicode-perl"] }
+regex = { version = "1.13.2", default-features = false, features = ["std", "unicode-case", "unicode-perl"], optional = true }
 
 [dev-dependencies]
-# Turns the testing feature on for this crate's own tests.
-custd-sdk = { path = ".", features = ["testing"] }
-tokio = { version = "1", features = ["test-util"] }
+# Turns these features on for this crate's own tests.
+custd-sdk = { path = ".", features = ["testing", "tracing-capture"] }
+tokio = { version = "1", features = ["rt", "test-util"] }

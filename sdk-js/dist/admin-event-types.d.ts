@@ -17,7 +17,7 @@ export type EventCategoryConfigListResponse = {
 export type EventCategoryConfigUpdateRequest = {
     /** Omitted means false. */
     isAudit?: boolean;
-    /** No effect; retention policies apply instead. */
+    /** Retention override in days; omit to clear it. */
     retentionDays?: number | null;
     rollupDimensions?: EventRollupDimensionProfile;
 };
@@ -38,7 +38,7 @@ export type EventTypeConfigListResponse = {
 };
 /** Event type config update request. */
 export type EventTypeConfigUpdateRequest = {
-    /** No effect; retention policies apply instead. */
+    /** Retention override in days; omit to clear it. */
     retentionDays?: number | null;
     rollupDimensions?: EventRollupDimensionProfile;
 };

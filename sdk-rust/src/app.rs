@@ -14,7 +14,8 @@ use crate::app_steps_2_to_6::{
     AppWebhooksClient, EntitlementCache,
 };
 use crate::application_token_verifier::{ApplicationTokenVerifier, ApplicationTokenVerifierConfig};
-use crate::client::CustdClient;
+use crate::client::{CustdClient, decode, execute, json_request};
+use crate::transport::{Method, is_secure_or_local_http};
 use crate::wire::null_as_empty;
 use crate::{
     AppAuditEventBatch, AppFileDownload, AppFileDownloadQuery, AppFileGrant, AppFileGrantRequest,
@@ -40,13 +41,6 @@ use crate::{
 pub const APP_ITEM_KIND_MEASUREMENT_PROJECT: &str = "measurement_project";
 pub const APP_ITEM_KIND_LINK_COLLECTION: &str = "link_collection";
 pub const APP_ITEM_KIND_UNCERTAINTY_MODEL: &str = "uncertainty_model";
-
-/// A read that may be answered from the caller's copy.
-#[derive(Debug, Clone)]
-pub enum Conditional<T> {
-    Modified { etag: Option<String>, value: T },
-    NotModified,
-}
 
 /// Options for a read: `item` reads one entry of a presented link collection; `if_none_match`
 /// is the ETag of the last read.
@@ -222,6 +216,57 @@ pub struct AppClient {
     issuer: Option<String>,
     application_audience: Option<String>,
     entitlements_cache: EntitlementCache,
+}
+
+impl CustdClient {
+    /// Returns an [`AppClient`] façade grouping the server-side application capabilities
+    /// (`files`, `notifications`, `realtime`, `processing`, `audit`, `usage`, authority checks,
+    /// and offline token `verifier`).
+    pub fn app(&self) -> AppClient {
+        AppClient::new(self.clone())
+    }
+
+    /// Checks current online authority for an application access token (`POST /oauth/authority-check`).
+    ///
+    /// Uses ONLY the supplied application access token as the `Authorization: Bearer` credential.
+    /// Never mints or forwards this client's machine or static token.
+    pub fn check_application_authority(
+        &self,
+        request: &ApplicationAuthorityRequest,
+    ) -> Result<ApplicationAuthorityDecision> {
+        if request.access_token.trim().is_empty() {
+            return Err(Error::InvalidInput(
+                "application access token is required".to_owned(),
+            ));
+        }
+        if !is_secure_or_local_http(self.base_url()) {
+            return Err(Error::InvalidInput(
+                "base URL must use https unless it targets localhost".to_owned(),
+            ));
+        }
+
+        let headers = vec![("Authorization", format!("Bearer {}", request.access_token))];
+        let http_request = json_request(
+            Method::Post,
+            format!("{}/oauth/authority-check", self.base_url()),
+            headers,
+            Some(request),
+        )?;
+        let response = execute(self.transport.as_ref(), &http_request)?;
+
+        #[derive(Deserialize)]
+        struct WireAuthorityDecision {
+            authorized: Option<bool>,
+            reason: Option<String>,
+        }
+        let wire: WireAuthorityDecision = decode(&response.body)?;
+        let (Some(authorized), Some(reason)) = (wire.authorized, wire.reason) else {
+            return Err(Error::InvalidResponse(
+                "application authority decision requires authorized and reason".to_owned(),
+            ));
+        };
+        Ok(ApplicationAuthorityDecision { authorized, reason })
+    }
 }
 
 impl AppClient {

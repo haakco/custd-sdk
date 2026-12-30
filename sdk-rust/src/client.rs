@@ -9,7 +9,6 @@ use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::app::{AppClient, ApplicationAuthorityDecision, ApplicationAuthorityRequest};
 use crate::transport::{
     HttpRequest, HttpResponse, HttpStream, Method, Transport, UreqTransport, form_body,
     is_secure_or_local_http, percent_encode,
@@ -51,6 +50,13 @@ const OAUTH_TOKEN_REFRESH_LEEWAY: Duration = Duration::from_secs(30);
 const DEFAULT_OAUTH_TOKEN_EXPIRES_IN_SECS: u64 = 300;
 
 type InstantClock = Arc<dyn Fn() -> Instant + Send + Sync>;
+
+/// A read that may be answered from the caller's copy.
+#[derive(Debug, Clone)]
+pub enum Conditional<T> {
+    Modified { etag: Option<String>, value: T },
+    NotModified,
+}
 
 /// OAuth2 `client_credentials` configuration used by a server to authenticate with Custd.
 #[derive(Clone, PartialEq, Eq)]
@@ -394,13 +400,6 @@ impl CustdClient {
             .map(|env| env.environment_id.as_str())
     }
 
-    /// Returns an [`AppClient`] façade grouping the server-side application capabilities
-    /// (`files`, `notifications`, `realtime`, `processing`, `audit`, `usage`, authority checks,
-    /// and offline token `verifier`).
-    pub fn app(&self) -> AppClient {
-        AppClient::new(self.clone())
-    }
-
     /// Names the client company a system administrator acts for. Billing calls send it as the
     /// `companySlug` query, except the capacity offer call, which acts for no other company. The
     /// ingest cleanup-job routes read the tenant only from `X-Custd-Effective-Company`, and the
@@ -424,48 +423,6 @@ impl CustdClient {
 
     pub(crate) fn owning_user(&self) -> Option<&str> {
         self.owning_user.as_deref()
-    }
-
-    /// Checks current online authority for an application access token (`POST /oauth/authority-check`).
-    ///
-    /// Uses ONLY the supplied application access token as the `Authorization: Bearer` credential.
-    /// Never mints or forwards this client's machine or static token.
-    pub fn check_application_authority(
-        &self,
-        request: &ApplicationAuthorityRequest,
-    ) -> Result<ApplicationAuthorityDecision> {
-        if request.access_token.trim().is_empty() {
-            return Err(Error::InvalidInput(
-                "application access token is required".to_owned(),
-            ));
-        }
-        if !is_secure_or_local_http(&self.base_url) {
-            return Err(Error::InvalidInput(
-                "base URL must use https unless it targets localhost".to_owned(),
-            ));
-        }
-
-        let headers = vec![("Authorization", format!("Bearer {}", request.access_token))];
-        let http_request = json_request(
-            Method::Post,
-            format!("{}/oauth/authority-check", self.base_url),
-            headers,
-            Some(request),
-        )?;
-        let response = execute(self.transport.as_ref(), &http_request)?;
-
-        #[derive(Deserialize)]
-        struct WireAuthorityDecision {
-            authorized: Option<bool>,
-            reason: Option<String>,
-        }
-        let wire: WireAuthorityDecision = decode(&response.body)?;
-        let (Some(authorized), Some(reason)) = (wire.authorized, wire.reason) else {
-            return Err(Error::InvalidResponse(
-                "application authority decision requires authorized and reason".to_owned(),
-            ));
-        };
-        Ok(ApplicationAuthorityDecision { authorized, reason })
     }
 
     /// Fetches a public (unauthenticated) path through this client's transport, for example

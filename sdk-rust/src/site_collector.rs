@@ -21,7 +21,7 @@ use crate::{
 
 const WRITE_KEY_PREFIX: &str = "site_pk_";
 const DEFAULT_CUSTD_API_URL: &str = "https://api.custd.com";
-const DEFAULT_ENVIRONMENT: &str = "production";
+pub(crate) const DEFAULT_ENVIRONMENT: &str = "production";
 const ERROR_ENVELOPE_PATH: &str = "/api/v1/errors/api/1/envelope/";
 const ERROR_CAPTURE_MAX_CAPTURES: f64 = 20.0;
 const ERROR_CAPTURE_DEFAULT_REFILL_PER_MINUTE: u32 = 20;
@@ -383,14 +383,14 @@ impl fmt::Debug for SiteCollector {
     }
 }
 
-fn is_lower_hex(value: &str, length: usize) -> bool {
+pub(crate) fn is_lower_hex(value: &str, length: usize) -> bool {
     value.len() == length
         && value
             .bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-fn is_key_char(b: u8) -> bool {
+pub(crate) fn is_key_char(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_' || b == b'-'
 }
 

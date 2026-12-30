@@ -473,6 +473,102 @@ null list always comes back as `[]`.
   opens that owner's session and `SiteAIOwnerClient` reads and changes its settings and
   consent (`custd.site_ai_owner`).
 
+## Slow pages and queries
+
+Set one secret on the server, `CUSTD_TRACE_KEY=site_tk_...`, and wrap the application. Slow pages, slow queries and failing
+routes then show in Custd under **Logs and traces > Problems**. Without a key nothing is recorded. Never put the key in a
+browser or a mobile app.
+
+```python
+from custd import TraceASGIMiddleware, Tracer, TraceWSGIMiddleware
+
+tracer = Tracer.from_env("orders-api", release="orders@1.4.0")  # one for the whole process
+
+app.add_middleware(TraceASGIMiddleware, tracer=tracer)  # FastAPI and Starlette
+app.wsgi_app = TraceWSGIMiddleware(app.wsgi_app, tracer)  # Flask
+application = TraceWSGIMiddleware(get_wsgi_application(), tracer)  # Django, or TraceASGIMiddleware
+```
+
+Django does not tell a middleware around it which route matched, so also add
+`"custd.tracing_middleware.DjangoTraceRouteMiddleware"` first in `MIDDLEWARE`. In another framework, call
+`set_trace_route("/orders/{order}")` in the request: the template, never the address. The path of a mounted Starlette or
+FastAPI application is not in its routes; `set_trace_route` can add it.
+
+Record queries where they run. Their values are taken out before anything is sent:
+
+```python
+import time
+
+from sqlalchemy import event
+
+from custd import record_trace_query, trace_query
+
+# DB-API
+with trace_query("postgresql", sql):
+    cursor.execute(sql, parameters)
+
+
+# SQLAlchemy; for an asynchronous engine, use engine.sync_engine
+@event.listens_for(engine, "before_cursor_execute")
+def before(conn, cursor, statement, parameters, context, executemany):
+    context.trace_started = time.perf_counter()
+
+
+@event.listens_for(engine, "after_cursor_execute")
+def after(conn, cursor, statement, parameters, context, executemany):
+    record_trace_query(conn.dialect.name, statement, (time.perf_counter() - context.trace_started) * 1000)
+```
+
+For Django, add a wrapper to each new connection, for example in `AppConfig.ready`:
+
+```python
+from django.db.backends.signals import connection_created
+
+from custd import trace_query
+
+
+def run_query(execute, sql, params, many, context):
+    with trace_query(context["connection"].vendor, sql):
+        return execute(sql, params, many, context)
+
+
+def trace_connection(connection, **_):
+    if run_query not in connection.execute_wrappers:
+        connection.execute_wrappers.append(run_query)
+
+
+connection_created.connect(trace_connection, weak=False)
+```
+
+A job is a context manager or a decorator, also for a coroutine function. Its name never holds a value:
+
+```python
+with tracer.job("SendInvoice"):
+    send_invoice(invoice)
+
+
+@tracer.job("nightly_import")
+def nightly_import(): ...
+```
+
+A job that raises has failed, unless it asks Celery, Dramatiq, arq or Huey to try again or to leave it.
+
+| Optional setting | Meaning | Default |
+| --- | --- | --- |
+| `CUSTD_TRACE_SAMPLE` | The part of all requests that is sent, 0 to 1. | `0.01` |
+| `CUSTD_TRACE_SLOW_MS` | Requests that take this long are always sent, and jobs that take 10 times this long. | `500` |
+| `CUSTD_API_URL` | The Custd server. | `https://custd.com` |
+| `CUSTD_ENV` | The environment, when `from_env` is not given one. | `production` |
+
+Requests that failed or reported an error are always sent too, at most 120 slow or failed ones a minute for each process.
+`ErrorCaptureClient.capture_exception` gives an error the ids of the trace it happened in and keeps that trace; for another
+error tracker, `report_trace_error(error)` does the same. Flask handles an exception before a middleware sees it, so report
+it from Flask's `got_request_exception` signal to have its class.
+
+Traces are sent by one background thread that starts in the process that uses it, so a pre-fork server needs no setup. A
+trace that cannot be sent is lost, and after a failure nothing is sent for 30 seconds. A thread that the application
+starts itself has no current trace unless it runs in a copy of the context (`contextvars.copy_context().run`).
+
 ## Machine access and request IDs
 
 `client.admin.machine_access` sets what the company's machine credentials may do per feature

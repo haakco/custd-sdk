@@ -36,6 +36,7 @@ from .ingest_types import (
     MobileErrorReport,
     SendEventsResponse,
 )
+from .tracing import report_trace_error
 from .transport import (
     AdminTransport,
     TransportResult,
@@ -397,8 +398,11 @@ class ErrorCaptureClient:
         """Send one exception's type and code locations, never its arguments or local variables.
 
         ``trace_id`` and ``span_id`` name the W3C trace it happened in, so Custd can show the request that failed. A
-        malformed value is ignored.
+        malformed value is ignored. Without them, an error in a request or job that a ``Tracer`` records gets the
+        ids of that trace, which is then kept.
         """
+        if trace_id is None and (place := report_trace_error(error)):
+            trace_id, span_id = place.trace_id, place.span_id
         name = type(error).__name__
         event = ErrorCaptureEvent(
             platform="python",

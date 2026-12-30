@@ -36,75 +36,134 @@
 //! - [`DeviceLogin`] signs a person in with the RFC 8628 device flow, the same way `custdctl` does.
 //! - [`NativeSignIn`] runs the whole native session for a hosted app's desktop or CLI client:
 //!   discovery, browser or device sign-in, keychain storage, refresh and sign-out.
+//! - The `tracing-capture` feature's `tracing_capture::Tracer` sends an application's slow and failed
+//!   requests, with their queries, to Custd.
 //!
 //! Every call is blocking. Every request reports this release in `X-Custd-Sdk`.
 
+#[cfg(any(feature = "admin", feature = "app"))]
 mod admin_apps;
+#[cfg(feature = "admin")]
+mod admin_downloads;
+#[cfg(feature = "admin")]
 mod admin_users;
 mod api;
 mod api_path;
+#[cfg(feature = "app")]
 mod app;
+#[cfg(feature = "app")]
 mod app_account_entry;
+#[cfg(feature = "app")]
 mod app_alerts;
+#[cfg(feature = "app")]
 mod app_files;
+#[cfg(feature = "app-hosting")]
 mod app_hosting;
+#[cfg(feature = "app")]
 mod app_item_runs;
+#[cfg(feature = "app")]
 mod app_models;
+#[cfg(feature = "app")]
 mod app_processing;
+#[cfg(feature = "app")]
+mod app_profile_photo;
+#[cfg(feature = "app")]
 mod app_realtime;
+#[cfg(feature = "app")]
 mod app_steps_2_to_6;
+#[cfg(feature = "app")]
 mod app_story;
+#[cfg(feature = "app")]
 mod app_user_gateway;
+#[cfg(feature = "app")]
 mod application_token_verifier;
+#[cfg(any(feature = "admin", feature = "app"))]
+mod audit_export;
+#[cfg(feature = "auth-projects")]
 mod auth_domains;
+#[cfg(feature = "auth-projects")]
 mod auth_project_deletion;
+#[cfg(feature = "auth-projects")]
+mod auth_project_uploads;
+#[cfg(feature = "auth-projects")]
 mod auth_takeover;
 mod browser_login;
+#[cfg(feature = "campaign-email")]
 mod campaign_email;
+#[cfg(any(feature = "app-hosting", feature = "measurement"))]
 mod checks;
 mod client;
+#[cfg(feature = "auth-projects")]
 mod company_domains;
 mod custd_signature;
 mod device;
 mod discovery;
+#[cfg(feature = "auth-projects")]
 mod domain_releases;
 mod error;
+#[cfg(feature = "error-issues")]
 mod error_issues;
+#[cfg(feature = "ingest")]
 mod http_endpoint_timing;
+#[cfg(feature = "ingest")]
 mod ingest;
+#[cfg(feature = "admin")]
 mod machine_access;
+#[cfg(feature = "native-sign-in")]
 mod native_sign_in;
+#[cfg(feature = "admin")]
 mod oauth_purposes;
+#[cfg(feature = "app")]
 mod org_db_router;
+#[cfg(feature = "auth-projects")]
 mod protected_domains;
 #[cfg(feature = "realtime")]
 mod realtime;
+#[cfg(any(feature = "app-hosting", feature = "telemetry"))]
 mod resource_usage;
+#[cfg(any(
+    feature = "app-hosting",
+    feature = "ingest",
+    feature = "realtime",
+    feature = "telemetry",
+    feature = "testing"
+))]
 mod rfc3339;
+#[cfg(feature = "sites")]
 mod site_ai_owner;
+#[cfg(feature = "ingest")]
 mod site_collector;
+#[cfg(feature = "sites")]
 mod site_monitor_reports;
+#[cfg(feature = "sites")]
 mod site_status_page;
+#[cfg(feature = "commerce")]
 mod storefront;
+#[cfg(feature = "support")]
 mod support_desk;
+#[cfg(feature = "support")]
 mod support_sorting;
 #[cfg(feature = "testing")]
 pub mod testing;
 #[cfg(feature = "testing")]
 mod testing_steps_2_to_6;
+#[cfg(feature = "tracing-capture")]
+pub mod tracing_capture;
 mod transport;
 mod uploads;
 mod wire;
 
 pub use api::*;
+#[cfg(feature = "app")]
 pub use app::{
     APP_ITEM_KIND_LINK_COLLECTION, APP_ITEM_KIND_MEASUREMENT_PROJECT,
     APP_ITEM_KIND_UNCERTAINTY_MODEL, AppAuditClient, AppClient, AppFilesClient, AppItem,
     AppItemCreate, AppItemCreated, AppItemLink, AppItemLinkRotated, AppItemList, AppItemRead,
     AppItemSummary, AppLinkCollection, AppLinkCollectionEntry, AppMeasurementProjectCreate,
     AppNotificationsClient, AppProcessingClient, AppReadOptions, AppRealtimeClient, AppUsageClient,
-    ApplicationAuthorityDecision, ApplicationAuthorityRequest, Conditional,
+    ApplicationAuthorityDecision, ApplicationAuthorityRequest,
 };
+#[cfg(feature = "app")]
 pub use app_alerts::{
     APP_ALERT_DESTINATION_SLACK, APP_ALERT_DESTINATION_WEBHOOK, APP_ALERT_EMAIL_CHECK_UNAVAILABLE,
     APP_ALERT_LIMIT, APP_ALERT_NO_VERIFIED_EMAIL, APP_ALERT_RULE_DEADLINE_PROBABILITY_BELOW,
@@ -113,6 +172,7 @@ pub use app_alerts::{
     AppAlertRuleSpec, AppAlertSettings, AppAlertSubscription, AppAlertWebhook,
     AppAlertWebhookCreated,
 };
+#[cfg(feature = "app-hosting")]
 pub use app_hosting::{
     APP_HOSTING_BUCKET_NOT_DECLARED_CODE, APP_HOSTING_BUCKET_OBJECT_NOT_FOUND_CODE,
     APP_HOSTING_BUCKET_OPERATION_REFUSED_CODE, APP_HOSTING_BUCKET_RESTORE_NOT_CONFIRMED_CODE,
@@ -129,29 +189,35 @@ pub use app_hosting::{
     APP_HOSTING_NOT_PROVISIONED_CODE, APP_HOSTING_ORG_DB_NOT_READY_CODE,
     APP_HOSTING_REMOVAL_NOT_CONFIRMED_CODE, AppHostingEnvironment,
 };
+#[cfg(feature = "app")]
 pub use app_models::{AppModelRun, AppModelRunRequest, AppUncertaintyModel};
+#[cfg(feature = "app")]
 pub use app_story::{
     AppForecastStory, AppForecastStoryDelivery, AppForecastStoryEstimate,
     AppForecastStoryObservation, AppForecastStoryPercentiles, AppForecastStoryPresentation,
     AppForecastStoryProvenance, AppForecastStorySnapshot, AppForecastStoryTarget,
     AppForecastStoryTrust,
 };
+#[cfg(feature = "app")]
 pub use app_user_gateway::{
     APP_USER_GATEWAY_MAX_BODY_BYTES, APP_USER_GATEWAY_PREFIX, AppUserGateway,
     AppUserGatewayImports, AppUserGatewayRequest, AppUserGatewayResponse, AppUserImportCommitted,
     AppUserImportField, AppUserImportResult, AppUserImportUndone, AppUserImportedRow,
 };
+#[cfg(feature = "app")]
 pub use application_token_verifier::{
     ApplicationPrincipal, ApplicationTokenError, ApplicationTokenVerifier,
     ApplicationTokenVerifierConfig,
 };
 pub use browser_login::BrowserLogin;
 pub use client::{
-    ClientCredentials, CustdClient, CustdEnvironment, ENV_CUSTD_API_AUDIENCE, ENV_CUSTD_API_URL,
-    ENV_CUSTD_APP_CLIENT_ID, ENV_CUSTD_APP_CLIENT_SECRET, ENV_CUSTD_APPLICATION_AUDIENCE,
-    ENV_CUSTD_APPLICATION_NATIVE_AUDIENCE, ENV_CUSTD_ENVIRONMENT_ID, ENV_CUSTD_ERROR_WRITE_KEY,
-    ENV_CUSTD_ISSUER, ENV_CUSTD_TOKEN_URL, ResponseMetadata, record_metadata,
+    ClientCredentials, Conditional, CustdClient, CustdEnvironment, ENV_CUSTD_API_AUDIENCE,
+    ENV_CUSTD_API_URL, ENV_CUSTD_APP_CLIENT_ID, ENV_CUSTD_APP_CLIENT_SECRET,
+    ENV_CUSTD_APPLICATION_AUDIENCE, ENV_CUSTD_APPLICATION_NATIVE_AUDIENCE,
+    ENV_CUSTD_ENVIRONMENT_ID, ENV_CUSTD_ERROR_WRITE_KEY, ENV_CUSTD_ISSUER, ENV_CUSTD_TOKEN_URL,
+    ResponseMetadata, record_metadata,
 };
+#[cfg(feature = "auth-projects")]
 pub use company_domains::{
     COMPANY_DOMAIN_NAME_INVALID_CODE, COMPANY_DOMAIN_NOT_FOUND_CODE,
     COMPANY_DOMAIN_PLATFORM_NAME_CODE, COMPANY_DOMAIN_PROOF_METHOD_DNS,
@@ -175,6 +241,7 @@ pub use device::{
 };
 pub use discovery::{HOSTED_APP_DISCOVERY_PATH, read_hosted_app_discovery};
 pub use error::{ApiError, Error, UnsupportedFakeRoute};
+#[cfg(feature = "ingest")]
 pub use http_endpoint_timing::{
     HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG, HTTP_ENDPOINT_TIMING_MAX_OCCURRED_AT_LENGTH,
     HTTP_ENDPOINT_TIMING_MAX_ROUTE_LENGTH, HTTP_ENDPOINT_TIMING_MAX_SERVICE_LENGTH,
@@ -182,9 +249,11 @@ pub use http_endpoint_timing::{
     HttpEndpointTimingPayload, HttpEndpointTimingStatusClass, sanitize_endpoint_timing_route,
     status_class_from_code,
 };
+#[cfg(feature = "native-sign-in")]
 pub use native_sign_in::{
     KeyringTokenStore, MemoryTokenStore, NativeSignIn, StoredTokens, TokenStore, TokenStoreLock,
 };
+#[cfg(feature = "app")]
 pub use org_db_router::{
     DEFAULT_HOSTING_DATABASE_CREDENTIALS_DIR, DEFAULT_ORG_DB_IDLE_TTL,
     DEFAULT_ORG_DB_REFRESH_INTERVAL, ENV_HOSTING_DATABASE_CREDENTIALS_DIR,
@@ -193,36 +262,49 @@ pub use org_db_router::{
     validate_org_database_key,
 };
 
+#[cfg(any(feature = "admin", feature = "app"))]
 pub use admin_apps::{
     APP_AUDIT_REPLAY_CHANGED_CODE, APP_SERVER_CREDENTIAL_LIMIT_CODE, APP_USAGE_METER_LIMIT_CODE,
 };
+#[cfg(feature = "admin")]
+pub use admin_downloads::{OffboardingDownload, SubjectExportDownload};
+#[cfg(feature = "admin")]
 pub use admin_users::TenantRole;
+#[cfg(feature = "app")]
 pub use app_account_entry::{AppAccountEntry, AppAccountEntryRequest};
+#[cfg(feature = "app")]
 pub use app_files::{
     AppFileDownload, AppFileIdempotencyLookupRequest, AppFileReplaceOptions, AppFileUploadOptions,
     BULK_IMPORT_DEFAULT_CONCURRENCY, BULK_IMPORT_MAX_LOOKUP_KEYS, BulkImportFailure,
     BulkImportItem, BulkImportOptions, BulkImportResult,
 };
+#[cfg(feature = "app")]
 pub use app_item_runs::{
     AppAlertUnsubscribeRequest, AppItemMeasurement, AppItemMeasurementPage, AppItemRun,
     AppItemRunPage, AppItemSettingsRequest, AppModelCalculateRequest, AppModelCalculateResult,
     AppModelInputOverride, AppModelVersionRequest,
 };
+#[cfg(feature = "app")]
 pub use app_processing::{
     ProcessingCsvExportRequest, ProcessingCsvExportResult, ProcessingMergeResult,
     ProcessingMergeStats, ProcessingMergeStrategy, three_way_merge,
 };
+#[cfg(feature = "app")]
 pub use app_realtime::{
     APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT, AppRealtimeChange, AppRealtimeGrant,
     AppRealtimeGrantRequest, AppRealtimeLimits, AppRealtimePublishBatch, AppRealtimePublishResult,
     AppRealtimeState, AppRealtimeStatus, AppRealtimeWindowCounts,
 };
+#[cfg(feature = "app")]
 pub use app_steps_2_to_6::{
     AppApiKeysClient, AppEntitlementsClient, AppFeatureFlagsClient, AppImportsClient,
     AppInboxClient, AppJobsClient, AppPdfClient, AppSearchClient, AppTeamsClient,
     AppWebhooksClient, DURABLE_JOB_IDEMPOTENCY_CONFLICT_CODE, DURABLE_JOB_NOT_CANCELLABLE_CODE,
     DURABLE_JOB_NOT_RETRYABLE_CODE, SIGNING_SECRET_ROTATION_IN_PROGRESS_CODE,
 };
+#[cfg(any(feature = "admin", feature = "app"))]
+pub use audit_export::AuditEventExport;
+#[cfg(feature = "auth-projects")]
 pub use auth_domains::{
     AUTH_DOMAIN_BUSY_CODE, AUTH_DOMAIN_CONFLICT_CODE, AUTH_DOMAIN_IMAGE_OVERRIDE_ACTIVE_CODE,
     AUTH_DOMAIN_IMAGE_OVERRIDE_INVALID_CODE, AUTH_DOMAIN_IMAGE_OVERRIDE_NOT_FOUND_CODE,
@@ -231,15 +313,21 @@ pub use auth_domains::{
     AUTH_DOMAIN_RETIRING_CODE, AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE,
     AUTH_DOMAIN_SLOT_UNINSTALLED_CODE, AUTH_DOMAIN_UNAVAILABLE_CODE, AUTH_DOMAIN_UNVERIFIED_CODE,
 };
+#[cfg(feature = "auth-projects")]
 pub use auth_project_deletion::{
     ENVIRONMENT_HOLDS_DIRECTORY_STORE_CODE, LINKED_SITE_CHANGED_CODE, LOGIN_ADDRESS_HELD_CODE,
     PROJECT_HOLDS_DIRECTORY_STORE_CODE,
 };
+#[cfg(feature = "auth-projects")]
+pub use auth_project_uploads::ClientReleaseFileTarget;
+#[cfg(feature = "auth-projects")]
 pub use auth_takeover::parse_principal_import_csv;
+#[cfg(feature = "campaign-email")]
 pub use campaign_email::{
     CampaignContactCsvExport, CampaignContactCsvImport, CampaignContactCsvImportError,
     CampaignContactCsvRefusal, CampaignMessageArchiveExport,
 };
+#[cfg(feature = "auth-projects")]
 pub use domain_releases::{
     DOMAIN_HOLDERS_UNAVAILABLE_CODE, DOMAIN_HOLDING_IN_USE_DNS_POINTS_HERE,
     DOMAIN_HOLDING_IN_USE_MAIL_ROUTES_HERE, DOMAIN_HOLDING_IN_USE_PEOPLE_SIGN_IN,
@@ -250,8 +338,11 @@ pub use domain_releases::{
     DOMAIN_RELEASE_REASON_REQUIRED_CODE, DOMAIN_RELEASE_UNAVAILABLE_CODE,
     DOMAIN_ROUTE_UNKNOWN_CODE,
 };
+#[cfg(feature = "error-issues")]
 pub use error_issues::ErrorIssueExportDownload;
+#[cfg(feature = "ingest")]
 pub use ingest::{DeviceContext, EventContext, PageContext, RawIngestRequest, RawSourceTarget};
+#[cfg(feature = "admin")]
 pub use machine_access::{
     MACHINE_ACCESS_ALLOWED, MACHINE_ACCESS_AREA_DESTRUCTIVE_JOBS,
     MACHINE_ACCESS_AREA_INGEST_SCHEMAS, MACHINE_ACCESS_AREA_PRIVACY_ERASURE,
@@ -261,9 +352,11 @@ pub use machine_access::{
     MACHINE_ACCESS_DECIDED_BY_MACHINE, MACHINE_ACCESS_DECIDED_BY_SUPPORT_AUTOMATION,
     MACHINE_ACCESS_INHERIT, MACHINE_ACCESS_UNAVAILABLE_CODE,
 };
+#[cfg(feature = "admin")]
 pub use oauth_purposes::{
     OAUTH_PURPOSE_PROTECTED_DOMAINS, OAUTH_PURPOSE_SITE_INSIGHTS, OAUTH_PURPOSE_TELEMETRY,
 };
+#[cfg(feature = "auth-projects")]
 pub use protected_domains::{
     DOMAIN_CHECK_UNAVAILABLE_CODE, DOMAIN_PROTECTED_CODE,
     PROTECTED_DOMAIN_EXCEPTION_NOT_FOUND_CODE, PROTECTED_DOMAIN_NAME_INVALID_CODE,
@@ -275,17 +368,22 @@ pub use realtime::{
     APP_REALTIME_PATH, ChannelChange, RealtimeChannelConfig, RealtimeChannelState,
     RealtimeChannelSubscriber, app_realtime_url,
 };
+#[cfg(any(feature = "app-hosting", feature = "telemetry"))]
 pub use resource_usage::{
     ResourceUsageReading, ResourceUsageStopper, ResourceUsageWatch, watch_resource_usage,
 };
+#[cfg(feature = "sites")]
 pub use site_ai_owner::{SiteAIOwnerSession, redeem_site_ai_owner_handoff};
+#[cfg(feature = "ingest")]
 pub use site_collector::{
     ErrorCaptureEvent, ErrorCaptureFrame, ErrorCaptureMode, SiteCollector, hash_user_key,
     scrub_error_message,
 };
+#[cfg(feature = "sites")]
 pub use site_monitor_reports::{
     SiteMonitorDestination, get_private_uptime_work, submit_private_uptime, submit_site_heartbeat,
 };
+#[cfg(feature = "support")]
 pub use support_desk::{
     AddSupportMailboxSourceRequest, AddSupportMessageRequest, AddSupportStaffNoteRequest,
     AssignSupportTicketRequest, ConnectSupportDeskEnvironmentRequest, CreateSupportDeskRequest,
@@ -318,16 +416,14 @@ pub use support_desk::{
     SupportTicketEmailStaff, SupportTicketEmailStaffMember, SupportTicketLink, SupportTicketViewer,
     UpdateSupportDeskSettingsInput, UpdateSupportMailboxRequest, support_actor_from_sign_in_token,
 };
+#[cfg(feature = "support")]
 pub use support_sorting::{
     ChangeSupportTicketTagsRequest, ListSupportSavedRepliesResponse, ListSupportTagsResponse,
     MergeSupportTicketRequest, RenameSupportTagRequest, SetSupportTicketPriorityRequest,
     SnoozeSupportTicketRequest, SupportDeskTag, SupportSavedReply, SupportSavedReplyRequest,
     SupportTag, SupportTicketRef, SupportTicketTagsResponse,
 };
-pub use uploads::{
-    AuditEventExport, ClientReleaseFileTarget, ImageFile, OffboardingDownload,
-    ReportExportDownload, SubjectExportDownload,
-};
+pub use uploads::{ImageFile, ReportExportDownload};
 
 /// This SDK's released version, taken from `Cargo.toml` (which `scripts/bump-version.sh` moves).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

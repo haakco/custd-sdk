@@ -1,12 +1,17 @@
 //! Checks some generated calls make on their arguments before sending, or on the answer.
 
+#[cfg(feature = "measurement")]
+use crate::MeasurementObservationImport;
+#[cfg(feature = "app-hosting")]
 use crate::{
     AppHostingBucketObjectRestoreRequest, AppHostingBucketVersionQuery,
-    AppHostingDatabaseRestoreRequest, Error, MeasurementObservationImport, Result,
+    AppHostingDatabaseRestoreRequest,
 };
+use crate::{Error, Result};
 
 /// Checks the per-row contract: one result per submitted row, and every accepted row names its
 /// observation. An HTTP 202 alone does not prove the rows were stored.
+#[cfg(feature = "measurement")]
 pub(crate) fn validate_import(
     import: MeasurementObservationImport,
     submitted_rows: usize,
@@ -29,6 +34,7 @@ pub(crate) fn validate_import(
     Ok(import)
 }
 
+#[cfg(feature = "app-hosting")]
 fn given(value: &str, needs: &str) -> Result<()> {
     if value.trim().is_empty() {
         return Err(Error::InvalidInput(format!("app hosting {needs}")));
@@ -36,6 +42,7 @@ fn given(value: &str, needs: &str) -> Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "app-hosting")]
 pub(crate) fn check_confirmation(confirm: &str) -> Result<()> {
     given(
         confirm,
@@ -43,14 +50,17 @@ pub(crate) fn check_confirmation(confirm: &str) -> Result<()> {
     )
 }
 
+#[cfg(feature = "app-hosting")]
 pub(crate) fn check_organisation(organisation_uuid: &str) -> Result<()> {
     given(organisation_uuid, "org database needs an organisation uuid")
 }
 
+#[cfg(feature = "app-hosting")]
 pub(crate) fn check_restore_request(request: &AppHostingDatabaseRestoreRequest) -> Result<()> {
     given(&request.export_id, "database restore needs an export id")
 }
 
+#[cfg(feature = "app-hosting")]
 pub(crate) fn check_bucket_restore_request(
     request: &AppHostingBucketObjectRestoreRequest,
 ) -> Result<()> {
@@ -61,6 +71,7 @@ pub(crate) fn check_bucket_restore_request(
     )
 }
 
+#[cfg(feature = "app-hosting")]
 pub(crate) fn check_bucket_version_query(query: &AppHostingBucketVersionQuery) -> Result<()> {
     if query.limit.is_some_and(|limit| limit < 0) {
         return Err(Error::InvalidInput(
