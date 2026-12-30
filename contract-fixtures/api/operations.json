@@ -4,8 +4,8 @@
     "sha256": {
       "accounting-api.openapi.yaml": "8407a94883eb0339cc071d82082b2e53376e49d94e09c4d188b491ac18a0ebe5",
       "admin-api.openapi.yaml": "20d6d2a41485684fdca77e7ce5125cb21d7f8be13b60072cd792499863a25ef7",
-      "analytics-api.openapi.yaml": "2a0442a1c9a548a17c0379b7f9a682a47f40b869deb60acf39008c8e4190edeb",
-      "api-operations.json": "dbae9a835d9f3b881df7e9ebe7df5f6bb03db4eb067ab4dcae0c799b5f5abe46",
+      "analytics-api.openapi.yaml": "9ea9ede9d8c9c8959ab6e34ebacc13e059c858612d42800eedc07a18aa9c9e9b",
+      "api-operations.json": "bc631fcfa475e9d8c281afae4913cdebf0d01c84e9e8b6343296f8a7375937b8",
       "billing.openapi.yaml": "11291625e74c27be4979f01a5d14a212812009bb25e9e3a71e4b84809de421f8",
       "files-api.openapi.yaml": "b29dd7560f47126712058f8e92d921db3ed2867f62249f4a292634c6a0f71590",
       "ingest-api.openapi.yaml": "6840dd56690e2d313805518204a30c7bd48b486ff7efe9cd76da0eab5f6ee5a9",
@@ -14,7 +14,7 @@
       "project-secrets.openapi.yaml": "a3d54c8a454788b50cacff0687c4a98ae47b956f2df7fdd7114da2dd76000af6",
       "schema-registry.openapi.yaml": "eb7f1e2cd3ffcca497321ef2f0e1828a61e438bd699be60d0821b0a068e5c20c",
       "support-api.openapi.yaml": "aaa9a4ffd46ab5b1984aae9912347e0e7811370b88ccc1db87dd126569a2ed0d",
-      "workflow-api.openapi.yaml": "e6510f0b63f8b1032dd9ce898630558db46c5107178715e36c40fd6134ca27aa"
+      "workflow-api.openapi.yaml": "d89079d21f0cfe8fd72574ad1981918a905e24f264d4aa0cb26ffe8e0bab3978"
     }
   },
   "operations": [
@@ -12300,6 +12300,14 @@
       "service": "admin-api",
       "method": "POST",
       "path": "/internal/app-hosting/sign-in-origins",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
+      "id": "admin-api POST /internal/app-keys/revocations",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/internal/app-keys/revocations",
       "sdk": "excluded",
       "reason": "infrastructure, debug or private internal transport"
     },

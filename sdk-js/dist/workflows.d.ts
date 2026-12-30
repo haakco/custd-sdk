@@ -19,7 +19,7 @@ export type WorkflowFailure = {
     httpStatus?: number;
 };
 /** Failure code. */
-export type WorkflowFailureCode = "refused" | "no_answer" | "unexpected_status" | "answer_not_understood" | "step_limit_reached" | "repeat_limit_reached";
+export type WorkflowFailureCode = "refused" | "no_answer" | "unexpected_status" | "answer_not_understood" | "step_limit_reached" | "repeat_limit_reached" | "data_unreadable" | "calls_lost";
 /** List company workflow runs status. */
 export type WorkflowRunStatus = "running" | "waiting" | "needs_attention" | "completed" | "cancelled";
 /** List definitions response. */

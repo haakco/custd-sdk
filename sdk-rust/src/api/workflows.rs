@@ -58,6 +58,10 @@ pub enum WorkflowFailureCode {
     StepLimitReached,
     #[serde(rename = "repeat_limit_reached")]
     RepeatLimitReached,
+    #[serde(rename = "data_unreadable")]
+    DataUnreadable,
+    #[serde(rename = "calls_lost")]
+    CallsLost,
 }
 
 impl WorkflowFailureCode {
@@ -70,6 +74,8 @@ impl WorkflowFailureCode {
             Self::AnswerNotUnderstood => "answer_not_understood",
             Self::StepLimitReached => "step_limit_reached",
             Self::RepeatLimitReached => "repeat_limit_reached",
+            Self::DataUnreadable => "data_unreadable",
+            Self::CallsLost => "calls_lost",
         }
     }
 }

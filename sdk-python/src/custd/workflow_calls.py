@@ -15,7 +15,14 @@ from ._wire import (
 
 # Failure code.
 WorkflowFailureCode = Literal[
-    "refused", "no_answer", "unexpected_status", "answer_not_understood", "step_limit_reached", "repeat_limit_reached"
+    "refused",
+    "no_answer",
+    "unexpected_status",
+    "answer_not_understood",
+    "step_limit_reached",
+    "repeat_limit_reached",
+    "data_unreadable",
+    "calls_lost",
 ]
 
 # List company workflow runs status.

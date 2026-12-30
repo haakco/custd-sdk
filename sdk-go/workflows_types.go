@@ -37,6 +37,8 @@ const (
 	WorkflowFailureCodeAnswerNotUnderstood WorkflowFailureCode = "answer_not_understood"
 	WorkflowFailureCodeStepLimitReached    WorkflowFailureCode = "step_limit_reached"
 	WorkflowFailureCodeRepeatLimitReached  WorkflowFailureCode = "repeat_limit_reached"
+	WorkflowFailureCodeDataUnreadable      WorkflowFailureCode = "data_unreadable"
+	WorkflowFailureCodeCallsLost           WorkflowFailureCode = "calls_lost"
 )
 
 // WorkflowRunStatus: List company workflow runs status.

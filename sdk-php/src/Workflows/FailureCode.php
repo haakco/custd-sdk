@@ -18,4 +18,6 @@ final class FailureCode
     public const ANSWER_NOT_UNDERSTOOD = 'answer_not_understood';
     public const STEP_LIMIT_REACHED = 'step_limit_reached';
     public const REPEAT_LIMIT_REACHED = 'repeat_limit_reached';
+    public const DATA_UNREADABLE = 'data_unreadable';
+    public const CALLS_LOST = 'calls_lost';
 }

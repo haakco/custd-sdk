@@ -909,7 +909,7 @@ export type TelemetryTraceSearchRequest = {
   errorsOnly?: boolean;
   /** Start of the window; omitted means 24 hours before to. */
   from?: string;
-  /** A route, or the path of a page: /orders/42 also finds /orders/{id}. */
+  /** Route, page path (/orders/42 finds /orders/{id}) or job name. */
   httpRoute?: string;
   limit?: number;
   minDurationMs?: number;
@@ -929,7 +929,10 @@ export type TelemetryTraceSummary = {
   errorCount: number;
   startTime: string;
   commitSha?: string;
+  environment?: string;
   httpRoute?: string;
+  /** The background job that the trace is one run of. */
+  jobName?: string;
   releaseName?: string;
   siteUuid?: string;
   statusCode?: number;

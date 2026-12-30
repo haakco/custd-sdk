@@ -38,7 +38,9 @@ export type WorkflowFailureCode =
   | "unexpected_status"
   | "answer_not_understood"
   | "step_limit_reached"
-  | "repeat_limit_reached";
+  | "repeat_limit_reached"
+  | "data_unreadable"
+  | "calls_lost";
 
 /** List company workflow runs status. */
 export type WorkflowRunStatus = "running" | "waiting" | "needs_attention" | "completed" | "cancelled";
