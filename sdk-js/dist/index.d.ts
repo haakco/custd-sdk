@@ -55,6 +55,8 @@ import { AppFilesClient } from "./app-files.js";
 import { AppHostingClient } from "./app-hosting.js";
 import { AppNotificationsClient } from "./app-notifications.js";
 import { BackendLifecycleClient } from "./backend-lifecycle.js";
+import { type EventEnvelope } from "./event-envelope.js";
+import { type QueueStorage, type RetryOptions } from "./event-queue.js";
 import { type HttpEndpointTimingInput } from "./http-endpoint-timing.js";
 import { IngestOperationsClient } from "./ingest-operations.js";
 import type { EventResult, IngestProblem, RawIngestResult } from "./ingest-types.js";
@@ -115,59 +117,18 @@ export { BackendLifecycleClient, type BackendLifecycleDownloader, type CompleteO
 export { BrowserSignIn, type BrowserSignInConfig, type BrowserSignInEndpoints, type CustdDiscoveryDocument, type CustdDiscoverySignIn, createSignInCodeChallenge, DEFAULT_SIGN_IN_SCOPES, SIGN_IN_ERROR_CODES, SIGN_IN_STATUSES, type SignInCompletion, type SignInDiscoveryOptions, SignInError, type SignInErrorCode, type SignInRestoreResult, type SignInSession, type SignInStart, type SignInStartOptions, type SignInState, type SignInStatus, type SignInStorage, type SignOutOptions, type SignOutResult, signInConfigFromDiscovery, } from "./browser-sign-in.js";
 export { CUSTD_JOB_SIGNATURE_HEADER, CUSTD_JOB_SIGNATURE_PREVIOUS_HEADER, CUSTD_NOTIFICATION_SIGNATURE_HEADER, CUSTD_NOTIFICATION_TIMESTAMP_HEADER, CUSTD_WEBHOOK_SIGNATURE_HEADER, type CustdNotificationSignatureInput, type CustdSignatureInput, verifyCustdNotificationSignature, verifyCustdSignature, } from "./custd-signature.js";
 export type { CustdDownloadStream } from "./download-stream.js";
+export * from "./event-envelope.js";
+export * from "./event-queue.js";
 export { type CreateEndpointTimingMiddlewareOptions, createEndpointTimingMiddleware, createHttpEndpointTimingEvent, type EndpointTimingMiddlewareRequest, type EndpointTimingMiddlewareResponse, type EndpointTimingTrackClient, HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG, HTTP_ENDPOINT_TIMING_MAX_OCCURRED_AT_LENGTH, HTTP_ENDPOINT_TIMING_MAX_ROUTE_LENGTH, HTTP_ENDPOINT_TIMING_MAX_SERVICE_LENGTH, HTTP_ENDPOINT_TIMING_METHODS, HTTP_ENDPOINT_TIMING_SCHEMA_VERSION, HTTP_ENDPOINT_TIMING_STATUS_CLASSES, type HttpEndpointTimingInput, type HttpEndpointTimingMethod, type HttpEndpointTimingPayload, type HttpEndpointTimingStatusClass, sanitizeEndpointTimingRoute, statusClassFromHttpStatus, } from "./http-endpoint-timing.js";
+export { createMobileAsyncQueueStorage, createMobileFlushTriggers, type MobileAppState, type MobileFlushTriggerOptions, type MobileKeyValueStorage, type MobileNetwork, type MobileNetworkState, type MobileSubscription, } from "./mobile-adapter.js";
+export { createMobileEvent, type MobileEventContext, type MobileEventInput, type MobileNetworkState as MobileEventNetworkState, type MobilePlatform, type MobileSubject, } from "./mobile-context.js";
+export { AsyncEventQueue, type AsyncQueueStorage } from "./mobile-queue.js";
 export { DEFAULT_HOSTING_DATABASE_CREDENTIALS_DIR, DEFAULT_ORG_DB_IDLE_TTL_MS, DEFAULT_ORG_DB_REFRESH_INTERVAL_MS, defaultOrgDBRouterConfig, ENV_HOSTING_DATABASE_CREDENTIALS_DIR, formatOrgDatabaseCredential, ORG_DATABASE_SCHEMA_VERSION, type OrgDatabaseCredential, OrgDatabaseInvalidKeyError, type OrgDatabaseMeta, OrgDatabaseRouterClosedError, OrgDatabaseUnavailableError, OrgDBRouter, type OrgDBRouterConfig, readOrgDatabaseMeta, validateOrgDatabaseKey, } from "./org-db-router.js";
 export { DEFAULT_PARSER_FRAMING_MAX_LINES, DEFAULT_PARSER_FRAMING_MAX_RECORD_BYTES, MAX_PARSER_FRAMING_LINES, MAX_PARSER_FRAMING_RECORD_BYTES, } from "./parsers-checks.js";
 export { classifyReportingData, getReportingViewState, type ReportingDataState, type ReportingQueryState, type ReportingViewState, reportingQueryKey, } from "./reporting-state.js";
 export type { ApiRequester, ApiResponder, AppConditionalRead, CompanyRequestOptions, RequestOptions, ResponseMetadata, } from "./request.js";
 export { checkRuntimeReadiness, type RuntimeReadinessCredentialResult, type RuntimeReadinessOAuthConfig, type RuntimeReadinessOptions, type RuntimeReadinessResult, } from "./runtime-readiness.js";
 export { type AddSupportMailboxSourceRequest, type AddSupportMessageRequest, type AddSupportStaffNoteRequest, type AssignSupportTicketRequest, type ChangeSupportTicketTagsRequest, type ConnectSupportEnvironmentRequest, type CreateSupportDeskRequest, type CreateSupportDeskResponse, type CreateSupportDownloadLinkInput, type CreateSupportMailboxRequest, type CreateSupportTicketLinkRequest, isSupportUnavailableError, type LinkSupportTicketAccountRequest, type ListSupportDesksResponse, type ListSupportEnvironmentsResponse, type ListSupportMailboxesResponse, type ListSupportMessagesResponse, type ListSupportQueueQuery, type ListSupportQueueResponse, type ListSupportRequestersResponse, type ListSupportSavedRepliesResponse, type ListSupportStaffResponse, type ListSupportTagsResponse, type ListSupportTicketsQuery, type MarkSupportTicketReadRequest, type MergeSupportTicketRequest, type MoveSupportTicketMailboxRequest, type OpenSupportStaffTicketRequest, type OpenSupportTicketRequest, type RenameSupportTagRequest, type ReplySupportStaffTicketRequest, type ResolveSupportTicketRequest, type SaveSupportDraftRequest, type ScheduleSupportStaffReplyRequest, type SetSupportTicketPriorityRequest, type SnoozeSupportTicketRequest, SUPPORT_ERROR_CODES, type SupportAccount, type SupportActiveWriter, type SupportActor, type SupportActorUser, type SupportAttachment, SupportClient, type SupportDelivery, type SupportDesk, type SupportDeskEnvironment, type SupportDeskSettings, type SupportDeskStatus, type SupportDeskTag, type SupportDeskUsage, type SupportDownloadLink, SupportEnvironmentClient, type SupportEnvironmentNoticeStaff, type SupportErasureSummary, SupportError, type SupportExport, type SupportExportCounts, type SupportExportManifest, type SupportFairUseCaps, type SupportHeldMailFailure, type SupportHeldReason, type SupportMailbox, type SupportMailboxSource, type SupportOpenHeldMailResponse, type SupportPublicMessage, type SupportPublicTicketDetail, type SupportQueueLiveGrant, type SupportQueueSummary, type SupportReplyRules, type SupportRequesterSummary, type SupportResponseSender, type SupportSavedReply, type SupportSavedReplyRequest, type SupportScheduledReply, type SupportSourceTestResponse, type SupportStaffDraft, type SupportStaffMember, type SupportStaffMessage, type SupportStaffQueueItem, type SupportStaffTicket, type SupportStaffTicketDetail, type SupportStaffTicketEvent, type SupportTag, type SupportTicketEmailStaff, type SupportTicketEmailStaffMember, type SupportTicketLink, type SupportTicketPriority, type SupportTicketRef, type SupportTicketTagsResponse, type SupportTicketViewer, supportActorFromSignInToken, type TestSupportMailboxSourceRequest, type UpdateSupportDeskSettingsInput, type UpdateSupportMailboxRequest, } from "./support.js";
-export type EventContext = {
-    page?: {
-        url?: string;
-        path?: string;
-        title?: string;
-        referrer?: string;
-    };
-    /** Custd refuses an event without a known device type, such as `server`, `desktop` or `mobile`. */
-    device: {
-        type: string;
-        os?: string;
-        browser?: string;
-    };
-    locale?: string;
-    timezone?: string;
-    ip?: string;
-    appVersion?: string;
-    networkState?: "offline" | "online" | "unknown";
-};
-export type EventEnvelope = {
-    eventUuid?: string;
-    eventTypeSlug: string;
-    schemaVersion: string;
-    timestamp: string;
-    sessionId?: string;
-    anonymousId?: string;
-    userUuid?: string | null;
-    /**
-     * Leave it out: Custd uses the credential's own company. A different company is refused.
-     * The client's `actingCompanySlug` does not apply to events.
-     */
-    companySlug?: string;
-    /**
-     * The environment this event came from. One credential serves every
-     * environment, so this is how a preview build, a staging deploy, or a local
-     * machine declares itself without provisioning another credential. It is sent
-     * as the reserved `custd.environment` label, not as a field of its own.
-     */
-    environment?: string;
-    labels?: Record<string, string>;
-    context: EventContext;
-    payload: Record<string, unknown>;
-};
-export { createMobileAsyncQueueStorage, createMobileFlushTriggers, type MobileAppState, type MobileFlushTriggerOptions, type MobileKeyValueStorage, type MobileNetwork, type MobileNetworkState, type MobileSubscription, } from "./mobile-adapter.js";
-export { createMobileEvent, type MobileEventContext, type MobileEventInput, type MobileNetworkState as MobileEventNetworkState, type MobilePlatform, type MobileSubject, } from "./mobile-context.js";
-export { AsyncEventQueue, type AsyncQueueStorage } from "./mobile-queue.js";
 export type DogfoodEventInput = {
     eventTypeSlug: string;
     schemaVersion: string;
@@ -337,13 +298,6 @@ export type CompressionOptions = {
     enabled?: boolean;
     thresholdBytes?: number;
 };
-export type RetryOptions = {
-    maxAttempts?: number;
-    baseDelayMs?: number;
-    maxDelayMs?: number;
-    jitter?: number;
-    retryOnStatuses?: number[];
-};
 export type BatchOptions = {
     maxBatchSize?: number;
     flushIntervalMs?: number;
@@ -355,11 +309,6 @@ export type QueueOptions = {
     flushOnOnline?: boolean;
     flushTriggers?: Array<(flush: () => Promise<void>) => () => void>;
 };
-export type QueueStorage = {
-    load: () => EventEnvelope[];
-    save: (events: EventEnvelope[]) => void;
-    clear: () => void;
-};
 /** A 404 on schema audit: the named tenant does not exist. */
 export declare const SCHEMA_AUDIT_TENANT_NOT_FOUND_CODE = "schema_audit_tenant_not_found";
 /** A 400 on schema audit: the request names no tenantSlug. */
@@ -368,19 +317,6 @@ export type SendTestEventResponse = {
     success: boolean;
     eventUuid: string;
 };
-export declare class MemoryQueueStorage implements QueueStorage {
-    private events;
-    load(): EventEnvelope[];
-    save(events: EventEnvelope[]): void;
-    clear(): void;
-}
-export declare class LocalStorageQueueStorage implements QueueStorage {
-    private key;
-    constructor(key?: string);
-    load(): EventEnvelope[];
-    save(events: EventEnvelope[]): void;
-    clear(): void;
-}
 export declare class CustdClient {
     readonly admin: AdminNamespace;
     readonly app: AppClient;
@@ -554,39 +490,13 @@ declare class ProvisioningNamespace {
     readonly reservations: ProvisioningReservationsNamespace;
     constructor(request: ApiRequester);
 }
-export type PrepareEventMode = "producer" | "browser-cookieless";
-export type PrepareEventOptions = {
-    mode?: PrepareEventMode;
-};
 export declare function redactedProvisionedProducer(credentials: ProvisionedProducerCredentials): RedactedProvisionedProducerCredentials;
-export declare function validateEvent(event: EventEnvelope): void;
-/** Reserved envelope label carrying a declared environment. */
-export declare const environmentLabelKey = "custd.environment";
-/**
- * Checks a declared environment against the contract ingest applies, so a
- * rejected declaration fails locally instead of failing the event at the API.
- */
-export declare function validateEnvironmentValue(value: string): void;
-/**
- * Stamps the effective environment onto the envelope labels. An event-level
- * declaration wins over the client default, and a label the caller set is never
- * overwritten.
- */
-export declare function applyEnvironmentLabel(event: EventEnvelope, clientEnvironment?: string): void;
-export declare function validateBrowserEvent(event: EventEnvelope): void;
 export declare function createDogfoodEvent(input: DogfoodEventInput): EventEnvelope;
-export declare function prepareEvent(event: EventEnvelope, options?: PrepareEventOptions): EventEnvelope;
-export declare class RetryableError extends Error {
-}
 export declare class CustdProblemError extends Error {
     readonly problem?: ProblemDetails;
     readonly failures: EventResult[];
     constructor(message: string, problem?: ProblemDetails, failures?: EventResult[]);
 }
-export declare function normalizeRetryOptions(options?: RetryOptions): Required<RetryOptions>;
-export declare function withRetry<T>(options: Required<RetryOptions>, op: () => Promise<T>): Promise<T>;
-/** Opaque per-event identity, including runtimes without Web Crypto. Not an authentication token. */
-export declare function createEventId(): string;
 export type { AdminAuditExportResponse } from "./admin-audit.js";
 export * from "./admin-auth-project-deletion-constants.js";
 export * from "./admin-auth-project-domains-constants.js";

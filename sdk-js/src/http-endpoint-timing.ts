@@ -1,4 +1,4 @@
-import type { EventEnvelope } from "./index.js";
+import type { EventEnvelope } from "./event-envelope.js";
 
 export const HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG = "http-endpoint-timing";
 export const HTTP_ENDPOINT_TIMING_SCHEMA_VERSION = "1.0.0";

@@ -1,4 +1,4 @@
-import { type QueueStorage, type RetryOptions } from "./index.js";
+import { type QueueStorage, type RetryOptions } from "./event-queue.js";
 import type { BrowserIdentityMode, BrowserSiteConfig } from "./site-config-types.js";
 export type BrowserConsentState = "granted" | "denied";
 /** The page context the tracker derives before any provider runs. */

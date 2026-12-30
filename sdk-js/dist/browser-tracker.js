@@ -1,6 +1,7 @@
 import { startWebVitals } from "./browser-web-vitals.js";
+import { applyEnvironmentLabel, prepareEvent, validateBrowserEvent } from "./event-envelope.js";
+import { LocalStorageQueueStorage, MemoryQueueStorage, normalizeRetryOptions, RetryableError, withRetry, } from "./event-queue.js";
 import { getSiteConfigLists } from "./handwritten-lists.js";
-import { applyEnvironmentLabel, LocalStorageQueueStorage, MemoryQueueStorage, normalizeRetryOptions, prepareEvent, RetryableError, validateBrowserEvent, withRetry, } from "./index.js";
 import { fillLists } from "./request.js";
 import { isLocalHostname } from "./secure-url.js";
 const defaultSchemaVersion = "1.0.0";

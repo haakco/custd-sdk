@@ -204,7 +204,7 @@ wheels = [
 
 [[package]]
 name = "custd-sdk"
-version = "3.219.0"
+version = "3.219.1"
 source = { editable = "." }
 
 [package.optional-dependencies]
