@@ -31,6 +31,8 @@
 //!   changes their tenant's AI settings.
 //! - [`CustdClient`] also manages a project environment's server-side app hosting: its declaration,
 //!   deploys, removal, status, logs and resources, and the Custd GitHub App connection.
+//! - [`CustdClient`] also declares and runs a project environment's durable workflows and app reviews;
+//!   [`WorkflowHandler`] answers the signed calls Custd makes to your app for them.
 //! - [`read_hosted_app_discovery`] reads a hosted app's `/.well-known/custd.json`.
 //! - [`BrowserLogin`] signs in to a hosted application with a configured loopback callback.
 //! - [`DeviceLogin`] signs a person in with the RFC 8628 device flow, the same way `custdctl` does.
@@ -154,6 +156,8 @@ pub mod tracing_capture;
 mod transport;
 mod uploads;
 mod wire;
+#[cfg(feature = "workflows")]
+mod workflow_handler;
 
 pub use api::*;
 #[cfg(feature = "app")]
@@ -232,7 +236,8 @@ pub use company_domains::{
 pub use custd_signature::{
     CUSTD_JOB_SIGNATURE_HEADER, CUSTD_JOB_SIGNATURE_PREVIOUS_HEADER,
     CUSTD_NOTIFICATION_SIGNATURE_HEADER, CUSTD_NOTIFICATION_TIMESTAMP_HEADER,
-    CUSTD_WEBHOOK_SIGNATURE_HEADER, DEFAULT_SIGNATURE_TOLERANCE,
+    CUSTD_WEBHOOK_SIGNATURE_HEADER, CUSTD_WORKFLOW_SIGNATURE_HEADER,
+    CUSTD_WORKFLOW_SIGNATURE_PREVIOUS_HEADER, DEFAULT_SIGNATURE_TOLERANCE,
     verify_custd_notification_signature, verify_custd_notification_signature_at,
     verify_custd_signature, verify_custd_signature_at, verify_custd_signature_with_previous,
     verify_custd_signature_with_previous_at,
@@ -253,7 +258,8 @@ pub use http_endpoint_timing::{
 };
 #[cfg(feature = "native-sign-in")]
 pub use native_sign_in::{
-    KeyringTokenStore, MemoryTokenStore, NativeSignIn, StoredTokens, TokenStore, TokenStoreLock,
+    KeyringTokenStore, MemoryTokenStore, NativeSignIn, NativeSignInOptions, StoredTokens,
+    TokenStore, TokenStoreLock,
 };
 #[cfg(feature = "app")]
 pub use org_db_router::{
@@ -263,6 +269,8 @@ pub use org_db_router::{
     OrgDatabaseCredential, OrgDatabaseMeta, OrgKeyMapper, read_org_database_meta,
     validate_org_database_key,
 };
+#[cfg(feature = "native-sign-in")]
+pub use transport::TrustedRoot;
 
 #[cfg(any(feature = "admin", feature = "app"))]
 pub use admin_apps::{
@@ -435,3 +443,10 @@ pub const SDK_IDENTITY: &str = concat!("rust/", env!("CARGO_PKG_VERSION"));
 
 /// The result of a request, or the error that stopped it.
 pub type Result<T> = std::result::Result<T, Error>;
+#[cfg(feature = "workflows")]
+pub use workflow_handler::{
+    MemoryWorkflowResultStore, ReviewDecisionCall, ReviewDecisionFunction, WORKFLOW_MAX_BODY_BYTES,
+    WorkflowError, WorkflowErrorFunction, WorkflowHandler, WorkflowHandlerConfig, WorkflowProgress,
+    WorkflowRefusal, WorkflowRequest, WorkflowResponse, WorkflowResultStore, WorkflowStepAnswer,
+    WorkflowStepCall, WorkflowStepFunction, WorkflowStepRepeat,
+};

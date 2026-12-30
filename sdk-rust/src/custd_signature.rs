@@ -10,6 +10,10 @@ pub const CUSTD_WEBHOOK_SIGNATURE_HEADER: &str = "X-Custd-Webhook-Signature";
 pub const CUSTD_JOB_SIGNATURE_HEADER: &str = "X-Custd-Job-Signature";
 /// Carries the signature made with the previous durable job secret during rotation.
 pub const CUSTD_JOB_SIGNATURE_PREVIOUS_HEADER: &str = "X-Custd-Job-Signature-Previous";
+/// Carries the signature on a workflow call to your app.
+pub const CUSTD_WORKFLOW_SIGNATURE_HEADER: &str = "X-Custd-Workflow-Signature";
+/// Carries the signature made with the previous workflow secret for 24 hours after a rotation.
+pub const CUSTD_WORKFLOW_SIGNATURE_PREVIOUS_HEADER: &str = "X-Custd-Workflow-Signature-Previous";
 /// Carries the signature on an alert or app notification webhook.
 pub const CUSTD_NOTIFICATION_SIGNATURE_HEADER: &str = "X-Custd-Signature";
 /// Carries the Unix time that the notification signature signs.

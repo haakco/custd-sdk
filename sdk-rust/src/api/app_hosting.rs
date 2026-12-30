@@ -1468,6 +1468,101 @@ pub struct AppHostingServerResources {
     pub memory_limit_mib: Option<i64>,
 }
 
+/// App hosting site copy.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopy {
+    pub uuid: String,
+    /// Only moves forward.
+    pub state: AppHostingSiteCopyState,
+    pub created_at: String,
+    /// When Custd deletes the copy by itself. It cannot be moved.
+    pub expires_at: String,
+    /// The private https address, only while the copy is ready.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deleted_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<AppHostingSiteCopyReason>,
+}
+
+/// App hosting site copy list.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopyList {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub site_copies: Vec<AppHostingSiteCopy>,
+    /// How many copies the company may hold at once, over all its environments.
+    pub limit: i64,
+}
+
+/// App hosting site copy reason.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingSiteCopyReason {
+    #[serde(rename = "requested")]
+    Requested,
+    #[serde(rename = "expired")]
+    Expired,
+    #[serde(rename = "isolation_unavailable")]
+    IsolationUnavailable,
+    #[serde(rename = "hosting_refused")]
+    HostingRefused,
+    #[serde(rename = "environment_missing")]
+    EnvironmentMissing,
+}
+
+impl AppHostingSiteCopyReason {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Requested => "requested",
+            Self::Expired => "expired",
+            Self::IsolationUnavailable => "isolation_unavailable",
+            Self::HostingRefused => "hosting_refused",
+            Self::EnvironmentMissing => "environment_missing",
+        }
+    }
+}
+
+/// App hosting site copy request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopyRequest {
+    /// How long the copy lives.
+    /// 15 to 1440. Default 240.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_in_minutes: Option<i64>,
+}
+
+/// Only moves forward.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingSiteCopyState {
+    #[serde(rename = "creating")]
+    Creating,
+    #[serde(rename = "protecting")]
+    Protecting,
+    #[serde(rename = "ready")]
+    Ready,
+    #[serde(rename = "deleting")]
+    Deleting,
+    #[serde(rename = "deleted")]
+    Deleted,
+}
+
+impl AppHostingSiteCopyState {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Creating => "creating",
+            Self::Protecting => "protecting",
+            Self::Ready => "ready",
+            Self::Deleting => "deleting",
+            Self::Deleted => "deleted",
+        }
+    }
+}
+
 /// App hosting status.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -2421,6 +2516,63 @@ impl CustdClient {
             NO_BODY,
         )
         .map(|_: IgnoredAny| ())
+    }
+
+    /// Create a temporary site copy.
+    pub fn create_app_hosting_site_copy(
+        &self,
+        env: &AppHostingEnvironment,
+        request: &AppHostingSiteCopyRequest,
+    ) -> Result<AppHostingSiteCopy> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// List temporary site copies.
+    pub fn app_hosting_site_copies(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingSiteCopyList> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Read a temporary site copy.
+    pub fn app_hosting_site_copy(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+    ) -> Result<AppHostingSiteCopy> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Delete a temporary site copy.
+    pub fn delete_app_hosting_site_copy(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+    ) -> Result<AppHostingSiteCopy> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?
+        );
+        self.call(Method::Delete, &path, NO_BODY)
     }
 
     /// Read the app's status.

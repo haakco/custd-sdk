@@ -141,6 +141,23 @@ pub(crate) trait Transport: Send + Sync {
     fn stream(&self, request: &HttpRequest) -> Result<HttpStream, TransportError>;
 }
 
+/// A certificate authority of your own, for an HTTPS server that a public one did not sign, such as the fixture in your
+/// tests. It takes the place of the public authorities: a certificate that it did not sign is refused, and so is a
+/// certificate for another host or one that has expired.
+#[cfg(feature = "native-sign-in")]
+#[derive(Debug, Clone)]
+pub struct TrustedRoot(ureq::tls::Certificate<'static>);
+
+#[cfg(feature = "native-sign-in")]
+impl TrustedRoot {
+    /// Reads the first certificate in PEM text.
+    pub fn from_pem(pem: &[u8]) -> crate::Result<Self> {
+        ureq::tls::Certificate::from_pem(pem)
+            .map(Self)
+            .map_err(|error| Error::InvalidInput(format!("read the trusted root: {error}")))
+    }
+}
+
 /// The real transport: ureq with rustls, no redirects, and every status returned as a response.
 pub(crate) struct UreqTransport {
     agent: ureq::Agent,
@@ -152,11 +169,27 @@ impl UreqTransport {
     }
 
     pub fn with_timeout(timeout: Duration) -> Self {
+        Self::with_tls(timeout, ureq::tls::TlsConfig::default())
+    }
+
+    /// Trusts only `root`, or the public authorities without one.
+    #[cfg(feature = "native-sign-in")]
+    pub fn trusting(root: Option<&TrustedRoot>) -> Self {
+        let Some(TrustedRoot(certificate)) = root else {
+            return Self::new();
+        };
+        let roots = ureq::tls::RootCerts::new_with_certs(std::slice::from_ref(certificate));
+        let tls = ureq::tls::TlsConfig::builder().root_certs(roots).build();
+        Self::with_tls(REQUEST_TIMEOUT, tls)
+    }
+
+    fn with_tls(timeout: Duration, tls: ureq::tls::TlsConfig) -> Self {
         let config = ureq::Agent::config_builder()
             .http_status_as_error(false)
             .max_redirects(0)
             .timeout_global(Some(timeout))
             .user_agent(SDK_IDENTITY)
+            .tls_config(tls)
             .build();
         Self {
             agent: ureq::Agent::new_with_config(config),

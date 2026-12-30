@@ -56,6 +56,7 @@ custd-sdk = { git = "https://github.com/haakco/custd-sdk", tag = "v3.221.0", def
 | `sites` | Sites, their domains, checks, monitors, reports, search and AI settings |
 | `support` | Support desks and the company's own tickets |
 | `app-hosting` | Deploys, databases, buckets, secrets and policies of hosted apps |
+| `workflows` | Durable workflows, app reviews and `WorkflowHandler`, which answers their calls |
 | `auth-projects` | Auth projects, directories, principals, company and protected domains |
 | `campaign-email` | Campaigns, contacts, journeys and archived messages |
 | `commerce` | Merchants, partners and storefronts |
@@ -275,6 +276,31 @@ just test-rust   # cargo fmt --check, clippy -D warnings, each feature alone, ca
 
 The crate version is the release version. `scripts/bump-version.sh` moves it, and
 `X-Custd-Sdk: rust/<version>` is derived from it at compile time.
+
+## Test a complete native sign-in
+
+`NativeSignIn` always needs HTTPS and a certificate it can check. A test can run its own HTTPS server and trust that
+server's certificate authority, in place of the public ones:
+
+```rust
+let session = NativeSignIn::open_with(
+    "https://localhost:8443",
+    NativeSignInOptions {
+        store: Arc::new(MemoryTokenStore::default()),
+        trusted_root: Some(TrustedRoot::from_pem(&authority_pem)?),
+    },
+)?;
+```
+
+The certificate must still be signed by that authority, name the host and be in date. Nothing turns the checks off.
+`tests/native_sign_in_https.rs` holds such a server, with browser and device-code sign-ins, refresh and sign-out.
+
+## Durable workflows, app reviews and site copies
+
+`CustdClient` runs durable workflows and asks for reviews (feature `workflows`), and makes temporary copies of a WordPress
+site (feature `app-hosting`). `WorkflowHandler` answers the signed calls
+that Custd makes to your app, and needs a result store in your own database.
+[How to use them](https://github.com/haakco/custd-sdk/blob/main/docs/workflows.md).
 
 ## Local development tunneling (`custdctl apps dev`)
 

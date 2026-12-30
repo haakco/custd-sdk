@@ -291,6 +291,10 @@ operations:
   createPartnerInvitation: {method: create_billing_partner_invitation}
   acceptPartnerInvitation: {method: accept_billing_partner_invitation}
   listReferralReviews: {query: PartnerReferralPageRequest}
+  listCompanyReviews: {query: CompanyReviewListQuery}
+  listCompanyWorkflowRuns: {query: CompanyWorkflowRunListQuery}
+  listReviews: {query: ReviewListQuery}
+  listWorkflowRuns: {query: WorkflowRunListQuery}
   listPartnerSellers: {method: list_billing_partner_sellers, query: BillingPartnerPageRequest}
   recordSellerSettlementPreference: {method: record_partner_settlement_preference}
   recordSellerTaxDisclosure: {method: record_partner_tax_disclosure}

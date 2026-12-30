@@ -26,8 +26,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::browser_login::BrowserLogin;
 use crate::device::{DeviceLogin, DeviceRefreshError, DeviceToken, SystemClock};
-use crate::discovery::read_hosted_app_discovery;
-use crate::transport::{Transport, UreqTransport};
+use crate::discovery::read_with;
+use crate::transport::{Transport, TrustedRoot, UreqTransport};
 use crate::{Error, HostedAppSignIn, HostedNativeSignIn, Result};
 
 const DEFAULT_KEYRING_SERVICE: &str = "custd-sdk";
@@ -263,35 +263,94 @@ impl TokenStore for MemoryTokenStore {
     }
 }
 
+/// How [`NativeSignIn::open_with`] opens a session. The default is what [`NativeSignIn::open`] uses.
+#[derive(Clone)]
+pub struct NativeSignInOptions {
+    /// Where the tokens are kept. The default is the operating system's credential store.
+    pub store: Arc<dyn TokenStore>,
+    /// Trust only this certificate authority, for the app and its sign-in service, in place of the public ones. A test
+    /// can then complete a sign-in against an HTTPS server on the same machine.
+    pub trusted_root: Option<TrustedRoot>,
+}
+
+impl Default for NativeSignInOptions {
+    fn default() -> Self {
+        Self {
+            store: Arc::new(KeyringTokenStore::new()),
+            trusted_root: None,
+        }
+    }
+}
+
+impl fmt::Debug for NativeSignInOptions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("NativeSignInOptions")
+            .field("trusted_root", &self.trusted_root)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A native sign-in session for one hosted app: its published native client plus the store
 /// its tokens live in.
 pub struct NativeSignIn {
     native: HostedNativeSignIn,
     store: Arc<dyn TokenStore>,
+    trusted_root: Option<TrustedRoot>,
 }
 
 impl NativeSignIn {
     /// Reads the app's discovery document at `app_origin` and opens its native sign-in
     /// session with the operating system's credential store.
     pub fn open(app_origin: &str) -> Result<Self> {
-        Self::with_store(app_origin, Arc::new(KeyringTokenStore::new()))
+        Self::open_with(app_origin, NativeSignInOptions::default())
     }
 
     /// Opens the session with an explicit token store (the memory store is for tests and
     /// embeddings that own their storage).
     pub fn with_store(app_origin: &str, store: Arc<dyn TokenStore>) -> Result<Self> {
-        let discovery = read_hosted_app_discovery(app_origin)?;
+        let trusted_root = None;
+        Self::open_with(
+            app_origin,
+            NativeSignInOptions {
+                store,
+                trusted_root,
+            },
+        )
+    }
+
+    /// Opens the session with an explicit token store, trusted certificate authority or both.
+    pub fn open_with(app_origin: &str, options: NativeSignInOptions) -> Result<Self> {
+        let transport = UreqTransport::trusting(options.trusted_root.as_ref());
+        let discovery = read_with(&transport, app_origin)?;
         let native = discovery.native_sign_in.ok_or_else(|| {
             Error::InvalidInput(format!(
                 "the app at {app_origin} has no native sign-in declared"
             ))
         })?;
-        Ok(Self::from_native(native, store))
+        Ok(Self::from_native_with(native, options))
     }
 
     /// Builds the session from an already-read native registration.
     pub fn from_native(native: HostedNativeSignIn, store: Arc<dyn TokenStore>) -> Self {
-        Self { native, store }
+        let trusted_root = None;
+        Self {
+            native,
+            store,
+            trusted_root,
+        }
+    }
+
+    /// [`Self::from_native`] with the options of [`Self::open_with`].
+    pub fn from_native_with(native: HostedNativeSignIn, options: NativeSignInOptions) -> Self {
+        Self {
+            native,
+            store: options.store,
+            trusted_root: options.trusted_root,
+        }
+    }
+
+    fn transport(&self) -> UreqTransport {
+        UreqTransport::trusting(self.trusted_root.as_ref())
     }
 
     /// The published native registration this session signs in with.
@@ -319,7 +378,7 @@ impl NativeSignIn {
     /// the system browser. On a machine with no browser, call
     /// [`Self::sign_in_device`] instead.
     pub fn sign_in(&self, announce_url: impl FnOnce(&str)) -> Result<String> {
-        self.sign_in_with(&UreqTransport::new(), announce_url)
+        self.sign_in_with(&self.transport(), announce_url)
     }
 
     /// Device-code sign-in for machines with no browser: the caller shows the instructions
@@ -328,7 +387,7 @@ impl NativeSignIn {
         &self,
         announce: impl FnOnce(&crate::DeviceInstructions),
     ) -> Result<String> {
-        self.sign_in_device_with(&UreqTransport::new(), &SystemClock, announce)
+        self.sign_in_device_with(&self.transport(), &SystemClock, announce)
     }
 
     fn sign_in_device_with(
@@ -378,7 +437,7 @@ impl NativeSignIn {
     /// The current access token, refreshed first when it is expired or about to be.
     /// Errors when nobody is signed in; call [`Self::sign_in`] then.
     pub fn access_token(&self) -> Result<String> {
-        self.access_token_with(&UreqTransport::new())
+        self.access_token_with(&self.transport())
     }
 
     fn access_token_with(&self, transport: &dyn Transport) -> Result<String> {

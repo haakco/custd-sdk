@@ -159,6 +159,8 @@ mod reporting;
 mod reporting_packs;
 #[cfg(feature = "admin")]
 mod retention;
+#[cfg(feature = "workflows")]
+mod reviews;
 #[cfg(feature = "admin")]
 mod rls;
 #[cfg(feature = "admin")]
@@ -246,6 +248,8 @@ mod usage;
 mod users;
 #[cfg(feature = "measurement")]
 mod workflow_timings;
+#[cfg(feature = "workflows")]
+mod workflows;
 
 pub use account::*;
 #[cfg(feature = "support")]
@@ -401,6 +405,8 @@ pub use reporting::*;
 pub use reporting_packs::*;
 #[cfg(feature = "admin")]
 pub use retention::*;
+#[cfg(feature = "workflows")]
+pub use reviews::*;
 #[cfg(feature = "admin")]
 pub use rls::*;
 #[cfg(feature = "admin")]
@@ -486,3 +492,5 @@ pub use usage::*;
 pub use users::*;
 #[cfg(feature = "measurement")]
 pub use workflow_timings::*;
+#[cfg(feature = "workflows")]
+pub use workflows::*;

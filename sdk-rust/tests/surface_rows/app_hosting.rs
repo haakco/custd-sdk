@@ -30,7 +30,8 @@ use custd_sdk::{
     AppHostingPrivateAccessTargetModeRequest, AppHostingPrivateAccessTargetModeRequestAccessMode,
     AppHostingPrivateAccessTargetModeResult, AppHostingResourceStatus, AppHostingScheduleJobs,
     AppHostingScheduleRunAccepted, AppHostingScheduleRunLog, AppHostingScopedDatabaseRestore,
-    AppHostingSelectedRepository, AppHostingStatus, GetAppHostingPrivateAccessIncludeTls,
+    AppHostingSelectedRepository, AppHostingSiteCopy, AppHostingSiteCopyList,
+    AppHostingSiteCopyRequest, AppHostingStatus, GetAppHostingPrivateAccessIncludeTls,
     ListAppHostingPrivateAccessRequestsStatus, ResourceUsageLive, ResourceUsageRange,
     ResourceUsageReport, ResourceUsageSpeed,
 };
@@ -47,6 +48,7 @@ fn env() -> AppHostingEnvironment {
 
 pub fn rows() -> Vec<Row> {
     let mut rows = limit_export_rows();
+    rows.extend(site_copy_rows());
     rows.extend(domain_rows());
     rows.extend(vec![
         bodiless(
@@ -224,6 +226,48 @@ fn limit_export_rows() -> Vec<Row> {
                     .download_app_hosting_database_export(&env(), "exp-1");
             },
             round_trip::<AppHostingDatabaseExportDownload>,
+        ),
+    ]
+}
+
+fn site_copy_rows() -> Vec<Row> {
+    vec![
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies",
+            |c| {
+                let _ = c.custd.create_app_hosting_site_copy(
+                    &env(),
+                    &AppHostingSiteCopyRequest {
+                        expires_in_minutes: Some(60),
+                    },
+                );
+            },
+            round_trip::<AppHostingSiteCopy>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies",
+            |c| {
+                let _ = c.custd.app_hosting_site_copies(&env());
+            },
+            round_trip::<AppHostingSiteCopyList>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1",
+            |c| {
+                let _ = c.custd.app_hosting_site_copy(&env(), "copy-1");
+            },
+            round_trip::<AppHostingSiteCopy>,
+        ),
+        row(
+            "app-delivery DELETE /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1",
+            |c| {
+                let _ = c.custd.delete_app_hosting_site_copy(&env(), "copy-1");
+            },
+            round_trip::<AppHostingSiteCopy>,
         ),
     ]
 }
