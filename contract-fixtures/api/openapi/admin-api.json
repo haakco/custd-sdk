@@ -57895,7 +57895,7 @@
             "type": "boolean"
           },
           "retentionDays": {
-            "description": "Retention override in days; omit to clear it.",
+            "description": "No effect; retention policies apply instead.",
             "format": "int64",
             "type": [
               "integer",
@@ -58021,7 +58021,7 @@
         "additionalProperties": false,
         "properties": {
           "retentionDays": {
-            "description": "Retention override in days; omit to clear it.",
+            "description": "No effect; retention policies apply instead.",
             "format": "int64",
             "type": [
               "integer",

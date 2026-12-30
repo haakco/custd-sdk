@@ -45,7 +45,7 @@ pub struct EventCategoryConfigUpdateRequest {
     /// Omitted means false.
     #[serde(default)]
     pub is_audit: bool,
-    /// Retention override in days; omit to clear it.
+    /// No effect; retention policies apply instead.
     #[serde(default)]
     pub retention_days: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -85,7 +85,7 @@ pub struct EventTypeConfigListResponse {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EventTypeConfigUpdateRequest {
-    /// Retention override in days; omit to clear it.
+    /// No effect; retention policies apply instead.
     #[serde(default)]
     pub retention_days: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
