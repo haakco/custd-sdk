@@ -45,6 +45,8 @@ return [
         // repository, such as "api", when it is not the repository's own root.
         "repo_root" => base_path(),
         "repo_path" => env("CUSTD_ERROR_REPO_PATH"),
+        // Send a report again through the default queue after no answer, 429 or 5xx. Turn it on when a queue worker runs.
+        "resend" => (bool) env("CUSTD_ERROR_RESEND", false),
     ],
     // Slow page and query tracing is off until a trace key is set. The environment, release and commit are those of "errors".
     "traces" => [

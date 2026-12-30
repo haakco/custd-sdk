@@ -160,6 +160,6 @@ final class Client
             $headers[] = "$name: $value";
         }
 
-        return SingleAttemptPost::send($delivery->url, $delivery->body, $headers, self::CONNECT_TIMEOUT_MS);
+        return SingleAttemptPost::send($delivery->url, $delivery->body, $headers, self::CONNECT_TIMEOUT_MS)->status;
     }
 }
