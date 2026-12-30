@@ -91,6 +91,7 @@ import { ProvisioningReservationsNamespace } from "./provisioning-reservations.j
 import { PublicReadClient } from "./public-reads.js";
 import { ReportingNamespace } from "./reporting.js";
 import type { ApiRequester, ApiResponder, RequestOptions } from "./request.js";
+import { ReviewsClient } from "./reviews.js";
 import { SchemaCalls } from "./schema-calls.js";
 import { isLocalHostname } from "./secure-url.js";
 import type { ProvisionedProducerCredentials } from "./shared-types.js";
@@ -98,6 +99,7 @@ import { redeemSiteAIOwnerHandoff, type SiteAIOwnerSession } from "./site-ai-own
 import { StorefrontClient } from "./storefront.js";
 import { SupportClient } from "./support.js";
 import { SDK_IDENTITY } from "./version.js";
+import { WorkflowsClient } from "./workflows.js";
 
 export {
   PROCESSING_MERGE_STRATEGIES,
@@ -407,6 +409,8 @@ export {
   CUSTD_NOTIFICATION_SIGNATURE_HEADER,
   CUSTD_NOTIFICATION_TIMESTAMP_HEADER,
   CUSTD_WEBHOOK_SIGNATURE_HEADER,
+  CUSTD_WORKFLOW_SIGNATURE_HEADER,
+  CUSTD_WORKFLOW_SIGNATURE_PREVIOUS_HEADER,
   type CustdNotificationSignatureInput,
   type CustdSignatureInput,
   verifyCustdNotificationSignature,
@@ -854,6 +858,8 @@ export class CustdClient {
   public readonly accounting: AccountingClient;
   public readonly projectSecrets: ProjectSecretsClient;
   public readonly support: SupportClient;
+  public readonly reviews: ReviewsClient;
+  public readonly workflows: WorkflowsClient;
   public readonly accountHelp: AccountHelpClient;
   public readonly parsers: ParserClient;
   public readonly measurement: MeasurementClient;
@@ -936,6 +942,8 @@ export class CustdClient {
     this.support = new SupportClient((method, path, body, options, headers) =>
       this.send(`/api/v1${path}`, method, body, options, headers),
     );
+    this.reviews = new ReviewsClient(request, respond);
+    this.workflows = new WorkflowsClient(request, respond);
     this.accountHelp = new AccountHelpClient(request);
     this.parsers = new ParserClient(request);
     this.measurement = new MeasurementClient(request);
@@ -2142,3 +2150,4 @@ export {
 
 export { SiteAIOwnerSession, type SiteAIOwnerTransport } from "./site-ai-owner.js";
 export * from "./site-monitor-reports.js";
+export * from "./workflow-handler.js";

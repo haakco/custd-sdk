@@ -150,6 +150,8 @@ clients:
   app_processing: {client: Admin\AppClient, file: Admin/AppClientOperations, namespace: Admin\App}
   accounting: {client: Accounting\Client, file: Accounting/ClientOperations, namespace: Accounting}
   project_secrets: {client: ProjectSecrets\Client, file: ProjectSecrets/ClientOperations, namespace: ProjectSecrets}
+  workflows: {client: Workflows\Client, file: Workflows/ClientOperations, namespace: Workflows}
+  reviews: {client: Reviews\Client, file: Reviews/ClientOperations, namespace: Reviews}
   schemas: {client: Schemas\Client, file: Schemas/ClientOperations, namespace: Schemas}
   parsers: {client: Parsers\Client, file: Parsers/ClientOperations, namespace: Parsers}
 
@@ -366,6 +368,10 @@ operations:
   requestAppHostingDatabaseExport: {method: requestDatabaseExport, flatten: true, check: {assertSource: [sourceId]}}
   listAppHostingDatabaseExports: {method: databaseExports}
   downloadAppHostingDatabaseExport: {method: downloadDatabaseExport}
+  createAppHostingSiteCopy: {method: createSiteCopy}
+  listAppHostingSiteCopies: {method: siteCopies}
+  getAppHostingSiteCopy: {method: siteCopy}
+  deleteAppHostingSiteCopy: {method: deleteSiteCopy}
   requestAppHostingDatabaseRestore: {method: requestDatabaseRestore}
   getAppHostingDatabaseRestore: {method: databaseRestore}
   ensureAppHostingOrgDatabase: {method: ensureOrgDatabase, flatten: true}
@@ -1001,6 +1007,13 @@ types:
   accounting-api:ListReceivableMatchesResult: Accounting\ReceivableMatchResult
   accounting-api:BankLineDetailState: Accounting\BankLineState
   accounting-api:BankStatementPreviewFormat: Accounting\BankStatementFormat
+  workflow-api:RunDetailStatus: Workflows\RunStatus
+  workflow-api:StepRunKind: Workflows\StepKind
+  workflow-api:ListWorkflowRunsStatus: Workflows\RunStatus
+  workflow-api:ListCompanyWorkflowRunsStatus: Workflows\RunStatus
+  workflow-api:ReviewDetailStatus: Reviews\ReviewStatus
+  workflow-api:ListReviewsStatus: Reviews\ReviewStatus
+  workflow-api:ListCompanyReviewsStatus: Reviews\ReviewStatus
   admin-api:SiteRegionPlaceStatus: Admin\SiteDomain\SiteRegionStatus
   admin-api:SiteRegionCheckProtocol: {name: Admin\SiteDomain\SiteProbeProtocol, values: {http1.1: HTTP1_1, http2: HTTP2, http3: HTTP3}}
   admin-api:SiteRegionRunCheckProtocol: {name: Admin\SiteDomain\SiteProbeProtocol, values: {http1.1: HTTP1_1, http2: HTTP2, http3: HTTP3}}
@@ -1121,6 +1134,11 @@ types:
   admin-api:AppHostingDatabaseExport: AppHosting\DatabaseExport
   admin-api:AppHostingDatabaseExportDownload: AppHosting\DatabaseExportDownload
   admin-api:AppHostingDatabaseExportList: AppHosting\DatabaseExportList
+  admin-api:AppHostingSiteCopy: AppHosting\SiteCopy
+  admin-api:AppHostingSiteCopyList: AppHosting\SiteCopyList
+  admin-api:AppHostingSiteCopyReason: AppHosting\SiteCopyReason
+  admin-api:AppHostingSiteCopyRequest: AppHosting\SiteCopyRequest
+  admin-api:AppHostingSiteCopyState: AppHosting\SiteCopyState
   admin-api:AppHostingDatabaseRestore: AppHosting\DatabaseRestore
   admin-api:AppHostingDatabaseRestoreRequest: {name: AppHosting\DatabaseRestoreRequest, uses: [AppHosting\DatabaseRestoreRequestHelpers], check: assertValid}
   admin-api:AppHostingDatabaseStatus: AppHosting\DatabaseStatus
@@ -2436,3 +2454,5 @@ handwritten:
   downloadFileByGrant: Reads the file and its name from the bytes and headers of the answer.
   exportOrganisationFiles: Reads the archive and its name from the bytes and headers of the answer.
   exportProcessingCSV: Returns raw text/csv bytes (OpenAPI currently describes base64 JSON string).
+  exportWorkflowData: Returns the file as text, one JSON object a line.
+  exportReviews: Returns the file as text, one JSON object a line.

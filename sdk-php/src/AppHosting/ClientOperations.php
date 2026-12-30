@@ -763,6 +763,55 @@ trait ClientOperations
     }
 
     /**
+     * Create a temporary site copy.
+     */
+    public function createSiteCopy(Environment $environment, SiteCopyRequest $request = new SiteCopyRequest()): SiteCopy
+    {
+        return SiteCopy::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * List temporary site copies.
+     */
+    public function siteCopies(Environment $environment): SiteCopyList
+    {
+        return SiteCopyList::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies',
+        ));
+    }
+
+    /**
+     * Read a temporary site copy.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     */
+    public function siteCopy(Environment $environment, string $siteCopyUuid): SiteCopy
+    {
+        return SiteCopy::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid),
+        ));
+    }
+
+    /**
+     * Delete a temporary site copy.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     */
+    public function deleteSiteCopy(Environment $environment, string $siteCopyUuid): SiteCopy
+    {
+        return SiteCopy::fromPayload($this->http->object(
+            'DELETE',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid),
+        ));
+    }
+
+    /**
      * Read the app's status.
      */
     public function status(Environment $environment): Status

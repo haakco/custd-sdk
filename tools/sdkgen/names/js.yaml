@@ -143,6 +143,8 @@ clients:
   app_processing: {client: AuthProjectCalls, file: admin-auth-project-calls}
   accounting: {client: AccountingClient, file: accounting}
   project_secrets: {client: ProjectSecretsClient, file: project-secrets}
+  workflows: {client: WorkflowsClient, file: workflows}
+  reviews: {client: ReviewsClient, file: reviews}
   schemas: {client: SchemaCalls, file: schema-calls}
   parsers: {client: ParserClient, file: parsers}
   ingest: {client: IngestTypes, file: ingest-types, title: "Events and mobile error reports, which other parts of the SDK send."}
@@ -351,6 +353,10 @@ operations:
   restoreAppHostingBucketObject: {prepare: assertBucketRestore}
   requestAppHostingDatabaseExport: {method: requestDatabaseExport, args: [env, body.sourceId, options]}
   downloadAppHostingDatabaseExport: {method: downloadDatabaseExport}
+  createAppHostingSiteCopy: {method: createSiteCopy}
+  listAppHostingSiteCopies: {method: siteCopies}
+  getAppHostingSiteCopy: {method: siteCopy}
+  deleteAppHostingSiteCopy: {method: deleteSiteCopy}
   requestAppHostingDatabaseRestore: {prepare: assertDatabaseRestore}
   ensureAppHostingOrgDatabase: {args: [env, body.organisationUuid, options], prepare: assertOrganisationUuid}
   startAppHostingFleetMigration: {method: startAppHostingOrgDatabaseFleetMigration, args: [env, body.releaseVersion, options]}
@@ -2283,6 +2289,38 @@ types:
   project-secrets:PutSecretRequest: PutProjectSecretRequest
   project-secrets:RevokeBindingResponse: RevokeProjectSecretBindingResponse
   project-secrets:SecretMetadata: ProjectSecretMetadata
+  workflow-api:Definition: WorkflowDefinition
+  workflow-api:ErasureResponse: WorkflowErasureResponse
+  workflow-api:Failure: WorkflowFailure
+  workflow-api:FailureCode: WorkflowFailureCode
+  workflow-api:ListDefinitionsResponse: ListWorkflowDefinitionsResponse
+  workflow-api:ListEnvironmentsResponse: ListWorkflowEnvironmentsResponse
+  workflow-api:ListRunsResponse: ListWorkflowRunsResponse
+  workflow-api:ListStepsResponse: ListWorkflowRunStepsResponse
+  workflow-api:PublishRequest: PublishWorkflowRequest
+  workflow-api:PutSettingsRequest: PutWorkflowSettingsRequest
+  workflow-api:RotateSecretRequest: RotateWorkflowSecretRequest
+  workflow-api:Run: WorkflowRun
+  workflow-api:RunStatus: WorkflowRunStatus
+  workflow-api:RunDetail: WorkflowRunDetail
+  workflow-api:RunDetailStatus: WorkflowRunStatus
+  workflow-api:RunProgress: WorkflowRunProgress
+  workflow-api:SettingsResponse: WorkflowSettings
+  workflow-api:SigningSecretResponse: WorkflowSigningSecret
+  workflow-api:StartRunRequest: StartWorkflowRunRequest
+  workflow-api:StartRunResponse: StartWorkflowRunResponse
+  workflow-api:Step: WorkflowStep
+  workflow-api:StepKind: WorkflowStepKind
+  workflow-api:StepRun: WorkflowStepRun
+  workflow-api:StepRunKind: WorkflowStepKind
+  workflow-api:StepRunState: WorkflowStepState
+  workflow-api:UsageDay: WorkflowUsageDay
+  workflow-api:UsageResponse: WorkflowUsage
+  workflow-api:ListWorkflowRunsStatus: WorkflowRunStatus
+  workflow-api:ListCompanyWorkflowRunsStatus: WorkflowRunStatus
+  workflow-api:ReviewDetailStatus: ReviewStatus
+  workflow-api:ListReviewsStatus: ReviewStatus
+  workflow-api:ListCompanyReviewsStatus: ReviewStatus
   schema-registry:DeleteResponse: ParserDeleteResponse
   schema-registry:DryRunSchemaRequest: SchemaDryRunRequest
   schema-registry:EventSchemaResponse: EventSchemaVersion

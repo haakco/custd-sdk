@@ -1211,6 +1211,53 @@ const (
 	AppHostingServerRuntimeRust    AppHostingServerRuntime = "rust"
 )
 
+type AppHostingSiteCopy struct {
+	UUID string `json:"uuid"`
+	// A copy only moves forward. It can be used while ready.
+	State     AppHostingSiteCopyState `json:"state"`
+	CreatedAt time.Time               `json:"createdAt"`
+	// When Custd deletes the copy by itself. It cannot be moved.
+	ExpiresAt time.Time `json:"expiresAt"`
+	// The private https address, only while the copy is ready.
+	Address   string     `json:"address,omitempty"`
+	DeletedAt *time.Time `json:"deletedAt,omitempty"`
+	// Why the copy is being or was deleted.
+	Reason AppHostingSiteCopyReason `json:"reason,omitempty"`
+}
+
+type AppHostingSiteCopyList struct {
+	SiteCopies []AppHostingSiteCopy `json:"siteCopies"`
+	// How many copies the company may hold at once, over all its environments.
+	Limit int64 `json:"limit"`
+}
+
+// AppHostingSiteCopyReason: Why the copy is being or was deleted.
+type AppHostingSiteCopyReason string
+
+const (
+	AppHostingSiteCopyReasonRequested            AppHostingSiteCopyReason = "requested"
+	AppHostingSiteCopyReasonExpired              AppHostingSiteCopyReason = "expired"
+	AppHostingSiteCopyReasonIsolationUnavailable AppHostingSiteCopyReason = "isolation_unavailable"
+	AppHostingSiteCopyReasonHostingRefused       AppHostingSiteCopyReason = "hosting_refused"
+	AppHostingSiteCopyReasonEnvironmentMissing   AppHostingSiteCopyReason = "environment_missing"
+)
+
+type AppHostingSiteCopyRequest struct {
+	// How long the copy lives. 15 to 1440. Default 240.
+	ExpiresInMinutes *int64 `json:"expiresInMinutes,omitempty"`
+}
+
+// AppHostingSiteCopyState: A copy only moves forward. It can be used while ready.
+type AppHostingSiteCopyState string
+
+const (
+	AppHostingSiteCopyStateCreating   AppHostingSiteCopyState = "creating"
+	AppHostingSiteCopyStateProtecting AppHostingSiteCopyState = "protecting"
+	AppHostingSiteCopyStateReady      AppHostingSiteCopyState = "ready"
+	AppHostingSiteCopyStateDeleting   AppHostingSiteCopyState = "deleting"
+	AppHostingSiteCopyStateDeleted    AppHostingSiteCopyState = "deleted"
+)
+
 type AppHostingStatus struct {
 	State            AppHostingStatusState      `json:"state"`
 	DeclaredRevision int64                      `json:"declaredRevision"`

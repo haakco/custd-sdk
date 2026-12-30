@@ -433,6 +433,22 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/app-hosting/companies/acme/environments/env-1/database-exports/exp-1/download",
         lambda c: c.app_hosting.download_database_export(APP_HOSTING_ENV, "exp-1"),
     ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/site-copies": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies",
+        lambda c: c.app_hosting.create_site_copy(APP_HOSTING_ENV, {"expiresInMinutes": 60}),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/site-copies": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies",
+        lambda c: c.app_hosting.site_copies(APP_HOSTING_ENV),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1",
+        lambda c: c.app_hosting.site_copy(APP_HOSTING_ENV, "copy-1"),
+    ),
+    f"app-delivery DELETE {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1",
+        lambda c: c.app_hosting.delete_site_copy(APP_HOSTING_ENV, "copy-1"),
+    ),
     f"app-delivery GET {APP_HOSTING_ROUTE}/domains": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/domains",
         lambda c: c.app_hosting.domains(APP_HOSTING_ENV),
@@ -5019,6 +5035,158 @@ ROUTES: dict[str, RouteCase] = {
 }
 
 # A JSON null list in the minimal example must come back as []. Operation ID -> path to the list.
+ROUTES |= {
+    "workflow-api GET /api/v1/workflows/environments": RouteCase(
+        "/api/v1/workflows/environments", lambda c: c.workflows.list_workflow_environments()
+    ),
+    "workflow-api GET /api/v1/workflows/environments/{environmentUuid}/definitions": RouteCase(
+        f"/api/v1/workflows/environments/{U}/definitions", lambda c: c.workflows.list_workflow_definitions(U)
+    ),
+    "workflow-api GET /api/v1/workflows/environments/{environmentUuid}/definitions/{workflowKey}": RouteCase(
+        f"/api/v1/workflows/environments/{U}/definitions/backup",
+        lambda c: c.workflows.get_workflow_definition(U, "backup"),
+    ),
+    "workflow-api PUT /api/v1/workflows/environments/{environmentUuid}/definitions/{workflowKey}": RouteCase(
+        f"/api/v1/workflows/environments/{U}/definitions/backup",
+        lambda c: c.workflows.publish_workflow_definition(
+            U, "backup", {"name": "Backup", "steps": [{"key": "copy", "kind": "call", "next": ["end"]}]}
+        ),
+    ),
+    "workflow-api GET /api/v1/workflows/environments/{environmentUuid}/export": RouteCase(
+        f"/api/v1/workflows/environments/{U}/export", lambda c: c.workflows.export_workflow_data(U, reference="site-42")
+    ),
+    "workflow-api DELETE /api/v1/workflows/environments/{environmentUuid}/references/{reference}": RouteCase(
+        f"/api/v1/workflows/environments/{U}/references/site-42",
+        lambda c: c.workflows.erase_workflow_reference(U, "site-42"),
+    ),
+    "workflow-api GET /api/v1/workflows/environments/{environmentUuid}/runs": RouteCase(
+        f"/api/v1/workflows/environments/{U}/runs",
+        lambda c: c.workflows.list_workflow_runs(
+            U, cursor="run-9", limit=10, status="needs_attention", reference="site-42", workflow_key="backup"
+        ),
+    ),
+    "workflow-api POST /api/v1/workflows/environments/{environmentUuid}/runs": RouteCase(
+        f"/api/v1/workflows/environments/{U}/runs",
+        lambda c: c.workflows.start_workflow_run(
+            U,
+            {"workflowKey": "backup", "input": {"site": 42}, "reference": "site-42", "uniqueKey": "backup-site-42"},
+            OPT,
+        ),
+    ),
+    "workflow-api GET /api/v1/workflows/environments/{environmentUuid}/runs/{runUuid}": RouteCase(
+        f"/api/v1/workflows/environments/{U}/runs/{U}", lambda c: c.workflows.get_workflow_run(U, U)
+    ),
+    "workflow-api POST /api/v1/workflows/environments/{environmentUuid}/runs/{runUuid}/cancel": RouteCase(
+        f"/api/v1/workflows/environments/{U}/runs/{U}/cancel", lambda c: c.workflows.cancel_workflow_run(U, U)
+    ),
+    "workflow-api POST /api/v1/workflows/environments/{environmentUuid}/runs/{runUuid}/retry": RouteCase(
+        f"/api/v1/workflows/environments/{U}/runs/{U}/retry", lambda c: c.workflows.retry_workflow_run(U, U)
+    ),
+    "workflow-api GET /api/v1/workflows/environments/{environmentUuid}/runs/{runUuid}/steps": RouteCase(
+        f"/api/v1/workflows/environments/{U}/runs/{U}/steps",
+        lambda c: c.workflows.list_workflow_run_steps(U, U, cursor="4", limit=10),
+    ),
+    "workflow-api GET /api/v1/workflows/environments/{environmentUuid}/settings": RouteCase(
+        f"/api/v1/workflows/environments/{U}/settings", lambda c: c.workflows.get_workflow_settings(U)
+    ),
+    "workflow-api PUT /api/v1/workflows/environments/{environmentUuid}/settings": RouteCase(
+        f"/api/v1/workflows/environments/{U}/settings",
+        lambda c: c.workflows.put_workflow_settings(
+            U,
+            {"enabled": True, "callUrl": "https://hub.example.com/custd", "maxConcurrentCalls": 5, "retentionDays": 7},
+        ),
+    ),
+    "workflow-api POST /api/v1/workflows/environments/{environmentUuid}/settings/test": RouteCase(
+        f"/api/v1/workflows/environments/{U}/settings/test", lambda c: c.workflows.test_workflow_settings(U)
+    ),
+    "workflow-api GET /api/v1/workflows/environments/{environmentUuid}/signing-secret": RouteCase(
+        f"/api/v1/workflows/environments/{U}/signing-secret", lambda c: c.workflows.get_workflow_signing_secret(U)
+    ),
+    "workflow-api POST /api/v1/workflows/environments/{environmentUuid}/signing-secret/rotate": RouteCase(
+        f"/api/v1/workflows/environments/{U}/signing-secret/rotate",
+        lambda c: c.workflows.rotate_workflow_signing_secret(U, {"revokePrevious": True}),
+    ),
+    "workflow-api GET /api/v1/workflows/environments/{environmentUuid}/usage": RouteCase(
+        f"/api/v1/workflows/environments/{U}/usage", lambda c: c.workflows.get_workflow_usage(U, days=7)
+    ),
+    "workflow-api GET /api/v1/workflows/runs": RouteCase(
+        "/api/v1/workflows/runs",
+        lambda c: c.workflows.list_company_workflow_runs(
+            cursor="run-9", limit=10, status="running", reference="site-42", workflow_key="backup", environment_uuid=U
+        ),
+    ),
+    "workflow-api GET /api/v1/reviews": RouteCase(
+        "/api/v1/reviews",
+        lambda c: c.reviews.list_company_reviews(
+            cursor="review-9",
+            limit=10,
+            status="waiting",
+            type_key="flagged-file",
+            reference="site-42",
+            fingerprint="9f2c",
+            answer="safe",
+            environment_uuid=U,
+        ),
+    ),
+    "workflow-api GET /api/v1/reviews/environments/{environmentUuid}/export": RouteCase(
+        f"/api/v1/reviews/environments/{U}/export", lambda c: c.reviews.export_reviews(U, reference="site-42")
+    ),
+    "workflow-api GET /api/v1/reviews/environments/{environmentUuid}/items": RouteCase(
+        f"/api/v1/reviews/environments/{U}/items",
+        lambda c: c.reviews.list_reviews(
+            U,
+            cursor="review-9",
+            limit=10,
+            status="decided",
+            type_key="flagged-file",
+            reference="site-42",
+            fingerprint="9f2c",
+            answer="safe",
+        ),
+    ),
+    "workflow-api POST /api/v1/reviews/environments/{environmentUuid}/items": RouteCase(
+        f"/api/v1/reviews/environments/{U}/items",
+        lambda c: c.reviews.create_review(
+            U,
+            {
+                "typeKey": "flagged-file",
+                "reference": "site-42",
+                "fingerprint": "9f2c",
+                "title": "a.php",
+                "evidence": [{"name": "Changed lines", "text": "+ eval($x);"}],
+            },
+        ),
+    ),
+    "workflow-api GET /api/v1/reviews/environments/{environmentUuid}/items/{reviewUuid}": RouteCase(
+        f"/api/v1/reviews/environments/{U}/items/{U}", lambda c: c.reviews.get_review(U, U)
+    ),
+    "workflow-api GET /api/v1/reviews/environments/{environmentUuid}/items/{reviewUuid}/decisions": RouteCase(
+        f"/api/v1/reviews/environments/{U}/items/{U}/decisions",
+        lambda c: c.reviews.list_review_decisions(U, U, cursor="decision-9", limit=10),
+    ),
+    "workflow-api POST /api/v1/reviews/environments/{environmentUuid}/items/{reviewUuid}/decisions": RouteCase(
+        f"/api/v1/reviews/environments/{U}/items/{U}/decisions",
+        lambda c: c.reviews.decide_review(U, U, {"answer": "safe", "reason": "A theme file."}),
+    ),
+    "workflow-api DELETE /api/v1/reviews/environments/{environmentUuid}/references/{reference}": RouteCase(
+        f"/api/v1/reviews/environments/{U}/references/site-42", lambda c: c.reviews.erase_review_reference(U, "site-42")
+    ),
+    "workflow-api GET /api/v1/reviews/environments/{environmentUuid}/types": RouteCase(
+        f"/api/v1/reviews/environments/{U}/types", lambda c: c.reviews.list_review_types(U)
+    ),
+    "workflow-api GET /api/v1/reviews/environments/{environmentUuid}/types/{typeKey}": RouteCase(
+        f"/api/v1/reviews/environments/{U}/types/flagged-file", lambda c: c.reviews.get_review_type(U, "flagged-file")
+    ),
+    "workflow-api PUT /api/v1/reviews/environments/{environmentUuid}/types/{typeKey}": RouteCase(
+        f"/api/v1/reviews/environments/{U}/types/flagged-file",
+        lambda c: c.reviews.declare_review_type(
+            U,
+            "flagged-file",
+            {"name": "Flagged file", "answers": [{"key": "safe", "name": "Safe"}], "coversMatching": True},
+        ),
+    ),
+}
+
 NULL_LISTS: dict[str, tuple[str, ...]] = {
     "admin-api GET /api/v1/admin/company-roles": ("roles",),
     "admin-api GET /api/v1/admin/impersonation-sessions": ("sessions",),

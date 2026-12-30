@@ -113,6 +113,14 @@ AppHostingServerDeployTrigger = Literal["push", "manual"]
 # App hosting server runtime.
 AppHostingServerRuntime = Literal["dotnet", "go", "laravel", "node", "python", "ruby", "rust"]
 
+# Why the copy is being or was deleted.
+AppHostingSiteCopyReason = Literal[
+    "requested", "expired", "isolation_unavailable", "hosting_refused", "environment_missing"
+]
+
+# A copy only moves forward. It can be used while ready.
+AppHostingSiteCopyState = Literal["creating", "protecting", "ready", "deleting", "deleted"]
+
 # App hosting status reason code.
 AppHostingStatusReasonCode = Literal[
     "hosting_refused",
@@ -1236,6 +1244,37 @@ class AppHostingSelectedRepository(TypedDict):
     repository: NotRequired[AppHostingGitHubRepositorySelection]
 
 
+class AppHostingSiteCopy(TypedDict):
+    """App hosting site copy."""
+
+    uuid: str
+    # A copy only moves forward. It can be used while ready.
+    state: AppHostingSiteCopyState
+    createdAt: str
+    # When Custd deletes the copy by itself. It cannot be moved.
+    expiresAt: str
+    # The private https address, only while the copy is ready.
+    address: NotRequired[str]
+    deletedAt: NotRequired[str]
+    # Why the copy is being or was deleted.
+    reason: NotRequired[AppHostingSiteCopyReason]
+
+
+class AppHostingSiteCopyList(TypedDict):
+    """App hosting site copy list."""
+
+    siteCopies: list[AppHostingSiteCopy]
+    # How many copies the company may hold at once, over all its environments.
+    limit: int
+
+
+class AppHostingSiteCopyRequest(TypedDict):
+    """App hosting site copy request."""
+
+    # How long the copy lives. 15 to 1440. Default 240.
+    expiresInMinutes: NotRequired[int]
+
+
 class AppHostingStatus(TypedDict):
     """App hosting status."""
 
@@ -2036,6 +2075,57 @@ class AppHostingClient:
             "POST",
             f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/server-credential",
             options=options,
+        )
+
+    def create_site_copy(self, env: AppHostingEnvironment, request: AppHostingSiteCopyRequest) -> AppHostingSiteCopy:
+        """Create a temporary site copy."""
+        return decode(
+            AppHostingSiteCopy,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/site-copies",
+                body=request,
+            ),
+        )
+
+    def site_copies(self, env: AppHostingEnvironment) -> AppHostingSiteCopyList:
+        """List temporary site copies."""
+        return decode(
+            AppHostingSiteCopyList,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/site-copies",
+            ),
+        )
+
+    def site_copy(self, env: AppHostingEnvironment, site_copy_uuid: str) -> AppHostingSiteCopy:
+        """Read a temporary site copy.
+
+        ``site_copy_uuid``: A copy that List temporary site copies returned.
+        """
+        return decode(
+            AppHostingSiteCopy,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/site-copies/{segment(site_copy_uuid)}",
+            ),
+        )
+
+    def delete_site_copy(self, env: AppHostingEnvironment, site_copy_uuid: str) -> AppHostingSiteCopy:
+        """Delete a temporary site copy.
+
+        ``site_copy_uuid``: A copy that List temporary site copies returned.
+        """
+        return decode(
+            AppHostingSiteCopy,
+            send(
+                self._api,
+                "DELETE",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/site-copies/{segment(site_copy_uuid)}",
+            ),
         )
 
     def status(self, env: AppHostingEnvironment) -> AppHostingStatus:

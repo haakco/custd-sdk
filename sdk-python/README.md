@@ -695,6 +695,13 @@ response = client.analytics.query_range(
 SDKs never log signed URLs, raw personal data, export bytes, or
 subject identifiers outside opaque IDs.
 
+## Durable workflows, app reviews and site copies
+
+`client.workflows` runs durable workflows, `client.reviews` asks for a decision, and `client.app_hosting.create_site_copy`
+makes a temporary copy of a WordPress site. `WorkflowHandler` answers the signed calls
+that Custd makes to your app, and needs a result store in your own database.
+[How to use them](https://github.com/haakco/custd-sdk/blob/main/docs/workflows.md).
+
 ## Local development tunneling (`custdctl apps dev`)
 
 Webhook and durable job URLs that target `localhost` are tunneled over the open `custdctl apps dev` WebSocket, so no

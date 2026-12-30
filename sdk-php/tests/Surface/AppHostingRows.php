@@ -96,6 +96,10 @@ final class AppHostingRows
             [sprintf(self::ROOT, 'GET', '/private-access/current-access/export'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->exportAppHostingPrivateAccessCurrentAccess($env)],
             [sprintf(self::ROOT, 'GET', '/private-access/history'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->getAppHostingPrivateAccessHistory($env, '2026-12-01T00:00:00Z', '2026-12-31T23:59:59Z', 50)],
             [sprintf(self::ROOT, 'GET', '/private-access/history/export'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->exportAppHostingPrivateAccessHistory($env, '2026-12-01T00:00:00Z', '2026-12-31T23:59:59Z')],
+            [sprintf(self::ROOT, 'POST', '/site-copies'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->createSiteCopy($env, new AH\SiteCopyRequest(60))],
+            [sprintf(self::ROOT, 'GET', '/site-copies'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->siteCopies($env)],
+            [sprintf(self::ROOT, 'GET', '/site-copies/{siteCopyUuid}'), 'GET', $values + ['siteCopyUuid' => 'copy-1'], fn (CustdClient $c) => $c->appHosting()->siteCopy($env, 'copy-1')],
+            [sprintf(self::ROOT, 'DELETE', '/site-copies/{siteCopyUuid}'), 'DELETE', $values + ['siteCopyUuid' => 'copy-1'], fn (CustdClient $c) => $c->appHosting()->deleteSiteCopy($env, 'copy-1')],
         ];
     }
 }

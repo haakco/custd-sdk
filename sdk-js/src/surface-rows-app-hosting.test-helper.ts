@@ -76,6 +76,22 @@ export const appHostingRows: RowArea = {
       params: { ...params, exportId: "exp-1" },
       call: (c) => c.custd.appHosting.downloadDatabaseExport(env, "exp-1"),
     },
+    {
+      id: `app-delivery POST ${root}/site-copies`,
+      params,
+      call: (c) => c.custd.appHosting.createSiteCopy(env, { expiresInMinutes: 60 }),
+    },
+    { id: `app-delivery GET ${root}/site-copies`, params, call: (c) => c.custd.appHosting.siteCopies(env) },
+    {
+      id: `app-delivery GET ${root}/site-copies/{siteCopyUuid}`,
+      params: { ...params, siteCopyUuid: "copy-1" },
+      call: (c) => c.custd.appHosting.siteCopy(env, "copy-1"),
+    },
+    {
+      id: `app-delivery DELETE ${root}/site-copies/{siteCopyUuid}`,
+      params: { ...params, siteCopyUuid: "copy-1" },
+      call: (c) => c.custd.appHosting.deleteSiteCopy(env, "copy-1"),
+    },
     { id: `app-delivery GET ${root}/domains`, params, call: (c) => c.custd.appHosting.domains(env) },
     {
       id: `app-delivery POST ${root}/domains`,

@@ -70,11 +70,13 @@ import { ProvisioningReservationsNamespace } from "./provisioning-reservations.j
 import { PublicReadClient } from "./public-reads.js";
 import { ReportingNamespace } from "./reporting.js";
 import type { ApiRequester, ApiResponder, RequestOptions } from "./request.js";
+import { ReviewsClient } from "./reviews.js";
 import { SchemaCalls } from "./schema-calls.js";
 import type { ProvisionedProducerCredentials } from "./shared-types.js";
 import { type SiteAIOwnerSession } from "./site-ai-owner.js";
 import { StorefrontClient } from "./storefront.js";
 import { SupportClient } from "./support.js";
+import { WorkflowsClient } from "./workflows.js";
 export { PROCESSING_MERGE_STRATEGIES, type ProcessingMergeResult, type ProcessingMergeStats, type ProcessingMergeStrategy, threeWayMerge, } from "./admin-app-processing.js";
 export { APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_MS, APP_REALTIME_STATES, type AppRealtimeChange, type AppRealtimeGrant, type AppRealtimeGrantRequest, type AppRealtimeLimits, type AppRealtimePublishBatch, type AppRealtimePublishResult, type AppRealtimeState, type AppRealtimeStatus, type AppRealtimeWindowCounts, } from "./admin-app-realtime.js";
 export { APP_WRITE_PROBLEM_CODES, type AppWriteProblemCode } from "./admin-app-writes.js";
@@ -115,7 +117,7 @@ export { APPLICATION_IDENTITY_SCOPES, type ApplicationIdentityAddressClaim, type
 export { APPLICATION_TOKEN_ERROR_CODES, type ApplicationPrincipal, ApplicationTokenKeysUnavailableError, type ApplicationTokenMiddleware, type ApplicationTokenMiddlewareNext, type ApplicationTokenMiddlewareRequest, type ApplicationTokenMiddlewareResponse, ApplicationTokenRefusedError, ApplicationTokenVerifier, type ApplicationTokenVerifierConfig, applicationAudienceGroup, hasAllPermissions, hasAnyPermission, hasPermission, } from "./application-token-verifier.js";
 export { BackendLifecycleClient, type BackendLifecycleDownloader, type CompleteOffboardingOptions, type CompleteOffboardingResult, createVerifiedOffboardingExportReceiver, type OneTimeCredentialSecret, type PersistOffboardingExport, type PersistOneTimeCredentialSecret, type ReceiveAndVerifyOffboardingExport, type RotateCredentialOptions, type RotateCredentialResult, type VerifiedExportReceiverOptions, type VerifyZeroState, type ZeroStateReconciliationOptions, type ZeroStateReconciliationResult, } from "./backend-lifecycle.js";
 export { BrowserSignIn, type BrowserSignInConfig, type BrowserSignInEndpoints, type CustdDiscoveryDocument, type CustdDiscoverySignIn, createSignInCodeChallenge, DEFAULT_SIGN_IN_SCOPES, SIGN_IN_ERROR_CODES, SIGN_IN_STATUSES, type SignInCompletion, type SignInDiscoveryOptions, SignInError, type SignInErrorCode, type SignInRestoreResult, type SignInSession, type SignInStart, type SignInStartOptions, type SignInState, type SignInStatus, type SignInStorage, type SignOutOptions, type SignOutResult, signInConfigFromDiscovery, } from "./browser-sign-in.js";
-export { CUSTD_JOB_SIGNATURE_HEADER, CUSTD_JOB_SIGNATURE_PREVIOUS_HEADER, CUSTD_NOTIFICATION_SIGNATURE_HEADER, CUSTD_NOTIFICATION_TIMESTAMP_HEADER, CUSTD_WEBHOOK_SIGNATURE_HEADER, type CustdNotificationSignatureInput, type CustdSignatureInput, verifyCustdNotificationSignature, verifyCustdSignature, } from "./custd-signature.js";
+export { CUSTD_JOB_SIGNATURE_HEADER, CUSTD_JOB_SIGNATURE_PREVIOUS_HEADER, CUSTD_NOTIFICATION_SIGNATURE_HEADER, CUSTD_NOTIFICATION_TIMESTAMP_HEADER, CUSTD_WEBHOOK_SIGNATURE_HEADER, CUSTD_WORKFLOW_SIGNATURE_HEADER, CUSTD_WORKFLOW_SIGNATURE_PREVIOUS_HEADER, type CustdNotificationSignatureInput, type CustdSignatureInput, verifyCustdNotificationSignature, verifyCustdSignature, } from "./custd-signature.js";
 export type { CustdDownloadStream } from "./download-stream.js";
 export * from "./event-envelope.js";
 export * from "./event-queue.js";
@@ -330,6 +332,8 @@ export declare class CustdClient {
     readonly accounting: AccountingClient;
     readonly projectSecrets: ProjectSecretsClient;
     readonly support: SupportClient;
+    readonly reviews: ReviewsClient;
+    readonly workflows: WorkflowsClient;
     readonly accountHelp: AccountHelpClient;
     readonly parsers: ParserClient;
     readonly measurement: MeasurementClient;
@@ -522,3 +526,4 @@ export * from "./public-reads-constants.js";
 export { type ResourceUsageReading, resourceUsageDelayMs, resourceUsageIntervalMs, type WatchResourceUsageOptions, watchResourceUsage, } from "./resource-usage.js";
 export { SiteAIOwnerSession, type SiteAIOwnerTransport } from "./site-ai-owner.js";
 export * from "./site-monitor-reports.js";
+export * from "./workflow-handler.js";

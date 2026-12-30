@@ -156,6 +156,8 @@ clients:
   app_processing: {client: CustdClient, file: app_processing, feature: app}
   accounting: {client: CustdClient, file: accounting, feature: accounting}
   project_secrets: {client: CustdClient, file: project_secrets, feature: app-hosting}
+  workflows: {client: CustdClient, file: workflows, feature: workflows}
+  reviews: {client: CustdClient, file: reviews, feature: workflows}
   schemas: {client: CustdClient, file: schemas, feature: ingest}
   parsers: {client: CustdClient, file: parsers, feature: ingest}
 
@@ -206,6 +208,8 @@ operations:
   restoreAppHostingBucketObject: {prepare: check_bucket_restore_request(request)}
   listAppHostingBucketVersions: {query: AppHostingBucketVersionQuery, prepare: check_bucket_version_query(query)}
   listAppHostingDatabaseExports: {method: app_hosting_database_exports}
+  listAppHostingSiteCopies: {method: app_hosting_site_copies}
+  getAppHostingSiteCopy: {method: app_hosting_site_copy}
   requestAppHostingDatabaseRestore: {prepare: check_restore_request(request)}
   getAppHostingDatabaseRestore: {method: app_hosting_database_restore}
   ensureAppHostingOrgDatabase: {flatten: true, prepare: check_organisation(organisation_uuid)}
@@ -1615,6 +1619,38 @@ types:
   project-secrets:PutSecretRequest: PutProjectSecretRequest
   project-secrets:RevokeBindingResponse: RevokeProjectSecretBindingResponse
   project-secrets:SecretMetadata: ProjectSecretMetadata
+  workflow-api:Definition: WorkflowDefinition
+  workflow-api:ErasureResponse: WorkflowErasureResponse
+  workflow-api:Failure: WorkflowFailure
+  workflow-api:FailureCode: WorkflowFailureCode
+  workflow-api:ListDefinitionsResponse: ListWorkflowDefinitionsResponse
+  workflow-api:ListEnvironmentsResponse: ListWorkflowEnvironmentsResponse
+  workflow-api:ListRunsResponse: ListWorkflowRunsResponse
+  workflow-api:ListStepsResponse: ListWorkflowRunStepsResponse
+  workflow-api:PublishRequest: PublishWorkflowRequest
+  workflow-api:PutSettingsRequest: PutWorkflowSettingsRequest
+  workflow-api:RotateSecretRequest: RotateWorkflowSecretRequest
+  workflow-api:Run: WorkflowRun
+  workflow-api:RunStatus: WorkflowRunStatus
+  workflow-api:RunDetail: WorkflowRunDetail
+  workflow-api:RunDetailStatus: WorkflowRunStatus
+  workflow-api:RunProgress: WorkflowRunProgress
+  workflow-api:SettingsResponse: WorkflowSettings
+  workflow-api:SigningSecretResponse: WorkflowSigningSecret
+  workflow-api:StartRunRequest: StartWorkflowRunRequest
+  workflow-api:StartRunResponse: StartWorkflowRunResponse
+  workflow-api:Step: WorkflowStep
+  workflow-api:StepKind: WorkflowStepKind
+  workflow-api:StepRun: WorkflowStepRun
+  workflow-api:StepRunKind: WorkflowStepKind
+  workflow-api:StepRunState: WorkflowStepState
+  workflow-api:UsageDay: WorkflowUsageDay
+  workflow-api:UsageResponse: WorkflowUsage
+  workflow-api:ListWorkflowRunsStatus: WorkflowRunStatus
+  workflow-api:ListCompanyWorkflowRunsStatus: WorkflowRunStatus
+  workflow-api:ReviewDetailStatus: ReviewStatus
+  workflow-api:ListReviewsStatus: ReviewStatus
+  workflow-api:ListCompanyReviewsStatus: ReviewStatus
   schema-registry:DeleteResponse: ParserDeleteResponse
   schema-registry:DryRunSchemaRequest: EventSchemaCheckRequest
   schema-registry:EventSchemaResponse: EventSchemaVersion
@@ -1669,3 +1705,5 @@ handwritten:
   initializeCurrentAppProfilePhoto: file upload
   updateCurrentAppProfilePhoto: file upload
   exportProcessingCSV: returns raw text/csv bytes (OpenAPI currently describes base64 JSON string)
+  exportWorkflowData: streamed download
+  exportReviews: streamed download

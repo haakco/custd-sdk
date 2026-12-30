@@ -946,6 +946,35 @@ export type AppHostingServerResources = {
 };
 /** App hosting server runtime. */
 export type AppHostingServerRuntime = "dotnet" | "go" | "laravel" | "node" | "python" | "ruby" | "rust";
+/** App hosting site copy. */
+export type AppHostingSiteCopy = {
+    uuid: string;
+    /** A copy only moves forward. It can be used while ready. */
+    state: AppHostingSiteCopyState;
+    createdAt: string;
+    /** When Custd deletes the copy by itself. It cannot be moved. */
+    expiresAt: string;
+    /** The private https address, only while the copy is ready. */
+    address?: string;
+    deletedAt?: string;
+    /** Why the copy is being or was deleted. */
+    reason?: AppHostingSiteCopyReason;
+};
+/** App hosting site copy list. */
+export type AppHostingSiteCopyList = {
+    siteCopies: AppHostingSiteCopy[];
+    /** How many copies the company may hold at once, over all its environments. */
+    limit: number;
+};
+/** Why the copy is being or was deleted. */
+export type AppHostingSiteCopyReason = "requested" | "expired" | "isolation_unavailable" | "hosting_refused" | "environment_missing";
+/** App hosting site copy request. */
+export type AppHostingSiteCopyRequest = {
+    /** How long the copy lives. 15 to 1440. Default 240. */
+    expiresInMinutes?: number;
+};
+/** A copy only moves forward. It can be used while ready. */
+export type AppHostingSiteCopyState = "creating" | "protecting" | "ready" | "deleting" | "deleted";
 /** App hosting status. */
 export type AppHostingStatus = {
     state: AppHostingState;
@@ -1199,6 +1228,20 @@ export declare class AppHostingClient {
     setSecret(env: AppHostingEnvironment, name: string, value: string, options?: RequestOptions): Promise<void>;
     /** Give the app's server its credential. */
     giveServerCredential(env: AppHostingEnvironment, options?: RequestOptions): Promise<void>;
+    /** Create a temporary site copy. */
+    createSiteCopy(env: AppHostingEnvironment, body: AppHostingSiteCopyRequest, options?: RequestOptions): Promise<AppHostingSiteCopy>;
+    /** List temporary site copies. */
+    siteCopies(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingSiteCopyList>;
+    /**
+     * Read a temporary site copy.
+     * @param siteCopyUuid A copy that List temporary site copies returned.
+     */
+    siteCopy(env: AppHostingEnvironment, siteCopyUuid: string, options?: RequestOptions): Promise<AppHostingSiteCopy>;
+    /**
+     * Delete a temporary site copy.
+     * @param siteCopyUuid A copy that List temporary site copies returned.
+     */
+    deleteSiteCopy(env: AppHostingEnvironment, siteCopyUuid: string, options?: RequestOptions): Promise<AppHostingSiteCopy>;
     /** Read the app's status. */
     status(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingStatus>;
     /**

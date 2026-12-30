@@ -46,6 +46,7 @@ const appHostingPrivateAccessTargetLists = ["dnsAliases"];
 const appHostingPrivateAccessTargetListLists = ["targets", "targets[].dnsAliases"];
 const appHostingResourceStatusLists = ["databases", "databases[].extensions", "buckets"];
 const appHostingScheduleJobsLists = ["jobs", "runs"];
+const appHostingSiteCopyListLists = ["siteCopies"];
 const resourceUsageReportLists = ["total.history", "parts", "parts[].history", "events"];
 const resourceUsageLiveLists = ["total.history", "parts", "parts[].history", "recent"];
 const appHostingBucketObjectVersionPageLists = ["versions"];
@@ -432,6 +433,42 @@ export class AppHostingClient {
         return this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/server-credential", {
             companySlug: env.companySlug,
             projectEnvironmentUuid: env.projectEnvironmentUuid,
+        }), undefined, options);
+    }
+    /** Create a temporary site copy. */
+    async createSiteCopy(env, body, options) {
+        return this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies", {
+            companySlug: env.companySlug,
+            projectEnvironmentUuid: env.projectEnvironmentUuid,
+        }), body, options);
+    }
+    /** List temporary site copies. */
+    async siteCopies(env, options) {
+        return fillLists(await this.request("GET", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies", {
+            companySlug: env.companySlug,
+            projectEnvironmentUuid: env.projectEnvironmentUuid,
+        }), undefined, options), appHostingSiteCopyListLists);
+    }
+    /**
+     * Read a temporary site copy.
+     * @param siteCopyUuid A copy that List temporary site copies returned.
+     */
+    async siteCopy(env, siteCopyUuid, options) {
+        return this.request("GET", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}", {
+            companySlug: env.companySlug,
+            projectEnvironmentUuid: env.projectEnvironmentUuid,
+            siteCopyUuid,
+        }), undefined, options);
+    }
+    /**
+     * Delete a temporary site copy.
+     * @param siteCopyUuid A copy that List temporary site copies returned.
+     */
+    async deleteSiteCopy(env, siteCopyUuid, options) {
+        return this.request("DELETE", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}", {
+            companySlug: env.companySlug,
+            projectEnvironmentUuid: env.projectEnvironmentUuid,
+            siteCopyUuid,
         }), undefined, options);
     }
     /** Read the app's status. */

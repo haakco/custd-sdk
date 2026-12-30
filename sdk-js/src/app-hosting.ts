@@ -1089,6 +1089,45 @@ export type AppHostingServerResources = {
 /** App hosting server runtime. */
 export type AppHostingServerRuntime = "dotnet" | "go" | "laravel" | "node" | "python" | "ruby" | "rust";
 
+/** App hosting site copy. */
+export type AppHostingSiteCopy = {
+  uuid: string;
+  /** A copy only moves forward. It can be used while ready. */
+  state: AppHostingSiteCopyState;
+  createdAt: string;
+  /** When Custd deletes the copy by itself. It cannot be moved. */
+  expiresAt: string;
+  /** The private https address, only while the copy is ready. */
+  address?: string;
+  deletedAt?: string;
+  /** Why the copy is being or was deleted. */
+  reason?: AppHostingSiteCopyReason;
+};
+
+/** App hosting site copy list. */
+export type AppHostingSiteCopyList = {
+  siteCopies: AppHostingSiteCopy[];
+  /** How many copies the company may hold at once, over all its environments. */
+  limit: number;
+};
+
+/** Why the copy is being or was deleted. */
+export type AppHostingSiteCopyReason =
+  | "requested"
+  | "expired"
+  | "isolation_unavailable"
+  | "hosting_refused"
+  | "environment_missing";
+
+/** App hosting site copy request. */
+export type AppHostingSiteCopyRequest = {
+  /** How long the copy lives. 15 to 1440. Default 240. */
+  expiresInMinutes?: number;
+};
+
+/** A copy only moves forward. It can be used while ready. */
+export type AppHostingSiteCopyState = "creating" | "protecting" | "ready" | "deleting" | "deleted";
+
 /** App hosting status. */
 export type AppHostingStatus = {
   state: AppHostingState;
@@ -1235,6 +1274,7 @@ const appHostingPrivateAccessTargetLists = ["dnsAliases"];
 const appHostingPrivateAccessTargetListLists = ["targets", "targets[].dnsAliases"];
 const appHostingResourceStatusLists = ["databases", "databases[].extensions", "buckets"];
 const appHostingScheduleJobsLists = ["jobs", "runs"];
+const appHostingSiteCopyListLists = ["siteCopies"];
 const resourceUsageReportLists = ["total.history", "parts", "parts[].history", "events"];
 const resourceUsageLiveLists = ["total.history", "parts", "parts[].history", "recent"];
 const appHostingBucketObjectVersionPageLists = ["versions"];
@@ -2252,6 +2292,81 @@ export class AppHostingClient {
       apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/server-credential", {
         companySlug: env.companySlug,
         projectEnvironmentUuid: env.projectEnvironmentUuid,
+      }),
+      undefined,
+      options,
+    );
+  }
+
+  /** Create a temporary site copy. */
+  async createSiteCopy(
+    env: AppHostingEnvironment,
+    body: AppHostingSiteCopyRequest,
+    options?: RequestOptions,
+  ): Promise<AppHostingSiteCopy> {
+    return this.request<AppHostingSiteCopy>(
+      "POST",
+      apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies", {
+        companySlug: env.companySlug,
+        projectEnvironmentUuid: env.projectEnvironmentUuid,
+      }),
+      body,
+      options,
+    );
+  }
+
+  /** List temporary site copies. */
+  async siteCopies(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingSiteCopyList> {
+    return fillLists(
+      await this.request<AppHostingSiteCopyList>(
+        "GET",
+        apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies", {
+          companySlug: env.companySlug,
+          projectEnvironmentUuid: env.projectEnvironmentUuid,
+        }),
+        undefined,
+        options,
+      ),
+      appHostingSiteCopyListLists,
+    );
+  }
+
+  /**
+   * Read a temporary site copy.
+   * @param siteCopyUuid A copy that List temporary site copies returned.
+   */
+  async siteCopy(
+    env: AppHostingEnvironment,
+    siteCopyUuid: string,
+    options?: RequestOptions,
+  ): Promise<AppHostingSiteCopy> {
+    return this.request<AppHostingSiteCopy>(
+      "GET",
+      apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}", {
+        companySlug: env.companySlug,
+        projectEnvironmentUuid: env.projectEnvironmentUuid,
+        siteCopyUuid,
+      }),
+      undefined,
+      options,
+    );
+  }
+
+  /**
+   * Delete a temporary site copy.
+   * @param siteCopyUuid A copy that List temporary site copies returned.
+   */
+  async deleteSiteCopy(
+    env: AppHostingEnvironment,
+    siteCopyUuid: string,
+    options?: RequestOptions,
+  ): Promise<AppHostingSiteCopy> {
+    return this.request<AppHostingSiteCopy>(
+      "DELETE",
+      apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}", {
+        companySlug: env.companySlug,
+        projectEnvironmentUuid: env.projectEnvironmentUuid,
+        siteCopyUuid,
       }),
       undefined,
       options,

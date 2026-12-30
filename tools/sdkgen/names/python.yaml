@@ -143,6 +143,8 @@ clients:
   app_processing: {client: AuthProjectCalls, file: admin_auth_project_calls, body: request, options: true}
   accounting: {client: AccountingClient, file: accounting, body: request}
   project_secrets: {client: ProjectSecretsClient, file: project_secrets, body: request}
+  workflows: {client: WorkflowCalls, file: workflow_calls, body: request}
+  reviews: {client: ReviewCalls, file: review_calls, body: request}
   schemas: {client: SchemaAdminClient, file: admin_schemas, body: request}
   parsers: {client: ParserClient, file: parsers, body: request}
 
@@ -388,6 +390,10 @@ operations:
   listAppHostingDatabaseExports: {method: database_exports, args: [env]}
   requestAppHostingDatabaseExport: {method: request_database_export, args: [env, source_id]}
   downloadAppHostingDatabaseExport: {method: download_database_export, args: [env, export_id]}
+  createAppHostingSiteCopy: {method: create_site_copy, args: [env, request=body]}
+  listAppHostingSiteCopies: {method: site_copies, args: [env]}
+  getAppHostingSiteCopy: {method: site_copy, args: [env, site_copy_uuid]}
+  deleteAppHostingSiteCopy: {method: delete_site_copy, args: [env, site_copy_uuid]}
   requestAppHostingDatabaseRestore: {method: request_database_restore, args: [env, request=body], prepare: no_blank_text}
   getAppHostingDatabaseRestore: {method: database_restore, args: [env, restore_id]}
   listAppHostingOrgDatabases: {method: list_org_databases, args: [env]}
@@ -1784,6 +1790,38 @@ types:
   project-secrets:DeleteSecretResponse: DeleteProjectSecretResponse
   project-secrets:CreateBindingRequest: CreateProjectSecretBindingRequest
   project-secrets:RevokeBindingResponse: RevokeProjectSecretBindingResponse
+  workflow-api:Definition: WorkflowDefinition
+  workflow-api:ErasureResponse: WorkflowErasureResponse
+  workflow-api:Failure: WorkflowFailure
+  workflow-api:FailureCode: WorkflowFailureCode
+  workflow-api:ListDefinitionsResponse: ListWorkflowDefinitionsResponse
+  workflow-api:ListEnvironmentsResponse: ListWorkflowEnvironmentsResponse
+  workflow-api:ListRunsResponse: ListWorkflowRunsResponse
+  workflow-api:ListStepsResponse: ListWorkflowRunStepsResponse
+  workflow-api:PublishRequest: PublishWorkflowRequest
+  workflow-api:PutSettingsRequest: PutWorkflowSettingsRequest
+  workflow-api:RotateSecretRequest: RotateWorkflowSecretRequest
+  workflow-api:Run: WorkflowRun
+  workflow-api:RunStatus: WorkflowRunStatus
+  workflow-api:RunDetail: WorkflowRunDetail
+  workflow-api:RunDetailStatus: WorkflowRunStatus
+  workflow-api:RunProgress: WorkflowRunProgress
+  workflow-api:SettingsResponse: WorkflowSettings
+  workflow-api:SigningSecretResponse: WorkflowSigningSecret
+  workflow-api:StartRunRequest: StartWorkflowRunRequest
+  workflow-api:StartRunResponse: StartWorkflowRunResponse
+  workflow-api:Step: WorkflowStep
+  workflow-api:StepKind: WorkflowStepKind
+  workflow-api:StepRun: WorkflowStepRun
+  workflow-api:StepRunKind: WorkflowStepKind
+  workflow-api:StepRunState: WorkflowStepState
+  workflow-api:UsageDay: WorkflowUsageDay
+  workflow-api:UsageResponse: WorkflowUsage
+  workflow-api:ListWorkflowRunsStatus: WorkflowRunStatus
+  workflow-api:ListCompanyWorkflowRunsStatus: WorkflowRunStatus
+  workflow-api:ReviewDetailStatus: ReviewStatus
+  workflow-api:ListReviewsStatus: ReviewStatus
+  workflow-api:ListCompanyReviewsStatus: ReviewStatus
   processing-api:JobRecord: AppProcessingJob
   processing-api:CreateJobRequest: AppProcessingCreateJobRequest
   processing-api:ListJobsResponse: AppProcessingJobList
@@ -2365,3 +2403,5 @@ handwritten:
   exportOrganisationFiles: 'a download: checks and returns bytes'
   downloadErrorIssueExport: 'a download: checks and returns bytes'
   exportProcessingCSV: returns raw text/csv bytes (OpenAPI currently describes base64 JSON string)
+  exportWorkflowData: 'a download: checks and returns bytes'
+  exportReviews: 'a download: checks and returns bytes'

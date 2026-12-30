@@ -23,10 +23,11 @@ import (
 // CancelAppHostingPrivateAccessRequest, DenyAppHostingPrivateAccessRequest,
 // CreateAppHostingPrivateAccessTarget, ListAppHostingPrivateAccessTargets,
 // UpdateAppHostingPrivateAccessTargetMode, DeleteAppHostingPrivateAccessTarget, Resources, Schedules,
-// ScheduleRunLog, PauseSchedule, ResumeSchedule, RunScheduleNow, SetSecret, GiveServerCredential, Status,
-// Usage, UsageLive, RestoreBucketObject, BucketVersions, DatabaseBackupSources, RefreshDatabaseBackupSources,
-// RequestDatabaseExport, DatabaseExports, DownloadDatabaseExport, RequestDatabaseRestore, DatabaseRestore,
-// EnsureOrgDatabase, ListOrgDatabases, StartOrgDatabaseFleetMigration, OrgDatabaseFleetMigration,
+// ScheduleRunLog, PauseSchedule, ResumeSchedule, RunScheduleNow, SetSecret, GiveServerCredential,
+// CreateSiteCopy, SiteCopies, SiteCopy, DeleteSiteCopy, Status, Usage, UsageLive, RestoreBucketObject,
+// BucketVersions, DatabaseBackupSources, RefreshDatabaseBackupSources, RequestDatabaseExport,
+// DatabaseExports, DownloadDatabaseExport, RequestDatabaseRestore, DatabaseRestore, EnsureOrgDatabase,
+// ListOrgDatabases, StartOrgDatabaseFleetMigration, OrgDatabaseFleetMigration,
 // RetryOrgDatabaseFleetMigration, OrgDatabase, RestoreOrgDatabase, RetireOrgDatabase.
 type AppHostingEnvironment struct {
 	// The company that owns the project environment.
@@ -685,6 +686,46 @@ func (c *AppHostingClient) GiveServerCredential(ctx context.Context, target AppH
 		surface: appHostingSurface, method: http.MethodPost, path: "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/server-credential",
 		values:  []string{target.CompanySlug, target.ProjectEnvironmentUUID},
 		headers: map[string]string{"X-Custd-Owning-User-UUID": owningUserUUID},
+	})
+}
+
+// CreateSiteCopy sends POST /api/v1/app-
+// hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies: create a temporary site
+// copy.
+func (c *AppHostingClient) CreateSiteCopy(ctx context.Context, target AppHostingEnvironment, req AppHostingSiteCopyRequest) (*AppHostingSiteCopy, error) {
+	return callFor[AppHostingSiteCopy](ctx, c.client, apiCall{
+		surface: appHostingSurface, method: http.MethodPost, path: "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies",
+		values: []string{target.CompanySlug, target.ProjectEnvironmentUUID},
+		body:   req,
+	})
+}
+
+// SiteCopies sends GET /api/v1/app-
+// hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies: list temporary site
+// copies.
+func (c *AppHostingClient) SiteCopies(ctx context.Context, target AppHostingEnvironment) (*AppHostingSiteCopyList, error) {
+	return callFor[AppHostingSiteCopyList](ctx, c.client, apiCall{
+		surface: appHostingSurface, method: http.MethodGet, path: "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies",
+		values: []string{target.CompanySlug, target.ProjectEnvironmentUUID},
+	})
+}
+
+// SiteCopy sends GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-
+// copies/{siteCopyUuid}: read a temporary site copy.
+func (c *AppHostingClient) SiteCopy(ctx context.Context, target AppHostingEnvironment, siteCopyUUID string) (*AppHostingSiteCopy, error) {
+	return callFor[AppHostingSiteCopy](ctx, c.client, apiCall{
+		surface: appHostingSurface, method: http.MethodGet, path: "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}",
+		values: []string{target.CompanySlug, target.ProjectEnvironmentUUID, siteCopyUUID},
+	})
+}
+
+// DeleteSiteCopy sends DELETE /api/v1/app-
+// hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}: delete a
+// temporary site copy.
+func (c *AppHostingClient) DeleteSiteCopy(ctx context.Context, target AppHostingEnvironment, siteCopyUUID string) (*AppHostingSiteCopy, error) {
+	return callFor[AppHostingSiteCopy](ctx, c.client, apiCall{
+		surface: appHostingSurface, method: http.MethodDelete, path: "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}",
+		values: []string{target.CompanySlug, target.ProjectEnvironmentUUID, siteCopyUUID},
 	})
 }
 

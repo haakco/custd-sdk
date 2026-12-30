@@ -855,6 +855,12 @@ Webhooks from site alerts and app notifications use two other headers: `X-Custd-
 | PHP | `CustdSignature::verifyNotification($secret, $header, $timestamp, $body)` |
 | Rust | `verify_custd_notification_signature(secret, header, timestamp, body)` |
 
+### Answering durable workflows and app reviews
+
+Every SDK has a handler for these calls: it checks the signature with both secrets, answers the test call and gives a
+repeated call the answer it saved. [Durable workflows, app reviews and temporary site copies](docs/workflows.md) explains
+it in each language, with the client calls.
+
 ### Local development tunneling (`custdctl apps dev`)
 
 Webhook and durable job URLs that target `localhost` are tunneled over the open `custdctl apps dev` WebSocket, so you do
@@ -923,6 +929,8 @@ cap. Clients must treat export bytes as opaque and must not log audit details.
 | Site next actions, the portfolio summary and the report's next actions (`site-insights-read` template) | yes | yes | yes | yes | via PHP SDK | via PHP SDK |
 | Site content-scope draft checks, page search queries with title options, Bing keyword demand and related keywords | yes | yes | yes | yes | via PHP SDK | via PHP SDK |
 | Site GA4 analytics, Site Insights export, search import retry and Site Insights task status (system admin) | yes | yes | yes | yes | via PHP SDK | via PHP SDK |
+| Durable workflows and app reviews: client calls and signed call handler | yes | yes | yes | yes | route controller | via PHP SDK |
+| Temporary copies of a hosted WordPress site | yes | yes | yes | yes | via PHP SDK | via PHP SDK |
 | Tenant usage report | yes | yes | yes | yes | via PHP SDK | via PHP SDK |
 | Analytics event range query | yes | yes | yes | yes | via PHP SDK | via PHP SDK |
 | Typed time-plan admin clients | yes | yes | yes | yes | via PHP SDK | via PHP SDK |
