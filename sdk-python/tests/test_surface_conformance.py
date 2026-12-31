@@ -3864,6 +3864,50 @@ ROUTES: dict[str, RouteCase] = {
         f"/api/v1/files/environments/{U}/buckets/{U}/credentials/{U}",
         lambda c: c.files.revoke_bucket_credential(U, U, U),
     ),
+    # Managed SQLite Backups (10 ops)
+    "files-api POST /api/v1/files/environments/{envId}/sqlite-backups": RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups",
+        lambda c: c.files.create_sqlite_backup(U, {"name": "orders-db", "dbPathHint": "/data/orders.db"}),
+    ),
+    "files-api GET /api/v1/files/environments/{envId}/sqlite-backups": RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups",
+        lambda c: c.files.list_sqlite_backups(U),
+    ),
+    "files-api GET /api/v1/files/environments/{envId}/sqlite-backups/health": RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups/health",
+        lambda c: c.files.get_sqlite_backups_health(U),
+    ),
+    "files-api GET /api/v1/files/environments/{envId}/sqlite-backups/{backupId}": RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups/{U}",
+        lambda c: c.files.get_sqlite_backup(U, U),
+    ),
+    "files-api DELETE /api/v1/files/environments/{envId}/sqlite-backups/{backupId}": RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups/{U}",
+        lambda c: c.files.delete_sqlite_backup(U, U),
+    ),
+    "files-api POST /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/credentials": RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups/{U}/credentials",
+        lambda c: c.files.rotate_sqlite_backup_credential(U, U),
+    ),
+    (
+        "files-api DELETE /api/v1/files/environments/{envId}/sqlite-backups/{backupId}"
+        "/credentials/{credentialId}"
+    ): RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups/{U}/credentials/{U}",
+        lambda c: c.files.revoke_sqlite_backup_credential(U, U, U),
+    ),
+    "files-api POST /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/downloads": RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups/{U}/downloads",
+        lambda c: c.files.request_sqlite_backup_download(U, U, {"targetTimestamp": "2026-12-30T14:30:00Z"}),
+    ),
+    "files-api GET /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/operations": RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups/{U}/operations",
+        lambda c: c.files.list_sqlite_backup_operations(U, U),
+    ),
+    "files-api POST /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/verify": RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups/{U}/verify",
+        lambda c: c.files.trigger_sqlite_backup_verify(U, U),
+    ),
     # App Notifications (16 ops)
     "notification-api POST /v1/notifications/environments/{environmentId}/templates": RouteCase(
         f"/v1/notifications/environments/{U}/templates",

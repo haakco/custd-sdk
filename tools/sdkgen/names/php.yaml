@@ -140,6 +140,7 @@ clients:
   storefront_usage: {client: Storefront\Client, file: Storefront/ClientOperations, namespace: Storefront, given: {companySlug: actingCompany}}
   files: {client: Files\Client, file: Files/ClientOperations, namespace: Files}
   file_buckets: {client: Files\Client, file: Files/ClientOperations, namespace: Files}
+  sqlite_backups: {client: Files\Client, file: Files/ClientOperations, namespace: Files}
   ingest: {client: CustdClient, file: CustdClientOperations, namespace: Ingest}
   collector: {client: CustdClient, file: CustdClientOperations, namespace: Ingest}
   parser_preview: {client: Parsers\Client, file: Parsers/ClientOperations, namespace: Parsers}
@@ -947,6 +948,16 @@ operations:
   restoreEnvironmentBucketObject: {method: restoreBucketObject}
   updateEnvironmentBucketVersioning: {method: updateBucketVersioning}
   listEnvironmentBucketVersions: {method: listBucketVersions, objects: {query: {class: Files\BucketVersionQuery, names: {prefix: prefix, keyMarker: keyMarker, versionIdMarker: versionIdMarker, limit: limit}}}}
+  listEnvironmentSqliteBackups: {method: listSqliteBackups}
+  createEnvironmentSqliteBackup: {method: createSqliteBackup}
+  getEnvironmentSqliteBackupsHealth: {method: getSqliteBackupsHealth}
+  deleteEnvironmentSqliteBackup: {method: deleteSqliteBackup}
+  getEnvironmentSqliteBackup: {method: getSqliteBackup}
+  rotateEnvironmentSqliteBackupCredential: {method: rotateSqliteBackupCredential}
+  revokeEnvironmentSqliteBackupCredential: {method: revokeSqliteBackupCredential}
+  requestEnvironmentSqliteBackupDownload: {method: requestSqliteBackupDownload}
+  listEnvironmentSqliteBackupOperations: {method: listSqliteBackupOperations}
+  triggerEnvironmentSqliteBackupVerify: {method: triggerSqliteBackupVerify}
   previewParser: {method: preview}
   getBufferDiagnostics: {method: bufferDiagnostics}
   getDatabaseDiagnostics: {method: databaseDiagnostics}
@@ -2155,16 +2166,19 @@ types:
   billing:UsageScope: Storefront\UsageInvoiceScope
   billing:WindowEvidence: Storefront\UsageWindowEvidence
   billing:WindowEvidenceState: Storefront\UsageWindowEvidenceState
+  files-api:ConfigBundle: Files\SqliteBackupConfigBundle
   files-api:CreateGrantRequest: Files\CreateDownloadGrantRequest
   files-api:CredentialSummary: Files\BucketCredentialSummary
   files-api:GrantResponse: Files\DownloadGrant
   files-api:IssuedCredentialResponse: Files\IssuedBucketCredential
+  files-api:Limits: Files\SqliteBackupLimits
   files-api:ListBucketsResponse: Files\BucketListResponse
   files-api:ListCredentialsResponse: Files\BucketCredentialListResponse
   files-api:ListFilesResponse: Files\FileListResponse
   files-api:ObjectRestoreResult: Files\BucketObjectRestoreResult
   files-api:ObjectVersion: Files\BucketObjectVersion
   files-api:ObjectVersionPage: Files\BucketObjectVersionPage
+  files-api:Operation: Files\SqliteBackupOperation
   files-api:SetQuotaRequest: Files\SetFileQuotaRequest
   files-api:UsageRecord: Files\FileUsage
   ingest-api:AccountResponse: Ingest\Account

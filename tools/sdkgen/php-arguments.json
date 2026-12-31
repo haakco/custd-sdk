@@ -11150,6 +11150,142 @@
     "maxBytes",
     "maxFiles"
   ],
+  "Files\\SqliteBackupConfigBundle": [
+    "backupPath",
+    "bucket",
+    "dockerInstallGuide",
+    "dockerYaml",
+    "endpoint",
+    "heartbeatUrl",
+    "linuxInstallGuide",
+    "linuxYaml",
+    "region",
+    "restoreCommand",
+    "windowsInstallGuide",
+    "windowsYaml"
+  ],
+  "Files\\SqliteBackupCreateRequest": [
+    "name",
+    "dbPathHint",
+    "purchaseKey"
+  ],
+  "Files\\SqliteBackupCreatedDatabaseResponse": [
+    "database",
+    "replayed",
+    "credential"
+  ],
+  "Files\\SqliteBackupDatabaseResponse": [
+    "appendOnly",
+    "backupId",
+    "backupPath",
+    "companyId",
+    "createdAt",
+    "createdBySubject",
+    "credentials",
+    "currency",
+    "databaseBytes",
+    "dbPathHint",
+    "environmentId",
+    "estimatedMonthlyCentsInclVat",
+    "healthStatus",
+    "lagSeconds",
+    "name",
+    "operations",
+    "projectId",
+    "purchaseKey",
+    "retentionDays",
+    "storedBytes",
+    "updatedAt",
+    "writeOnce",
+    "backupsDeletedAt",
+    "bucket",
+    "cancelledAt",
+    "configs",
+    "dataLocation",
+    "deleteBackupsAfter",
+    "encryption",
+    "endpoint",
+    "healthReason",
+    "lastHeartbeatAt",
+    "lastObservedTxid",
+    "lastSyncedAt",
+    "lastVerifiedAt",
+    "lastVerifyDetail",
+    "lastVerifyExtensionsNote",
+    "lastVerifyStatus",
+    "newestRestoreAt",
+    "oldestRestoreAt",
+    "region"
+  ],
+  "Files\\SqliteBackupHealthItem": [
+    "backupId",
+    "databaseBytes",
+    "healthStatus",
+    "lagSeconds",
+    "name",
+    "storedBytes",
+    "cancelledAt",
+    "healthReason",
+    "lastHeartbeatAt",
+    "lastSyncedAt",
+    "lastVerifiedAt",
+    "lastVerifyDetail",
+    "lastVerifyStatus",
+    "newestRestoreAt",
+    "oldestRestoreAt"
+  ],
+  "Files\\SqliteBackupHealthResponse": [
+    "databases"
+  ],
+  "Files\\SqliteBackupIssuedCredentialResponse": [
+    "accessKeyHint",
+    "accessKeyId",
+    "createdAt",
+    "credentialId",
+    "secretAccessKey",
+    "state"
+  ],
+  "Files\\SqliteBackupLimits": [
+    "dataLocation",
+    "heartbeatRateLimitPerMinute",
+    "lagAlertSeconds",
+    "lagFailedSeconds",
+    "maxDatabaseBytes",
+    "maxRestoreDownloadsPerDay",
+    "maxStoredBytesPerDatabase"
+  ],
+  "Files\\SqliteBackupListResponse": [
+    "currency",
+    "databases",
+    "totalEstimatedMonthlyCentsInclVat",
+    "totalStoredBytes",
+    "limits"
+  ],
+  "Files\\SqliteBackupOperation": [
+    "attempt",
+    "createdAt",
+    "databaseBytes",
+    "downloadExpiresAt",
+    "downloadObjectKey",
+    "downloadUrl",
+    "failureReason",
+    "finishedAt",
+    "integrityDetail",
+    "integrityStatus",
+    "operationType",
+    "startedAt",
+    "status",
+    "targetEnvironmentUuid",
+    "targetSqliteOperationUuid",
+    "targetTimestamp",
+    "uuid"
+  ],
+  "Files\\SqliteBackupOperationsResponse": [
+    "operations"
+  ],
+  "Files\\SqliteBackupRequestDownloadRequest": [
+    "targetTimestamp"
+  ],
   "Files\\UpdateBucketVersioningRequest": [
     "versioning",
     "noncurrentRetentionDays"

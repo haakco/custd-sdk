@@ -7,7 +7,12 @@ const lookupIdempotencyKeysResponseLists = ["matches"];
 const listEnvironmentBucketsResponseLists = ["buckets"];
 const listBucketCredentialsResponseLists = ["credentials"];
 const bucketObjectVersionPageLists = ["versions"];
-/** Organisation files and file buckets. */
+const sqliteBackupCreatedDatabaseResponseLists = ["database.credentials", "database.operations"];
+const sqliteBackupListResponseLists = ["databases", "databases[].credentials", "databases[].operations"];
+const sqliteBackupHealthResponseLists = ["databases"];
+const sqliteBackupDatabaseResponseLists = ["credentials", "operations"];
+const sqliteBackupOperationsResponseLists = ["operations"];
+/** Organisation files */
 export class AppFilesCalls {
     constructor(request, respond) {
         this.request = request;
@@ -156,5 +161,87 @@ export class AppFilesCalls {
      */
     async listBucketVersions(envId, bucketId, query = {}, options) {
         return fillLists(await this.request("GET", apiPath("/files/environments/{envId}/buckets/{bucketId}/versions", { envId, bucketId }, query), undefined, options), bucketObjectVersionPageLists);
+    }
+    /**
+     * Create a managed SQLite backup database.
+     * @param envId Project environment UUID.
+     */
+    async createSqliteBackup(envId, body, options) {
+        return fillLists(await this.request("POST", apiPath("/files/environments/{envId}/sqlite-backups", { envId }), body, options), sqliteBackupCreatedDatabaseResponseLists);
+    }
+    /**
+     * List managed SQLite backups for an environment.
+     * @param envId Project environment UUID.
+     */
+    async listSqliteBackups(envId, options) {
+        return fillLists(await this.request("GET", apiPath("/files/environments/{envId}/sqlite-backups", { envId }), undefined, options), sqliteBackupListResponseLists);
+    }
+    /**
+     * Get inline-safe SQLite backup health for an environment.
+     * @param envId Project environment UUID.
+     */
+    async getSqliteBackupsHealth(envId, options) {
+        return fillLists(await this.request("GET", apiPath("/files/environments/{envId}/sqlite-backups/health", { envId }), undefined, options), sqliteBackupHealthResponseLists);
+    }
+    /**
+     * Get a managed SQLite backup database.
+     * @param envId Project environment UUID.
+     * @param backupId SQLite backup UUID.
+     */
+    async getSqliteBackup(envId, backupId, options) {
+        return fillLists(await this.request("GET", apiPath("/files/environments/{envId}/sqlite-backups/{backupId}", { envId, backupId }), undefined, options), sqliteBackupDatabaseResponseLists);
+    }
+    /**
+     * Cancel a managed SQLite backup database.
+     * @param envId Project environment UUID.
+     * @param backupId SQLite backup UUID.
+     */
+    async deleteSqliteBackup(envId, backupId, options) {
+        return fillLists(await this.request("DELETE", apiPath("/files/environments/{envId}/sqlite-backups/{backupId}", { envId, backupId }), undefined, options), sqliteBackupDatabaseResponseLists);
+    }
+    /**
+     * Rotate an S3 credential for a managed SQLite backup database.
+     * @param envId Project environment UUID.
+     * @param backupId SQLite backup UUID.
+     */
+    async rotateSqliteBackupCredential(envId, backupId, options) {
+        return this.request("POST", apiPath("/files/environments/{envId}/sqlite-backups/{backupId}/credentials", { envId, backupId }), undefined, options);
+    }
+    /**
+     * Revoke an S3 credential for a managed SQLite backup database.
+     * @param envId Project environment UUID.
+     * @param backupId SQLite backup UUID.
+     * @param credentialId SQLite backup credential UUID.
+     */
+    async revokeSqliteBackupCredential(envId, backupId, credentialId, options) {
+        return this.request("DELETE", apiPath("/files/environments/{envId}/sqlite-backups/{backupId}/credentials/{credentialId}", {
+            envId,
+            backupId,
+            credentialId,
+        }), undefined, options);
+    }
+    /**
+     * Request a point-in-time SQLite backup restore download.
+     * @param envId Project environment UUID.
+     * @param backupId SQLite backup UUID.
+     */
+    async requestSqliteBackupDownload(envId, backupId, body, options) {
+        return this.request("POST", apiPath("/files/environments/{envId}/sqlite-backups/{backupId}/downloads", { envId, backupId }), body, options);
+    }
+    /**
+     * List download and verify operations for a managed SQLite backup database.
+     * @param envId Project environment UUID.
+     * @param backupId SQLite backup UUID.
+     */
+    async listSqliteBackupOperations(envId, backupId, options) {
+        return fillLists(await this.request("GET", apiPath("/files/environments/{envId}/sqlite-backups/{backupId}/operations", { envId, backupId }), undefined, options), sqliteBackupOperationsResponseLists);
+    }
+    /**
+     * Trigger an out-of-band SQLite backup integrity verification.
+     * @param envId Project environment UUID.
+     * @param backupId SQLite backup UUID.
+     */
+    async triggerSqliteBackupVerify(envId, backupId, options) {
+        return this.request("POST", apiPath("/files/environments/{envId}/sqlite-backups/{backupId}/verify", { envId, backupId }), undefined, options);
     }
 }
