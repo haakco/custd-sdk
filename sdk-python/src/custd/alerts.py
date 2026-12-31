@@ -44,14 +44,14 @@ AlertMetricAggregate = Literal["avg", "min", "max", "sum", "rate", "last"]
 class ActiveAlert(TypedDict):
     """Active alert response."""
 
+    seriesFingerprint: str
+    labels: dict[str, str]
+    state: ActiveAlertState
     ruleUuid: str
     ruleName: str
     severity: AlertSeverity
     sourceType: AlertSourceType
     conditionType: AlertConditionType
-    seriesFingerprint: str
-    labels: dict[str, str]
-    state: ActiveAlertState
     lastEvaluatedAt: str
     firingSince: NotRequired[str]
     lastBaselineValue: NotRequired[float]
@@ -75,9 +75,9 @@ class AlertEvent(TypedDict):
     ruleName: str
     seriesFingerprint: str
     labels: dict[str, str]
+    occurredAt: str
     fromState: AlertState
     toState: AlertState
-    occurredAt: str
     baselineValue: NotRequired[float]
     batchUuid: NotRequired[str]
     observedValue: NotRequired[float]
@@ -202,10 +202,10 @@ class AlertDryRunSeries(TypedDict):
 
     seriesFingerprint: str
     labels: dict[str, str]
-    hasData: bool
-    insufficientBaseline: bool
     violated: bool
     wouldState: AlertState
+    hasData: bool
+    insufficientBaseline: bool
     baselineValue: NotRequired[float]
     computedDelta: NotRequired[float]
     observedValue: NotRequired[float]
