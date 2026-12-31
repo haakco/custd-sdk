@@ -1,7 +1,6 @@
 //! Replays contract-fixtures/protected-domains.json through the sync and operator calls.
 
-mod support;
-
+use crate::support::{Answer, FakeServer, answer};
 use custd_sdk::{
     Conditional, CustdClient, Error, PROTECTED_DOMAIN_RANKING_CODE,
     PROTECTED_DOMAIN_SOURCE_OPERATOR, PROTECTED_DOMAIN_SOURCE_RANKING, ProtectedDomainAddRequest,
@@ -9,7 +8,6 @@ use custd_sdk::{
     ProtectedDomainSyncAddRequest, ProtectedDomainSyncRemoveRequest,
 };
 use serde_json::{Value, json};
-use support::{Answer, FakeServer, answer};
 
 const ETAG: &str = "\"abc\"";
 

@@ -1,11 +1,10 @@
-mod support;
-
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::sync::{Arc, Barrier, Mutex};
 use std::thread;
 use std::time::Duration;
 
+use crate::support::{FakeServer, answer};
 use custd_sdk::{
     CustdClient, Error, ErrorCaptureEvent, ErrorCaptureFrame, ErrorCaptureMode, ErrorIssueEvent,
     ErrorIssueExportFormat, ErrorIssueExportRequest, ErrorIssueExportStatus, ErrorIssueListQuery,
@@ -16,7 +15,6 @@ use custd_sdk::{
     scrub_error_message,
 };
 use serde_json::{Value, json};
-use support::{FakeServer, answer};
 
 const WRITE_KEY: &str = "site_pk_kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk";
 
@@ -470,7 +468,7 @@ fn f4_error_tracking_routes_encode_and_decode() {
             &format!(r#"{{"sourceMaps":[{source_map_json}],"truncated":true}}"#),
         ),
         answer(200, source_map_json),
-        support::Answer {
+        crate::support::Answer {
             status: 204,
             headers: vec![],
             body: String::new(),
@@ -483,7 +481,7 @@ fn f4_error_tracking_routes_encode_and_decode() {
         answer(200, &format!(r#"{{"exports":[{export_json}]}}"#)),
         answer(200, export_json),
         answer(200, export_json),
-        support::Answer {
+        crate::support::Answer {
             status: 200,
             headers: vec![("Content-Type", "text/csv; charset=utf-8")],
             body: "uuid,title\ni-1,Boom\n".to_owned(),
@@ -812,7 +810,7 @@ fn mobile_error_keys_and_server_credential_replace_routes() {
             .to_string(),
         ),
         answer(200, &key_json.to_string()),
-        support::Answer {
+        crate::support::Answer {
             status: 204,
             headers: vec![],
             body: String::new(),

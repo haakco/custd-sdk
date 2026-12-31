@@ -1,5 +1,4 @@
-mod support;
-
+use crate::support::{FakeServer, answer};
 use custd_sdk::{
     CustdClient, HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG, HTTP_ENDPOINT_TIMING_MAX_ROUTE_LENGTH,
     HTTP_ENDPOINT_TIMING_SCHEMA_VERSION, HttpEndpointTimingInput, sanitize_endpoint_timing_route,
@@ -7,7 +6,6 @@ use custd_sdk::{
 };
 use serde::Deserialize;
 use serde_json::Value;
-use support::{FakeServer, answer};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

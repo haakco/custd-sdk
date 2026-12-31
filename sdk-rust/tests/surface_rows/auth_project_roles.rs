@@ -5,7 +5,7 @@ use custd_sdk::{
 };
 
 use super::round_trip;
-use crate::{Row, bodiless, row};
+use crate::surface_conformance::{Row, bodiless, row};
 
 pub fn rows() -> Vec<Row> {
     vec![

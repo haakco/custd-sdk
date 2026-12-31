@@ -153,6 +153,8 @@ clients:
   accounting: {client: AccountingClient, file: accounting, surface: accounting, via: c.client, holds: "client *CustdClient"}
   alerts: {client: AlertsClient, file: alerts, surface: alerts, via: c.client, holds: "client *CustdClient"}
   project_secrets: {client: ProjectSecretsClient, file: project_secrets, surface: projectSecrets, via: c.client, holds: "client *CustdClient"}
+  workflows: {client: WorkflowsClient, file: workflows, surface: workflows, via: c.client, holds: "client *CustdClient"}
+  reviews: {client: ReviewsClient, file: reviews, surface: reviews, via: c.client, holds: "client *CustdClient"}
   schemas: {client: SchemaRegistryClient, file: schema_registry, surface: parser, via: c.registry.client, holds: "registry *ParserClient"}
   parsers: {client: ParserClient, file: parser, surface: parser, via: c.client, holds: "client *CustdClient"}
 
@@ -424,6 +426,26 @@ operations:
   requestAppHostingDatabaseExport: {method: RequestDatabaseExport, args: [AppHostingEnvironment, body]}
   listAppHostingDatabaseExports: {method: DatabaseExports, args: [AppHostingEnvironment]}
   downloadAppHostingDatabaseExport: {method: DownloadDatabaseExport, args: [AppHostingEnvironment, exportId]}
+  createAppHostingSiteCopy: {method: CreateSiteCopy, args: [AppHostingEnvironment, body]}
+  listAppHostingSiteCopies: {method: SiteCopies, args: [AppHostingEnvironment]}
+  getAppHostingSiteCopy: {method: SiteCopy, args: [AppHostingEnvironment, siteCopyUuid]}
+  deleteAppHostingSiteCopy: {method: DeleteSiteCopy, args: [AppHostingEnvironment, siteCopyUuid]}
+  issueAppHostingSiteCopyAccessCredential: {method: IssueSiteCopyAccessCredential, args: [AppHostingEnvironment, siteCopyUuid]}
+  listAppHostingSiteCopyCapturedMail: {method: SiteCopyCapturedMail, args: [AppHostingEnvironment, siteCopyUuid, search, limit]}
+  getAppHostingSiteCopyCapturedMail: {method: SiteCopyCapturedMailMessage, args: [AppHostingEnvironment, siteCopyUuid, messageId]}
+  replaceAppHostingSiteCopyFiles: {method: ReplaceSiteCopyFiles, args: [AppHostingEnvironment, siteCopyUuid, body]}
+  getAppHostingSiteCopyFileReplacement: {method: SiteCopyFileReplacement, args: [AppHostingEnvironment, siteCopyUuid, taskUuid]}
+  openAppHostingSiteCopyImport: {method: OpenSiteCopyImport, args: [AppHostingEnvironment, siteCopyUuid, body]}
+  getAppHostingSiteCopyImport: {method: SiteCopyImport, args: [AppHostingEnvironment, siteCopyUuid, importUuid]}
+  discardAppHostingSiteCopyImport: {method: DiscardSiteCopyImport, args: [AppHostingEnvironment, siteCopyUuid, importUuid]}
+  updateAppHostingSiteCopyImportSettings: {method: UpdateSiteCopyImportSettings, args: [AppHostingEnvironment, siteCopyUuid, importUuid, body]}
+  retryAppHostingSiteCopyImportStaging: {method: RetrySiteCopyImportStaging, args: [AppHostingEnvironment, siteCopyUuid, importUuid]}
+  confirmAppHostingSiteCopyImport: {method: ConfirmSiteCopyImport, args: [AppHostingEnvironment, siteCopyUuid, importUuid, body]}
+  getAppHostingSiteCopyRecovery: {method: SiteCopyRecovery, args: [AppHostingEnvironment, siteCopyUuid, recoveryUuid]}
+  retryAppHostingSiteCopyRecovery: {method: RetrySiteCopyRecovery, args: [AppHostingEnvironment, siteCopyUuid, recoveryUuid]}
+  cancelAppHostingSiteCopyRecovery: {method: CancelSiteCopyRecovery, args: [AppHostingEnvironment, siteCopyUuid, recoveryUuid]}
+  checkAppHostingSiteCopyPages: {method: CheckSiteCopyPages, args: [AppHostingEnvironment, siteCopyUuid, body]}
+  getAppHostingSiteCopyPageCheck: {method: SiteCopyPageCheck, args: [AppHostingEnvironment, siteCopyUuid, taskUuid]}
   requestAppHostingDatabaseRestore:
     method: RequestDatabaseRestore
     args: [AppHostingEnvironment, body]
@@ -1180,6 +1202,12 @@ operations:
   listParserPresets: {method: ListPresets}
   updateParser: {method: Update, validate: true}
   deleteParser: {method: Delete}
+  # workflows
+  listWorkflowRuns: {args: [environmentUuid, ListWorkflowRunsOptions]}
+  listCompanyWorkflowRuns: {args: [ListCompanyWorkflowRunsOptions]}
+  listReviews: {args: [environmentUuid, ListReviewsOptions]}
+  listCompanyReviews: {args: [ListCompanyReviewsOptions]}
+  startWorkflowRun: {args: [environmentUuid, body, Idempotency-Key]}
 
 types:
   admin-api:SiteRegionPlaceStatus: SiteRegionStatus
@@ -3044,6 +3072,38 @@ types:
   project-secrets:PutSecretRequest: PutProjectSecretRequest
   project-secrets:RevokeBindingResponse: RevokeProjectSecretBindingResponse
   project-secrets:SecretMetadata: ProjectSecretMetadata
+  workflow-api:Definition: WorkflowDefinition
+  workflow-api:ErasureResponse: WorkflowErasureResponse
+  workflow-api:Failure: WorkflowFailure
+  workflow-api:FailureCode: WorkflowFailureCode
+  workflow-api:ListDefinitionsResponse: ListWorkflowDefinitionsResponse
+  workflow-api:ListEnvironmentsResponse: ListWorkflowEnvironmentsResponse
+  workflow-api:ListRunsResponse: ListWorkflowRunsResponse
+  workflow-api:ListStepsResponse: ListWorkflowRunStepsResponse
+  workflow-api:PublishRequest: PublishWorkflowRequest
+  workflow-api:PutSettingsRequest: PutWorkflowSettingsRequest
+  workflow-api:RotateSecretRequest: RotateWorkflowSecretRequest
+  workflow-api:Run: WorkflowRun
+  workflow-api:RunStatus: WorkflowRunStatus
+  workflow-api:RunDetail: WorkflowRunDetail
+  workflow-api:RunDetailStatus: WorkflowRunStatus
+  workflow-api:RunProgress: WorkflowRunProgress
+  workflow-api:SettingsResponse: WorkflowSettings
+  workflow-api:SigningSecretResponse: WorkflowSigningSecret
+  workflow-api:StartRunRequest: StartWorkflowRunRequest
+  workflow-api:StartRunResponse: StartWorkflowRunResponse
+  workflow-api:Step: WorkflowStep
+  workflow-api:StepKind: WorkflowStepKind
+  workflow-api:StepRun: WorkflowStepRun
+  workflow-api:StepRunKind: WorkflowStepKind
+  workflow-api:StepRunState: WorkflowStepState
+  workflow-api:UsageDay: WorkflowUsageDay
+  workflow-api:UsageResponse: WorkflowUsage
+  workflow-api:ListWorkflowRunsStatus: WorkflowRunStatus
+  workflow-api:ListCompanyWorkflowRunsStatus: WorkflowRunStatus
+  workflow-api:ReviewDetailStatus: ReviewStatus
+  workflow-api:ListReviewsStatus: ReviewStatus
+  workflow-api:ListCompanyReviewsStatus: ReviewStatus
   schema-registry:DeleteResponse: ParserDeleteResponse
   schema-registry:DryRunSchemaRequest: EventSchemaCheckRequest
   schema-registry:EventSchemaResponse: EventSchemaVersion
@@ -3109,3 +3169,6 @@ handwritten:
   collectEventBatch: "event pipeline: fills defaults, validates, compresses and checks each result"
   reportMobileError: "error capture: site key, blanked message, acceptance check"
   exportProcessingCSV: returns raw text/csv bytes (OpenAPI currently describes base64 JSON string)
+  exportWorkflowData: streamed download
+  exportReviews: streamed download
+  uploadAppHostingSiteCopyImportFile: multipart upload

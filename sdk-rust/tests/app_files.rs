@@ -1,8 +1,7 @@
 //! Tests all 21 Files & Buckets operations, resumable bulk_import_files chunking/concurrency,
 //! and secret redaction in Debug output.
 
-mod support;
-
+use crate::support::{Answer, FakeServer, answer};
 use custd_sdk::{
     AppFileDownloadQuery, AppFileGrantRequest, AppFileListQuery, AppFileQuotaRequest,
     AppFileReplaceOptions, AppFileUploadOptions, BULK_IMPORT_MAX_LOOKUP_KEYS, BulkImportItem,
@@ -10,7 +9,6 @@ use custd_sdk::{
     RestoreEnvironmentBucketObjectRequest, UpdateEnvironmentBucketVersioningRequest, download_file,
 };
 use serde_json::{Value, json};
-use support::{Answer, FakeServer, answer};
 
 const ORG_ID: &str = "01950000-0000-7000-8000-000000000001";
 const ENV_ID: &str = "01950000-0000-7000-8000-000000000030";

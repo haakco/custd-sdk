@@ -373,6 +373,16 @@ class SyncTest(unittest.TestCase):
             with self.subTest(path):
                 self.assertEqual(sync.exclusion(method, path) is not None, excluded)
 
+    def test_a_service_may_lack_a_description_only_before_it_is_published(self) -> None:
+        sync = sync_script()
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder).as_uri()
+            self.assertIsNone(sync.fetch_description(source, "workflow-api", {"admin-api"}))
+            with self.assertRaises(OSError):
+                sync.fetch_description(source, "workflow-api", {"admin-api", "workflow-api"})
+            Path(folder, "workflow-api.openapi.yaml").write_text("paths: {}\n", encoding="utf-8")
+            self.assertEqual(sync.fetch_description(source, "workflow-api", set()), b"paths: {}\n")
+
     def test_what_custd_does_not_publish_yet_stays_described(self) -> None:
         sync = sync_script()
         kept = document(operation("newThing", requestBody=None, **answer(json_content(ref("New")))), "get", PATH + "/new",

@@ -1,13 +1,11 @@
 //! Replays contract-fixtures/auth-takeover.json and tests CSV parsing and password_hash redaction.
 
-mod support;
-
+use crate::support::{FakeServer, answer};
 use custd_sdk::{
     CustdClient, PrincipalImportRequest, UpdateAuthProjectOrganisationRequest,
     UpsertAuthProjectAccountWebhookRequest, parse_principal_import_csv,
 };
 use serde_json::{Value, json};
-use support::{FakeServer, answer};
 
 const PROJECT_ID: &str = "01950000-0000-7000-8000-000000000020";
 const ENV_ID: &str = "01950000-0000-7000-8000-000000000030";

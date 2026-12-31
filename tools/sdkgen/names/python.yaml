@@ -52,8 +52,8 @@ clients:
   domain_releases: {client: DomainReleaseAdminClient, file: admin_domain_releases}
   protected_domains: {client: ProtectedDomainAdminClient, file: admin_protected_domains}
   protected_domain_sync: {client: ProtectedDomainSyncCalls, file: admin_protected_domain_sync_calls}
-  app_hosting: {client: AppHostingClient, file: app_hosting, body: request, groups: {env: {type: AppHostingEnvironment, fields: {companySlug: companySlug, projectEnvironmentUuid: projectEnvironmentUuid}}}}
-  app_hosting_databases: {client: AppHostingClient, file: app_hosting, body: request, groups: {env: {type: AppHostingEnvironment, fields: {companySlug: companySlug, projectEnvironmentUuid: projectEnvironmentUuid}}}}
+  app_hosting: {client: AppHostingCalls, file: app_hosting_calls, body: request, groups: {env: {type: AppHostingEnvironment, fields: {companySlug: companySlug, projectEnvironmentUuid: projectEnvironmentUuid}}}}
+  app_hosting_databases: {client: AppHostingCalls, file: app_hosting_calls, body: request, groups: {env: {type: AppHostingEnvironment, fields: {companySlug: companySlug, projectEnvironmentUuid: projectEnvironmentUuid}}}}
   data_spaces: {client: DataSpaceProvisioningClient, file: data_space_provisioning, body: data_space}
   producer_reservations: {client: ProducerReservationsClient, file: producer_reservations, body: request}
   data_labels: {client: DataLabelAdminClient, file: admin_data_labels}
@@ -145,6 +145,8 @@ clients:
   accounting: {client: AccountingClient, file: accounting, body: request}
   alerts: {client: AlertsClient, file: alerts, body: request}
   project_secrets: {client: ProjectSecretsClient, file: project_secrets, body: request}
+  workflows: {client: WorkflowCalls, file: workflow_calls, body: request}
+  reviews: {client: ReviewCalls, file: review_calls, body: request}
   schemas: {client: SchemaAdminClient, file: admin_schemas, body: request}
   parsers: {client: ParserClient, file: parsers, body: request}
 
@@ -390,6 +392,26 @@ operations:
   listAppHostingDatabaseExports: {method: database_exports, args: [env]}
   requestAppHostingDatabaseExport: {method: request_database_export, args: [env, source_id]}
   downloadAppHostingDatabaseExport: {method: download_database_export, args: [env, export_id]}
+  createAppHostingSiteCopy: {method: create_site_copy, args: [env, request=body]}
+  listAppHostingSiteCopies: {method: site_copies, args: [env]}
+  getAppHostingSiteCopy: {method: site_copy, args: [env, site_copy_uuid]}
+  deleteAppHostingSiteCopy: {method: delete_site_copy, args: [env, site_copy_uuid]}
+  issueAppHostingSiteCopyAccessCredential: {method: issue_site_copy_access_credential, args: [env, site_copy_uuid]}
+  listAppHostingSiteCopyCapturedMail: {method: site_copy_captured_mail, args: [env, site_copy_uuid, '*', search, limit]}
+  getAppHostingSiteCopyCapturedMail: {method: site_copy_captured_mail_message, args: [env, site_copy_uuid, message_id]}
+  replaceAppHostingSiteCopyFiles: {method: replace_site_copy_files, args: [env, site_copy_uuid, request=body]}
+  getAppHostingSiteCopyFileReplacement: {method: site_copy_file_replacement, args: [env, site_copy_uuid, task_uuid]}
+  openAppHostingSiteCopyImport: {method: open_site_copy_import, args: [env, site_copy_uuid, request=body]}
+  getAppHostingSiteCopyImport: {method: site_copy_import, args: [env, site_copy_uuid, import_uuid]}
+  discardAppHostingSiteCopyImport: {method: discard_site_copy_import, args: [env, site_copy_uuid, import_uuid]}
+  updateAppHostingSiteCopyImportSettings: {method: update_site_copy_import_settings, args: [env, site_copy_uuid, import_uuid, request=body]}
+  retryAppHostingSiteCopyImportStaging: {method: retry_site_copy_import_staging, args: [env, site_copy_uuid, import_uuid]}
+  confirmAppHostingSiteCopyImport: {method: confirm_site_copy_import, args: [env, site_copy_uuid, import_uuid, request=body]}
+  getAppHostingSiteCopyRecovery: {method: site_copy_recovery, args: [env, site_copy_uuid, recovery_uuid]}
+  retryAppHostingSiteCopyRecovery: {method: retry_site_copy_recovery, args: [env, site_copy_uuid, recovery_uuid]}
+  cancelAppHostingSiteCopyRecovery: {method: cancel_site_copy_recovery, args: [env, site_copy_uuid, recovery_uuid]}
+  checkAppHostingSiteCopyPages: {method: check_site_copy_pages, args: [env, site_copy_uuid, request=body]}
+  getAppHostingSiteCopyPageCheck: {method: site_copy_page_check, args: [env, site_copy_uuid, task_uuid]}
   requestAppHostingDatabaseRestore: {method: request_database_restore, args: [env, request=body], prepare: no_blank_text}
   getAppHostingDatabaseRestore: {method: database_restore, args: [env, restore_id]}
   listAppHostingOrgDatabases: {method: list_org_databases, args: [env]}
@@ -1845,6 +1867,38 @@ types:
   project-secrets:DeleteSecretResponse: DeleteProjectSecretResponse
   project-secrets:CreateBindingRequest: CreateProjectSecretBindingRequest
   project-secrets:RevokeBindingResponse: RevokeProjectSecretBindingResponse
+  workflow-api:Definition: WorkflowDefinition
+  workflow-api:ErasureResponse: WorkflowErasureResponse
+  workflow-api:Failure: WorkflowFailure
+  workflow-api:FailureCode: WorkflowFailureCode
+  workflow-api:ListDefinitionsResponse: ListWorkflowDefinitionsResponse
+  workflow-api:ListEnvironmentsResponse: ListWorkflowEnvironmentsResponse
+  workflow-api:ListRunsResponse: ListWorkflowRunsResponse
+  workflow-api:ListStepsResponse: ListWorkflowRunStepsResponse
+  workflow-api:PublishRequest: PublishWorkflowRequest
+  workflow-api:PutSettingsRequest: PutWorkflowSettingsRequest
+  workflow-api:RotateSecretRequest: RotateWorkflowSecretRequest
+  workflow-api:Run: WorkflowRun
+  workflow-api:RunStatus: WorkflowRunStatus
+  workflow-api:RunDetail: WorkflowRunDetail
+  workflow-api:RunDetailStatus: WorkflowRunStatus
+  workflow-api:RunProgress: WorkflowRunProgress
+  workflow-api:SettingsResponse: WorkflowSettings
+  workflow-api:SigningSecretResponse: WorkflowSigningSecret
+  workflow-api:StartRunRequest: StartWorkflowRunRequest
+  workflow-api:StartRunResponse: StartWorkflowRunResponse
+  workflow-api:Step: WorkflowStep
+  workflow-api:StepKind: WorkflowStepKind
+  workflow-api:StepRun: WorkflowStepRun
+  workflow-api:StepRunKind: WorkflowStepKind
+  workflow-api:StepRunState: WorkflowStepState
+  workflow-api:UsageDay: WorkflowUsageDay
+  workflow-api:UsageResponse: WorkflowUsage
+  workflow-api:ListWorkflowRunsStatus: WorkflowRunStatus
+  workflow-api:ListCompanyWorkflowRunsStatus: WorkflowRunStatus
+  workflow-api:ReviewDetailStatus: ReviewStatus
+  workflow-api:ListReviewsStatus: ReviewStatus
+  workflow-api:ListCompanyReviewsStatus: ReviewStatus
   processing-api:JobRecord: AppProcessingJob
   processing-api:CreateJobRequest: AppProcessingCreateJobRequest
   processing-api:ListJobsResponse: AppProcessingJobList
@@ -2426,3 +2480,6 @@ handwritten:
   exportOrganisationFiles: 'a download: checks and returns bytes'
   downloadErrorIssueExport: 'a download: checks and returns bytes'
   exportProcessingCSV: returns raw text/csv bytes (OpenAPI currently describes base64 JSON string)
+  exportWorkflowData: 'a download: checks and returns bytes'
+  exportReviews: 'a download: checks and returns bytes'
+  uploadAppHostingSiteCopyImportFile: builds a multipart form

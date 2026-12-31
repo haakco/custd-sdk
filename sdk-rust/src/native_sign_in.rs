@@ -13,7 +13,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
-use std::net::Ipv4Addr;
+use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -24,10 +24,10 @@ use credential_entries::CredentialEntries;
 pub use credential_lock::TokenStoreLock;
 use serde::{Deserialize, Serialize};
 
-use crate::browser_login::BrowserLogin;
+use crate::browser_login::{BrowserLogin, bind_loopback_listeners};
 use crate::device::{DeviceLogin, DeviceRefreshError, DeviceToken, SystemClock};
-use crate::discovery::read_hosted_app_discovery;
-use crate::transport::{Transport, UreqTransport};
+use crate::discovery::read_with;
+use crate::transport::{Transport, TrustedRoot, UreqTransport};
 use crate::{Error, HostedAppSignIn, HostedNativeSignIn, Result};
 
 const DEFAULT_KEYRING_SERVICE: &str = "custd-sdk";
@@ -98,6 +98,9 @@ fn decode_credential(encoded: &str) -> Option<StoredTokens> {
     let stored: StoredCredential = serde_json::from_str(encoded).ok()?;
     let from_ms = stored.expires_at_ms.map(|ms| ms / 1000.0);
     let expires_at = stored.expires_at.or(from_ms)?;
+    if !expires_at.is_finite() || expires_at < 0.0 || expires_at > (i64::MAX as f64) {
+        return None;
+    }
     (!stored.access_token.is_empty()).then(|| StoredTokens {
         access_token: stored.access_token,
         refresh_token: stored.refresh_token.filter(|token| !token.is_empty()),
@@ -263,35 +266,97 @@ impl TokenStore for MemoryTokenStore {
     }
 }
 
+/// How [`NativeSignIn::open_with`] opens a session. The default is what [`NativeSignIn::open`] uses.
+#[derive(Clone)]
+pub struct NativeSignInOptions {
+    /// Where the tokens are kept. The default is the operating system's credential store.
+    pub store: Arc<dyn TokenStore>,
+    /// Trust only this certificate authority, for the app and its sign-in service, in place of the public ones. A test
+    /// can then complete a sign-in against an HTTPS server on the same machine.
+    pub trusted_root: Option<TrustedRoot>,
+}
+
+impl Default for NativeSignInOptions {
+    fn default() -> Self {
+        Self {
+            store: Arc::new(KeyringTokenStore::new()),
+            trusted_root: None,
+        }
+    }
+}
+
+impl fmt::Debug for NativeSignInOptions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("NativeSignInOptions")
+            .field("trusted_root", &self.trusted_root)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A native sign-in session for one hosted app: its published native client plus the store
 /// its tokens live in.
 pub struct NativeSignIn {
     native: HostedNativeSignIn,
     store: Arc<dyn TokenStore>,
+    transport: UreqTransport,
 }
 
 impl NativeSignIn {
     /// Reads the app's discovery document at `app_origin` and opens its native sign-in
     /// session with the operating system's credential store.
     pub fn open(app_origin: &str) -> Result<Self> {
-        Self::with_store(app_origin, Arc::new(KeyringTokenStore::new()))
+        Self::open_with(app_origin, NativeSignInOptions::default())
     }
 
     /// Opens the session with an explicit token store (the memory store is for tests and
     /// embeddings that own their storage).
     pub fn with_store(app_origin: &str, store: Arc<dyn TokenStore>) -> Result<Self> {
-        let discovery = read_hosted_app_discovery(app_origin)?;
+        let trusted_root = None;
+        Self::open_with(
+            app_origin,
+            NativeSignInOptions {
+                store,
+                trusted_root,
+            },
+        )
+    }
+
+    /// Opens the session with an explicit token store, trusted certificate authority or both.
+    pub fn open_with(app_origin: &str, options: NativeSignInOptions) -> Result<Self> {
+        validate_https_origin(app_origin)?;
+        let transport = UreqTransport::trusting(options.trusted_root.as_ref());
+        let discovery = read_with(&transport, app_origin)?;
         let native = discovery.native_sign_in.ok_or_else(|| {
             Error::InvalidInput(format!(
                 "the app at {app_origin} has no native sign-in declared"
             ))
         })?;
-        Ok(Self::from_native(native, store))
+        Ok(Self {
+            native,
+            store: options.store,
+            transport,
+        })
     }
 
     /// Builds the session from an already-read native registration.
     pub fn from_native(native: HostedNativeSignIn, store: Arc<dyn TokenStore>) -> Self {
-        Self { native, store }
+        Self::from_native_with(
+            native,
+            NativeSignInOptions {
+                store,
+                trusted_root: None,
+            },
+        )
+    }
+
+    /// [`Self::from_native`] with the options of [`Self::open_with`].
+    pub fn from_native_with(native: HostedNativeSignIn, options: NativeSignInOptions) -> Self {
+        let transport = UreqTransport::trusting(options.trusted_root.as_ref());
+        Self {
+            native,
+            store: options.store,
+            transport,
+        }
     }
 
     /// The published native registration this session signs in with.
@@ -319,7 +384,7 @@ impl NativeSignIn {
     /// the system browser. On a machine with no browser, call
     /// [`Self::sign_in_device`] instead.
     pub fn sign_in(&self, announce_url: impl FnOnce(&str)) -> Result<String> {
-        self.sign_in_with(&UreqTransport::new(), announce_url)
+        self.sign_in_with(&self.transport, announce_url)
     }
 
     /// Device-code sign-in for machines with no browser: the caller shows the instructions
@@ -328,7 +393,7 @@ impl NativeSignIn {
         &self,
         announce: impl FnOnce(&crate::DeviceInstructions),
     ) -> Result<String> {
-        self.sign_in_device_with(&UreqTransport::new(), &SystemClock, announce)
+        self.sign_in_device_with(&self.transport, &SystemClock, announce)
     }
 
     fn sign_in_device_with(
@@ -356,7 +421,7 @@ impl NativeSignIn {
         if let Some(access_token) = self.try_refresh_for_sign_in(transport)? {
             return Ok(access_token);
         }
-        let redirect = loopback_redirect()?;
+        let (listeners, redirect) = bind_loopback_redirect()?;
         let web = HostedAppSignIn {
             issuer: self.native.issuer.clone(),
             authorization_endpoint: self.native.authorization_endpoint.clone(),
@@ -367,8 +432,9 @@ impl NativeSignIn {
             redirect_uri: redirect.clone(),
             post_logout_redirect_uri: redirect.clone(),
         };
-        let token = BrowserLogin::new(&web, redirect, self.scopes()).run_with(
+        let token = BrowserLogin::new(&web, redirect, self.scopes()).run_with_listeners(
             transport,
+            listeners,
             std::time::Duration::from_secs(180),
             announce_url,
         )?;
@@ -378,7 +444,7 @@ impl NativeSignIn {
     /// The current access token, refreshed first when it is expired or about to be.
     /// Errors when nobody is signed in; call [`Self::sign_in`] then.
     pub fn access_token(&self) -> Result<String> {
-        self.access_token_with(&UreqTransport::new())
+        self.access_token_with(&self.transport)
     }
 
     fn access_token_with(&self, transport: &dyn Transport) -> Result<String> {
@@ -565,17 +631,35 @@ fn map_refresh_error(error: DeviceRefreshError) -> Error {
     }
 }
 
-/// A free loopback port as this app's registered-any-port callback. The provider matches the
-/// port-less registration on any port, so the helper chooses the port; the tiny rebind race
-/// is the same trade every loopback client makes.
-fn loopback_redirect() -> Result<String> {
-    let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
-        .map_err(|error| Error::Transport(format!("listen on loopback: {error}")))?;
-    let port = listener
+fn validate_https_origin(app_origin: &str) -> Result<()> {
+    url::Url::parse(app_origin)
+        .ok()
+        .filter(|url| {
+            url.scheme() == "https"
+                && url.host_str().is_some()
+                && url.username().is_empty()
+                && url.password().is_none()
+                && url.query().is_none()
+                && url.fragment().is_none()
+        })
+        .map(|_| ())
+        .ok_or_else(|| {
+            Error::InvalidInput(
+                "app origin must be an HTTPS URL without credentials, query or fragment".into(),
+            )
+        })
+}
+
+/// Binds a free loopback port (IPv4 and, when available, IPv6) and returns the bound listeners
+/// together with the callback URL, so the port is never dropped and rebound before the browser
+/// callback arrives.
+fn bind_loopback_redirect() -> Result<(Vec<TcpListener>, String)> {
+    let listeners = bind_loopback_listeners(0)?;
+    let port = listeners[0]
         .local_addr()
         .map_err(|error| Error::Transport(format!("loopback address: {error}")))?
         .port();
-    Ok(format!("http://localhost:{port}/callback"))
+    Ok((listeners, format!("http://localhost:{port}/callback")))
 }
 
 #[cfg(test)]

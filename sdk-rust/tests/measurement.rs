@@ -1,11 +1,9 @@
-mod support;
-
+use crate::support::{FakeServer, answer};
 use custd_sdk::{
     CustdClient, Error, MeasurementForecastRunRequest, MeasurementObservation,
     MeasurementObservationBulk, MeasurementProjectCreate, MeasurementSeriesCreateRequest,
     MeasurementSimulationRunRequest, MeasurementTargetCreateRequest, SDK_IDENTITY,
 };
-use support::{FakeServer, answer};
 
 const PROJECT: &str = r#"{"$schema":"x","projectUuid":"p-1","projectCode":"launch","kind":"deadline_forecast",
 "status":"active","name":"Launch","description":"","series":null,"delivery":{"definitionOfDone":"shipped"},

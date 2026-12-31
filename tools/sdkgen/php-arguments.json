@@ -10749,6 +10749,161 @@
     "cpuLimitMillicores",
     "memoryLimitMib"
   ],
+  "AppHosting\\SiteCopy": [
+    "createdAt",
+    "expiresAt",
+    "state",
+    "uuid",
+    "address",
+    "deletedAt",
+    "reason"
+  ],
+  "AppHosting\\SiteCopyAccessCredential": [
+    "address",
+    "expiresAt",
+    "header",
+    "token"
+  ],
+  "AppHosting\\SiteCopyCapturedMailMessage": [
+    "from",
+    "html",
+    "id",
+    "subject",
+    "text",
+    "to",
+    "truncated"
+  ],
+  "AppHosting\\SiteCopyCapturedMailPage": [
+    "messages",
+    "total"
+  ],
+  "AppHosting\\SiteCopyCapturedMailSummary": [
+    "attachments",
+    "capturedAt",
+    "from",
+    "id",
+    "sizeBytes",
+    "subject",
+    "to"
+  ],
+  "AppHosting\\SiteCopyCheckPagesRequest": [
+    "checkoutPath",
+    "pages"
+  ],
+  "AppHosting\\SiteCopyConfirmImportRequest": [
+    "phpVersion"
+  ],
+  "AppHosting\\SiteCopyFileInput": [
+    "contentBase64",
+    "expectedSha256",
+    "path"
+  ],
+  "AppHosting\\SiteCopyFileReplacement": [
+    "files",
+    "startedAt",
+    "state",
+    "uuid",
+    "finishedAt"
+  ],
+  "AppHosting\\SiteCopyFileResult": [
+    "outcome",
+    "path",
+    "sha256"
+  ],
+  "AppHosting\\SiteCopyImport": [
+    "expiresAt",
+    "inputLocation",
+    "restartable",
+    "settings",
+    "stagingRetryable",
+    "status",
+    "uuid",
+    "archiveSha256",
+    "awaitingFiles",
+    "bundleBytes",
+    "consumedAt",
+    "databaseBytes",
+    "detected",
+    "failedAt",
+    "failureReason",
+    "fileCount",
+    "inputTreeSha256",
+    "omissions",
+    "recoveryUuid",
+    "restartableUntil",
+    "stagedAt"
+  ],
+  "AppHosting\\SiteCopyImportDetection": [
+    "prefixSource",
+    "tablePrefix",
+    "wordpressRoot",
+    "completePrefixes",
+    "sourceUrl",
+    "version"
+  ],
+  "AppHosting\\SiteCopyImportDiscard": [
+    "message"
+  ],
+  "AppHosting\\SiteCopyImportSettings": [
+    "checkOldLinks",
+    "oldAddress",
+    "tablePrefix"
+  ],
+  "AppHosting\\SiteCopyImportUploadFile": [
+    "bytes",
+    "name"
+  ],
+  "AppHosting\\SiteCopyList": [
+    "limit",
+    "siteCopies"
+  ],
+  "AppHosting\\SiteCopyOpenImportRequest": [
+    "files"
+  ],
+  "AppHosting\\SiteCopyPageCheck": [
+    "pages",
+    "startedAt",
+    "state",
+    "uuid",
+    "finishedAt"
+  ],
+  "AppHosting\\SiteCopyPageResult": [
+    "outcome",
+    "page",
+    "durationMilliseconds",
+    "path",
+    "statusCode",
+    "title"
+  ],
+  "AppHosting\\SiteCopyRecovery": [
+    "action",
+    "canCancel",
+    "holdsWriters",
+    "isOpen",
+    "isRunning",
+    "phase",
+    "status",
+    "uuid",
+    "workloadName",
+    "workloadUuid",
+    "cancelledAt",
+    "completedAt",
+    "completedSteps",
+    "confirmedAt",
+    "failure",
+    "requestedAt"
+  ],
+  "AppHosting\\SiteCopyReplaceFilesRequest": [
+    "files"
+  ],
+  "AppHosting\\SiteCopyRequest": [
+    "expiresInMinutes"
+  ],
+  "AppHosting\\SiteCopyUpdateImportSettingsRequest": [
+    "checkOldLinks",
+    "oldAddress",
+    "tablePrefix"
+  ],
   "AppHosting\\Status": [
     "state",
     "declaredRevision",
@@ -12707,6 +12862,110 @@
     "stepSeconds",
     "total"
   ],
+  "Reviews\\CreateReviewRequest": [
+    "evidence",
+    "fingerprint",
+    "reference",
+    "title",
+    "typeKey"
+  ],
+  "Reviews\\CreateReviewResponse": [
+    "created",
+    "review"
+  ],
+  "Reviews\\DecideReviewRequest": [
+    "answer",
+    "reason"
+  ],
+  "Reviews\\DecideReviewResponse": [
+    "recorded",
+    "review"
+  ],
+  "Reviews\\DeclareReviewTypeRequest": [
+    "answers",
+    "name",
+    "coversMatching"
+  ],
+  "Reviews\\EraseReviewsResponse": [
+    "deletedReviews"
+  ],
+  "Reviews\\ListReviewDecisionsResponse": [
+    "decisions",
+    "nextCursor"
+  ],
+  "Reviews\\ListReviewTypesResponse": [
+    "reviewTypes"
+  ],
+  "Reviews\\ListReviewsResponse": [
+    "reviews",
+    "nextCursor"
+  ],
+  "Reviews\\Review": [
+    "createdAt",
+    "environmentUuid",
+    "fingerprint",
+    "reference",
+    "reviewUuid",
+    "status",
+    "title",
+    "typeKey",
+    "typeName",
+    "updatedAt",
+    "decision"
+  ],
+  "Reviews\\ReviewAnswer": [
+    "key",
+    "name",
+    "personOnly"
+  ],
+  "Reviews\\ReviewDecider": [
+    "id",
+    "kind",
+    "name"
+  ],
+  "Reviews\\ReviewDecision": [
+    "answer",
+    "decidedAt",
+    "decidedBy",
+    "decisionUuid",
+    "number",
+    "reviewUuid",
+    "reason",
+    "webhook"
+  ],
+  "Reviews\\ReviewDetail": [
+    "createdAt",
+    "environmentUuid",
+    "evidence",
+    "fingerprint",
+    "reference",
+    "reviewType",
+    "reviewUuid",
+    "status",
+    "title",
+    "typeKey",
+    "typeName",
+    "updatedAt",
+    "decision"
+  ],
+  "Reviews\\ReviewEvidence": [
+    "name",
+    "text"
+  ],
+  "Reviews\\ReviewType": [
+    "answers",
+    "coversMatching",
+    "name",
+    "typeKey",
+    "updatedAt"
+  ],
+  "Reviews\\ReviewWebhook": [
+    "attempts",
+    "state",
+    "deliveredAt",
+    "lastError",
+    "nextAt"
+  ],
   "Schemas\\DryRunSchemaRequest": [
     "slug",
     "version",
@@ -13599,5 +13858,151 @@
     "userId",
     "email",
     "emailVerified"
+  ],
+  "Workflows\\Definition": [
+    "name",
+    "publishedAt",
+    "steps",
+    "version",
+    "workflowKey"
+  ],
+  "Workflows\\ErasureResponse": [
+    "deletedRuns"
+  ],
+  "Workflows\\Failure": [
+    "code",
+    "message",
+    "httpStatus"
+  ],
+  "Workflows\\ListDefinitionsResponse": [
+    "definitions"
+  ],
+  "Workflows\\ListEnvironmentsResponse": [
+    "environments"
+  ],
+  "Workflows\\ListRunsResponse": [
+    "runs",
+    "nextCursor"
+  ],
+  "Workflows\\ListStepsResponse": [
+    "steps",
+    "nextCursor"
+  ],
+  "Workflows\\PublishRequest": [
+    "name",
+    "steps"
+  ],
+  "Workflows\\PutSettingsRequest": [
+    "callUrl",
+    "enabled",
+    "maxConcurrentCalls",
+    "retentionDays"
+  ],
+  "Workflows\\RotateSecretRequest": [
+    "revokePrevious"
+  ],
+  "Workflows\\Run": [
+    "attempt",
+    "environmentUuid",
+    "repeatCount",
+    "runUuid",
+    "startedAt",
+    "status",
+    "stepKey",
+    "stepNumber",
+    "updatedAt",
+    "workflowKey",
+    "workflowVersion",
+    "failure",
+    "finishedAt",
+    "nextAt",
+    "progress",
+    "reference",
+    "uniqueKey"
+  ],
+  "Workflows\\RunDetail": [
+    "attempt",
+    "environmentUuid",
+    "input",
+    "repeatCount",
+    "runUuid",
+    "startedAt",
+    "status",
+    "stepKey",
+    "stepNumber",
+    "updatedAt",
+    "workflowKey",
+    "workflowVersion",
+    "failure",
+    "finishedAt",
+    "lastOutput",
+    "nextAt",
+    "position",
+    "progress",
+    "reference",
+    "uniqueKey"
+  ],
+  "Workflows\\RunProgress": [
+    "done",
+    "reportedAt",
+    "message",
+    "total"
+  ],
+  "Workflows\\SettingsResponse": [
+    "callUrl",
+    "enabled",
+    "environmentUuid",
+    "maxActiveRuns",
+    "maxConcurrentCalls",
+    "retentionDays",
+    "updatedAt",
+    "verifiedAt"
+  ],
+  "Workflows\\SigningSecretResponse": [
+    "signingSecret",
+    "previousSecretExpiresAt",
+    "previousSigningSecret"
+  ],
+  "Workflows\\StartRunRequest": [
+    "workflowKey",
+    "input",
+    "reference",
+    "uniqueKey"
+  ],
+  "Workflows\\StartRunResponse": [
+    "run",
+    "started"
+  ],
+  "Workflows\\Step": [
+    "key",
+    "kind",
+    "next",
+    "days",
+    "hours",
+    "minutes",
+    "seconds",
+    "untilInput"
+  ],
+  "Workflows\\StepRun": [
+    "attempts",
+    "batch",
+    "kind",
+    "state",
+    "stepKey",
+    "stepNumber",
+    "failure",
+    "finishedAt",
+    "nextAt",
+    "output",
+    "startedAt"
+  ],
+  "Workflows\\UsageDay": [
+    "callsMade",
+    "day",
+    "runsStarted",
+    "stepsFinished"
+  ],
+  "Workflows\\UsageResponse": [
+    "days"
   ]
 }

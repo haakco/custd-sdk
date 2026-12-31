@@ -763,6 +763,329 @@ trait ClientOperations
     }
 
     /**
+     * Create a temporary site copy.
+     */
+    public function createSiteCopy(Environment $environment, SiteCopyRequest $request = new SiteCopyRequest()): SiteCopy
+    {
+        return SiteCopy::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * List temporary site copies.
+     */
+    public function siteCopies(Environment $environment): SiteCopyList
+    {
+        return SiteCopyList::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies',
+        ));
+    }
+
+    /**
+     * Read a temporary site copy.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     */
+    public function siteCopy(Environment $environment, string $siteCopyUuid): SiteCopy
+    {
+        return SiteCopy::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid),
+        ));
+    }
+
+    /**
+     * Delete a temporary site copy.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     */
+    public function deleteSiteCopy(Environment $environment, string $siteCopyUuid): SiteCopy
+    {
+        return SiteCopy::fromPayload($this->http->object(
+            'DELETE',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid),
+        ));
+    }
+
+    /**
+     * Issue a short-lived access credential for a temporary site copy.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     */
+    public function issueSiteCopyAccessCredential(
+        Environment $environment,
+        string $siteCopyUuid,
+    ): SiteCopyAccessCredential {
+        return SiteCopyAccessCredential::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid) . '/access-credential',
+        ));
+    }
+
+    /**
+     * List captured email messages from a temporary site copy.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     * @param string|null $search Optional search text across captured messages.
+     * @param int|null $limit Maximum messages to return (1 to 100). 1 to 100.
+     */
+    public function siteCopyCapturedMail(
+        Environment $environment,
+        string $siteCopyUuid,
+        ?string $search = null,
+        ?int $limit = null,
+    ): SiteCopyCapturedMailPage {
+        return SiteCopyCapturedMailPage::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid) . '/captured-mail',
+            ['search' => $search, 'limit' => $limit],
+        ));
+    }
+
+    /**
+     * Read one captured email message from a temporary site copy.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     * @param string $messageId A captured message identifier. 8 to 64 characters.
+     */
+    public function siteCopyCapturedMailMessage(
+        Environment $environment,
+        string $siteCopyUuid,
+        string $messageId,
+    ): SiteCopyCapturedMailMessage {
+        return SiteCopyCapturedMailMessage::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid) . '/captured-mail/' . Path::segment($messageId),
+        ));
+    }
+
+    /**
+     * Replace named files atomically in a temporary site copy.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     */
+    public function replaceSiteCopyFiles(
+        Environment $environment,
+        string $siteCopyUuid,
+        SiteCopyReplaceFilesRequest $request,
+    ): SiteCopyFileReplacement {
+        return SiteCopyFileReplacement::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid) . '/file-replacements',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Read a temporary site copy file-replacement task.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     * @param string $taskUuid A file-replacement or page-check task on this copy.
+     */
+    public function siteCopyFileReplacement(
+        Environment $environment,
+        string $siteCopyUuid,
+        string $taskUuid,
+    ): SiteCopyFileReplacement {
+        return SiteCopyFileReplacement::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid) . '/file-replacements/' . Path::segment($taskUuid),
+        ));
+    }
+
+    /**
+     * Open a WordPress import upload on a temporary site copy.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     */
+    public function openSiteCopyImport(
+        Environment $environment,
+        string $siteCopyUuid,
+        SiteCopyOpenImportRequest $request,
+    ): SiteCopyImport {
+        return SiteCopyImport::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid) . '/imports',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Read a temporary site copy import.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     * @param string $importUuid An import opened on this copy.
+     */
+    public function siteCopyImport(Environment $environment, string $siteCopyUuid, string $importUuid): SiteCopyImport
+    {
+        return SiteCopyImport::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid) . '/imports/' . Path::segment($importUuid),
+        ));
+    }
+
+    /**
+     * Discard an unconfirmed site copy import.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     * @param string $importUuid An import opened on this copy.
+     */
+    public function discardSiteCopyImport(
+        Environment $environment,
+        string $siteCopyUuid,
+        string $importUuid,
+    ): SiteCopyImportDiscard {
+        return SiteCopyImportDiscard::fromPayload($this->http->object(
+            'DELETE',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid) . '/imports/' . Path::segment($importUuid),
+        ));
+    }
+
+    /**
+     * Confirm and start restoring a staged site copy import.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     * @param string $importUuid An import opened on this copy.
+     */
+    public function confirmSiteCopyImport(
+        Environment $environment,
+        string $siteCopyUuid,
+        string $importUuid,
+        SiteCopyConfirmImportRequest $request = new SiteCopyConfirmImportRequest(),
+    ): SiteCopyRecovery {
+        return SiteCopyRecovery::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid) . '/imports/' . Path::segment($importUuid) . '/confirm',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Retry staging a temporary site copy import.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     * @param string $importUuid An import opened on this copy.
+     */
+    public function retrySiteCopyImportStaging(
+        Environment $environment,
+        string $siteCopyUuid,
+        string $importUuid,
+    ): SiteCopyImport {
+        return SiteCopyImport::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid) . '/imports/' . Path::segment($importUuid) . '/retry-staging',
+        ));
+    }
+
+    /**
+     * Update settings on a staged site copy import.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     * @param string $importUuid An import opened on this copy.
+     */
+    public function updateSiteCopyImportSettings(
+        Environment $environment,
+        string $siteCopyUuid,
+        string $importUuid,
+        SiteCopyUpdateImportSettingsRequest $request,
+    ): SiteCopyImport {
+        return SiteCopyImport::fromPayload($this->http->object(
+            'PUT',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid) . '/imports/' . Path::segment($importUuid) . '/settings',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Check named pages from inside a temporary site copy.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     */
+    public function checkSiteCopyPages(
+        Environment $environment,
+        string $siteCopyUuid,
+        SiteCopyCheckPagesRequest $request = new SiteCopyCheckPagesRequest(),
+    ): SiteCopyPageCheck {
+        return SiteCopyPageCheck::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid) . '/page-checks',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Read a temporary site copy page-check task.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     * @param string $taskUuid A file-replacement or page-check task on this copy.
+     */
+    public function siteCopyPageCheck(
+        Environment $environment,
+        string $siteCopyUuid,
+        string $taskUuid,
+    ): SiteCopyPageCheck {
+        return SiteCopyPageCheck::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid) . '/page-checks/' . Path::segment($taskUuid),
+        ));
+    }
+
+    /**
+     * Read a temporary site copy recovery.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     * @param string $recoveryUuid A recovery started on this copy.
+     */
+    public function siteCopyRecovery(
+        Environment $environment,
+        string $siteCopyUuid,
+        string $recoveryUuid,
+    ): SiteCopyRecovery {
+        return SiteCopyRecovery::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid) . '/recoveries/' . Path::segment($recoveryUuid),
+        ));
+    }
+
+    /**
+     * Cancel a temporary site copy recovery.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     * @param string $recoveryUuid A recovery started on this copy.
+     */
+    public function cancelSiteCopyRecovery(
+        Environment $environment,
+        string $siteCopyUuid,
+        string $recoveryUuid,
+    ): SiteCopyRecovery {
+        return SiteCopyRecovery::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid) . '/recoveries/' . Path::segment($recoveryUuid) . '/cancel',
+        ));
+    }
+
+    /**
+     * Retry a temporary site copy recovery.
+     *
+     * @param string $siteCopyUuid A copy that List temporary site copies returned.
+     * @param string $recoveryUuid A recovery started on this copy.
+     */
+    public function retrySiteCopyRecovery(
+        Environment $environment,
+        string $siteCopyUuid,
+        string $recoveryUuid,
+    ): SiteCopyRecovery {
+        return SiteCopyRecovery::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/site-copies/' . Path::segment($siteCopyUuid) . '/recoveries/' . Path::segment($recoveryUuid) . '/retry',
+        ));
+    }
+
+    /**
      * Read the app's status.
      */
     public function status(Environment $environment): Status

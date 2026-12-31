@@ -1,10 +1,8 @@
-mod support;
-
+use crate::support::{FakeServer, answer};
 use custd_sdk::{
     CampaignContactEvent, CampaignJourneyDraft, CampaignJourneyRunRequest, CustdClient,
 };
 use serde_json::{Value, json};
-use support::{FakeServer, answer};
 
 const COMPANY: &str = "agency store/001";
 

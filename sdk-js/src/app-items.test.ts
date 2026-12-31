@@ -40,6 +40,7 @@ describe("plan contracts", () => {
       prerequisites: ["11111111-2222-4333-8444-555555555555"],
       durationMinDays: 3,
       durationMaxDays: 5,
+      durationStartedAt: "2026-12-01T00:00:00Z",
     };
     const clearedPart: AppPlanPart = {
       itemUuid: "11111111-2222-4333-8444-555555555555",
@@ -48,6 +49,7 @@ describe("plan contracts", () => {
       missing: false,
       durationMinDays: null,
       durationMaxDays: null,
+      durationStartedAt: null,
     };
     const plan: AppPlan = {
       name: "Launch",
@@ -60,13 +62,33 @@ describe("plan contracts", () => {
       deadline: plan.deadline,
       parts: [
         { ...clearedPart, linkToken: SHARE },
-        { ...waitingPart, durationMinDays: 2, durationMaxDays: 4 },
+        { ...waitingPart, durationMinDays: 2, durationMaxDays: 4, durationStartedAt: "2026-12-02T00:00:00Z" },
       ],
     };
 
-    expect(plan.parts[1]).toMatchObject({ durationMinDays: 3, durationMaxDays: 5 });
-    expect(update.parts[0]).toMatchObject({ durationMinDays: null, durationMaxDays: null, linkToken: SHARE });
-    expect(update.parts[1]).toMatchObject({ durationMinDays: 2, durationMaxDays: 4 });
+    expect(plan.parts[1]).toMatchObject({
+      durationMinDays: 3,
+      durationMaxDays: 5,
+      durationStartedAt: "2026-12-01T00:00:00Z",
+    });
+    expect(update.parts[0]).toMatchObject({
+      durationMinDays: null,
+      durationMaxDays: null,
+      durationStartedAt: null,
+      linkToken: SHARE,
+    });
+    expect(update.parts[1]).toMatchObject({
+      durationMinDays: 2,
+      durationMaxDays: 4,
+      durationStartedAt: "2026-12-02T00:00:00Z",
+    });
+
+    const clearDeadline: AppPlanUpdate = {
+      expectedRevision: plan.revision,
+      deadline: null,
+      parts: [],
+    };
+    expect(clearDeadline.deadline).toBeNull();
   });
 
   it("carries canceledParts and per-part forecast breakdown on AppPlanForecast", () => {

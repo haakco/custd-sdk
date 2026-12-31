@@ -1,15 +1,21 @@
 [package]
 name = "custd-sdk"
-version = "3.226.0"
+version = "3.229.0"
 edition = "2024"
 description = "Typed, blocking Custd API client: the Admin, Analytics, ingest and schema-registry routes, app item links and device-code login."
 license = "MIT"
 repository = "https://github.com/haakco/custd-sdk"
 # Consumed as a git dependency at a release tag; never published to crates.io.
 publish = false
+# tests/suite.rs links every integration test as one program.
+autotests = false
 
 [lib]
 name = "custd_sdk"
+
+[[test]]
+name = "suite"
+path = "tests/suite.rs"
 
 [features]
 # Every API area, so an app that names no feature keeps the whole client. An app that sets
@@ -31,6 +37,7 @@ full = [
     "sites",
     "support",
     "telemetry",
+    "workflows",
 ]
 # One feature for each API area. tools/sdkgen/names/rust.yaml says which generated file is in which.
 accounting = []
@@ -49,6 +56,7 @@ native-sign-in = ["dep:keyring"]
 sites = []
 support = []
 telemetry = []
+workflows = []
 # The in-memory FakeCustd, for an app's own tests.
 testing = ["app", "dep:jiff"]
 realtime = ["app", "dep:futures-util", "dep:tokio", "dep:tokio-tungstenite", "tokio/macros", "tokio/net", "tokio/sync", "tokio/time"]
@@ -74,4 +82,7 @@ regex = { version = "1.13.2", default-features = false, features = ["std", "unic
 [dev-dependencies]
 # Turns these features on for this crate's own tests.
 custd-sdk = { path = ".", features = ["testing", "tracing-capture"] }
+# A local HTTPS sign-in service, with a certificate authority made for the test.
+rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
 tokio = { version = "1", features = ["rt", "test-util"] }

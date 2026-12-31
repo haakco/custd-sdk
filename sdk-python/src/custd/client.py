@@ -85,6 +85,7 @@ from .producer_provisioning import ProducerProvisioningClient
 from .producer_reservations import ProducerReservationsClient
 from .project_secrets import ProjectSecretsClient
 from .reporting import ReportingClient
+from .reviews import ReviewsClient
 from .storefront import StorefrontClient
 from .support import SupportClient
 from .transport import (
@@ -103,6 +104,7 @@ from .transport import (
 )
 from .uncertainty_models import UncertaintyModelAdminClient
 from .version import IDENTITY
+from .workflows import WorkflowsClient
 
 __all__ = [
     "AdminClient",
@@ -542,6 +544,8 @@ class CustdClient:
         self.files = FilesClient(self.admin)
         self.app_notifications = AppNotificationsClient(self.admin)
         self.accounting = AccountingClient(self.admin)
+        self.reviews = ReviewsClient(self.admin)
+        self.workflows = WorkflowsClient(self.admin)
         self.alerts = AlertsClient(self.admin)
         self.project_secrets = ProjectSecretsClient(self.admin)
         self.support = SupportClient(self.admin)

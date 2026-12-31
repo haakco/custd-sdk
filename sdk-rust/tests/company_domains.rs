@@ -1,7 +1,6 @@
 //! Replays contract-fixtures/company-domains.json through the company domain calls.
 
-mod support;
-
+use crate::support::{Answer, FakeServer, answer};
 use custd_sdk::{
     COMPANY_DOMAIN_PROOF_METHOD_DNS, COMPANY_DOMAIN_PROOF_METHOD_OPERATOR,
     COMPANY_DOMAIN_PUBLIC_SUFFIX_CODE, COMPANY_DOMAIN_SCOPE_DOMAIN, COMPANY_DOMAIN_STATE_PROVEN,
@@ -9,7 +8,6 @@ use custd_sdk::{
     Error,
 };
 use serde_json::{Value, json};
-use support::{Answer, FakeServer, answer};
 
 fn fixture(key: &str) -> String {
     let contents = include_str!("../../contract-fixtures/company-domains.json");

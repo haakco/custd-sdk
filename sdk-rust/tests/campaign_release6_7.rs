@@ -1,7 +1,6 @@
-mod support;
-
 use std::collections::BTreeMap;
 
+use crate::support::{FakeServer, answer};
 use custd_sdk::{
     CampaignCrmConnectorRequest, CampaignCrmSyncDeliveryState, CampaignCrmSyncRequest,
     CampaignEmailAddressCheckReason, CampaignEmailAddressCheckRequest,
@@ -11,7 +10,6 @@ use custd_sdk::{
     CampaignTrackingMetricsQuery, CampaignTrackingSettingsRequest, CustdClient,
 };
 use serde_json::{Value, json};
-use support::{FakeServer, answer};
 
 const COMPANY: &str = "agency store/001";
 const ENCODED_COMPANY: &str = "agency%20store%2F001";

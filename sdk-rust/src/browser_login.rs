@@ -1,6 +1,6 @@
 //! Hosted application browser sign-in using the registered OAuth client and PKCE.
 use std::io::{Read, Write};
-use std::net::{Ipv4Addr, TcpListener, TcpStream};
+use std::net::{Ipv4Addr, Ipv6Addr, Shutdown, TcpListener, TcpStream};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -13,9 +13,12 @@ use crate::device::{DeviceToken, decode_token};
 use crate::transport::{HttpRequest, Method, Transport, UreqTransport, form_body};
 use crate::{Error, HostedAppSignIn, Result, SDK_IDENTITY};
 
+mod callback_page;
+use callback_page::{CALLBACK_CSP, CallbackOutcome, render_callback_page};
+
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(180);
 const CALLBACK_TIMEOUT: Duration = Duration::from_secs(1);
-const MAX_CALLBACK_BYTES: usize = 8192;
+const MAX_CALLBACK_BYTES: usize = 32_768;
 
 /// Browser sign-in for an application's own OAuth audience.
 ///
@@ -25,6 +28,7 @@ pub struct BrowserLogin {
     sign_in: HostedAppSignIn,
     redirect_uri: String,
     scopes: Vec<String>,
+    app_name: Option<String>,
 }
 
 impl BrowserLogin {
@@ -34,7 +38,14 @@ impl BrowserLogin {
             sign_in: sign_in.clone(),
             redirect_uri,
             scopes,
+            app_name: None,
         }
+    }
+
+    /// Sets the application name shown on the browser callback completion page.
+    pub fn with_app_name(mut self, app_name: impl Into<String>) -> Self {
+        self.app_name = Some(app_name.into());
+        self
     }
 
     /// Announces the authorization URL, then waits for the browser callback and exchanges its code.
@@ -49,18 +60,27 @@ impl BrowserLogin {
         timeout: Duration,
         announce: impl FnOnce(&str),
     ) -> Result<DeviceToken> {
+        let _ = self.endpoints()?;
+        let callback = self.callback()?;
+        let port = callback.port().ok_or_else(callback_config_error)?;
+        let listeners = bind_loopback_listeners(port)?;
+        self.run_with_listeners(transport, listeners, timeout, announce)
+    }
+
+    pub(crate) fn run_with_listeners(
+        &self,
+        transport: &dyn Transport,
+        listeners: Vec<TcpListener>,
+        timeout: Duration,
+        announce: impl FnOnce(&str),
+    ) -> Result<DeviceToken> {
         let (mut authorization, token) = self.endpoints()?;
         let callback = self.callback()?;
-        let address = (
-            Ipv4Addr::LOCALHOST,
-            callback.port().ok_or_else(callback_config_error)?,
-        );
-        let listener = TcpListener::bind(address).map_err(|_| {
-            Error::Transport("cannot listen on the configured OAuth callback port".into())
-        })?;
-        listener
-            .set_nonblocking(true)
-            .map_err(|_| Error::Transport("cannot configure the OAuth callback listener".into()))?;
+        for listener in &listeners {
+            listener.set_nonblocking(true).map_err(|_| {
+                Error::Transport("cannot configure the OAuth callback listener".into())
+            })?;
+        }
         let verifier = random_value()?;
         let state = random_value()?;
         let challenge =
@@ -76,7 +96,13 @@ impl BrowserLogin {
             .append_pair("code_challenge", &challenge)
             .append_pair("code_challenge_method", "S256");
         announce(authorization.as_str());
-        let code = wait_for_code(&listener, &callback, &state, timeout)?;
+        let code = wait_for_code(
+            &listeners,
+            &callback,
+            &state,
+            self.app_name.as_deref(),
+            timeout,
+        )?;
         self.exchange(transport, token, &verifier, &code)
     }
 
@@ -172,55 +198,93 @@ fn random_value() -> Result<String> {
     Ok(URL_SAFE_NO_PAD.encode(bytes))
 }
 
+pub(crate) fn bind_loopback_listeners(port: u16) -> Result<Vec<TcpListener>> {
+    let ipv4 = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).map_err(|_| {
+        Error::Transport("cannot listen on the configured OAuth callback port".into())
+    })?;
+    let bound_port = ipv4
+        .local_addr()
+        .map_err(|error| Error::Transport(format!("loopback address: {error}")))?
+        .port();
+    ipv4.set_nonblocking(true)
+        .map_err(|_| Error::Transport("cannot configure the OAuth callback listener".into()))?;
+    let mut listeners = vec![ipv4];
+    // Also listen on IPv6 loopback when available so browsers resolving `localhost` to `::1`
+    // connect immediately without waiting for Happy Eyeballs fallback.
+    if let Ok(ipv6) = TcpListener::bind((Ipv6Addr::LOCALHOST, bound_port))
+        && ipv6.set_nonblocking(true).is_ok()
+    {
+        listeners.push(ipv6);
+    }
+    Ok(listeners)
+}
+
 fn wait_for_code(
-    listener: &TcpListener,
+    listeners: &[TcpListener],
     callback: &Url,
     state: &str,
+    app_name: Option<&str>,
     timeout: Duration,
 ) -> Result<String> {
     let deadline = Instant::now() + timeout;
     while Instant::now() < deadline {
-        match listener.accept() {
-            Ok((mut stream, _)) => {
-                // The listener is polled, but accepted connections use bounded blocking I/O.
-                // Set the mode explicitly on platforms that inherit it from the listener.
-                stream.set_nonblocking(false).map_err(|_| {
-                    Error::Transport("cannot configure the OAuth callback connection".into())
-                })?;
-                let remaining = deadline.saturating_duration_since(Instant::now());
-                if remaining.is_zero() {
-                    break;
+        let mut accepted = false;
+        for listener in listeners {
+            match listener.accept() {
+                Ok((mut stream, _)) => {
+                    accepted = true;
+                    // The listener is polled, but accepted connections use bounded blocking I/O.
+                    // Set the mode explicitly on platforms that inherit it from the listener.
+                    stream.set_nonblocking(false).map_err(|_| {
+                        Error::Transport("cannot configure the OAuth callback connection".into())
+                    })?;
+                    let remaining = deadline.saturating_duration_since(Instant::now());
+                    if remaining.is_zero() {
+                        break;
+                    }
+                    let io_limit = remaining.min(CALLBACK_TIMEOUT);
+                    let code =
+                        receive_callback(&mut stream, callback, state, Instant::now() + io_limit);
+                    let outcome = match &code {
+                        Some(Ok(_)) => CallbackOutcome::Succeeded,
+                        Some(Err(_)) => CallbackOutcome::Refused,
+                        None => CallbackOutcome::Invalid,
+                    };
+                    write_callback_response(&mut stream, outcome, app_name, io_limit);
+                    if let Some(code) = code {
+                        return code;
+                    }
                 }
-                let io_limit = remaining.min(CALLBACK_TIMEOUT);
-                let code =
-                    receive_callback(&mut stream, callback, state, Instant::now() + io_limit);
-                let (status, body) = match &code {
-                    Some(Ok(_)) => ("200 OK", "Authorization received. Return to your terminal."),
-                    Some(Err(_)) => (
-                        "400 Bad Request",
-                        "Authorization was refused. Return to your terminal.",
-                    ),
-                    None => ("400 Bad Request", "Invalid callback."),
-                };
-                if stream.set_write_timeout(Some(io_limit)).is_ok() {
-                    // The validated callback remains usable if the browser closes the connection.
-                    let _ = write!(
-                        stream,
-                        "HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
-                        body.len()
-                    );
-                }
-                if let Some(code) = code {
-                    return code;
-                }
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
+                Err(_) => return Err(Error::Transport("OAuth callback listener failed".into())),
             }
-            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                thread::sleep(Duration::from_millis(20));
-            }
-            Err(_) => return Err(Error::Transport("OAuth callback listener failed".into())),
+        }
+        if !accepted {
+            thread::sleep(Duration::from_millis(20));
         }
     }
     Err(Error::Transport("OAuth browser login timed out".into()))
+}
+
+fn write_callback_response(
+    stream: &mut TcpStream,
+    outcome: CallbackOutcome,
+    app_name: Option<&str>,
+    io_limit: Duration,
+) {
+    let page = render_callback_page(outcome, app_name);
+    if stream.set_write_timeout(Some(io_limit)).is_ok() {
+        // The validated callback remains usable even if the browser closes the connection early.
+        let _ = write!(
+            stream,
+            "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Security-Policy: {CALLBACK_CSP}\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\nContent-Length: {len}\r\n\r\n{body}",
+            status = page.status,
+            len = page.html.len(),
+            body = page.html,
+        );
+        let _ = stream.flush();
+        let _ = stream.shutdown(Shutdown::Write);
+    }
 }
 
 fn receive_callback(

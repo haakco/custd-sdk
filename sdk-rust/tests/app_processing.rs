@@ -1,7 +1,6 @@
 //! Replays contract-fixtures/app-processing.json through the app processing server calls and tests three_way_merge.
 
-mod support;
-
+use crate::support::{Answer, FakeServer, answer};
 use custd_sdk::{
     AppProcessingCategory, AppProcessingCreateJobRequest, AppProcessingJobListQuery,
     AppProcessingMergeCandidatesRequest, AppProcessingMode, AppProcessingUsageQuery, CustdClient,
@@ -9,7 +8,6 @@ use custd_sdk::{
     three_way_merge,
 };
 use serde_json::{Value, json};
-use support::{Answer, FakeServer, answer};
 
 fn fixture(key: &str) -> String {
     let contents = include_str!("../../contract-fixtures/app-processing.json");

@@ -74,13 +74,14 @@ mod tenants;
 mod time_plans;
 mod uncertainty_models;
 mod workflow_timings;
+mod workflows;
 
 use custd_sdk::{AuditEventQuery, AuditEventsScope};
 use serde::Serialize;
 use serde::de::{DeserializeOwned, Error};
 use serde_json::Value;
 
-use crate::Row;
+use crate::surface_conformance::Row;
 
 /// A request body from JSON holding the required fields only.
 pub fn body<T: DeserializeOwned>(json: &str) -> T {
@@ -239,10 +240,12 @@ pub fn measurement_and_reporting_rows() -> Vec<Row> {
     rows
 }
 
-/// Every tenant, user, operations, privacy, offboarding, data-governance and notification row.
+/// Every tenant, user, operations, privacy, offboarding, data-governance, notification, workflow and
+/// review row.
 pub fn platform_admin_rows() -> Vec<Row> {
     let mut rows = Vec::new();
     rows.extend(tenants::rows());
+    rows.extend(workflows::rows());
     rows.extend(account_help::rows());
     rows.extend(admin_users::rows());
     rows.extend(company_roles::rows());
