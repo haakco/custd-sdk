@@ -1,10 +1,8 @@
 //! Replays contract-fixtures/project-secrets.json and verifies secret values are redacted in Debug.
 
-mod support;
-
+use crate::support::{FakeServer, answer};
 use custd_sdk::{CreateProjectSecretBindingRequest, CustdClient, PutProjectSecretRequest};
 use serde_json::Value;
-use support::{FakeServer, answer};
 
 const PROJECT_ID: &str = "01950000-0000-7000-8000-000000000020";
 const ENV_ID: &str = "01950000-0000-7000-8000-000000000030";

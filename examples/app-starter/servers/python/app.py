@@ -13,6 +13,7 @@ from urllib.parse import unquote_to_bytes
 from custd import (
     APP_USER_GATEWAY_PREFIX,
     ApplicationPrincipal,
+    AppUserGateway,
     AppUserGatewayRequest,
     CustdClient,
 )
@@ -59,6 +60,7 @@ class Call:
 
     request: Request
     principal: ApplicationPrincipal
+    gateway: AppUserGateway
     body: bytes
 
     @property
@@ -79,17 +81,38 @@ class Call:
         return body
 
 
+def create_sign_in(
+    client: CustdClient, store: TaskStore
+) -> Callable[[str], tuple[ApplicationPrincipal, AppUserGateway]]:
+    """Check a token of the web app or, when the app has them, of its command line tool and desktop app."""
+    verifiers = [client.app.verifier()]
+    # Custd gives native apps their own audience.
+    if native_audience := client.app.application_native_audience:
+        verifiers.append(client.app.verifier(audience=native_audience))
+    checks = [(verifier, create_gateway(client, verifier, store)) for verifier in verifiers]
+
+    def sign_in(token: str) -> tuple[ApplicationPrincipal, AppUserGateway]:
+        refused: Exception | None = None
+        for verifier, gateway in checks:
+            try:
+                return verifier.verify(token), gateway
+            except Exception as error:
+                refused = error
+        raise Refusal(401, "unauthorized") from refused
+
+    return sign_in
+
+
 def create_app(client: CustdClient, store: TaskStore) -> Starlette:
     api = TaskApi(client, store)
-    verifier = client.app.verifier()
-    gateway = create_gateway(client, verifier, store)
+    sign_in = create_sign_in(client, store)
 
     def health(_request: Request) -> Response:
         return JSONResponse({"ok": True, "storage": store.storage_name})
 
     def custd_screens(call: Call) -> Response:
         path = call.request.scope["raw_path"].decode("ascii").removeprefix(APP_USER_GATEWAY_PREFIX)
-        reply = gateway.handle(
+        reply = call.gateway.handle(
             AppUserGatewayRequest(
                 method=call.request.method,
                 path=path,
@@ -108,14 +131,11 @@ def create_app(client: CustdClient, store: TaskStore) -> Starlette:
     ) -> Callable[[Request], Awaitable[Response]]:
         async def endpoint(request: Request) -> Response:
             # Check the sign-in before anything else, so a stranger's body is never read.
-            try:
-                principal = await run_in_threadpool(verifier.verify, bearer_token(request))
-            except Exception as error:
-                raise Refusal(401, "unauthorized") from error
+            principal, gateway = await run_in_threadpool(sign_in, bearer_token(request))
             if administrator and "administrator" not in (principal.role, *principal.roles):
                 raise Refusal(403, "administrator_required")
             body = await read_body(request, limit) if limit else b""
-            return await run_in_threadpool(run, Call(request, principal, body))
+            return await run_in_threadpool(run, Call(request, principal, gateway, body))
 
         return endpoint
 

@@ -1,7 +1,5 @@
 //! The tracer, the layer and the job wrapper against a server on this machine.
 
-mod support;
-
 use std::convert::Infallible;
 use std::future::Future;
 use std::io::Write;
@@ -9,12 +7,12 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
+use crate::support::{FakeServer, answer};
 use custd_sdk::tracing_capture::{
     IncomingRequest, TraceConfig, TraceIds, TraceLayer, Tracer, record_query, report_error,
     time_query,
 };
 use serde_json::Value;
-use support::{FakeServer, answer};
 use tower_layer::Layer;
 use tower_service::Service;
 use ureq::http::{Extensions, Request, Response};

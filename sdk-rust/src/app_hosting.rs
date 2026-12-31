@@ -1,5 +1,12 @@
 //! The project environment an app-hosting call is about, and the problem codes of those calls.
 
+use crate::api_path::path_value;
+use crate::client::{CustdClient, decode};
+use crate::transport::Method;
+use crate::{AppHostingSiteCopyImport, Error, Result};
+
+const IMPORT_FILE_BOUNDARY: &str = "custd-sdk-import-file-7c2f91b4a08e6d53";
+
 /// A removal whose confirmation does not name the project environment it removes; nothing was removed.
 pub const APP_HOSTING_REMOVAL_NOT_CONFIRMED_CODE: &str = "removal_not_confirmed";
 /// A first declaration past the company's environment limit.
@@ -60,4 +67,49 @@ pub const APP_HOSTING_BUCKET_OPERATION_REFUSED_CODE: &str = "bucket_operation_re
 pub struct AppHostingEnvironment {
     pub company_slug: String,
     pub project_environment_uuid: String,
+}
+
+impl CustdClient {
+    /// Uploads one backup file for an open temporary site copy import as a multipart form with a
+    /// single `file` part.
+    pub fn upload_app_hosting_site_copy_import_file(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+        import_uuid: &str,
+        filename: &str,
+        bytes: &[u8],
+    ) -> Result<AppHostingSiteCopyImport> {
+        if filename.is_empty() || filename.chars().any(|c| matches!(c, '"' | '\r' | '\n')) {
+            return Err(Error::InvalidInput(
+                "import filename must be non-empty and contain no quotes or line breaks".to_owned(),
+            ));
+        }
+        let boundary = IMPORT_FILE_BOUNDARY.as_bytes();
+        if bytes
+            .windows(boundary.len())
+            .any(|window| window == boundary)
+        {
+            return Err(Error::InvalidInput(
+                "the file contains the multipart boundary".to_owned(),
+            ));
+        }
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}/imports/{}/files",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?,
+            path_value(import_uuid)?,
+        );
+        let content_type = format!("multipart/form-data; boundary={IMPORT_FILE_BOUNDARY}");
+        let mut form = format!(
+            "--{IMPORT_FILE_BOUNDARY}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+        )
+        .into_bytes();
+        form.extend_from_slice(bytes);
+        form.extend_from_slice(format!("\r\n--{IMPORT_FILE_BOUNDARY}--\r\n").as_bytes());
+        let response =
+            self.send_bytes_with_headers(Method::Post, &path, &[], Some((&content_type, form)))?;
+        decode(&response.body)
+    }
 }

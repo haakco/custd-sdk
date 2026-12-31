@@ -1,7 +1,5 @@
-mod support;
-
+use crate::support::{FakeServer, answer};
 use custd_sdk::{SDK_IDENTITY, read_hosted_app_discovery};
-use support::{FakeServer, answer};
 
 #[test]
 fn reads_the_discovery_file() {

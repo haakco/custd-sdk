@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
-import { APP_USER_GATEWAY_PREFIX, type ApplicationPrincipal, type CustdClient } from "@haakco/custd-sdk";
+import {
+  APP_USER_GATEWAY_PREFIX,
+  type ApplicationPrincipal,
+  type AppUserGateway,
+  type CustdClient,
+} from "@haakco/custd-sdk";
 import { sendEmail } from "./email.js";
 import { notFound, Refusal, readBody, readJson, writeJson } from "./http.js";
 import { createGateway } from "./imports.js";
@@ -14,8 +19,7 @@ type Route = { method: string; path: RegExp; administrator?: true; run: (call: C
 
 /** Answers the web app. Everything under /api/ needs a Custd sign-in. */
 export function createApp(client: CustdClient, store: TaskStore): RequestListener {
-  const verifier = client.app.verifier();
-  const gateway = createGateway(client, verifier, store);
+  const signIn = createSignIn(client, store);
   const routes = taskRoutes(client, store);
 
   async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -25,9 +29,7 @@ export function createApp(client: CustdClient, store: TaskStore): RequestListene
 
     // Check the sign-in before anything else, so a stranger's body is never read.
     const [scheme, token] = (req.headers.authorization ?? "").split(" ");
-    const principal = await verifier.verify(scheme.toLowerCase() === "bearer" ? (token ?? "") : "").catch((cause) => {
-      throw new Refusal(401, "unauthorized", cause);
-    });
+    const { principal, gateway } = await signIn(scheme.toLowerCase() === "bearer" ? (token ?? "") : "");
 
     if (pathname.startsWith(`${APP_USER_GATEWAY_PREFIX}/`)) {
       const reply = await gateway.handle({
@@ -59,6 +61,28 @@ export function createApp(client: CustdClient, store: TaskStore): RequestListene
       if (refusal.status >= 500) console.error(`${req.method} ${req.url?.split("?")[0]}:`, refusal.cause);
       writeJson(res, refusal.status, { error: refusal.code });
     });
+  };
+}
+
+type SignedIn = { principal: ApplicationPrincipal; gateway: AppUserGateway };
+
+/** Checks a token of the web app or, when the app has them, of its command line tool and desktop app. */
+function createSignIn(client: CustdClient, store: TaskStore): (token: string) => Promise<SignedIn> {
+  const verifiers = [client.app.verifier()];
+  // Custd gives native apps their own audience.
+  if (client.app.applicationNativeAudience) verifiers.push(client.app.nativeVerifier());
+  const checks = verifiers.map((verifier) => ({ verifier, gateway: createGateway(client, verifier, store) }));
+
+  return async (token) => {
+    let refused: unknown;
+    for (const { verifier, gateway } of checks) {
+      try {
+        return { principal: await verifier.verify(token), gateway };
+      } catch (cause) {
+        refused = cause;
+      }
+    }
+    throw new Refusal(401, "unauthorized", refused);
   };
 }
 

@@ -11,7 +11,7 @@ final class CustdClient
      * equals VERSION and scripts/bump-version.sh updates it, so a release cannot
      * leave it behind.
      */
-    public const VERSION = "3.227.0";
+    public const VERSION = "3.228.0";
 
     /** Product named in X-Custd-Sdk. The Laravel and WordPress wrappers override it. */
     public const PRODUCT = "php";
@@ -615,6 +615,18 @@ final class CustdClient
     public function accounting(): Accounting\Client
     {
         return new Accounting\Client($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
+    /** Durable workflows: Custd calls your app for each step and decides what comes next (/api/v1/workflows). */
+    public function workflows(): Workflows\Client
+    {
+        return new Workflows\Client($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
+    /** App reviews: your app asks for a decision, and a person or a program decides (/api/v1/reviews). */
+    public function reviews(): Reviews\Client
+    {
+        return new Reviews\Client($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
     }
 
     /** Metric and log alert rules, active alerts, transition history, quiet times and silences (/api/v1/alerts). */

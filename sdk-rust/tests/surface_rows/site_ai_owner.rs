@@ -8,7 +8,7 @@ use custd_sdk::{
 
 use super::round_trip;
 use crate::support::{Answer, answer};
-use crate::{Clients, Row, after, bodiless, row};
+use crate::surface_conformance::{Clients, Row, after, bodiless, row};
 
 const SETTINGS: &str = r#"{"tenantSlug":"acme","sessionBinding":"b-1","settings":{"aiMode":"off","aiProvider":"deepseek","keys":[],"monthlyCapUsdMicros":0}}"#;
 

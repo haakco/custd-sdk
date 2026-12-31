@@ -1,12 +1,10 @@
 //! Deleting an environment, a project or a linked site, and the previews made before.
 
-mod support;
-
+use crate::support::{FakeServer, answer};
 use custd_sdk::{
     AuthProjectDeletionRequest, AuthProjectEnvironmentDeletionRequest, CustdClient, Error,
     LINKED_SITE_CHANGED_CODE, LOGIN_ADDRESS_HELD_CODE,
 };
-use support::{FakeServer, answer};
 
 const ENVIRONMENT: &str = "/api/v1/admin/auth-projects/project-1/environments/environment-1";
 const SHOP: &str = "01957abc-0000-7000-8000-000000000002";

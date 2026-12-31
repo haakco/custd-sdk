@@ -58,8 +58,8 @@ clients:
   domain_releases: {client: DomainReleaseAdminClient, file: admin-domain-releases}
   protected_domains: {client: ProtectedDomainAdminClient, file: admin-protected-domains}
   protected_domain_sync: {client: ProtectedDomainSyncClient, file: protected-domain-sync}
-  app_hosting: {client: AppHostingClient, file: app-hosting, groups: {env: {type: AppHostingEnvironment, fields: [companySlug, projectEnvironmentUuid], default: true, doc: The company and app environment a hosting call acts on.}}, title: "Hosting for an app: its declaration, deployments, domains, storage and databases."}
-  app_hosting_databases: {client: AppHostingClient, file: app-hosting, groups: {env: {type: AppHostingEnvironment, fields: [companySlug, projectEnvironmentUuid], default: true, doc: The company and app environment a hosting call acts on.}}}
+  app_hosting: {client: AppHostingCalls, file: app-hosting-calls, groups: {env: {type: AppHostingEnvironment, fields: [companySlug, projectEnvironmentUuid], default: true, doc: The company and app environment a hosting call acts on.}}, title: "Hosting for an app: its declaration, deployments, domains, storage and databases."}
+  app_hosting_databases: {client: AppHostingCalls, file: app-hosting-calls, groups: {env: {type: AppHostingEnvironment, fields: [companySlug, projectEnvironmentUuid], default: true, doc: The company and app environment a hosting call acts on.}}}
   data_spaces: {client: ProvisioningDataSpaceNamespace, file: provisioning-data-spaces, title: Data spaces of a parent company.}
   producer_reservations: {client: ProvisioningReservationsNamespace, file: provisioning-reservations}
   data_labels: {client: DataLabelAdminClient, file: admin-data-labels}
@@ -145,6 +145,8 @@ clients:
   accounting: {client: AccountingClient, file: accounting}
   alerts: {client: AlertsClient, file: alerts}
   project_secrets: {client: ProjectSecretsClient, file: project-secrets}
+  workflows: {client: WorkflowsClient, file: workflows}
+  reviews: {client: ReviewsClient, file: reviews}
   schemas: {client: SchemaCalls, file: schema-calls}
   parsers: {client: ParserClient, file: parsers}
   ingest: {client: IngestTypes, file: ingest-types, title: "Events and mobile error reports, which other parts of the SDK send."}
@@ -353,6 +355,26 @@ operations:
   restoreAppHostingBucketObject: {prepare: assertBucketRestore}
   requestAppHostingDatabaseExport: {method: requestDatabaseExport, args: [env, body.sourceId, options]}
   downloadAppHostingDatabaseExport: {method: downloadDatabaseExport}
+  createAppHostingSiteCopy: {method: createSiteCopy}
+  listAppHostingSiteCopies: {method: siteCopies}
+  getAppHostingSiteCopy: {method: siteCopy}
+  deleteAppHostingSiteCopy: {method: deleteSiteCopy}
+  issueAppHostingSiteCopyAccessCredential: {method: issueSiteCopyAccessCredential}
+  listAppHostingSiteCopyCapturedMail: {method: siteCopyCapturedMail}
+  getAppHostingSiteCopyCapturedMail: {method: siteCopyCapturedMailMessage}
+  replaceAppHostingSiteCopyFiles: {method: replaceSiteCopyFiles}
+  getAppHostingSiteCopyFileReplacement: {method: siteCopyFileReplacement}
+  openAppHostingSiteCopyImport: {method: openSiteCopyImport}
+  getAppHostingSiteCopyImport: {method: siteCopyImport}
+  discardAppHostingSiteCopyImport: {method: discardSiteCopyImport}
+  updateAppHostingSiteCopyImportSettings: {method: updateSiteCopyImportSettings}
+  retryAppHostingSiteCopyImportStaging: {method: retrySiteCopyImportStaging}
+  confirmAppHostingSiteCopyImport: {method: confirmSiteCopyImport}
+  getAppHostingSiteCopyRecovery: {method: siteCopyRecovery}
+  retryAppHostingSiteCopyRecovery: {method: retrySiteCopyRecovery}
+  cancelAppHostingSiteCopyRecovery: {method: cancelSiteCopyRecovery}
+  checkAppHostingSiteCopyPages: {method: checkSiteCopyPages}
+  getAppHostingSiteCopyPageCheck: {method: siteCopyPageCheck}
   requestAppHostingDatabaseRestore: {prepare: assertDatabaseRestore}
   ensureAppHostingOrgDatabase: {args: [env, body.organisationUuid, options], prepare: assertOrganisationUuid}
   startAppHostingFleetMigration: {method: startAppHostingOrgDatabaseFleetMigration, args: [env, body.releaseVersion, options]}
@@ -2344,6 +2366,38 @@ types:
   project-secrets:PutSecretRequest: PutProjectSecretRequest
   project-secrets:RevokeBindingResponse: RevokeProjectSecretBindingResponse
   project-secrets:SecretMetadata: ProjectSecretMetadata
+  workflow-api:Definition: WorkflowDefinition
+  workflow-api:ErasureResponse: WorkflowErasureResponse
+  workflow-api:Failure: WorkflowFailure
+  workflow-api:FailureCode: WorkflowFailureCode
+  workflow-api:ListDefinitionsResponse: ListWorkflowDefinitionsResponse
+  workflow-api:ListEnvironmentsResponse: ListWorkflowEnvironmentsResponse
+  workflow-api:ListRunsResponse: ListWorkflowRunsResponse
+  workflow-api:ListStepsResponse: ListWorkflowRunStepsResponse
+  workflow-api:PublishRequest: PublishWorkflowRequest
+  workflow-api:PutSettingsRequest: PutWorkflowSettingsRequest
+  workflow-api:RotateSecretRequest: RotateWorkflowSecretRequest
+  workflow-api:Run: WorkflowRun
+  workflow-api:RunStatus: WorkflowRunStatus
+  workflow-api:RunDetail: WorkflowRunDetail
+  workflow-api:RunDetailStatus: WorkflowRunStatus
+  workflow-api:RunProgress: WorkflowRunProgress
+  workflow-api:SettingsResponse: WorkflowSettings
+  workflow-api:SigningSecretResponse: WorkflowSigningSecret
+  workflow-api:StartRunRequest: StartWorkflowRunRequest
+  workflow-api:StartRunResponse: StartWorkflowRunResponse
+  workflow-api:Step: WorkflowStep
+  workflow-api:StepKind: WorkflowStepKind
+  workflow-api:StepRun: WorkflowStepRun
+  workflow-api:StepRunKind: WorkflowStepKind
+  workflow-api:StepRunState: WorkflowStepState
+  workflow-api:UsageDay: WorkflowUsageDay
+  workflow-api:UsageResponse: WorkflowUsage
+  workflow-api:ListWorkflowRunsStatus: WorkflowRunStatus
+  workflow-api:ListCompanyWorkflowRunsStatus: WorkflowRunStatus
+  workflow-api:ReviewDetailStatus: ReviewStatus
+  workflow-api:ListReviewsStatus: ReviewStatus
+  workflow-api:ListCompanyReviewsStatus: ReviewStatus
   schema-registry:DeleteResponse: ParserDeleteResponse
   schema-registry:DryRunSchemaRequest: SchemaDryRunRequest
   schema-registry:EventSchemaResponse: EventSchemaVersion
@@ -2393,3 +2447,4 @@ handwritten:
   importCampaignEmailContacts: CSV upload whose 422 answer carries per-row refusals that become a typed error
   exportAuditEvents: streams a file whose size is not known
   exportProcessingCSV: returns raw text/csv bytes (OpenAPI currently describes base64 JSON string)
+  uploadAppHostingSiteCopyImportFile: multipart upload

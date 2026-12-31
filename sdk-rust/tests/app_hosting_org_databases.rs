@@ -1,13 +1,11 @@
 //! Replays contract-fixtures/app-hosting.json through declaration round-trip and 1B-b org database endpoints.
 
-mod support;
-
+use crate::support::{FakeServer, answer};
 use custd_sdk::{
     AppHostingDatabase, AppHostingDeclaration, AppHostingEnvironment,
     AppHostingOrgDatabaseRestoreRequest, AppHostingOrgDatabaseRetireRequest, CustdClient,
 };
 use serde_json::{Value, json};
-use support::{FakeServer, answer};
 
 fn fixture(key: &str) -> String {
     let contents = include_str!("../../contract-fixtures/app-hosting.json");

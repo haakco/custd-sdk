@@ -93,13 +93,13 @@ test-php:
   cd wordpress-plugin && composer test
 
 test-rust:
+  bash scripts/trim-rust-target.sh
   cd sdk-rust && cargo fmt --check
   cd sdk-rust && cargo clippy --all-targets --all-features -- -D warnings
   # The crate as a released app builds it, without the testing feature.
   cd sdk-rust && cargo clippy --lib -- -D warnings
   bash scripts/check-rust-features.sh
-  cd sdk-rust && cargo test
-  cd sdk-rust && cargo test --features realtime --test realtime_subscriber
+  cd sdk-rust && cargo test --all-features
 
 # A machine-wide mirror setting must not reach a tracked lockfile, where nobody outside that network can use it.
 test-lockfile-hosts:

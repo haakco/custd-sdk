@@ -26,6 +26,5 @@ final class NotificationEventSlug
     public const SITE_STATUS_PAGE_UPDATE = 'site_status_page_update';
     public const STORAGE_ALERT_TRIGGERED = 'storage_alert_triggered';
     public const APP_SCHEDULE_INCIDENT = 'app_schedule_incident';
-    public const SQLITE_BACKUP_ALERT = 'sqlite_backup_alert';
     public const TELEMETRY_ALERT = 'telemetry_alert';
 }

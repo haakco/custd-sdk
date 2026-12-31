@@ -7,7 +7,8 @@ files, with the one server you choose.
 ## What it shows
 
 - **Sign-in and organisations.** `CustdHostedAppProvider` signs people in. The server checks each token itself with
-  `app.verifier()`, and every query is limited to the organisation in that token.
+  `app.verifier()`, and every query is limited to the organisation in that token. Set
+  `CUSTD_APPLICATION_NATIVE_AUDIENCE` and it also accepts the sign-ins of your own command line tool or desktop app.
 - **Two roles.** Members create, complete and attach files to tasks. Administrators can also delete tasks and send
   reminder emails.
 - **Ready-made screens.** `CustdOrgSwitcher`, `CustdTeamManager`, `CustdNotificationInbox`,

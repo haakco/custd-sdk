@@ -5,14 +5,14 @@ export type ActiveAlertList = {
 };
 /** Active alert response. */
 export type ActiveAlert = {
+    seriesFingerprint: string;
+    labels: Record<string, string>;
+    state: ActiveAlertState;
     ruleUuid: string;
     ruleName: string;
     severity: AlertSeverity;
     sourceType: AlertSourceType;
     conditionType: AlertConditionType;
-    seriesFingerprint: string;
-    labels: Record<string, string>;
-    state: ActiveAlertState;
     lastEvaluatedAt: string;
     firingSince?: string;
     lastBaselineValue?: number;
@@ -36,9 +36,9 @@ export type AlertEvent = {
     ruleName: string;
     seriesFingerprint: string;
     labels: Record<string, string>;
+    occurredAt: string;
     fromState: AlertState;
     toState: AlertState;
-    occurredAt: string;
     baselineValue?: number;
     batchUuid?: string;
     observedValue?: number;
@@ -135,10 +135,10 @@ export type AlertDryRunResult = {
 export type AlertDryRunSeries = {
     seriesFingerprint: string;
     labels: Record<string, string>;
-    hasData: boolean;
-    insufficientBaseline: boolean;
     violated: boolean;
     wouldState: AlertState;
+    hasData: boolean;
+    insufficientBaseline: boolean;
     baselineValue?: number;
     computedDelta?: number;
     observedValue?: number;

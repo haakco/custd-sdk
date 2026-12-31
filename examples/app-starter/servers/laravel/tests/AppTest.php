@@ -26,9 +26,10 @@ final class AppTest extends TestCase
         $this->app->instance(CustdClient::class, $this->custd->client());
     }
 
-    private function signIn(string $organisation): string
+    private function signIn(string $organisation, ?string $audience = null): string
     {
         return $this->custd->mintToken(new FakeTokenOptions(
+            audience: $audience,
             subject: 'user-1',
             organisationId: $organisation,
             role: 'member',
@@ -42,6 +43,32 @@ final class AppTest extends TestCase
         $this->withToken($alpha)->postJson('/api/tasks', ['title' => 'Ship it'])->assertCreated();
         $this->withToken($alpha)->getJson('/api/tasks')->assertJsonPath('tasks.0.title', 'Ship it');
         $this->withToken($this->signIn('org-beta'))->getJson('/api/tasks')->assertExactJson(['tasks' => []]);
+    }
+
+    public function testAcceptsTheCommandLineToolAndNoOtherAudience(): void
+    {
+        $native = $this->signIn('org-alpha', 'starter-native-api');
+        $this->withToken($native)->getJson('/api/me')->assertUnauthorized();
+
+        $environment = ['CUSTD_APPLICATION_NATIVE_AUDIENCE' => 'starter-native-api'] + $this->custd->environment();
+        $client = CustdClient::fromEnvironment($environment, $this->custd->clientOptions());
+        $this->app->instance(CustdClient::class, $client);
+        foreach (['/api/me', '/api/custd/me/organisations'] as $path) {
+            self::assertNotSame(401, $this->withToken($native)->getJson($path)->status(), $path);
+            $this->withToken($this->signIn('org-alpha', 'another-api'))->getJson($path)->assertUnauthorized();
+        }
+        $this->withToken($this->signIn('org-alpha'))->getJson('/api/me')->assertOk();
+
+        // Direct gateway invocation (without SignedIn middleware) still verifies native tokens and refuses other audiences.
+        $controller = $this->app->make(\App\Http\Controllers\CustdGatewayController::class);
+        $directNative = \Illuminate\Http\Request::create('/api/custd/organisations', 'GET', server: [
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $native,
+        ]);
+        self::assertNotSame(401, $controller($directNative)->getStatusCode());
+        $directOther = \Illuminate\Http\Request::create('/api/custd/organisations', 'GET', server: [
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $this->signIn('org-alpha', 'another-api'),
+        ]);
+        self::assertSame(401, $controller($directOther)->getStatusCode());
     }
 
     #[DataProvider('refusals')]

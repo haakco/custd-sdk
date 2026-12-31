@@ -1,14 +1,12 @@
 //! Replays contract-fixtures/domain-takeover.json through the company domain takeover calls.
 
-mod support;
-
+use crate::support::{Answer, FakeServer, answer};
 use custd_sdk::{
     CustdClient, DOMAIN_HOLDING_STATE_RELEASED, DOMAIN_HOLDING_STATE_RELEASING,
     DOMAIN_HOLDING_SURFACE_APP, DOMAIN_PROOF_MISSING_CODE, DOMAIN_TAKEOVER_REFUSED_CODE, Error,
     TAKEOVER_REFUSAL_RECORD_PUBLISHED,
 };
 use serde_json::Value;
-use support::{Answer, FakeServer, answer};
 
 fn fixture(key: &str) -> String {
     let contents = include_str!("../../contract-fixtures/domain-takeover.json");

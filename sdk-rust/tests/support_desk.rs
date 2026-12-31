@@ -1,8 +1,7 @@
 //! Replays contract-fixtures/support-desk.json across all Support Desk client-server, staff/desk,
 //! environment server credential, error, and Custd sign-in token helper cases.
 
-mod support;
-
+use crate::support::{Answer, FakeServer, answer};
 use custd_sdk::{
     AddSupportMailboxSourceRequest, AddSupportMessageRequest, AddSupportStaffNoteRequest,
     AssignSupportTicketRequest, ChangeSupportTicketTagsRequest,
@@ -20,7 +19,6 @@ use custd_sdk::{
     UpdateSupportMailboxRequest, support_actor_from_sign_in_token,
 };
 use serde_json::{Value, json};
-use support::{Answer, FakeServer, answer};
 
 fn fixture_root() -> Value {
     serde_json::from_str(include_str!("../../contract-fixtures/support-desk.json")).unwrap()

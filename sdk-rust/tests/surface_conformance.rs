@@ -5,12 +5,13 @@
 //! minimal and maximal example responses into the method's response type, and keeps
 //! `contract-fixtures/api/coverage/rust.json` equal to the rows.
 
-mod support;
+#[path = "surface_rows/mod.rs"]
 mod surface_rows;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use crate::support::{Answer, FakeServer, Received, answer};
 use custd_sdk::{
     CustdClient, MeasurementForecastRun, MeasurementForecastRunRequest, MeasurementObservationBulk,
     MeasurementObservationImport, MeasurementProject, MeasurementProjectCreate,
@@ -20,7 +21,6 @@ use custd_sdk::{
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
-use support::{Answer, FakeServer, Received, answer};
 
 struct Clients {
     custd: CustdClient,

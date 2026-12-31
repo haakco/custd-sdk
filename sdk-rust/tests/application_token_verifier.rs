@@ -1,17 +1,15 @@
 //! Comprehensive tests for offline ApplicationTokenVerifier matching Go's canonical behavior.
 
-mod support;
-
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::support::{FakeServer, answer};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use custd_sdk::testing::{FakeCustd, FakeCustdConfig, FakeTokenOptions};
 use custd_sdk::{ApplicationTokenError, ApplicationTokenVerifier, ApplicationTokenVerifierConfig};
 use serde_json::json;
-use support::{FakeServer, answer};
 
 const TEST_ENV: &str = "01a104c3-fd1a-7f1e-8cf4-442b200c62dc";
 const OTHER_ENV: &str = "01a104c3-fd1a-7f2e-9c54-5d3b4a1c9f10";

@@ -1,7 +1,7 @@
 use custd_sdk::{MobileErrorReport, capture_mobile_error};
 
 use super::body;
-use crate::{Row, bodiless};
+use crate::surface_conformance::{Row, bodiless};
 
 pub fn rows() -> Vec<Row> {
     vec![bodiless(

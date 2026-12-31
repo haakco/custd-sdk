@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Custd\SignIns;
 use App\Custd\TaskImports;
-use HaakCo\Custd\App\AppUserGateway;
-use HaakCo\Custd\App\AppUserGatewayImports;
-use HaakCo\Custd\App\AppUserImportField;
 use HaakCo\Custd\CustdClient;
 use Illuminate\Database\LostConnectionException;
 use Illuminate\Support\Facades\DB;
@@ -18,15 +16,7 @@ final class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(CustdClient::class, static fn (): CustdClient => CustdClient::fromEnvironment());
-        $this->app->singleton(AppUserGateway::class, static function ($app): AppUserGateway {
-            $imports = $app->make(TaskImports::class);
-
-            return new AppUserGateway($app->make(CustdClient::class)->app(), new AppUserGatewayImports(
-                fields: [new AppUserImportField('title', 'string', required: true, label: 'Task title')],
-                onCommitted: $imports->create(...),
-                onUndone: $imports->delete(...),
-            ));
-        });
+        $this->app->singleton(SignIns::class, static fn ($app): SignIns => new SignIns($app->make(TaskImports::class)));
     }
 
     public function boot(): void
