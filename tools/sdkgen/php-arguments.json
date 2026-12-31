@@ -1101,6 +1101,13 @@
   "Admin\\Audit\\ReportingPackAuditListResponse": [
     "events"
   ],
+  "Admin\\AuthProject\\AddContactEmailRequest": [
+    "email"
+  ],
+  "Admin\\AuthProject\\AddContactPhoneRequest": [
+    "phone",
+    "region"
+  ],
   "Admin\\AuthProject\\AppLink": [
     "linkUuid",
     "itemUuid",
@@ -1199,6 +1206,15 @@
     "principalId",
     "memberships"
   ],
+  "Admin\\AuthProject\\ApplicationPrincipalContacts": [
+    "directoryId",
+    "emails",
+    "environmentId",
+    "phones",
+    "principalId",
+    "projectId",
+    "defaultPhoneRegion"
+  ],
   "Admin\\AuthProject\\ApplicationPrincipalErasure": [
     "projectId",
     "environmentId",
@@ -1228,7 +1244,9 @@
     "identities",
     "memberships",
     "profileValues",
-    "profileAddress"
+    "profileAddress",
+    "emails",
+    "phones"
   ],
   "Admin\\AuthProject\\ApplicationPrincipalIdentityExport": [
     "providerIssuer",
@@ -1473,6 +1491,30 @@
     "projectId",
     "companyUuid"
   ],
+  "Admin\\AuthProject\\ContactEmailPoint": [
+    "createdAt",
+    "email",
+    "id",
+    "isPrimary",
+    "updatedAt",
+    "verified",
+    "verificationMethod",
+    "verifiedAt"
+  ],
+  "Admin\\AuthProject\\ContactPhonePoint": [
+    "createdAt",
+    "e164",
+    "id",
+    "isPrimary",
+    "updatedAt",
+    "verified",
+    "epp",
+    "international",
+    "national",
+    "numberType",
+    "verificationMethod",
+    "verifiedAt"
+  ],
   "Admin\\AuthProject\\CreateClientReleaseRequest": [
     "version",
     "files",
@@ -1519,7 +1561,8 @@
     "accountReturnUrl",
     "accountReturnLabel",
     "repository",
-    "purpose"
+    "purpose",
+    "defaultPhoneRegion"
   ],
   "Admin\\AuthProject\\DesiredStateRequest": [
     "desiredState",
@@ -1893,7 +1936,10 @@
     "role",
     "roles",
     "organisationId",
-    "organisationSlug"
+    "organisationSlug",
+    "emails",
+    "phone",
+    "phones"
   ],
   "Admin\\AuthProject\\PrincipalImportRowResult": [
     "row",
@@ -2014,7 +2060,8 @@
     "identityMode",
     "companyUuid",
     "audienceEntitlementMode",
-    "purpose"
+    "purpose",
+    "defaultPhoneRegion"
   ],
   "Admin\\CampaignEmailRenderResult": [
     "companyUuid",
@@ -5200,6 +5247,31 @@
     "retentionClass",
     "sampleSubjects",
     "store"
+  ],
+  "Admin\\Retention\\TelemetryRetentionAllowance": [
+    "invoiceUuid",
+    "lineNumber",
+    "retentionDays",
+    "validFrom",
+    "validUntil"
+  ],
+  "Admin\\Retention\\TelemetryRetentionStatus": [
+    "activeAllowances",
+    "defaultDays",
+    "effectiveLogsDays",
+    "effectiveTracesDays",
+    "enforcementEnabled",
+    "legalHold",
+    "upgradeOffers"
+  ],
+  "Admin\\Retention\\TelemetryRetentionUpgradeOffer": [
+    "amount",
+    "billingInterval",
+    "currency",
+    "name",
+    "offerUuid",
+    "priceRevisionUuid",
+    "retentionDays"
   ],
   "Admin\\SchemaAction\\SchemaActionDryRunRequest": [
     "dialect",
@@ -9682,7 +9754,8 @@
     "severity",
     "route",
     "traceId",
-    "commitSha"
+    "commitSha",
+    "attributes"
   ],
   "Analytics\\Telemetry\\LogFilter": [
     "serviceName",
@@ -9693,7 +9766,11 @@
     "from",
     "to",
     "limit",
-    "cursor"
+    "cursor",
+    "attributeIn",
+    "attributePrefixes",
+    "attributes",
+    "environment"
   ],
   "Analytics\\Telemetry\\LogRule": [
     "createdAt",
@@ -9743,7 +9820,8 @@
     "route",
     "severity",
     "split",
-    "traceId"
+    "traceId",
+    "attributes"
   ],
   "Analytics\\Telemetry\\LogSearchResponse": [
     "data",
@@ -9762,7 +9840,9 @@
   ],
   "Analytics\\Telemetry\\MetricLabelMatch": [
     "label",
-    "value"
+    "value",
+    "in",
+    "prefixes"
   ],
   "Analytics\\Telemetry\\MetricLabels": [
     "metric",
@@ -9788,7 +9868,8 @@
   "Analytics\\Telemetry\\MetricLine": [
     "labels",
     "points",
-    "series"
+    "series",
+    "lastObservedAt"
   ],
   "Analytics\\Telemetry\\MetricList": [
     "limits",
@@ -9823,7 +9904,8 @@
     "omittedLines",
     "start",
     "stepSeconds",
-    "unit"
+    "unit",
+    "lastObservedAt"
   ],
   "Analytics\\Telemetry\\MetricSeriesResponse": [
     "count",
@@ -9868,7 +9950,8 @@
     "lastSeenAt",
     "method",
     "sampledRequests",
-    "slowSql"
+    "slowSql",
+    "requestCount"
   ],
   "Analytics\\Telemetry\\RuntimeHealthLookup": [
     "routes",
@@ -11337,6 +11420,229 @@
     "identityMode",
     "siteUuid",
     "pageViewSchemaVersion"
+  ],
+  "Dashboards\\CloneDashboardRequest": [
+    "folder",
+    "slug",
+    "title",
+    "visibility"
+  ],
+  "Dashboards\\CreateDashboardRequest": [
+    "title",
+    "defaultRange",
+    "description",
+    "folder",
+    "panels",
+    "refreshSeconds",
+    "slug",
+    "tags",
+    "variables",
+    "visibility"
+  ],
+  "Dashboards\\CreateDashboardShareRequest": [
+    "label",
+    "allowRangeChange",
+    "expiresAt",
+    "lockedRange",
+    "lockedVariables"
+  ],
+  "Dashboards\\CreatedDashboardShare": [
+    "share",
+    "token"
+  ],
+  "Dashboards\\Dashboard": [
+    "createdAt",
+    "defaultRange",
+    "description",
+    "folder",
+    "isBuiltin",
+    "panels",
+    "refreshSeconds",
+    "slug",
+    "tags",
+    "title",
+    "updatedAt",
+    "uuid",
+    "variables",
+    "version",
+    "visibility",
+    "builtinKey",
+    "createdBy",
+    "updatedBy"
+  ],
+  "Dashboards\\DashboardLabelMatch": [
+    "label",
+    "in",
+    "prefixes",
+    "value"
+  ],
+  "Dashboards\\DashboardList": [
+    "dashboards"
+  ],
+  "Dashboards\\DashboardLogRow": [
+    "body",
+    "serviceName",
+    "timestamp",
+    "route",
+    "severity",
+    "traceId"
+  ],
+  "Dashboards\\DashboardPanel": [
+    "description",
+    "displayConfig",
+    "panelKind",
+    "queryConfig",
+    "title",
+    "uuid",
+    "colSpan",
+    "positionOrder",
+    "querySource",
+    "rowSpan",
+    "sectionTitle"
+  ],
+  "Dashboards\\DashboardPanelDisplayConfig": [
+    "critical",
+    "decimals",
+    "stacked",
+    "unit",
+    "warning"
+  ],
+  "Dashboards\\DashboardPanelInput": [
+    "displayConfig",
+    "panelKind",
+    "queryConfig",
+    "title",
+    "colSpan",
+    "description",
+    "positionOrder",
+    "querySource",
+    "rowSpan",
+    "sectionTitle",
+    "uuid"
+  ],
+  "Dashboards\\DashboardPanelQueryConfig": [
+    "aggregate",
+    "contains",
+    "denominatorAggregate",
+    "denominatorFilters",
+    "denominatorMetric",
+    "errorsOnly",
+    "filters",
+    "groupBy",
+    "limit",
+    "logRate",
+    "metric",
+    "minDurationMs",
+    "ratioScale",
+    "route",
+    "serviceName",
+    "severity",
+    "stepSeconds",
+    "text",
+    "topN",
+    "topNBy"
+  ],
+  "Dashboards\\DashboardPanelQueryRequest": [
+    "from",
+    "range",
+    "to",
+    "variables"
+  ],
+  "Dashboards\\DashboardPanelQueryResult": [
+    "end",
+    "source",
+    "start",
+    "logs",
+    "omittedLines",
+    "routeHealth",
+    "series",
+    "text",
+    "traces",
+    "truncated",
+    "unit"
+  ],
+  "Dashboards\\DashboardQueryPoint": [
+    "time",
+    "value"
+  ],
+  "Dashboards\\DashboardQueryPreviewRequest": [
+    "panelKind",
+    "queryConfig",
+    "from",
+    "querySource",
+    "range",
+    "to",
+    "variables"
+  ],
+  "Dashboards\\DashboardQuerySeries": [
+    "labels",
+    "points",
+    "latest"
+  ],
+  "Dashboards\\DashboardRouteHealthRow": [
+    "errorCount",
+    "p95DurationMs",
+    "requestCount",
+    "route",
+    "serviceName",
+    "slowSqlCount",
+    "method"
+  ],
+  "Dashboards\\DashboardShare": [
+    "allowRangeChange",
+    "createdAt",
+    "dashboardUuid",
+    "label",
+    "lockedVariables",
+    "tokenPrefix",
+    "uuid",
+    "createdBy",
+    "expiresAt",
+    "lastAccessedAt",
+    "lockedRange",
+    "revokedAt"
+  ],
+  "Dashboards\\DashboardShareList": [
+    "shares"
+  ],
+  "Dashboards\\DashboardTraceRow": [
+    "durationMs",
+    "errorCount",
+    "serviceName",
+    "spanCount",
+    "startTime",
+    "traceId",
+    "httpRoute",
+    "statusCode"
+  ],
+  "Dashboards\\DashboardVariable": [
+    "name",
+    "default",
+    "label",
+    "options"
+  ],
+  "Dashboards\\SharedDashboard": [
+    "dashboard",
+    "policy"
+  ],
+  "Dashboards\\SharedDashboardPolicy": [
+    "allowRangeChange",
+    "lockedVariables",
+    "expiresAt",
+    "lockedRange"
+  ],
+  "Dashboards\\UpdateDashboardRequest": [
+    "version",
+    "defaultRange",
+    "description",
+    "folder",
+    "panels",
+    "refreshSeconds",
+    "slug",
+    "tags",
+    "title",
+    "variables",
+    "visibility"
   ],
   "ErrorTracking\\MobileErrorFrame": [
     "filename",
@@ -13283,7 +13589,8 @@
     "billingInterval",
     "priceRevision",
     "dataSpaceCapacity",
-    "complementaryForOfferUuid"
+    "complementaryForOfferUuid",
+    "telemetryRetention"
   ],
   "Storefront\\OwnedStorefronts": [
     "sellerCompanyUuid",
@@ -13641,6 +13948,9 @@
     "rounding",
     "roundingPoint",
     "amount"
+  ],
+  "Storefront\\TelemetryRetentionGrant": [
+    "retentionDays"
   ],
   "Storefront\\Totals": [
     "netTotal",

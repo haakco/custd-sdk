@@ -28,6 +28,7 @@ final readonly class Summary
         public ?string $companyUuid,
         public string $audienceEntitlementMode,
         public string $purpose,
+        public ?string $defaultPhoneRegion = null,
     ) {
     }
 
@@ -43,6 +44,7 @@ final readonly class Summary
             Fields::optionalString($payload, 'companyUuid'),
             Fields::string($payload, 'audienceEntitlementMode'),
             Fields::string($payload, 'purpose'),
+            Fields::optionalString($payload, 'defaultPhoneRegion'),
         );
     }
 }

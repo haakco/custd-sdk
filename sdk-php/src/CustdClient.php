@@ -11,7 +11,7 @@ final class CustdClient
      * equals VERSION and scripts/bump-version.sh updates it, so a release cannot
      * leave it behind.
      */
-    public const VERSION = "3.229.0";
+    public const VERSION = "3.232.0";
 
     /** Product named in X-Custd-Sdk. The Laravel and WordPress wrappers override it. */
     public const PRODUCT = "php";
@@ -633,6 +633,12 @@ final class CustdClient
     public function alerts(): Alerts\Client
     {
         return new Alerts\Client($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
+    /** Saved and built-in operational dashboards, panel queries and read-only share links (/api/v1/dashboards). */
+    public function dashboards(): Dashboards\Client
+    {
+        return new Dashboards\Client($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
     }
 
     /** Write-only project environment secrets and consumer bindings (/api/v1/project-secrets). */

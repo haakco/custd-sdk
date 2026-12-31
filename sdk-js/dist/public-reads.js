@@ -15,6 +15,28 @@ const siteReportLists = [
     "audit.findings",
     "nextActions",
 ];
+const sharedDashboardLists = [
+    "dashboard.panels",
+    "dashboard.panels[].queryConfig.denominatorFilters",
+    "dashboard.panels[].queryConfig.denominatorFilters[].in",
+    "dashboard.panels[].queryConfig.denominatorFilters[].prefixes",
+    "dashboard.panels[].queryConfig.filters",
+    "dashboard.panels[].queryConfig.filters[].in",
+    "dashboard.panels[].queryConfig.filters[].prefixes",
+    "dashboard.panels[].queryConfig.groupBy",
+    "dashboard.tags",
+    "dashboard.variables",
+    "dashboard.variables[].options",
+    "policy.lockedVariables{}",
+];
+const dashboardPanelQueryResultLists = [
+    "logs",
+    "routeHealth",
+    "series",
+    "series[].labels{}",
+    "series[].points",
+    "traces",
+];
 /** Calls that need no credential of their own. */
 export class PublicReadClient {
     constructor(request) {
@@ -65,5 +87,15 @@ export class PublicReadClient {
      */
     async sharedSiteReport(token, options) {
         return fillLists(await this.request("GET", apiPath("/shared-site-reports/{token}", { token }), undefined, options), siteReportLists);
+    }
+    /** Resolve a public read-only shared dashboard by share token header. */
+    async sharedDashboard(shareToken, options) {
+        return fillLists(await this.request("GET", "/shared-dashboards/current", undefined, options, {
+            "X-Dashboard-Share-Token": shareToken,
+        }), sharedDashboardLists);
+    }
+    /** Execute a panel belonging to a public read-only shared dashboard. */
+    async querySharedDashboardPanel(shareToken, panelUuid, body, options) {
+        return fillLists(await this.request("POST", apiPath("/shared-dashboards/current/panels/{panelUuid}/query", { panelUuid }), body, options, { "X-Dashboard-Share-Token": shareToken }), dashboardPanelQueryResultLists);
     }
 }

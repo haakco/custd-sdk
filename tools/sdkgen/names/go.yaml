@@ -152,6 +152,8 @@ clients:
   app_processing: {client: AuthProjectAdminClient, file: auth_project_admin, surface: admin, options: AuthProjectRequestOptions}
   accounting: {client: AccountingClient, file: accounting, surface: accounting, via: c.client, holds: "client *CustdClient"}
   alerts: {client: AlertsClient, file: alerts, surface: alerts, via: c.client, holds: "client *CustdClient"}
+  dashboards: {client: DashboardsClient, file: dashboards, surface: dashboards, via: c.client, holds: "client *CustdClient"}
+  shared_dashboards: {client: CustdClient, file: custd, surface: public, via: c, holds: handwritten}
   project_secrets: {client: ProjectSecretsClient, file: project_secrets, surface: projectSecrets, via: c.client, holds: "client *CustdClient"}
   workflows: {client: WorkflowsClient, file: workflows, surface: workflows, via: c.client, holds: "client *CustdClient"}
   reviews: {client: ReviewsClient, file: reviews, surface: reviews, via: c.client, holds: "client *CustdClient"}
@@ -322,6 +324,13 @@ operations:
   revokeApplicationPrincipalMembership: {method: RevokePrincipalMembership}
   setApplicationPrincipalProfile: {method: SetPrincipalProfile, args: [ApplicationPrincipalTarget, body, options]}
   getApplicationPrincipalProfile: {method: GetPrincipalProfile, args: [ApplicationPrincipalTarget, options]}
+  listApplicationPrincipalContacts: {method: ListPrincipalContacts, args: [ApplicationPrincipalTarget, options]}
+  addApplicationPrincipalEmail: {method: AddPrincipalEmail, args: [ApplicationPrincipalTarget, body, options]}
+  removeApplicationPrincipalEmail: {method: RemovePrincipalEmail, args: [ApplicationPrincipalTarget, linkId, options]}
+  promoteApplicationPrincipalEmail: {method: PromotePrincipalEmail, args: [ApplicationPrincipalTarget, linkId, options]}
+  addApplicationPrincipalPhone: {method: AddPrincipalPhone, args: [ApplicationPrincipalTarget, body, options]}
+  removeApplicationPrincipalPhone: {method: RemovePrincipalPhone, args: [ApplicationPrincipalTarget, linkId, options]}
+  promoteApplicationPrincipalPhone: {method: PromotePrincipalPhone, args: [ApplicationPrincipalTarget, linkId, options]}
   restoreApplicationPrincipal: {method: RestorePrincipal, args: [ApplicationPrincipalTarget, options]}
   listApplicationPrincipalSessions: {method: ListPrincipalSessions}
   revokeApplicationPrincipalSession: {method: RevokePrincipalSession}
@@ -332,6 +341,10 @@ operations:
   actOnAuthDirectory: {method: ActOnDirectory, check: "checkDirectoryAction(action)"}
   # auth_domain_monitoring
   getAuthDomainMonitoringInventory: {args: [X-Custd-Auth-Domain-Monitoring-Key]}
+  # shared_dashboards
+  listDashboards: {args: [ListDashboardsOptions]}
+  getSharedDashboard: {args: [X-Dashboard-Share-Token]}
+  querySharedDashboardPanel: {args: [X-Dashboard-Share-Token, panelUuid, body]}
   # company_domains
   createCompanyDomain: {method: Add}
   listCompanyDomains: {method: List}
@@ -3065,6 +3078,35 @@ types:
   alerts-api:UpdateRuleRequestConditionType: AlertConditionType
   alerts-api:UpdateRuleRequestSeverity: AlertSeverity
   alerts-api:UpdateRuleRequestSourceType: AlertSourceType
+  dashboards-api:CloneDashboardRequestVisibility: DashboardVisibility
+  dashboards-api:CreateDashboardRequestVisibility: DashboardVisibility
+  dashboards-api:CreateShareRequest: CreateDashboardShareRequest
+  dashboards-api:CreatedShareResponse: CreatedDashboardShare
+  dashboards-api:DashboardListResponse: DashboardList
+  dashboards-api:DashboardResponse: Dashboard
+  dashboards-api:LabelMatch: DashboardLabelMatch
+  dashboards-api:LogRow: DashboardLogRow
+  dashboards-api:PanelDisplayConfig: DashboardPanelDisplayConfig
+  dashboards-api:PanelInput: DashboardPanelInput
+  dashboards-api:PanelInputPanelKind: DashboardPanelKind
+  dashboards-api:PanelInputQuerySource: DashboardQuerySource
+  dashboards-api:PanelQueryConfig: DashboardPanelQueryConfig
+  dashboards-api:PanelQueryRequest: DashboardPanelQueryRequest
+  dashboards-api:PanelQueryResponse: DashboardPanelQueryResult
+  dashboards-api:PanelResponse: DashboardPanel
+  dashboards-api:QueryPoint: DashboardQueryPoint
+  dashboards-api:QueryPreviewRequest: DashboardQueryPreviewRequest
+  dashboards-api:QueryPreviewRequestPanelKind: DashboardPanelKind
+  dashboards-api:QueryPreviewRequestQuerySource: DashboardQuerySource
+  dashboards-api:QuerySeries: DashboardQuerySeries
+  dashboards-api:RouteHealthRow: DashboardRouteHealthRow
+  dashboards-api:ShareListResponse: DashboardShareList
+  dashboards-api:SharePolicyFields: SharedDashboardPolicy
+  dashboards-api:ShareResponse: DashboardShare
+  dashboards-api:SharedDashboardResponse: SharedDashboard
+  dashboards-api:TraceRow: DashboardTraceRow
+  dashboards-api:UpdateDashboardRequestVisibility: DashboardVisibility
+  dashboards-api:Variable: DashboardVariable
   project-secrets:BindingMetadata: ProjectSecretBinding
   project-secrets:CreateBindingRequest: CreateProjectSecretBindingRequest
   project-secrets:DeleteSecretResponse: DeleteProjectSecretResponse

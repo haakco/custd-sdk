@@ -1,0 +1,16 @@
+{
+  "maximal": {
+    "contactKind": "email",
+    "destination": "example",
+    "expiresAt": "2026-11-20T06:00:00Z",
+    "lastSentAt": "2026-11-20T06:00:00Z",
+    "linkId": "example"
+  },
+  "minimal": {
+    "contactKind": "email",
+    "destination": "example",
+    "expiresAt": "2026-11-20T06:00:00Z",
+    "lastSentAt": "2026-11-20T06:00:00Z",
+    "linkId": "example"
+  }
+}

@@ -77,6 +77,34 @@ export type RetentionStoreBreakdown = {
     sampleSubjects: string[];
     legalHoldCount: number;
 };
+/** Telemetry retention allowance. */
+export type TelemetryRetentionAllowance = {
+    invoiceUuid: string;
+    lineNumber: number;
+    retentionDays: number;
+    validFrom: string;
+    validUntil: string;
+};
+/** Telemetry retention status. */
+export type TelemetryRetentionStatus = {
+    defaultDays: number;
+    effectiveLogsDays: number;
+    effectiveTracesDays: number;
+    enforcementEnabled: boolean;
+    legalHold: boolean;
+    activeAllowances: TelemetryRetentionAllowance[];
+    upgradeOffers: TelemetryRetentionUpgradeOffer[];
+};
+/** Telemetry retention upgrade offer. */
+export type TelemetryRetentionUpgradeOffer = {
+    offerUuid: string;
+    priceRevisionUuid: string;
+    name: string;
+    billingInterval: string;
+    currency: string;
+    amount: string;
+    retentionDays: number;
+};
 /** What `listRuns` asks for. */
 export type RetentionRunsPage = {
     /** Page size. At least 1. Default 25. */
@@ -84,7 +112,7 @@ export type RetentionRunsPage = {
     /** Number of runs to skip. At least 0. */
     offset?: number;
 };
-/** Retention policies and their runs. */
+/** Retention policies, telemetry retention posture and their runs. */
 export declare class RetentionClient {
     private readonly request;
     constructor(request: ApiRequester);
@@ -120,4 +148,9 @@ export declare class RetentionClient {
      * @param tenantSlug Tenant slug.
      */
     listRuns(tenantSlug: string, query?: RetentionRunsPage, options?: RequestOptions): Promise<RetentionRunsListResponse>;
+    /**
+     * Get a company's telemetry retention posture and paid allowances.
+     * @param slug Company slug.
+     */
+    getTelemetryRetention(slug: string, options?: RequestOptions): Promise<TelemetryRetentionStatus>;
 }

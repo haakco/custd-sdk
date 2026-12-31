@@ -195,6 +195,43 @@ export {
   type CustdBillingUsageMetric,
   createBillingPlanFetcher,
 } from "./billing-plan.js";
+export {
+  type ContactStatusBadgeSubject,
+  ContactStatusBadges,
+  type ContactStatusBadgesProps,
+  PrimaryBadge,
+  type PrimaryBadgeProps,
+  VerifiedBadge,
+  type VerifiedBadgeProps,
+} from "./contact-badges.js";
+export {
+  EmailInput,
+  type EmailInputProps,
+  PhoneInput,
+  type PhoneInputProps,
+} from "./contact-inputs.js";
+export {
+  type ContactEmailPoint,
+  type ContactPhoneNumberType,
+  type ContactPhonePoint,
+  type ContactPhoneRegionMetadata,
+  type ContactVerificationMethod,
+  type ContactVerificationStatus,
+  CUSTD_CONTACT_BADGE_LABELS,
+  CUSTD_CONTACT_VERIFICATION_METHODS,
+  CUSTD_CONTACT_VERIFICATION_STATUSES,
+  CUSTD_PHONE_NORMALIZATION_STATUSES,
+  formatPhoneGuidance,
+  formatPhonePlaceholder,
+  getPhoneRegionMetadata,
+  type NormalizedPhoneInput,
+  normalizeEmailInput,
+  normalizePhoneInput,
+  normalizeRegionCode,
+  type PhoneNormalizationStatus,
+  resolveContactVerificationStatus,
+  stripInvisibleFormatChars,
+} from "./contact-points.js";
 export { ConvergenceStory, type ConvergenceStoryLabels, type ConvergenceStoryProps } from "./convergence-story.js";
 export {
   type CustdCsvCommitResult,
@@ -359,3 +396,10 @@ export {
   UptimeResponseChart,
   type UptimeResponseChartProps,
 } from "./uptime-charts.js";
+export {
+  type ConfirmContactVerificationVariables,
+  CUSTD_CONTACT_POINTS_QUERY_KEY,
+  type UseContactPointsOptions,
+  type UseContactPointsResult,
+  useContactPoints,
+} from "./use-contact-points.js";

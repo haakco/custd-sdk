@@ -18,6 +18,8 @@ final readonly class ApplicationPrincipalExport
      * @param list<ApplicationPrincipalIdentityExport> $identities
      * @param list<ApplicationPrincipalMembershipView> $memberships
      * @param list<ApplicationPrincipalProfileValueView> $profileValues
+     * @param list<ContactEmailPoint> $emails
+     * @param list<ContactPhonePoint> $phones
      */
     public function __construct(
         public string $projectId,
@@ -30,6 +32,8 @@ final readonly class ApplicationPrincipalExport
         public array $memberships,
         public array $profileValues,
         public ?ApplicationProfileAddress $profileAddress = null,
+        public array $emails = [],
+        public array $phones = [],
     ) {
     }
 
@@ -46,6 +50,8 @@ final readonly class ApplicationPrincipalExport
             array_map(ApplicationPrincipalMembershipView::fromPayload(...), Fields::objects($payload, 'memberships')),
             array_map(ApplicationPrincipalProfileValueView::fromPayload(...), Fields::objects($payload, 'profileValues')),
             isset($payload->profileAddress) ? ApplicationProfileAddress::fromPayload(Fields::object($payload, 'profileAddress')) : null,
+            array_map(ContactEmailPoint::fromPayload(...), Fields::optionalObjects($payload, 'emails') ?? []),
+            array_map(ContactPhonePoint::fromPayload(...), Fields::optionalObjects($payload, 'phones') ?? []),
         );
     }
 }

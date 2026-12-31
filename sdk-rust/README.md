@@ -53,6 +53,7 @@ custd-sdk = { git = "https://github.com/haakco/custd-sdk", tag = "v3.221.0", def
 | `measurement` | Measurement projects, predictions, uncertainty models, time plans, reporting and event queries |
 | `telemetry` | Reading traces, logs, metrics and service health |
 | `alerts` | Metric and log alert rules, active alerts, history, quiet times and silences |
+| `dashboards` | Operational dashboards, panel queries and read-only shared dashboard links |
 | `error-issues` | Reading and resolving error issues, and their releases |
 | `sites` | Sites, their domains, checks, monitors, reports, search and AI settings |
 | `support` | Support desks and the company's own tickets |

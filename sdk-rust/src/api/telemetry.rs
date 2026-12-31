@@ -501,8 +501,23 @@ pub struct TelemetryIncidentRequest {
 pub struct TelemetryMetricLabelMatch {
     /// At most 128 characters.
     pub label: String,
+    /// At most 50 items.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub r#in: Vec<String>,
+    /// At most 10 items.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub prefixes: Vec<String>,
     /// At most 1024 characters.
-    pub value: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
 }
 
 /// Label values.
@@ -522,6 +537,12 @@ pub struct TelemetryLogEntry {
     pub timestamp: String,
     pub service_name: String,
     pub body: String,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub attributes: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commit_sha: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -538,12 +559,35 @@ pub struct TelemetryLogEntry {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TelemetryLogFilter {
+    /// Multi-value attribute matches (max 5 keys).
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub attribute_in: BTreeMap<String, Vec<String>>,
+    /// Attribute prefix matches (max 5).
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub attribute_prefixes: BTreeMap<String, String>,
+    /// Exact attribute matches (max 10 keys).
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub attributes: BTreeMap<String, String>,
     /// Text the log body must contain.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contains: Option<String>,
     /// Cursor from the previous page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cursor: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<String>,
     /// Start of the window; omitted means 24 hours before to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
@@ -694,6 +738,12 @@ pub struct LogRulePreviewLine {
     pub timestamp: String,
     pub service_name: String,
     pub body: String,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub attributes: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commit_sha: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -844,6 +894,8 @@ pub struct TelemetryRuntimeHealth {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub p95_ms: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_count: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sampled_requests: Option<i64>,
     #[serde(
         default,
@@ -959,6 +1011,7 @@ pub struct TelemetryMetricLimits {
 
 /// Series line.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TelemetryMetricLine {
     #[serde(default, deserialize_with = "null_as_empty")]
     pub labels: BTreeMap<String, String>,
@@ -966,6 +1019,9 @@ pub struct TelemetryMetricLine {
     pub series: i64,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub points: Vec<TelemetryMetricPoint>,
+    /// Most recent observed sample time in this group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_observed_at: Option<String>,
 }
 
 /// Series point.
@@ -981,7 +1037,7 @@ pub struct TelemetryMetricPoint {
 pub struct TelemetryMetricQuery {
     /// 1 to 256 characters.
     pub metric: String,
-    /// Omitted: rate for a counter, else avg.
+    /// Omitted: counter rate or avg.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aggregate: Option<TelemetryMetricAggregate>,
     /// At most 10 items.
@@ -995,7 +1051,7 @@ pub struct TelemetryMetricQuery {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
     /// Labels to split lines by.
-    /// At most 5 items.
+    /// At most 8 items.
     #[serde(
         default,
         deserialize_with = "null_as_empty",
@@ -1011,7 +1067,7 @@ pub struct TelemetryMetricQuery {
     pub to: Option<String>,
 }
 
-/// Omitted: rate for a counter, else avg.
+/// Omitted: counter rate or avg.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum TelemetryMetricAggregate {
     #[serde(rename = "avg")]
@@ -1026,6 +1082,10 @@ pub enum TelemetryMetricAggregate {
     Rate,
     #[serde(rename = "last")]
     Last,
+    #[serde(rename = "increase")]
+    Increase,
+    #[serde(rename = "p95")]
+    P95,
 }
 
 impl TelemetryMetricAggregate {
@@ -1038,6 +1098,8 @@ impl TelemetryMetricAggregate {
             Self::Sum => "sum",
             Self::Rate => "rate",
             Self::Last => "last",
+            Self::Increase => "increase",
+            Self::P95 => "p95",
         }
     }
 }
@@ -1054,8 +1116,11 @@ pub struct TelemetryMetricSeries {
     pub step_seconds: i64,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub lines: Vec<TelemetryMetricLine>,
-    /// Groups over the 50 one answer holds.
+    /// Groups over the 200 one answer holds.
     pub omitted_lines: i64,
+    /// Most recent observed sample time across all lines.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_observed_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit: Option<String>,
 }

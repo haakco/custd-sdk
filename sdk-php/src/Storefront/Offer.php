@@ -20,6 +20,7 @@ final readonly class Offer
         public PriceRevision $priceRevision,
         public ?DataSpaceCapacity $dataSpaceCapacity = null,
         public ?string $complementaryForOfferUuid = null,
+        public ?TelemetryRetentionGrant $telemetryRetention = null,
     ) {
     }
 
@@ -32,6 +33,7 @@ final readonly class Offer
             PriceRevision::fromPayload(Fields::object($payload, 'priceRevision')),
             isset($payload->dataSpaceCapacity) ? DataSpaceCapacity::fromPayload(Fields::object($payload, 'dataSpaceCapacity')) : null,
             Fields::optionalString($payload, 'complementaryForOfferUuid'),
+            isset($payload->telemetryRetention) ? TelemetryRetentionGrant::fromPayload(Fields::object($payload, 'telemetryRetention')) : null,
         );
     }
 }

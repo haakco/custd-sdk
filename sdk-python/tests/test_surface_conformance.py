@@ -60,6 +60,7 @@ from custd.ingest_operations import (
     collect_event,
     collect_events,
 )
+from custd.shared_dashboards import query_shared_dashboard_panel, read_shared_dashboard
 from custd.shared_site_reports import read_shared_site_report
 from custd.site_ai_owner import SiteAIOwnerClient, redeem_site_ai_owner_handoff
 from custd.site_monitor_reports import (
@@ -1047,6 +1048,55 @@ ROUTES: dict[str, RouteCase] = {
         lambda c: c.admin.auth_projects.get_principal_profile(TARGET),
     ),
     (
+        "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories"
+        "/{directoryId}/principals/{providerSubject}/contacts"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/directories/{U}/principals/{U}/contacts",
+        lambda c: c.admin.auth_projects.list_principal_contacts(TARGET),
+    ),
+    (
+        "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories"
+        "/{directoryId}/principals/{providerSubject}/contacts/emails"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/directories/{U}/principals/{U}/contacts/emails",
+        lambda c: c.admin.auth_projects.add_principal_email(TARGET, {"email": "a@example.com"}),
+    ),
+    (
+        "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories"
+        "/{directoryId}/principals/{providerSubject}/contacts/emails/{linkId}"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/directories/{U}/principals/{U}/contacts/emails/{U}",
+        lambda c: c.admin.auth_projects.remove_principal_email(TARGET, U),
+    ),
+    (
+        "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories"
+        "/{directoryId}/principals/{providerSubject}/contacts/emails/{linkId}/primary"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/directories/{U}/principals/{U}/contacts/emails/{U}/primary",
+        lambda c: c.admin.auth_projects.promote_principal_email(TARGET, U),
+    ),
+    (
+        "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories"
+        "/{directoryId}/principals/{providerSubject}/contacts/phones"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/directories/{U}/principals/{U}/contacts/phones",
+        lambda c: c.admin.auth_projects.add_principal_phone(TARGET, {"phone": "+27821234567", "region": "ZA"}),
+    ),
+    (
+        "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories"
+        "/{directoryId}/principals/{providerSubject}/contacts/phones/{linkId}"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/directories/{U}/principals/{U}/contacts/phones/{U}",
+        lambda c: c.admin.auth_projects.remove_principal_phone(TARGET, U),
+    ),
+    (
+        "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories"
+        "/{directoryId}/principals/{providerSubject}/contacts/phones/{linkId}/primary"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/directories/{U}/principals/{U}/contacts/phones/{U}/primary",
+        lambda c: c.admin.auth_projects.promote_principal_phone(TARGET, U),
+    ),
+    (
         "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals"
         "/{providerSubject}/audiences"
     ): RouteCase(
@@ -1430,6 +1480,9 @@ ROUTES: dict[str, RouteCase] = {
     ),
     "admin-api GET /api/v1/admin/retention/policies/{tenantSlug}/runs": RouteCase(
         "/api/v1/admin/retention/policies/acme/runs", lambda c: c.admin.retention.list_runs("acme")
+    ),
+    "admin-api GET /api/v1/companies/{slug}/telemetry/retention": RouteCase(
+        "/api/v1/companies/acme/telemetry/retention", lambda c: c.admin.retention.get_telemetry_retention("acme")
     ),
     "admin-api GET /api/v1/admin/retention/policies/{tenantSlug}": RouteCase(
         "/api/v1/admin/retention/policies/acme", lambda c: c.admin.retention.get("acme")
@@ -2512,6 +2565,42 @@ ROUTES: dict[str, RouteCase] = {
     ),
     "identity-api DELETE /api/v1/app/profile/photo": RouteCase(
         "/api/v1/app/profile/photo", lambda c: _profile().remove_photo()
+    ),
+    "identity-api GET /api/v1/app/profile/contacts": RouteCase(
+        "/api/v1/app/profile/contacts", lambda c: _profile().list_contacts()
+    ),
+    "identity-api POST /api/v1/app/profile/contacts/emails": RouteCase(
+        "/api/v1/app/profile/contacts/emails", lambda c: _profile().add_email({"email": "a@example.com"})
+    ),
+    "identity-api DELETE /api/v1/app/profile/contacts/emails/{linkId}": RouteCase(
+        f"/api/v1/app/profile/contacts/emails/{U}", lambda c: _profile().remove_email(U)
+    ),
+    "identity-api POST /api/v1/app/profile/contacts/emails/{linkId}/primary": RouteCase(
+        f"/api/v1/app/profile/contacts/emails/{U}/primary", lambda c: _profile().promote_email(U)
+    ),
+    "identity-api POST /api/v1/app/profile/contacts/emails/{linkId}/verify": RouteCase(
+        f"/api/v1/app/profile/contacts/emails/{U}/verify", lambda c: _profile().start_email_verification(U)
+    ),
+    "identity-api POST /api/v1/app/profile/contacts/emails/{linkId}/verify/confirm": RouteCase(
+        f"/api/v1/app/profile/contacts/emails/{U}/verify/confirm",
+        lambda c: _profile().confirm_email_verification(U, {"code": "123456"}),
+    ),
+    "identity-api POST /api/v1/app/profile/contacts/phones": RouteCase(
+        "/api/v1/app/profile/contacts/phones",
+        lambda c: _profile().add_phone({"phone": "+27821234567", "region": "ZA"}),
+    ),
+    "identity-api DELETE /api/v1/app/profile/contacts/phones/{linkId}": RouteCase(
+        f"/api/v1/app/profile/contacts/phones/{U}", lambda c: _profile().remove_phone(U)
+    ),
+    "identity-api POST /api/v1/app/profile/contacts/phones/{linkId}/primary": RouteCase(
+        f"/api/v1/app/profile/contacts/phones/{U}/primary", lambda c: _profile().promote_phone(U)
+    ),
+    "identity-api POST /api/v1/app/profile/contacts/phones/{linkId}/verify": RouteCase(
+        f"/api/v1/app/profile/contacts/phones/{U}/verify", lambda c: _profile().start_phone_verification(U)
+    ),
+    "identity-api POST /api/v1/app/profile/contacts/phones/{linkId}/verify/confirm": RouteCase(
+        f"/api/v1/app/profile/contacts/phones/{U}/verify/confirm",
+        lambda c: _profile().confirm_phone_verification(U, {"code": "123456"}),
     ),
     "admin-api GET /api/v1/admin/apps": RouteCase(
         "/api/v1/admin/apps", lambda c: c.admin.auth_projects.list_apps(after=U)
@@ -4316,6 +4405,149 @@ ROUTES: dict[str, RouteCase] = {
     "alerts-api DELETE /api/v1/alerts/silences/{uuid}": RouteCase(
         f"/api/v1/alerts/silences/{U}",
         lambda c: c.alerts.revoke_alert_silence(U),
+    ),
+    # Dashboards (13 ops)
+    "dashboards-api GET /api/v1/dashboards": RouteCase(
+        "/api/v1/dashboards",
+        lambda c: c.dashboards.list_dashboards(folder="ops", tag="prod", search="overview", include_builtins=True),
+    ),
+    "dashboards-api POST /api/v1/dashboards": RouteCase(
+        "/api/v1/dashboards",
+        lambda c: c.dashboards.create_dashboard(
+            {
+                "title": "API Overview",
+                "slug": "api-overview",
+                "description": "Core request latency and error rate",
+                "folder": "ops",
+                "defaultRange": "6h",
+                "refreshSeconds": 30,
+                "tags": ["prod"],
+                "visibility": "company",
+                "variables": [{"name": "service", "label": "Service", "default": "api", "options": ["api", "worker"]}],
+                "panels": [
+                    {
+                        "title": "Request rate",
+                        "panelKind": "timeseries",
+                        "querySource": "metric",
+                        "queryConfig": {
+                            "metric": "http.server.requests",
+                            "aggregate": "rate",
+                            "serviceName": "api",
+                            "filters": [{"label": "http.route", "prefixes": ["/api/"]}],
+                        },
+                        "displayConfig": {"unit": "req/s"},
+                    }
+                ],
+            }
+        ),
+    ),
+    "dashboards-api POST /api/v1/dashboards/query-preview": RouteCase(
+        "/api/v1/dashboards/query-preview",
+        lambda c: c.dashboards.preview_dashboard_query(
+            {
+                "panelKind": "timeseries",
+                "querySource": "metric",
+                "queryConfig": {"metric": "http.server.requests", "aggregate": "rate", "serviceName": "api"},
+                "from": "2026-11-20T06:00:00Z",
+                "to": "2026-11-21T06:00:00Z",
+                "range": "6h",
+                "variables": {"service": "api"},
+            }
+        ),
+    ),
+    "dashboards-api GET /api/v1/dashboards/{uuid}": RouteCase(
+        f"/api/v1/dashboards/{U}",
+        lambda c: c.dashboards.get_dashboard(U),
+    ),
+    "dashboards-api PATCH /api/v1/dashboards/{uuid}": RouteCase(
+        f"/api/v1/dashboards/{U}",
+        lambda c: c.dashboards.update_dashboard(
+            U,
+            {
+                "version": 1,
+                "title": "API Overview v2",
+                "slug": "api-overview",
+                "description": "Updated",
+                "folder": "ops",
+                "defaultRange": "12h",
+                "refreshSeconds": 30,
+                "tags": ["prod"],
+                "visibility": "company",
+                "variables": [{"name": "service", "label": "Service", "default": "api", "options": ["api"]}],
+                "panels": [
+                    {
+                        "title": "Request rate",
+                        "panelKind": "timeseries",
+                        "querySource": "metric",
+                        "queryConfig": {"metric": "http.server.requests", "aggregate": "rate", "serviceName": "api"},
+                        "displayConfig": {"unit": "req/s"},
+                    }
+                ],
+            },
+        ),
+    ),
+    "dashboards-api DELETE /api/v1/dashboards/{uuid}": RouteCase(
+        f"/api/v1/dashboards/{U}",
+        lambda c: c.dashboards.delete_dashboard(U),
+    ),
+    "dashboards-api POST /api/v1/dashboards/{uuid}/clone": RouteCase(
+        f"/api/v1/dashboards/{U}/clone",
+        lambda c: c.dashboards.clone_dashboard(
+            U,
+            {"title": "API Overview Copy", "slug": "api-overview-copy", "folder": "ops", "visibility": "private"},
+        ),
+    ),
+    "dashboards-api POST /api/v1/dashboards/{uuid}/panels/{panelUuid}/query": RouteCase(
+        f"/api/v1/dashboards/{U}/panels/{U}/query",
+        lambda c: c.dashboards.query_dashboard_panel(
+            U,
+            U,
+            {
+                "from": "2026-11-20T06:00:00Z",
+                "to": "2026-11-21T06:00:00Z",
+                "range": "6h",
+                "variables": {"service": "api"},
+            },
+        ),
+    ),
+    "dashboards-api GET /api/v1/dashboards/{uuid}/shares": RouteCase(
+        f"/api/v1/dashboards/{U}/shares",
+        lambda c: c.dashboards.list_dashboard_shares(U),
+    ),
+    "dashboards-api POST /api/v1/dashboards/{uuid}/shares": RouteCase(
+        f"/api/v1/dashboards/{U}/shares",
+        lambda c: c.dashboards.create_dashboard_share(
+            U,
+            {
+                "label": "Client status view",
+                "allowRangeChange": True,
+                "expiresAt": "2026-11-21T06:00:00Z",
+                "lockedRange": "24h",
+                "lockedVariables": {"service": "api"},
+            },
+        ),
+    ),
+    "dashboards-api DELETE /api/v1/dashboards/{uuid}/shares/{shareUuid}": RouteCase(
+        f"/api/v1/dashboards/{U}/shares/{U}",
+        lambda c: c.dashboards.revoke_dashboard_share(U, U),
+    ),
+    "dashboards-api GET /api/v1/shared-dashboards/current": RouteCase(
+        "/api/v1/shared-dashboards/current",
+        lambda c: read_shared_dashboard(BASE_URL, "share-token-1"),
+    ),
+    "dashboards-api POST /api/v1/shared-dashboards/current/panels/{panelUuid}/query": RouteCase(
+        f"/api/v1/shared-dashboards/current/panels/{U}/query",
+        lambda c: query_shared_dashboard_panel(
+            BASE_URL,
+            "share-token-1",
+            U,
+            {
+                "from": "2026-11-20T06:00:00Z",
+                "to": "2026-11-21T06:00:00Z",
+                "range": "6h",
+                "variables": {"service": "api"},
+            },
+        ),
     ),
     # Project Secrets (5 ops)
     "project-secrets PUT /api/v1/project-secrets/projects/{projectId}/environments/{envId}/secrets/{name}": RouteCase(

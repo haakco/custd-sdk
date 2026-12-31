@@ -5,7 +5,8 @@ const retentionPolicyListResponseLists = ["policies", "policies[].lastAffectedCo
 const retentionPolicyLists = ["lastAffectedCounts{}"];
 const retentionRunPreviewLists = ["perStore", "perStore[].sampleSubjects"];
 const retentionRunsListResponseLists = ["runs", "runs[].lastAffectedCounts{}"];
-/** Retention policies and their runs. */
+const telemetryRetentionStatusLists = ["activeAllowances", "upgradeOffers"];
+/** Retention policies, telemetry retention posture and their runs. */
 export class RetentionClient {
     constructor(request) {
         this.request = request;
@@ -55,5 +56,12 @@ export class RetentionClient {
      */
     async listRuns(tenantSlug, query = {}, options) {
         return fillLists(await this.request("GET", apiPath("/admin/retention/policies/{tenantSlug}/runs", { tenantSlug }, query), undefined, options), retentionRunsListResponseLists);
+    }
+    /**
+     * Get a company's telemetry retention posture and paid allowances.
+     * @param slug Company slug.
+     */
+    async getTelemetryRetention(slug, options) {
+        return fillLists(await this.request("GET", apiPath("/companies/{slug}/telemetry/retention", { slug }), undefined, options), telemetryRetentionStatusLists);
     }
 }

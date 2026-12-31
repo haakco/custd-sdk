@@ -151,6 +151,8 @@ clients:
   app_processing: {client: Admin\AppClient, file: Admin/AppClientOperations, namespace: Admin\App}
   accounting: {client: Accounting\Client, file: Accounting/ClientOperations, namespace: Accounting}
   alerts: {client: Alerts\Client, file: Alerts/ClientOperations, namespace: Alerts}
+  dashboards: {client: Dashboards\Client, file: Dashboards/ClientOperations, namespace: Dashboards}
+  shared_dashboards: {client: App\PublicReadClient, file: App/PublicReadClientOperations, namespace: Dashboards, public: true}
   project_secrets: {client: ProjectSecrets\Client, file: ProjectSecrets/ClientOperations, namespace: ProjectSecrets}
   workflows: {client: Workflows\Client, file: Workflows/ClientOperations, namespace: Workflows}
   reviews: {client: Reviews\Client, file: Reviews/ClientOperations, namespace: Reviews}
@@ -307,6 +309,13 @@ operations:
   revokeApplicationPrincipalMembership: {method: revokePrincipalMembership, args: [projectId, environmentId, directoryId, providerSubject, body=body, options]}
   setApplicationPrincipalProfile: {method: setPrincipalProfile, args: [target, body=body, options], objects: {target: {class: Admin\AuthProject\ApplicationPrincipalTarget, names: {projectId: projectId, environmentId: environmentId, directoryId: directoryId, providerSubject: providerSubject}}}, check: {requireIdempotencyKey: [options]}}
   getApplicationPrincipalProfile: {method: getPrincipalProfile, objects: {target: {class: Admin\AuthProject\ApplicationPrincipalTarget, names: {projectId: projectId, environmentId: environmentId, directoryId: directoryId, providerSubject: providerSubject}}}}
+  listApplicationPrincipalContacts: {method: listPrincipalContacts, objects: {target: {class: Admin\AuthProject\ApplicationPrincipalTarget, names: {projectId: projectId, environmentId: environmentId, directoryId: directoryId, providerSubject: providerSubject}}}}
+  addApplicationPrincipalEmail: {method: addPrincipalEmail, args: [target, body=body, options], objects: {target: {class: Admin\AuthProject\ApplicationPrincipalTarget, names: {projectId: projectId, environmentId: environmentId, directoryId: directoryId, providerSubject: providerSubject}}}}
+  removeApplicationPrincipalEmail: {method: removePrincipalEmail, args: [target, linkId, options], objects: {target: {class: Admin\AuthProject\ApplicationPrincipalTarget, names: {projectId: projectId, environmentId: environmentId, directoryId: directoryId, providerSubject: providerSubject}}}}
+  promoteApplicationPrincipalEmail: {method: promotePrincipalEmail, args: [target, linkId, options], objects: {target: {class: Admin\AuthProject\ApplicationPrincipalTarget, names: {projectId: projectId, environmentId: environmentId, directoryId: directoryId, providerSubject: providerSubject}}}}
+  addApplicationPrincipalPhone: {method: addPrincipalPhone, args: [target, body=body, options], objects: {target: {class: Admin\AuthProject\ApplicationPrincipalTarget, names: {projectId: projectId, environmentId: environmentId, directoryId: directoryId, providerSubject: providerSubject}}}}
+  removeApplicationPrincipalPhone: {method: removePrincipalPhone, args: [target, linkId, options], objects: {target: {class: Admin\AuthProject\ApplicationPrincipalTarget, names: {projectId: projectId, environmentId: environmentId, directoryId: directoryId, providerSubject: providerSubject}}}}
+  promoteApplicationPrincipalPhone: {method: promotePrincipalPhone, args: [target, linkId, options], objects: {target: {class: Admin\AuthProject\ApplicationPrincipalTarget, names: {projectId: projectId, environmentId: environmentId, directoryId: directoryId, providerSubject: providerSubject}}}}
   restoreApplicationPrincipal: {method: restorePrincipal, objects: {target: {class: Admin\AuthProject\ApplicationPrincipalTarget, names: {projectId: projectId, environmentId: environmentId, directoryId: directoryId, providerSubject: providerSubject}}}, check: {requireIdempotencyKey: [options]}}
   listApplicationPrincipalSessions: {method: listPrincipalSessions}
   revokeApplicationPrincipalSession: {method: revokePrincipalSession, args: [projectId, environmentId, directoryId, providerSubject, body=body, options], check: {requireIdempotencyKey: [options]}}
@@ -315,6 +324,8 @@ operations:
   listAuthDirectories: {method: listDirectories}
   actOnAuthDirectory: {method: actOnDirectory, args: [projectId, environmentId, action, body=body, options], check: {assertDirectoryAction: [action], requireIdempotencyKey: [options]}}
   getAuthDomainMonitoringInventory: {method: authDomainMonitoringInventory, args: [monitoringKey=X-Custd-Auth-Domain-Monitoring-Key]}
+  getSharedDashboard: {method: sharedDashboard, args: [shareToken=X-Dashboard-Share-Token]}
+  querySharedDashboardPanel: {method: querySharedDashboardPanel, args: [shareToken=X-Dashboard-Share-Token, panelUuid, request=body]}
   createCompanyDomain: {method: add}
   listCompanyDomains: {method: list}
   getCompanyDomain: {method: get}
@@ -1088,6 +1099,35 @@ types:
   alerts-api:UpdateRuleRequestConditionType: Alerts\AlertConditionType
   alerts-api:UpdateRuleRequestSeverity: Alerts\AlertSeverity
   alerts-api:UpdateRuleRequestSourceType: Alerts\AlertSourceType
+  dashboards-api:CloneDashboardRequestVisibility: Dashboards\DashboardVisibility
+  dashboards-api:CreateDashboardRequestVisibility: Dashboards\DashboardVisibility
+  dashboards-api:CreateShareRequest: Dashboards\CreateDashboardShareRequest
+  dashboards-api:CreatedShareResponse: Dashboards\CreatedDashboardShare
+  dashboards-api:DashboardListResponse: Dashboards\DashboardList
+  dashboards-api:DashboardResponse: Dashboards\Dashboard
+  dashboards-api:LabelMatch: Dashboards\DashboardLabelMatch
+  dashboards-api:LogRow: Dashboards\DashboardLogRow
+  dashboards-api:PanelDisplayConfig: Dashboards\DashboardPanelDisplayConfig
+  dashboards-api:PanelInput: Dashboards\DashboardPanelInput
+  dashboards-api:PanelInputPanelKind: Dashboards\DashboardPanelKind
+  dashboards-api:PanelInputQuerySource: Dashboards\DashboardQuerySource
+  dashboards-api:PanelQueryConfig: Dashboards\DashboardPanelQueryConfig
+  dashboards-api:PanelQueryRequest: Dashboards\DashboardPanelQueryRequest
+  dashboards-api:PanelQueryResponse: Dashboards\DashboardPanelQueryResult
+  dashboards-api:PanelResponse: Dashboards\DashboardPanel
+  dashboards-api:QueryPoint: Dashboards\DashboardQueryPoint
+  dashboards-api:QueryPreviewRequest: Dashboards\DashboardQueryPreviewRequest
+  dashboards-api:QueryPreviewRequestPanelKind: Dashboards\DashboardPanelKind
+  dashboards-api:QueryPreviewRequestQuerySource: Dashboards\DashboardQuerySource
+  dashboards-api:QuerySeries: Dashboards\DashboardQuerySeries
+  dashboards-api:RouteHealthRow: Dashboards\DashboardRouteHealthRow
+  dashboards-api:ShareListResponse: Dashboards\DashboardShareList
+  dashboards-api:SharePolicyFields: Dashboards\SharedDashboardPolicy
+  dashboards-api:ShareResponse: Dashboards\DashboardShare
+  dashboards-api:SharedDashboardResponse: Dashboards\SharedDashboard
+  dashboards-api:TraceRow: Dashboards\DashboardTraceRow
+  dashboards-api:UpdateDashboardRequestVisibility: Dashboards\DashboardVisibility
+  dashboards-api:Variable: Dashboards\DashboardVariable
   admin-api:SiteRegionPlaceStatus: Admin\SiteDomain\SiteRegionStatus
   admin-api:SiteRegionCheckProtocol: {name: Admin\SiteDomain\SiteProbeProtocol, values: {http1.1: HTTP1_1, http2: HTTP2, http3: HTTP3}}
   admin-api:SiteRegionRunCheckProtocol: {name: Admin\SiteDomain\SiteProbeProtocol, values: {http1.1: HTTP1_1, http2: HTTP2, http3: HTTP3}}

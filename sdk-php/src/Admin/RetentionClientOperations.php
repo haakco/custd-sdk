@@ -11,10 +11,11 @@ use HaakCo\Custd\Admin\Retention\RetentionPolicyListResponse;
 use HaakCo\Custd\Admin\Retention\RetentionPolicyUpsertRequest;
 use HaakCo\Custd\Admin\Retention\RetentionRunPreview;
 use HaakCo\Custd\Admin\Retention\RetentionRunsListResponse;
+use HaakCo\Custd\Admin\Retention\TelemetryRetentionStatus;
 use HaakCo\Custd\Path;
 
 /**
- * Retention policies and their runs.
+ * Retention policies, telemetry retention posture and their runs.
  *
  * @internal
  */
@@ -104,6 +105,19 @@ trait RetentionClientOperations
             'GET',
             '/api/v1/admin/retention/policies/' . Path::segment($tenantSlug) . '/runs',
             ['limit' => $limit, 'offset' => $offset],
+        ));
+    }
+
+    /**
+     * Get a company's telemetry retention posture and paid allowances.
+     *
+     * @param string $slug Company slug.
+     */
+    public function getTelemetryRetention(string $slug): TelemetryRetentionStatus
+    {
+        return TelemetryRetentionStatus::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/companies/' . Path::segment($slug) . '/telemetry/retention',
         ));
     }
 }

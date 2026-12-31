@@ -63,7 +63,11 @@
   font-weight: 600;
 }
 
-:where([data-custd-panel] input:not([type="checkbox"]), [data-custd-panel] select) {
+:where(
+  [data-custd-panel] input:not([type="checkbox"]),
+  [data-custd-panel] select,
+  [data-custd-field] input:not([type="checkbox"])
+) {
   min-height: 2.75rem;
   width: 100%;
   padding: 0.5rem 0.75rem;
@@ -72,6 +76,10 @@
   background: var(--custd-surface, Canvas);
   color: inherit;
   font: inherit;
+}
+
+:where([data-custd-field] input[aria-invalid="true"]) {
+  border-color: var(--custd-danger, var(--destructive, #b91c1c));
 }
 
 :where([data-custd-fieldset]) {
@@ -151,9 +159,10 @@
   [data-custd-org-option]:focus-visible,
   [data-custd-inbox-trigger]:focus-visible,
   [data-custd-panel] input:focus-visible,
-  [data-custd-panel] select:focus-visible
+  [data-custd-panel] select:focus-visible,
+  [data-custd-field] input:focus-visible
 ) {
-  outline: 2px solid var(--custd-accent, #1d4ed8);
+  outline: 2px solid var(--custd-accent, var(--primary, #1d4ed8));
   outline-offset: 2px;
 }
 
@@ -190,6 +199,13 @@
   gap: 0.5rem;
 }
 
+:where([data-custd-badge-group]) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
 :where([data-custd-badge]) {
   display: inline-flex;
   align-items: center;
@@ -197,26 +213,31 @@
   border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 600;
-  background: color-mix(in srgb, var(--custd-accent, #1d4ed8) 12%, transparent);
-  color: var(--custd-accent, #1d4ed8);
+  background: color-mix(in srgb, var(--custd-accent, var(--primary, #1d4ed8)) 12%, transparent);
+  color: var(--custd-accent, var(--primary, #1d4ed8));
 }
 
-:where([data-custd-badge="success"]) {
-  background: color-mix(in srgb, var(--custd-success, #15803d) 14%, transparent);
-  color: var(--custd-success, #15803d);
+:where([data-custd-badge="primary"]) {
+  background: color-mix(in srgb, var(--custd-accent, var(--primary, #1d4ed8)) 12%, transparent);
+  color: var(--custd-accent, var(--primary, #1d4ed8));
 }
 
-:where([data-custd-badge="warning"]) {
-  background: color-mix(in srgb, var(--custd-warning, #b45309) 14%, transparent);
-  color: var(--custd-warning, #b45309);
+:where([data-custd-badge="success"], [data-custd-badge="verified"]) {
+  background: color-mix(in srgb, var(--custd-success, var(--success, #15803d)) 14%, transparent);
+  color: var(--custd-success, var(--success, #15803d));
+}
+
+:where([data-custd-badge="warning"], [data-custd-badge="pending"]) {
+  background: color-mix(in srgb, var(--custd-warning, var(--warning, #b45309)) 14%, transparent);
+  color: var(--custd-warning, var(--warning, #b45309));
 }
 
 :where([data-custd-badge="danger"]) {
-  background: color-mix(in srgb, var(--custd-danger, #b91c1c) 14%, transparent);
-  color: var(--custd-danger, #b91c1c);
+  background: color-mix(in srgb, var(--custd-danger, var(--destructive, #b91c1c)) 14%, transparent);
+  color: var(--custd-danger, var(--destructive, #b91c1c));
 }
 
-:where([data-custd-badge="muted"]) {
+:where([data-custd-badge="muted"], [data-custd-badge="unverified"]) {
   background: color-mix(in srgb, currentColor 10%, transparent);
   color: inherit;
 }
@@ -252,8 +273,14 @@
   font-size: 0.9rem;
 }
 
+:where([data-custd-field-hint]) {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
 :where([data-custd-field-error]) {
-  color: var(--custd-danger, #b91c1c);
+  margin: 0;
+  color: var(--custd-danger, var(--destructive, #b91c1c));
   font-size: 0.8rem;
 }
 

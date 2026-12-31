@@ -423,6 +423,7 @@ export type StorefrontOffer = {
   priceRevision: StorefrontPriceRevision;
   complementaryForOfferUuid?: string;
   dataSpaceCapacity?: StorefrontDataSpaceCapacity;
+  telemetryRetention?: TelemetryRetentionGrant;
 };
 
 /** Owned storefronts. */
@@ -982,6 +983,11 @@ export type StorefrontTax = {
 export type StorefrontTaxRate = {
   label: string;
   rate: string;
+};
+
+/** Telemetry retention grant. */
+export type TelemetryRetentionGrant = {
+  retentionDays: number;
 };
 
 /** Totals. */

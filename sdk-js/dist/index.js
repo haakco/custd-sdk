@@ -57,6 +57,7 @@ import { AppFilesClient } from "./app-files.js";
 import { AppHostingClient } from "./app-hosting.js";
 import { AppNotificationsClient } from "./app-notifications.js";
 import { BackendLifecycleClient } from "./backend-lifecycle.js";
+import { DashboardsClient } from "./dashboards.js";
 import { responseDownloadStream, verifiedResponseDownloadStream, } from "./download-stream.js";
 import { applyEnvironmentLabel, createEventId, prepareEvent, validateEvent, } from "./event-envelope.js";
 import { MemoryQueueStorage, normalizeRetryOptions, RetryableError, withRetry, } from "./event-queue.js";
@@ -260,6 +261,7 @@ export class CustdClient {
         this.files = new AppFilesClient(request, respond, (...call) => this.publicResponse(...call));
         this.accounting = new AccountingClient(request);
         this.alerts = new AlertsClient(request);
+        this.dashboards = new DashboardsClient(request);
         this.projectSecrets = new ProjectSecretsClient(request);
         this.support = new SupportClient((method, path, body, options, headers) => this.send(`/api/v1${path}`, method, body, options, headers));
         this.reviews = new ReviewsClient(request, respond);

@@ -16,6 +16,7 @@ export type NotificationDestinationEvent =
   | "site_ai_allowance"
   | "storage_alert_triggered"
   | "app_schedule_incident"
+  | "sqlite_backup_alert"
   | "telemetry_alert";
 
 /** Tenant destination. */
@@ -46,6 +47,7 @@ export type NotificationEventSlug =
   | "site_status_page_update"
   | "storage_alert_triggered"
   | "app_schedule_incident"
+  | "sqlite_backup_alert"
   | "telemetry_alert";
 
 /** Tenant destination request. */

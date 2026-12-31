@@ -1,9 +1,13 @@
 export type { AppRealtimeGrant } from "./admin-app-realtime.js";
 export {
+  type AddContactEmailRequest,
+  type AddContactPhoneRequest,
   APP_ITEM_KINDS,
   APP_LINK_ROLES,
   type AppItemKind,
   type AppLinkRole,
+  type ContactEmailPoint,
+  type ContactPhonePoint,
 } from "./admin-auth-project-calls.js";
 export type {
   AppEstimateCreateRequest,
