@@ -357,6 +357,7 @@ operations:
   retryAppHostingFleetMigration: {method: retryAppHostingOrgDatabaseFleetMigration}
   revokeDataSpace: {method: revoke}
   listDataSpaces: {method: list}
+  listDataSpaceSiteChecks: {method: siteChecks}
   getDataSpaceUsage: {method: usage}
   getDataSpaceErasure: {method: getErasure}
   getDataSpaceSigningStatus: {method: getSigningStatus}

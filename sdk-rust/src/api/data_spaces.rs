@@ -201,6 +201,111 @@ impl DataSpaceSiteAdoptionStatus {
     }
 }
 
+/// Data space site check.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DataSpaceSiteCheck {
+    pub company_slug: String,
+    pub site_uuid: String,
+    pub domain_uuid: String,
+    pub host: String,
+    pub address_kind: DataSpaceSiteCheckAddressKind,
+    pub check_mode: DataSpaceSiteCheckCheckMode,
+    pub uptime_status: DataSpaceSiteCheckUptimeStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checked_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_incident_started_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status_code: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tls_last_checked_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tls_last_failure: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tls_valid_to: Option<String>,
+}
+
+/// Data space site check address kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum DataSpaceSiteCheckAddressKind {
+    #[serde(rename = "canonical")]
+    Canonical,
+    #[serde(rename = "temporary")]
+    Temporary,
+}
+
+impl DataSpaceSiteCheckAddressKind {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Canonical => "canonical",
+            Self::Temporary => "temporary",
+        }
+    }
+}
+
+/// Data space site check check mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum DataSpaceSiteCheckCheckMode {
+    #[serde(rename = "paused")]
+    Paused,
+    #[serde(rename = "uptime")]
+    Uptime,
+    #[serde(rename = "warm")]
+    Warm,
+}
+
+impl DataSpaceSiteCheckCheckMode {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Paused => "paused",
+            Self::Uptime => "uptime",
+            Self::Warm => "warm",
+        }
+    }
+}
+
+/// Data space site check list.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DataSpaceSiteCheckList {
+    pub parent_company_slug: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub domains: Vec<DataSpaceSiteCheck>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_cursor: Option<String>,
+}
+
+/// Data space site check uptime status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum DataSpaceSiteCheckUptimeStatus {
+    #[serde(rename = "unknown")]
+    Unknown,
+    #[serde(rename = "up")]
+    Up,
+    #[serde(rename = "failing")]
+    Failing,
+    #[serde(rename = "down")]
+    Down,
+    #[serde(rename = "paused")]
+    Paused,
+}
+
+impl DataSpaceSiteCheckUptimeStatus {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Unknown => "unknown",
+            Self::Up => "up",
+            Self::Failing => "failing",
+            Self::Down => "down",
+            Self::Paused => "paused",
+        }
+    }
+}
+
 /// Data space usage row.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -301,6 +406,25 @@ impl CustdClient {
         let path = api_path(
             "/api/v1/data-spaces".to_owned(),
             &[("parentCompanySlug", parent_company_slug.map(str::to_owned))],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// List site checks across owned data spaces.
+    pub fn list_data_space_site_checks(
+        &self,
+        parent_company_slug: Option<&str>,
+        cursor: Option<&str>,
+        limit: Option<i64>,
+    ) -> Result<DataSpaceSiteCheckList> {
+        let path = api_path(
+            "/api/v1/data-spaces/site-checks".to_owned(),
+            &[
+                ("parentCompanySlug", parent_company_slug.map(str::to_owned)),
+                ("cursor", cursor.map(str::to_owned)),
+                ("limit", limit.map(|v| v.to_string())),
+            ],
             None,
         );
         self.call(Method::Get, &path, NO_BODY)

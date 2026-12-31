@@ -376,6 +376,7 @@ operations:
   getAppHostingOrgDatabase: {method: orgDatabase}
   restoreAppHostingOrgDatabase: {method: restoreOrgDatabase}
   retireAppHostingOrgDatabase: {method: retireOrgDatabase}
+  listDataSpaceSiteChecks: {args: [cursor, limit, parentCompanySlug]}
   reserveProducerReservation: {method: reserveProducer, args: [dataSpaceSlug=slug, request, parentCompanySlug]}
   listProducerReservations: {args: [dataSpaceSlug=slug, parentCompanySlug]}
   releaseProducerReservation: {args: [dataSpaceSlug=slug, producerSlug, parentCompanySlug]}
