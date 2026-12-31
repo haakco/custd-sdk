@@ -31,6 +31,8 @@ pub enum NotificationDestinationEventSlug {
     StorageAlertTriggered,
     #[serde(rename = "app_schedule_incident")]
     AppScheduleIncident,
+    #[serde(rename = "telemetry_alert")]
+    TelemetryAlert,
 }
 
 impl NotificationDestinationEventSlug {
@@ -43,6 +45,7 @@ impl NotificationDestinationEventSlug {
             Self::SiteAiAllowance => "site_ai_allowance",
             Self::StorageAlertTriggered => "storage_alert_triggered",
             Self::AppScheduleIncident => "app_schedule_incident",
+            Self::TelemetryAlert => "telemetry_alert",
         }
     }
 }
@@ -112,6 +115,8 @@ pub enum TenantDestinationEventSlug {
     StorageAlertTriggered,
     #[serde(rename = "app_schedule_incident")]
     AppScheduleIncident,
+    #[serde(rename = "telemetry_alert")]
+    TelemetryAlert,
 }
 
 impl TenantDestinationEventSlug {
@@ -132,6 +137,7 @@ impl TenantDestinationEventSlug {
             Self::SiteStatusPageUpdate => "site_status_page_update",
             Self::StorageAlertTriggered => "storage_alert_triggered",
             Self::AppScheduleIncident => "app_schedule_incident",
+            Self::TelemetryAlert => "telemetry_alert",
         }
     }
 }

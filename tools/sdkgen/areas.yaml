@@ -741,6 +741,10 @@ areas:
     service: accounting-api
     title: Bank statements, the payments in them, and the invoices they settle.
     paths: [/api/v1/accounting]
+  alerts:
+    service: alerts-api
+    title: Metric and log alert rules, active alerts, transition history, quiet times and silences.
+    paths: [/api/v1/alerts]
   project_secrets:
     service: project-secrets
     title: Secrets of a project environment and what uses them. A value is never returned.

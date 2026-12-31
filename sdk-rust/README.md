@@ -52,6 +52,7 @@ custd-sdk = { git = "https://github.com/haakco/custd-sdk", tag = "v3.221.0", def
 | `native-sign-in` | `NativeSignIn` and the system keychain |
 | `measurement` | Measurement projects, predictions, uncertainty models, time plans, reporting and event queries |
 | `telemetry` | Reading traces, logs, metrics and service health |
+| `alerts` | Metric and log alert rules, active alerts, history, quiet times and silences |
 | `error-issues` | Reading and resolving error issues, and their releases |
 | `sites` | Sites, their domains, checks, monitors, reports, search and AI settings |
 | `support` | Support desks and the company's own tickets |

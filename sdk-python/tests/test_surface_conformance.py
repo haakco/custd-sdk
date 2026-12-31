@@ -4051,6 +4051,124 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/accounting/status",
         lambda c: c.accounting.get_accounting_status(),
     ),
+    # Alerts (18 ops)
+    "alerts-api GET /api/v1/alerts/active": RouteCase(
+        "/api/v1/alerts/active",
+        lambda c: c.alerts.list_active_alerts(rule_uuid=U, state="firing"),
+    ),
+    "alerts-api GET /api/v1/alerts/history": RouteCase(
+        "/api/v1/alerts/history",
+        lambda c: c.alerts.list_alert_history(
+            rule_uuid=U,
+            state="firing",
+            suppressed_only=True,
+            from_="2026-11-20T06:00:00Z",
+            to="2026-11-21T06:00:00Z",
+            limit=50,
+            offset=0,
+        ),
+    ),
+    "alerts-api GET /api/v1/alerts/quiet-times": RouteCase(
+        "/api/v1/alerts/quiet-times",
+        lambda c: c.alerts.list_alert_quiet_times(),
+    ),
+    "alerts-api POST /api/v1/alerts/quiet-times": RouteCase(
+        "/api/v1/alerts/quiet-times",
+        lambda c: c.alerts.create_alert_quiet_time(
+            {
+                "name": "Overnight maintenance",
+                "timezone": "Africa/Johannesburg",
+                "daysOfWeek": [0, 6],
+                "startMinute": 0,
+                "endMinute": 360,
+            }
+        ),
+    ),
+    "alerts-api GET /api/v1/alerts/quiet-times/{uuid}": RouteCase(
+        f"/api/v1/alerts/quiet-times/{U}",
+        lambda c: c.alerts.get_alert_quiet_time(U),
+    ),
+    "alerts-api PATCH /api/v1/alerts/quiet-times/{uuid}": RouteCase(
+        f"/api/v1/alerts/quiet-times/{U}",
+        lambda c: c.alerts.update_alert_quiet_time(U, {"name": "Updated quiet time", "enabled": True}),
+    ),
+    "alerts-api DELETE /api/v1/alerts/quiet-times/{uuid}": RouteCase(
+        f"/api/v1/alerts/quiet-times/{U}",
+        lambda c: c.alerts.delete_alert_quiet_time(U),
+    ),
+    "alerts-api GET /api/v1/alerts/rules": RouteCase(
+        "/api/v1/alerts/rules",
+        lambda c: c.alerts.list_alert_rules(),
+    ),
+    "alerts-api POST /api/v1/alerts/rules": RouteCase(
+        "/api/v1/alerts/rules",
+        lambda c: c.alerts.create_alert_rule(
+            {
+                "name": "High error rate",
+                "sourceType": "metric",
+                "conditionType": "threshold",
+                "severity": "critical",
+                "queryConfig": {"metric": "http.server.errors", "aggregate": "rate", "serviceName": "api"},
+                "conditionConfig": {"operator": "gt", "threshold": 0.05},
+                "evalIntervalSeconds": 60,
+                "windowSeconds": 300,
+            }
+        ),
+    ),
+    "alerts-api POST /api/v1/alerts/rules/evaluate": RouteCase(
+        "/api/v1/alerts/rules/evaluate",
+        lambda c: c.alerts.evaluate_alert_rule(
+            {
+                "name": "High error rate",
+                "sourceType": "metric",
+                "conditionType": "threshold",
+                "severity": "critical",
+                "queryConfig": {"metric": "http.server.errors", "aggregate": "rate", "serviceName": "api"},
+                "conditionConfig": {"operator": "gt", "threshold": 0.05},
+                "evalIntervalSeconds": 60,
+                "windowSeconds": 300,
+            }
+        ),
+    ),
+    "alerts-api GET /api/v1/alerts/rules/{uuid}": RouteCase(
+        f"/api/v1/alerts/rules/{U}",
+        lambda c: c.alerts.get_alert_rule(U),
+    ),
+    "alerts-api PATCH /api/v1/alerts/rules/{uuid}": RouteCase(
+        f"/api/v1/alerts/rules/{U}",
+        lambda c: c.alerts.update_alert_rule(U, {"name": "Updated rule", "enabled": True}),
+    ),
+    "alerts-api DELETE /api/v1/alerts/rules/{uuid}": RouteCase(
+        f"/api/v1/alerts/rules/{U}",
+        lambda c: c.alerts.delete_alert_rule(U),
+    ),
+    "alerts-api POST /api/v1/alerts/rules/{uuid}/test": RouteCase(
+        f"/api/v1/alerts/rules/{U}/test",
+        lambda c: c.alerts.test_alert_rule(U),
+    ),
+    "alerts-api GET /api/v1/alerts/silences": RouteCase(
+        "/api/v1/alerts/silences",
+        lambda c: c.alerts.list_alert_silences(active_only=True),
+    ),
+    "alerts-api POST /api/v1/alerts/silences": RouteCase(
+        "/api/v1/alerts/silences",
+        lambda c: c.alerts.create_alert_silence(
+            {
+                "startsAt": "2026-11-20T06:00:00Z",
+                "endsAt": "2026-11-21T06:00:00Z",
+                "reason": "Planned maintenance",
+                "ruleUuid": U,
+            }
+        ),
+    ),
+    "alerts-api GET /api/v1/alerts/silences/{uuid}": RouteCase(
+        f"/api/v1/alerts/silences/{U}",
+        lambda c: c.alerts.get_alert_silence(U),
+    ),
+    "alerts-api DELETE /api/v1/alerts/silences/{uuid}": RouteCase(
+        f"/api/v1/alerts/silences/{U}",
+        lambda c: c.alerts.revoke_alert_silence(U),
+    ),
     # Project Secrets (5 ops)
     "project-secrets PUT /api/v1/project-secrets/projects/{projectId}/environments/{envId}/secrets/{name}": RouteCase(
         f"/api/v1/project-secrets/projects/{U}/environments/{U}/secrets/openai-vision",

@@ -19,6 +19,7 @@ GetNotificationDestinationEventSlug = Literal[
     "site_ai_allowance",
     "storage_alert_triggered",
     "app_schedule_incident",
+    "telemetry_alert",
 ]
 
 # Event slug.
@@ -29,6 +30,7 @@ PutNotificationDestinationEventSlug = Literal[
     "site_ai_allowance",
     "storage_alert_triggered",
     "app_schedule_incident",
+    "telemetry_alert",
 ]
 
 # Tenant destination channel.
@@ -50,6 +52,7 @@ NotificationEventSlug = Literal[
     "site_status_page_update",
     "storage_alert_triggered",
     "app_schedule_incident",
+    "telemetry_alert",
 ]
 
 

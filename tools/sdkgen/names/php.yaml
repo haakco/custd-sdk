@@ -149,6 +149,7 @@ clients:
   app_notifications: {client: AppNotifications\Client, file: AppNotifications/ClientOperations, namespace: AppNotifications}
   app_processing: {client: Admin\AppClient, file: Admin/AppClientOperations, namespace: Admin\App}
   accounting: {client: Accounting\Client, file: Accounting/ClientOperations, namespace: Accounting}
+  alerts: {client: Alerts\Client, file: Alerts/ClientOperations, namespace: Alerts}
   project_secrets: {client: ProjectSecrets\Client, file: ProjectSecrets/ClientOperations, namespace: ProjectSecrets}
   schemas: {client: Schemas\Client, file: Schemas/ClientOperations, namespace: Schemas}
   parsers: {client: Parsers\Client, file: Parsers/ClientOperations, namespace: Parsers}
@@ -1002,6 +1003,51 @@ types:
   accounting-api:ListReceivableMatchesResult: Accounting\ReceivableMatchResult
   accounting-api:BankLineDetailState: Accounting\BankLineState
   accounting-api:BankStatementPreviewFormat: Accounting\BankStatementFormat
+  alerts-api:ActiveAlertListResponse: Alerts\ActiveAlertList
+  alerts-api:ActiveAlertResponse: Alerts\ActiveAlert
+  alerts-api:ActiveAlertResponseConditionType: Alerts\AlertConditionType
+  alerts-api:ActiveAlertResponseSeverity: Alerts\AlertSeverity
+  alerts-api:ActiveAlertResponseSourceType: Alerts\AlertSourceType
+  alerts-api:ActiveAlertResponseState: Alerts\ActiveAlertState
+  alerts-api:AlertEventResponse: Alerts\AlertEvent
+  alerts-api:AlertEventResponseFromState: Alerts\AlertState
+  alerts-api:AlertEventResponseSuppressedBy: Alerts\AlertSuppressionKind
+  alerts-api:AlertEventResponseToState: Alerts\AlertState
+  alerts-api:AlertHistoryResponse: Alerts\AlertHistory
+  alerts-api:ConditionConfigDTO: Alerts\AlertConditionConfig
+  alerts-api:ConditionConfigDTODeltaMode: Alerts\AlertDeltaMode
+  alerts-api:ConditionConfigDTOOperator: Alerts\AlertConditionOperator
+  alerts-api:ConditionConfigDTOZeroBaselineBehavior: Alerts\AlertZeroBaselineBehavior
+  alerts-api:CreateQuietTimeRequest: Alerts\CreateAlertQuietTimeRequest
+  alerts-api:CreateRuleRequest: Alerts\CreateAlertRuleRequest
+  alerts-api:CreateRuleRequestConditionType: Alerts\AlertConditionType
+  alerts-api:CreateRuleRequestSeverity: Alerts\AlertSeverity
+  alerts-api:CreateRuleRequestSourceType: Alerts\AlertSourceType
+  alerts-api:CreateSilenceRequest: Alerts\CreateAlertSilenceRequest
+  alerts-api:DryRunResponse: Alerts\AlertDryRunResult
+  alerts-api:DryRunSeriesResponse: Alerts\AlertDryRunSeries
+  alerts-api:DryRunSeriesResponseSuppressedBy: Alerts\AlertSuppressionKind
+  alerts-api:DryRunSeriesResponseWouldState: Alerts\AlertState
+  alerts-api:LabelFilterDTO: Alerts\AlertLabelFilter
+  alerts-api:ListActiveAlertsState: Alerts\ActiveAlertState
+  alerts-api:ListAlertHistoryState: Alerts\AlertState
+  alerts-api:QueryConfigDTO: Alerts\AlertQueryConfig
+  alerts-api:QueryConfigDTOAggregate: Alerts\AlertMetricAggregate
+  alerts-api:QuietTimeListResponse: Alerts\AlertQuietTimeList
+  alerts-api:QuietTimeResponse: Alerts\AlertQuietTime
+  alerts-api:RuleListResponse: Alerts\AlertRuleList
+  alerts-api:RuleResponse: Alerts\AlertRule
+  alerts-api:RuleResponseConditionType: Alerts\AlertConditionType
+  alerts-api:RuleResponseSeverity: Alerts\AlertSeverity
+  alerts-api:RuleResponseSourceType: Alerts\AlertSourceType
+  alerts-api:RuleSummaryDTO: Alerts\AlertRuleSummary
+  alerts-api:SilenceListResponse: Alerts\AlertSilenceList
+  alerts-api:SilenceResponse: Alerts\AlertSilence
+  alerts-api:UpdateQuietTimeRequest: Alerts\UpdateAlertQuietTimeRequest
+  alerts-api:UpdateRuleRequest: Alerts\UpdateAlertRuleRequest
+  alerts-api:UpdateRuleRequestConditionType: Alerts\AlertConditionType
+  alerts-api:UpdateRuleRequestSeverity: Alerts\AlertSeverity
+  alerts-api:UpdateRuleRequestSourceType: Alerts\AlertSourceType
   admin-api:SiteRegionPlaceStatus: Admin\SiteDomain\SiteRegionStatus
   admin-api:SiteRegionCheckProtocol: {name: Admin\SiteDomain\SiteProbeProtocol, values: {http1.1: HTTP1_1, http2: HTTP2, http3: HTTP3}}
   admin-api:SiteRegionRunCheckProtocol: {name: Admin\SiteDomain\SiteProbeProtocol, values: {http1.1: HTTP1_1, http2: HTTP2, http3: HTTP3}}

@@ -155,6 +155,7 @@ clients:
   app_notifications: {client: CustdClient, file: app_notifications, feature: app}
   app_processing: {client: CustdClient, file: app_processing, feature: app}
   accounting: {client: CustdClient, file: accounting, feature: accounting}
+  alerts: {client: CustdClient, file: alerts, feature: alerts}
   project_secrets: {client: CustdClient, file: project_secrets, feature: app-hosting}
   schemas: {client: CustdClient, file: schemas, feature: ingest}
   parsers: {client: CustdClient, file: parsers, feature: ingest}
@@ -166,6 +167,7 @@ features:
 
 operations:
   listAccountHelpTickets: {query: AccountHelpTicketQuery}
+  listAlertHistory: {query: AlertHistoryQuery}
   getCurrentAppProfilePhoto: {result: ImageFile}
   listAdminUsers: {query: AdminUserQuery, text: [globalState, membershipState]}
   disableAdminUser: {args: [user_uuid, global_user, request!, company_slug]}
@@ -1608,6 +1610,51 @@ types:
   accounting-api:ListReceivableMatchesResult: ReceivableMatchResult
   accounting-api:BankLineDetailState: BankLineState
   accounting-api:BankStatementPreviewFormat: BankStatementFormat
+  alerts-api:ActiveAlertListResponse: ActiveAlertList
+  alerts-api:ActiveAlertResponse: ActiveAlert
+  alerts-api:ActiveAlertResponseConditionType: AlertConditionType
+  alerts-api:ActiveAlertResponseSeverity: AlertSeverity
+  alerts-api:ActiveAlertResponseSourceType: AlertSourceType
+  alerts-api:ActiveAlertResponseState: ActiveAlertState
+  alerts-api:AlertEventResponse: AlertEvent
+  alerts-api:AlertEventResponseFromState: AlertState
+  alerts-api:AlertEventResponseSuppressedBy: AlertSuppressionKind
+  alerts-api:AlertEventResponseToState: AlertState
+  alerts-api:AlertHistoryResponse: AlertHistory
+  alerts-api:ConditionConfigDTO: AlertConditionConfig
+  alerts-api:ConditionConfigDTODeltaMode: AlertDeltaMode
+  alerts-api:ConditionConfigDTOOperator: AlertConditionOperator
+  alerts-api:ConditionConfigDTOZeroBaselineBehavior: AlertZeroBaselineBehavior
+  alerts-api:CreateQuietTimeRequest: CreateAlertQuietTimeRequest
+  alerts-api:CreateRuleRequest: CreateAlertRuleRequest
+  alerts-api:CreateRuleRequestConditionType: AlertConditionType
+  alerts-api:CreateRuleRequestSeverity: AlertSeverity
+  alerts-api:CreateRuleRequestSourceType: AlertSourceType
+  alerts-api:CreateSilenceRequest: CreateAlertSilenceRequest
+  alerts-api:DryRunResponse: AlertDryRunResult
+  alerts-api:DryRunSeriesResponse: AlertDryRunSeries
+  alerts-api:DryRunSeriesResponseSuppressedBy: AlertSuppressionKind
+  alerts-api:DryRunSeriesResponseWouldState: AlertState
+  alerts-api:LabelFilterDTO: AlertLabelFilter
+  alerts-api:ListActiveAlertsState: ActiveAlertState
+  alerts-api:ListAlertHistoryState: AlertState
+  alerts-api:QueryConfigDTO: AlertQueryConfig
+  alerts-api:QueryConfigDTOAggregate: AlertMetricAggregate
+  alerts-api:QuietTimeListResponse: AlertQuietTimeList
+  alerts-api:QuietTimeResponse: AlertQuietTime
+  alerts-api:RuleListResponse: AlertRuleList
+  alerts-api:RuleResponse: AlertRule
+  alerts-api:RuleResponseConditionType: AlertConditionType
+  alerts-api:RuleResponseSeverity: AlertSeverity
+  alerts-api:RuleResponseSourceType: AlertSourceType
+  alerts-api:RuleSummaryDTO: AlertRuleSummary
+  alerts-api:SilenceListResponse: AlertSilenceList
+  alerts-api:SilenceResponse: AlertSilence
+  alerts-api:UpdateQuietTimeRequest: UpdateAlertQuietTimeRequest
+  alerts-api:UpdateRuleRequest: UpdateAlertRuleRequest
+  alerts-api:UpdateRuleRequestConditionType: AlertConditionType
+  alerts-api:UpdateRuleRequestSeverity: AlertSeverity
+  alerts-api:UpdateRuleRequestSourceType: AlertSourceType
   project-secrets:BindingMetadata: ProjectSecretBinding
   project-secrets:CreateBindingRequest: CreateProjectSecretBindingRequest
   project-secrets:DeleteSecretResponse: DeleteProjectSecretResponse
