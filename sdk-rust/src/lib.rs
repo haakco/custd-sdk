@@ -66,6 +66,8 @@ mod app_item_runs;
 #[cfg(feature = "app")]
 mod app_models;
 #[cfg(feature = "app")]
+mod app_plans;
+#[cfg(feature = "app")]
 mod app_processing;
 #[cfg(feature = "app")]
 mod app_profile_photo;
@@ -197,6 +199,12 @@ pub use app_hosting::{
 };
 #[cfg(feature = "app")]
 pub use app_models::{AppModelRun, AppModelRunRequest, AppUncertaintyModel};
+#[cfg(feature = "app")]
+pub use app_plans::{
+    APP_ITEM_KIND_PLAN, AppForecastInterval, AppItemPlan, AppPlanForecast, AppPlanPart,
+    AppPlanPartForecast, AppPlanPartUpdate, AppPlanProgressBand, AppPlanProgressPoint,
+    AppPlanUpdate,
+};
 #[cfg(feature = "app")]
 pub use app_story::{
     AppForecastStory, AppForecastStoryDelivery, AppForecastStoryEstimate,
