@@ -13,20 +13,34 @@ final readonly class MetricLabelMatch
 {
     /**
      * @param string $label At most 128 characters.
-     * @param string $value At most 1024 characters.
+     * @param string|null $value At most 1024 characters.
+     * @param list<string>|null $in At most 50 items.
+     * @param list<string>|null $prefixes At most 10 items.
      */
     public function __construct(
         public string $label,
-        public string $value,
+        public ?string $value = null,
+        public ?array $in = null,
+        public ?array $prefixes = null,
     ) {
     }
 
     /** @return array<string, mixed> */
     public function serialise(): array
     {
-        return [
+        $body = [
             'label' => $this->label,
-            'value' => $this->value,
         ];
+        if ($this->value !== null) {
+            $body['value'] = $this->value;
+        }
+        if ($this->in !== null) {
+            $body['in'] = $this->in;
+        }
+        if ($this->prefixes !== null) {
+            $body['prefixes'] = $this->prefixes;
+        }
+
+        return $body;
     }
 }

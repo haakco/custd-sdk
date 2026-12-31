@@ -61,6 +61,8 @@ mod collector;
 mod company_domains;
 #[cfg(feature = "admin")]
 mod company_roles;
+#[cfg(feature = "dashboards")]
+mod dashboards;
 #[cfg(feature = "admin")]
 mod data_cleanup;
 #[cfg(feature = "admin")]
@@ -315,6 +317,8 @@ pub use collector::*;
 pub use company_domains::*;
 #[cfg(feature = "admin")]
 pub use company_roles::*;
+#[cfg(feature = "dashboards")]
+pub use dashboards::*;
 #[cfg(feature = "admin")]
 pub use data_cleanup::*;
 #[cfg(feature = "admin")]

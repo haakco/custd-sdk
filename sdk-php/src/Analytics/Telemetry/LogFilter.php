@@ -17,6 +17,9 @@ final readonly class LogFilter
      * @param string|null $from Start of the window; omitted means 24 hours before to.
      * @param string|null $to End of the window; omitted means now.
      * @param string|null $cursor Cursor from the previous page.
+     * @param array<string, list<string>>|null $attributeIn Multi-value attribute matches (max 5 keys).
+     * @param array<string, string>|null $attributePrefixes Attribute prefix matches (max 5).
+     * @param array<string, string>|null $attributes Exact attribute matches (max 10 keys).
      */
     public function __construct(
         public ?string $serviceName = null,
@@ -28,6 +31,10 @@ final readonly class LogFilter
         public ?string $to = null,
         public ?int $limit = null,
         public ?string $cursor = null,
+        public ?array $attributeIn = null,
+        public ?array $attributePrefixes = null,
+        public ?array $attributes = null,
+        public ?string $environment = null,
     ) {
     }
 
@@ -62,6 +69,18 @@ final readonly class LogFilter
         }
         if ($this->cursor !== null) {
             $body['cursor'] = $this->cursor;
+        }
+        if ($this->attributeIn !== null) {
+            $body['attributeIn'] = (object) $this->attributeIn;
+        }
+        if ($this->attributePrefixes !== null) {
+            $body['attributePrefixes'] = (object) $this->attributePrefixes;
+        }
+        if ($this->attributes !== null) {
+            $body['attributes'] = (object) $this->attributes;
+        }
+        if ($this->environment !== null) {
+            $body['environment'] = $this->environment;
         }
 
         return $body;

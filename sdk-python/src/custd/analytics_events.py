@@ -46,8 +46,8 @@ TelemetryCoverage = Literal["instrumented", "sampled", "slow_only", "no_recent_d
 # Saved query request signal kind.
 SavedQueryRequestSignalKind = Literal["traces", "logs", "incidents"]
 
-# Omitted: rate for a counter, else avg.
-TelemetryMetricAggregate = Literal["avg", "min", "max", "sum", "rate", "last"]
+# Omitted: counter rate or avg.
+TelemetryMetricAggregate = Literal["avg", "min", "max", "sum", "rate", "last", "increase", "p95"]
 
 # Source note source.
 TelemetrySourceNoteSource = Literal["issue", "trace", "errors", "logs", "health", "systems", "dependencies"]
@@ -618,6 +618,8 @@ class TelemetryMetricLine(TypedDict):
     # How many stored series the line is made of.
     series: int
     points: list[TelemetryMetricPoint]
+    # Most recent observed sample time in this group.
+    lastObservedAt: NotRequired[str]
 
 
 class TelemetryMetricSeries(TypedDict):
@@ -630,8 +632,10 @@ class TelemetryMetricSeries(TypedDict):
     end: str
     stepSeconds: int
     lines: list[TelemetryMetricLine]
-    # Groups over the 50 one answer holds.
+    # Groups over the 200 one answer holds.
     omittedLines: int
+    # Most recent observed sample time across all lines.
+    lastObservedAt: NotRequired[str]
     unit: NotRequired[str]
 
 
@@ -763,6 +767,7 @@ class TelemetryRuntimeHealth(TypedDict):
     # Empty means every method. In an answer UNKNOWN means none was recorded.
     method: NotRequired[str]
     p95Ms: NotRequired[int]
+    requestCount: NotRequired[int]
     sampledRequests: NotRequired[int]
     slowSql: NotRequired[list[TelemetrySlowSQL]]
 
@@ -773,6 +778,7 @@ class TelemetryLogEntry(TypedDict):
     timestamp: str
     serviceName: str
     body: str
+    attributes: NotRequired[dict[str, str]]
     commitSha: NotRequired[str]
     environment: NotRequired[str]
     route: NotRequired[str]
@@ -841,23 +847,37 @@ TelemetryIncidentRequest = TypedDict(
 )
 
 
-class TelemetryMetricLabelMatch(TypedDict):
-    """Label match."""
-
-    # At most 128 characters.
-    label: str
-    # At most 1024 characters.
-    value: str
+# Label match.
+TelemetryMetricLabelMatch = TypedDict(
+    "TelemetryMetricLabelMatch",
+    {
+        # At most 128 characters.
+        "label": str,
+        # At most 50 items.
+        "in": NotRequired[list[str]],
+        # At most 10 items.
+        "prefixes": NotRequired[list[str]],
+        # At most 1024 characters.
+        "value": NotRequired[str],
+    },
+)
 
 
 # Log filter.
 TelemetryLogFilter = TypedDict(
     "TelemetryLogFilter",
     {
+        # Multi-value attribute matches (max 5 keys).
+        "attributeIn": NotRequired[dict[str, list[str]]],
+        # Attribute prefix matches (max 5).
+        "attributePrefixes": NotRequired[dict[str, str]],
+        # Exact attribute matches (max 10 keys).
+        "attributes": NotRequired[dict[str, str]],
         # Text the log body must contain.
         "contains": NotRequired[str],
         # Cursor from the previous page.
         "cursor": NotRequired[str],
+        "environment": NotRequired[str],
         # Start of the window; omitted means 24 hours before to.
         "from": NotRequired[str],
         "limit": NotRequired[int],
@@ -904,6 +924,7 @@ class LogRulePreviewLine(TypedDict):
     timestamp: str
     serviceName: str
     body: str
+    attributes: NotRequired[dict[str, str]]
     commitSha: NotRequired[str]
     environment: NotRequired[str]
     number: NotRequired[float]
@@ -1025,13 +1046,13 @@ TelemetryMetricQuery = TypedDict(
     {
         # 1 to 256 characters.
         "metric": str,
-        # Omitted: rate for a counter, else avg.
+        # Omitted: counter rate or avg.
         "aggregate": NotRequired[TelemetryMetricAggregate],
         # At most 10 items.
         "filters": NotRequired[list[TelemetryMetricLabelMatch]],
         # Omitted means one hour before to.
         "from": NotRequired[str],
-        # Labels to split lines by. At most 5 items.
+        # Labels to split lines by. At most 8 items.
         "groupBy": NotRequired[list[str]],
         # Omitted picks a step that gives about 300 points. At least 0.
         "stepSeconds": NotRequired[int],

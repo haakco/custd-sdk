@@ -1511,3 +1511,145 @@ export type PackWidgetDefinition = {
 };
 /** Widget definition kind. */
 export type PackWidgetDefinitionKind = "stat_tile" | "time_series" | "breakdown_table" | "top_list" | "health_list" | "freshness_panel" | "export_table" | "lifecycle_funnel" | "cohort_retention" | "forecast_fan" | "uncertainty_band" | "probability_tile" | "distribution_histogram" | "voi_ranked_list" | "calibration_panel" | "runway_tile" | "anomaly_timeline" | "driver_breakdown";
+/** Dashboard response. */
+export type Dashboard = {
+    panels: DashboardPanel[];
+    uuid: string;
+    slug: string;
+    title: string;
+    description: string;
+    folder: string;
+    tags: string[];
+    visibility: string;
+    isBuiltin: boolean;
+    defaultRange: string;
+    refreshSeconds: number;
+    variables: DashboardVariable[];
+    version: number;
+    createdAt: string;
+    updatedAt: string;
+    builtinKey?: string;
+    createdBy?: string;
+    updatedBy?: string;
+};
+/** Label match. */
+export type DashboardLabelMatch = {
+    label: string;
+    in?: string[];
+    prefixes?: string[];
+    value?: string;
+};
+/** Log row. */
+export type DashboardLogRow = {
+    timestamp: string;
+    serviceName: string;
+    body: string;
+    route?: string;
+    severity?: string;
+    traceId?: string;
+};
+/** Panel display config. */
+export type DashboardPanelDisplayConfig = {
+    critical?: number;
+    decimals?: number;
+    stacked?: boolean;
+    unit?: string;
+    warning?: number;
+};
+/** Panel query config. */
+export type DashboardPanelQueryConfig = {
+    aggregate?: string;
+    contains?: string;
+    denominatorAggregate?: string;
+    denominatorFilters?: DashboardLabelMatch[];
+    denominatorMetric?: string;
+    errorsOnly?: boolean;
+    filters?: DashboardLabelMatch[];
+    groupBy?: string[];
+    limit?: number;
+    logRate?: boolean;
+    metric?: string;
+    minDurationMs?: number;
+    ratioScale?: number;
+    route?: string;
+    serviceName?: string;
+    severity?: string;
+    stepSeconds?: number;
+    text?: string;
+    topN?: number;
+    topNBy?: string;
+};
+/** Panel query request. */
+export type DashboardPanelQueryRequest = {
+    from?: string;
+    range?: string;
+    to?: string;
+    variables?: Record<string, string>;
+};
+/** Panel query response. */
+export type DashboardPanelQueryResult = {
+    source: string;
+    start: string;
+    end: string;
+    logs?: DashboardLogRow[];
+    omittedLines?: number;
+    routeHealth?: DashboardRouteHealthRow[];
+    series?: DashboardQuerySeries[];
+    text?: string;
+    traces?: DashboardTraceRow[];
+    truncated?: boolean;
+    unit?: string;
+};
+/** Panel response. */
+export type DashboardPanel = {
+    uuid: string;
+    title: string;
+    description: string;
+    panelKind: string;
+    queryConfig: DashboardPanelQueryConfig;
+    displayConfig: DashboardPanelDisplayConfig;
+    colSpan?: number;
+    positionOrder?: number;
+    querySource?: string;
+    rowSpan?: number;
+    sectionTitle?: string;
+};
+/** Query point. */
+export type DashboardQueryPoint = {
+    time: string;
+    value: number;
+};
+/** Query series. */
+export type DashboardQuerySeries = {
+    labels: Record<string, string>;
+    points: DashboardQueryPoint[];
+    latest?: number;
+};
+/** Route health row. */
+export type DashboardRouteHealthRow = {
+    serviceName: string;
+    route: string;
+    requestCount: number;
+    errorCount: number;
+    p95DurationMs: number;
+    slowSqlCount: number;
+    method?: string;
+};
+/** Trace row. */
+export type DashboardTraceRow = {
+    traceId: string;
+    serviceName: string;
+    durationMs: number;
+    spanCount: number;
+    errorCount: number;
+    startTime: string;
+    httpRoute?: string;
+    statusCode?: number;
+};
+/** Variable. */
+export type DashboardVariable = {
+    name: string;
+    default?: string;
+    label?: string;
+    options?: string[];
+};

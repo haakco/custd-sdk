@@ -7,7 +7,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Analytics\Telemetry;
 
 /**
- * Omitted: rate for a counter, else avg.
+ * Omitted: counter rate or avg.
  * A value Custd adds later still decodes as a plain string.
  */
 final class MetricAggregate
@@ -18,4 +18,6 @@ final class MetricAggregate
     public const SUM = 'sum';
     public const RATE = 'rate';
     public const LAST = 'last';
+    public const INCREASE = 'increase';
+    public const P_95 = 'p95';
 }

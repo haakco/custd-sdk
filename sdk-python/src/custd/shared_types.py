@@ -1998,3 +1998,177 @@ class ReportExportJob(TypedDict):
     progressCounters: NotRequired[list[ReportExportProgressCounter]]
     snapshotSha256: NotRequired[str]
     startedAt: NotRequired[str]
+
+
+# Label match.
+DashboardLabelMatch = TypedDict(
+    "DashboardLabelMatch",
+    {
+        "label": str,
+        "in": NotRequired[list[str]],
+        "prefixes": NotRequired[list[str]],
+        "value": NotRequired[str],
+    },
+)
+
+
+class DashboardPanelQueryConfig(TypedDict):
+    """Panel query config."""
+
+    aggregate: NotRequired[str]
+    contains: NotRequired[str]
+    denominatorAggregate: NotRequired[str]
+    denominatorFilters: NotRequired[list[DashboardLabelMatch]]
+    denominatorMetric: NotRequired[str]
+    errorsOnly: NotRequired[bool]
+    filters: NotRequired[list[DashboardLabelMatch]]
+    groupBy: NotRequired[list[str]]
+    limit: NotRequired[int]
+    logRate: NotRequired[bool]
+    metric: NotRequired[str]
+    minDurationMs: NotRequired[int]
+    ratioScale: NotRequired[float]
+    route: NotRequired[str]
+    serviceName: NotRequired[str]
+    severity: NotRequired[str]
+    stepSeconds: NotRequired[int]
+    text: NotRequired[str]
+    topN: NotRequired[int]
+    topNBy: NotRequired[str]
+
+
+class DashboardPanelDisplayConfig(TypedDict):
+    """Panel display config."""
+
+    critical: NotRequired[float]
+    decimals: NotRequired[int]
+    stacked: NotRequired[bool]
+    unit: NotRequired[str]
+    warning: NotRequired[float]
+
+
+class DashboardPanel(TypedDict):
+    """Panel response."""
+
+    uuid: str
+    title: str
+    description: str
+    panelKind: str
+    queryConfig: DashboardPanelQueryConfig
+    displayConfig: DashboardPanelDisplayConfig
+    colSpan: NotRequired[int]
+    positionOrder: NotRequired[int]
+    querySource: NotRequired[str]
+    rowSpan: NotRequired[int]
+    sectionTitle: NotRequired[str]
+
+
+class DashboardVariable(TypedDict):
+    """Variable."""
+
+    name: str
+    default: NotRequired[str]
+    label: NotRequired[str]
+    options: NotRequired[list[str]]
+
+
+class Dashboard(TypedDict):
+    """Dashboard response."""
+
+    panels: list[DashboardPanel]
+    uuid: str
+    slug: str
+    title: str
+    description: str
+    folder: str
+    tags: list[str]
+    visibility: str
+    isBuiltin: bool
+    defaultRange: str
+    refreshSeconds: int
+    variables: list[DashboardVariable]
+    version: int
+    createdAt: str
+    updatedAt: str
+    builtinKey: NotRequired[str]
+    createdBy: NotRequired[str]
+    updatedBy: NotRequired[str]
+
+
+class DashboardLogRow(TypedDict):
+    """Log row."""
+
+    timestamp: str
+    serviceName: str
+    body: str
+    route: NotRequired[str]
+    severity: NotRequired[str]
+    traceId: NotRequired[str]
+
+
+# Panel query request.
+DashboardPanelQueryRequest = TypedDict(
+    "DashboardPanelQueryRequest",
+    {
+        "from": NotRequired[str],
+        "range": NotRequired[str],
+        "to": NotRequired[str],
+        "variables": NotRequired[dict[str, str]],
+    },
+)
+
+
+class DashboardRouteHealthRow(TypedDict):
+    """Route health row."""
+
+    serviceName: str
+    route: str
+    requestCount: int
+    errorCount: int
+    p95DurationMs: float
+    slowSqlCount: int
+    method: NotRequired[str]
+
+
+class DashboardQueryPoint(TypedDict):
+    """Query point."""
+
+    time: str
+    value: float
+
+
+class DashboardQuerySeries(TypedDict):
+    """Query series."""
+
+    labels: dict[str, str]
+    points: list[DashboardQueryPoint]
+    latest: NotRequired[float]
+
+
+class DashboardTraceRow(TypedDict):
+    """Trace row."""
+
+    traceId: str
+    serviceName: str
+    durationMs: int
+    spanCount: int
+    errorCount: int
+    startTime: str
+    httpRoute: NotRequired[str]
+    statusCode: NotRequired[int]
+
+
+class DashboardPanelQueryResult(TypedDict):
+    """Panel query response."""
+
+    source: str
+    start: str
+    end: str
+    logs: NotRequired[list[DashboardLogRow]]
+    omittedLines: NotRequired[int]
+    routeHealth: NotRequired[list[DashboardRouteHealthRow]]
+    series: NotRequired[list[DashboardQuerySeries]]
+    text: NotRequired[str]
+    traces: NotRequired[list[DashboardTraceRow]]
+    truncated: NotRequired[bool]
+    unit: NotRequired[str]

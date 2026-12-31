@@ -25,6 +25,7 @@ mod auth_takeover;
 mod campaign_email;
 mod company_domains;
 mod company_roles;
+mod dashboards;
 mod data_labels;
 mod data_scopes;
 mod data_spaces;
@@ -209,6 +210,7 @@ pub fn admin_rows() -> Vec<Row> {
     rows.extend(steps_2_to_6::rows());
     rows.extend(accounting::rows());
     rows.extend(alerts::rows());
+    rows.extend(dashboards::rows());
     rows.extend(project_secrets::rows());
     rows.extend(auth_takeover::rows());
     rows.extend(storefront::rows());

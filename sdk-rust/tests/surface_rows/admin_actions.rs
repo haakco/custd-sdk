@@ -8,6 +8,7 @@ use custd_sdk::{
     NotificationDeliveryReplayRequest, OffboardingDownload, PrivacyErasureForceResponse,
     ProducerProvisionRequest, ProducerProvisionResponse, RetentionRunListResponse,
     RetentionRunPreview, ScheduledTaskDetailResponse, ScheduledTaskRunResponse,
+    TelemetryRetentionStatus,
 };
 
 use super::{audit_query, round_trip};
@@ -47,6 +48,12 @@ pub fn rows() -> Vec<Row> {
             "/api/v1/admin/retention/policies/acme/runs?limit=7&offset=2",
             |c| drop(c.custd.list_retention_runs("acme", Some(7), Some(2))),
             round_trip::<RetentionRunListResponse>,
+        ),
+        row(
+            "admin-api GET /api/v1/companies/{slug}/telemetry/retention",
+            "/api/v1/companies/acme/telemetry/retention",
+            |c| drop(c.custd.get_telemetry_retention("acme")),
+            round_trip::<TelemetryRetentionStatus>,
         ),
         row(
             "admin-api POST /api/v1/admin/retention/policies/{tenantSlug}/preview",

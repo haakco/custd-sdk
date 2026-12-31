@@ -56,6 +56,7 @@ import { AppFilesClient } from "./app-files.js";
 import { AppHostingClient } from "./app-hosting.js";
 import { AppNotificationsClient } from "./app-notifications.js";
 import { BackendLifecycleClient } from "./backend-lifecycle.js";
+import { DashboardsClient } from "./dashboards.js";
 import { type EventEnvelope } from "./event-envelope.js";
 import { type QueueStorage, type RetryOptions } from "./event-queue.js";
 import { type HttpEndpointTimingInput } from "./http-endpoint-timing.js";
@@ -332,6 +333,7 @@ export declare class CustdClient {
     readonly files: AppFilesClient;
     readonly accounting: AccountingClient;
     readonly alerts: AlertsClient;
+    readonly dashboards: DashboardsClient;
     readonly projectSecrets: ProjectSecretsClient;
     readonly support: SupportClient;
     readonly reviews: ReviewsClient;

@@ -8,6 +8,7 @@ mod app_hosting_domains;
 mod app_hosting_org_databases;
 mod app_hosting_round_trips;
 mod app_notifications;
+mod app_plans;
 mod app_processing;
 mod app_realtime;
 mod app_sdk_s4_s6;

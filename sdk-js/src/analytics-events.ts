@@ -465,8 +465,12 @@ export type AnalyticsLabelFilter = {
 export type TelemetryMetricLabelMatch = {
   /** At most 128 characters. */
   label: string;
+  /** At most 50 items. */
+  in?: string[];
+  /** At most 10 items. */
+  prefixes?: string[];
   /** At most 1024 characters. */
-  value: string;
+  value?: string;
 };
 
 /** Label values. */
@@ -481,6 +485,7 @@ export type TelemetryLogEntry = {
   timestamp: string;
   serviceName: string;
   body: string;
+  attributes?: Record<string, string>;
   commitSha?: string;
   environment?: string;
   route?: string;
@@ -490,10 +495,17 @@ export type TelemetryLogEntry = {
 
 /** Log filter. */
 export type TelemetryLogSearchRequest = {
+  /** Multi-value attribute matches (max 5 keys). */
+  attributeIn?: Record<string, string[]>;
+  /** Attribute prefix matches (max 5). */
+  attributePrefixes?: Record<string, string>;
+  /** Exact attribute matches (max 10 keys). */
+  attributes?: Record<string, string>;
   /** Text the log body must contain. */
   contains?: string;
   /** Cursor from the previous page. */
   cursor?: string;
+  environment?: string;
   /** Start of the window; omitted means 24 hours before to. */
   from?: string;
   limit?: number;
@@ -580,6 +592,7 @@ export type LogRulePreviewLine = {
   timestamp: string;
   serviceName: string;
   body: string;
+  attributes?: Record<string, string>;
   commitSha?: string;
   environment?: string;
   number?: number;
@@ -679,6 +692,7 @@ export type TelemetryRuntimeHealth = {
   /** Empty means every method. In an answer UNKNOWN means none was recorded. */
   method?: string;
   p95Ms?: number;
+  requestCount?: number;
   sampledRequests?: number;
   slowSql?: TelemetrySlowSql[];
 };
@@ -751,6 +765,8 @@ export type TelemetryMetricLine = {
   /** How many stored series the line is made of. */
   series: number;
   points: TelemetryMetricPoint[];
+  /** Most recent observed sample time in this group. */
+  lastObservedAt?: string;
 };
 
 /** Series point. */
@@ -763,13 +779,13 @@ export type TelemetryMetricPoint = {
 export type TelemetryMetricQuery = {
   /** 1 to 256 characters. */
   metric: string;
-  /** Omitted: rate for a counter, else avg. */
+  /** Omitted: counter rate or avg. */
   aggregate?: TelemetryMetricAggregate;
   /** At most 10 items. */
   filters?: TelemetryMetricLabelMatch[];
   /** Omitted means one hour before to. */
   from?: string;
-  /** Labels to split lines by. At most 5 items. */
+  /** Labels to split lines by. At most 8 items. */
   groupBy?: string[];
   /** Omitted picks a step that gives about 300 points. At least 0. */
   stepSeconds?: number;
@@ -777,8 +793,8 @@ export type TelemetryMetricQuery = {
   to?: string;
 };
 
-/** Omitted: rate for a counter, else avg. */
-export type TelemetryMetricAggregate = "avg" | "min" | "max" | "sum" | "rate" | "last";
+/** Omitted: counter rate or avg. */
+export type TelemetryMetricAggregate = "avg" | "min" | "max" | "sum" | "rate" | "last" | "increase" | "p95";
 
 /** Series query result. */
 export type TelemetryMetricSeries = {
@@ -789,8 +805,10 @@ export type TelemetryMetricSeries = {
   end: string;
   stepSeconds: number;
   lines: TelemetryMetricLine[];
-  /** Groups over the 50 one answer holds. */
+  /** Groups over the 200 one answer holds. */
   omittedLines: number;
+  /** Most recent observed sample time across all lines. */
+  lastObservedAt?: string;
   unit?: string;
 };
 

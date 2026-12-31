@@ -7468,6 +7468,8 @@ pub struct StorefrontOffer {
     pub complementary_for_offer_uuid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data_space_capacity: Option<StorefrontDataSpaceCapacity>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub telemetry_retention: Option<TelemetryRetentionGrant>,
 }
 
 /// Period.
@@ -7597,6 +7599,14 @@ pub struct StorefrontTax {
 pub struct UsageTax {
     pub label: String,
     pub rate: String,
+}
+
+/// Telemetry retention grant.
+#[cfg(feature = "commerce")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryRetentionGrant {
+    pub retention_days: i64,
 }
 
 /// Totals.

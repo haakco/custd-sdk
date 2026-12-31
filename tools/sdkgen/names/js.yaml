@@ -144,6 +144,8 @@ clients:
   app_processing: {client: AuthProjectCalls, file: admin-auth-project-calls}
   accounting: {client: AccountingClient, file: accounting}
   alerts: {client: AlertsClient, file: alerts}
+  dashboards: {client: DashboardsClient, file: dashboards}
+  shared_dashboards: {client: PublicReadClient, file: public-reads, transport: public}
   project_secrets: {client: ProjectSecretsClient, file: project-secrets}
   workflows: {client: WorkflowsClient, file: workflows}
   reviews: {client: ReviewsClient, file: reviews}
@@ -302,6 +304,8 @@ operations:
   listAuthDirectories: {method: listDirectories}
   actOnAuthDirectory: {method: actOnDirectory, prepare: [assertDirectoryAction, action]}
   getAuthDomainMonitoringInventory: {method: authDomainMonitoringInventory, args: [monitoringKey=X-Custd-Auth-Domain-Monitoring-Key, options]}
+  getSharedDashboard: {method: sharedDashboard, args: [shareToken=X-Dashboard-Share-Token, options]}
+  querySharedDashboardPanel: {method: querySharedDashboardPanel, args: [shareToken=X-Dashboard-Share-Token, panelUuid, body, options]}
   deleteCompanyDomain: {method: remove}
   withdrawCompanyDomainApproval: {method: withdrawApproval}
   listCompanyDomains: {method: list}
@@ -2359,6 +2363,35 @@ types:
   alerts-api:UpdateRuleRequestConditionType: AlertConditionType
   alerts-api:UpdateRuleRequestSeverity: AlertSeverity
   alerts-api:UpdateRuleRequestSourceType: AlertSourceType
+  dashboards-api:CloneDashboardRequestVisibility: DashboardVisibility
+  dashboards-api:CreateDashboardRequestVisibility: DashboardVisibility
+  dashboards-api:CreateShareRequest: CreateDashboardShareRequest
+  dashboards-api:CreatedShareResponse: CreatedDashboardShare
+  dashboards-api:DashboardListResponse: DashboardList
+  dashboards-api:DashboardResponse: Dashboard
+  dashboards-api:LabelMatch: DashboardLabelMatch
+  dashboards-api:LogRow: DashboardLogRow
+  dashboards-api:PanelDisplayConfig: DashboardPanelDisplayConfig
+  dashboards-api:PanelInput: DashboardPanelInput
+  dashboards-api:PanelInputPanelKind: DashboardPanelKind
+  dashboards-api:PanelInputQuerySource: DashboardQuerySource
+  dashboards-api:PanelQueryConfig: DashboardPanelQueryConfig
+  dashboards-api:PanelQueryRequest: DashboardPanelQueryRequest
+  dashboards-api:PanelQueryResponse: DashboardPanelQueryResult
+  dashboards-api:PanelResponse: DashboardPanel
+  dashboards-api:QueryPoint: DashboardQueryPoint
+  dashboards-api:QueryPreviewRequest: DashboardQueryPreviewRequest
+  dashboards-api:QueryPreviewRequestPanelKind: DashboardPanelKind
+  dashboards-api:QueryPreviewRequestQuerySource: DashboardQuerySource
+  dashboards-api:QuerySeries: DashboardQuerySeries
+  dashboards-api:RouteHealthRow: DashboardRouteHealthRow
+  dashboards-api:ShareListResponse: DashboardShareList
+  dashboards-api:SharePolicyFields: SharedDashboardPolicy
+  dashboards-api:ShareResponse: DashboardShare
+  dashboards-api:SharedDashboardResponse: SharedDashboard
+  dashboards-api:TraceRow: DashboardTraceRow
+  dashboards-api:UpdateDashboardRequestVisibility: DashboardVisibility
+  dashboards-api:Variable: DashboardVariable
   project-secrets:BindingMetadata: ProjectSecretBinding
   project-secrets:CreateBindingRequest: CreateProjectSecretBindingRequest
   project-secrets:DeleteSecretResponse: DeleteProjectSecretResponse

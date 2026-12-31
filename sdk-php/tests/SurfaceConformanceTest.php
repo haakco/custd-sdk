@@ -788,6 +788,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api POST /api/v1/admin/retention/policies/{tenantSlug}/preview', 'POST', ['tenantSlug' => self::A], fn (CustdClient $c) => $c->adminRetention()->preview(self::A)],
             ['admin-api POST /api/v1/admin/retention/policies/{tenantSlug}/apply', 'POST', ['tenantSlug' => self::A], fn (CustdClient $c) => $c->adminRetention()->apply(self::A)],
             ['admin-api GET /api/v1/admin/retention/policies/{tenantSlug}/runs', 'GET', ['tenantSlug' => self::A], fn (CustdClient $c) => $c->adminRetention()->listRuns(self::A)],
+            ['admin-api GET /api/v1/companies/{slug}/telemetry/retention', 'GET', ['slug' => self::A], fn (CustdClient $c) => $c->adminRetention()->getTelemetryRetention(self::A)],
             ['admin-api GET /api/v1/admin/data-labels', 'GET', [], fn (CustdClient $c) => $c->adminDataLabels()->list()],
             ['admin-api GET /api/v1/admin/data-labels/catalogue', 'GET', [], fn (CustdClient $c) => $c->adminDataLabels()->catalogue()],
             ['admin-api GET /api/v1/admin/data-labels/{definitionUuid}', 'GET', ['definitionUuid' => self::A], fn (CustdClient $c) => $c->adminDataLabels()->get(self::A)],
@@ -805,7 +806,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api DELETE /api/v1/admin/data-label-assignments/schema-fields/{assignmentUuid}', 'DELETE', ['assignmentUuid' => self::A], fn (CustdClient $c) => $c->adminDataLabels()->removeSchemaFieldAssignment(self::A)],
         ];
 
-        return array_merge($rows, Surface\TypedClientRows::rows(), Surface\AccountingRows::rows(), Surface\AlertsRows::rows(), Surface\AppHostingRows::rows(), Surface\Wave2ClientRows::rows(), Surface\Wave3ClientRows::rows(), Surface\Steps2To6ClientRows::rows(), Surface\WorkflowRows::rows(), self::handRows());
+        return array_merge($rows, Surface\TypedClientRows::rows(), Surface\AccountingRows::rows(), Surface\AlertsRows::rows(), Surface\DashboardsRows::rows(), Surface\AppHostingRows::rows(), Surface\Wave2ClientRows::rows(), Surface\Wave3ClientRows::rows(), Surface\Steps2To6ClientRows::rows(), Surface\WorkflowRows::rows(), self::handRows());
     }
 
     /**

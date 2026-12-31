@@ -8,6 +8,9 @@ namespace HaakCo\Custd\App;
 
 use HaakCo\Custd\Admin\SiteDomain\SiteReport;
 use HaakCo\Custd\Admin\SiteDomain\SiteStatusPage;
+use HaakCo\Custd\Dashboards\DashboardPanelQueryRequest;
+use HaakCo\Custd\Dashboards\DashboardPanelQueryResult;
+use HaakCo\Custd\Dashboards\SharedDashboard;
 use HaakCo\Custd\ErrorTracking\MobileErrorReceipt;
 use HaakCo\Custd\ErrorTracking\MobileErrorReport;
 use HaakCo\Custd\Path;
@@ -143,6 +146,38 @@ trait PublicReadClientOperations
             '/api/v1/errors/mobile/intake',
             body: $report->serialise(),
             headers: ['X-Custd-Mobile-Key' => $mobileKey],
+        ));
+    }
+
+    /**
+     * Resolve a public read-only shared dashboard by share token header.
+     *
+     * @param string $shareToken Opaque read-only dashboard share token.
+     */
+    public function sharedDashboard(string $shareToken): SharedDashboard
+    {
+        return SharedDashboard::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/shared-dashboards/current',
+            headers: ['X-Dashboard-Share-Token' => $shareToken],
+        ));
+    }
+
+    /**
+     * Execute a panel belonging to a public read-only shared dashboard.
+     *
+     * @param string $shareToken Opaque read-only dashboard share token.
+     */
+    public function querySharedDashboardPanel(
+        string $shareToken,
+        string $panelUuid,
+        DashboardPanelQueryRequest $request = new DashboardPanelQueryRequest(),
+    ): DashboardPanelQueryResult {
+        return DashboardPanelQueryResult::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/shared-dashboards/current/panels/' . Path::segment($panelUuid) . '/query',
+            body: $request->serialise(),
+            headers: ['X-Dashboard-Share-Token' => $shareToken],
         ));
     }
 }
