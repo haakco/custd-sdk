@@ -208,7 +208,15 @@ const applicationPrincipalListResponseLists = ["principals"];
 const principalImportResponseLists = ["results"];
 const principalAudiencesLists = ["audiences"];
 const authProjectInvitationListResponseLists = ["invitations"];
-const applicationPrincipalExportLists = ["identities", "identities[].traits", "memberships", "profileValues"];
+const applicationPrincipalContactsLists = ["emails", "phones"];
+const applicationPrincipalExportLists = [
+    "identities",
+    "identities[].traits",
+    "memberships",
+    "profileValues",
+    "emails",
+    "phones",
+];
 const applicationMembershipContextLists = ["memberships"];
 const applicationPrincipalProfileLists = ["fields", "missingRequired"];
 const applicationSessionInventoryLists = ["sessions"];
@@ -1029,6 +1037,73 @@ export class AuthProjectCalls {
             projectId,
             environmentId,
         }), body, requireIdempotencyKey(options));
+    }
+    /** List one application principal's email and phone contact points. */
+    async listPrincipalContacts(target, options) {
+        return fillLists(await this.request("GET", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts", {
+            projectId: target.projectId,
+            environmentId: target.environmentId,
+            directoryId: target.directoryId,
+            providerSubject: target.providerSubject,
+        }), undefined, options), applicationPrincipalContactsLists);
+    }
+    /** Add an email contact point to an application principal. */
+    async addPrincipalEmail(target, body, options) {
+        return this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/emails", {
+            projectId: target.projectId,
+            environmentId: target.environmentId,
+            directoryId: target.directoryId,
+            providerSubject: target.providerSubject,
+        }), body, options);
+    }
+    /** Remove an email contact point from an application principal. */
+    async removePrincipalEmail(target, linkId, options) {
+        return fillLists(await this.request("DELETE", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/emails/{linkId}", {
+            projectId: target.projectId,
+            environmentId: target.environmentId,
+            directoryId: target.directoryId,
+            providerSubject: target.providerSubject,
+            linkId,
+        }), undefined, options), applicationPrincipalContactsLists);
+    }
+    /** Promote one linked email contact point to primary. */
+    async promotePrincipalEmail(target, linkId, options) {
+        return this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/emails/{linkId}/primary", {
+            projectId: target.projectId,
+            environmentId: target.environmentId,
+            directoryId: target.directoryId,
+            providerSubject: target.providerSubject,
+            linkId,
+        }), undefined, options);
+    }
+    /** Add a phone contact point to an application principal. */
+    async addPrincipalPhone(target, body, options) {
+        return this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/phones", {
+            projectId: target.projectId,
+            environmentId: target.environmentId,
+            directoryId: target.directoryId,
+            providerSubject: target.providerSubject,
+        }), body, options);
+    }
+    /** Remove a phone contact point from an application principal. */
+    async removePrincipalPhone(target, linkId, options) {
+        return fillLists(await this.request("DELETE", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/phones/{linkId}", {
+            projectId: target.projectId,
+            environmentId: target.environmentId,
+            directoryId: target.directoryId,
+            providerSubject: target.providerSubject,
+            linkId,
+        }), undefined, options), applicationPrincipalContactsLists);
+    }
+    /** Promote one linked phone contact point to primary. */
+    async promotePrincipalPhone(target, linkId, options) {
+        return this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/phones/{linkId}/primary", {
+            projectId: target.projectId,
+            environmentId: target.environmentId,
+            directoryId: target.directoryId,
+            providerSubject: target.providerSubject,
+            linkId,
+        }), undefined, options);
     }
     /** Erase one application principal and everything it owns. */
     async erasePrincipal(target, body, options) {

@@ -3,6 +3,17 @@
 # Required operations Custd does not describe. Each stays handwritten in every SDK.
 undescribed:
   ANY /api/v1/errors/api/{project}/envelope/: The Sentry envelope, which error capture sends.
+  GET /api/v1/app/profile/contacts: The signed-in user's linked email and phone contact points (served by identity-api; not yet in admin-api OpenAPI).
+  POST /api/v1/app/profile/contacts/emails: Link an additional email contact point for the signed-in user.
+  DELETE /api/v1/app/profile/contacts/emails/{linkId}: Remove a linked email contact point for the signed-in user.
+  POST /api/v1/app/profile/contacts/emails/{linkId}/primary: Promote a linked email contact point to primary.
+  POST /api/v1/app/profile/contacts/emails/{linkId}/verify: Start verification for a linked email contact point.
+  POST /api/v1/app/profile/contacts/emails/{linkId}/verify/confirm: Confirm verification for a linked email contact point.
+  POST /api/v1/app/profile/contacts/phones: Link an additional phone contact point for the signed-in user.
+  DELETE /api/v1/app/profile/contacts/phones/{linkId}: Remove a linked phone contact point for the signed-in user.
+  POST /api/v1/app/profile/contacts/phones/{linkId}/primary: Promote a linked phone contact point to primary.
+  POST /api/v1/app/profile/contacts/phones/{linkId}/verify: Start verification for a linked phone contact point.
+  POST /api/v1/app/profile/contacts/phones/{linkId}/verify/confirm: Confirm verification for a linked phone contact point.
 
 # Fields that hold a secret or a link that works like one. Every generated type hides them from debug output and logs.
 secrets:

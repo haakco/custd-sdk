@@ -1101,6 +1101,13 @@
   "Admin\\Audit\\ReportingPackAuditListResponse": [
     "events"
   ],
+  "Admin\\AuthProject\\AddContactEmailRequest": [
+    "email"
+  ],
+  "Admin\\AuthProject\\AddContactPhoneRequest": [
+    "phone",
+    "region"
+  ],
   "Admin\\AuthProject\\AppLink": [
     "linkUuid",
     "itemUuid",
@@ -1199,6 +1206,15 @@
     "principalId",
     "memberships"
   ],
+  "Admin\\AuthProject\\ApplicationPrincipalContacts": [
+    "directoryId",
+    "emails",
+    "environmentId",
+    "phones",
+    "principalId",
+    "projectId",
+    "defaultPhoneRegion"
+  ],
   "Admin\\AuthProject\\ApplicationPrincipalErasure": [
     "projectId",
     "environmentId",
@@ -1228,7 +1244,9 @@
     "identities",
     "memberships",
     "profileValues",
-    "profileAddress"
+    "profileAddress",
+    "emails",
+    "phones"
   ],
   "Admin\\AuthProject\\ApplicationPrincipalIdentityExport": [
     "providerIssuer",
@@ -1473,6 +1491,30 @@
     "projectId",
     "companyUuid"
   ],
+  "Admin\\AuthProject\\ContactEmailPoint": [
+    "createdAt",
+    "email",
+    "id",
+    "isPrimary",
+    "updatedAt",
+    "verified",
+    "verificationMethod",
+    "verifiedAt"
+  ],
+  "Admin\\AuthProject\\ContactPhonePoint": [
+    "createdAt",
+    "e164",
+    "id",
+    "isPrimary",
+    "updatedAt",
+    "verified",
+    "epp",
+    "international",
+    "national",
+    "numberType",
+    "verificationMethod",
+    "verifiedAt"
+  ],
   "Admin\\AuthProject\\CreateClientReleaseRequest": [
     "version",
     "files",
@@ -1519,7 +1561,8 @@
     "accountReturnUrl",
     "accountReturnLabel",
     "repository",
-    "purpose"
+    "purpose",
+    "defaultPhoneRegion"
   ],
   "Admin\\AuthProject\\DesiredStateRequest": [
     "desiredState",
@@ -1893,7 +1936,10 @@
     "role",
     "roles",
     "organisationId",
-    "organisationSlug"
+    "organisationSlug",
+    "emails",
+    "phone",
+    "phones"
   ],
   "Admin\\AuthProject\\PrincipalImportRowResult": [
     "row",
@@ -2014,7 +2060,8 @@
     "identityMode",
     "companyUuid",
     "audienceEntitlementMode",
-    "purpose"
+    "purpose",
+    "defaultPhoneRegion"
   ],
   "Admin\\CampaignEmailRenderResult": [
     "companyUuid",

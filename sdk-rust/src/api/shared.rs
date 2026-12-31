@@ -77,6 +77,22 @@ pub struct ReportingPackActivityRule {
     pub bucket_days: i64,
 }
 
+/// Add contact email request.
+#[cfg(any(feature = "app", feature = "auth-projects"))]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AddContactEmailRequest {
+    pub email: String,
+}
+
+/// Add contact phone request.
+#[cfg(any(feature = "app", feature = "auth-projects"))]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AddContactPhoneRequest {
+    pub phone: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
+}
+
 /// Address.
 #[cfg(any(feature = "app", feature = "auth-projects"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -795,6 +811,48 @@ impl SiteSearchProvider {
             Self::Bing => "bing",
         }
     }
+}
+
+/// Contact email point.
+#[cfg(any(feature = "app", feature = "auth-projects"))]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContactEmailPoint {
+    pub email: String,
+    pub id: String,
+    pub is_primary: bool,
+    pub verified: bool,
+    pub created_at: String,
+    pub updated_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification_method: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verified_at: Option<String>,
+}
+
+/// Contact phone point.
+#[cfg(any(feature = "app", feature = "auth-projects"))]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContactPhonePoint {
+    pub id: String,
+    pub is_primary: bool,
+    pub verified: bool,
+    pub created_at: String,
+    pub updated_at: String,
+    pub e164: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub epp: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub international: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub national: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number_type: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification_method: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verified_at: Option<String>,
 }
 
 /// Dns record.

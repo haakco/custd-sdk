@@ -42,6 +42,9 @@ final readonly class DesiredState
      * @param string|null $repository The app's source repository as owner/name, with more segments for hosts
      *     that nest groups. Omitted or null keeps the stored repository; "" clears it.
      * @param DesiredStatePurpose::*|null $purpose
+     * @param string|null $defaultPhoneRegion Optional uppercase ISO 3166-1 alpha-2 country code (e.g. ZA, GB,
+     *     US) used as the default region for parsing local phone numbers. Omitted or null keeps the stored
+     *     region; "" clears it.
      */
     public function __construct(
         public string $identityMode,
@@ -65,6 +68,7 @@ final readonly class DesiredState
         public ?string $accountReturnLabel = null,
         public ?string $repository = null,
         public ?string $purpose = null,
+        public ?string $defaultPhoneRegion = null,
     ) {
         $this->assertValid();
     }
@@ -93,6 +97,7 @@ final readonly class DesiredState
             Fields::optionalString($payload, 'accountReturnLabel'),
             Fields::optionalString($payload, 'repository'),
             Fields::optionalString($payload, 'purpose'),
+            Fields::optionalString($payload, 'defaultPhoneRegion'),
         );
     }
 
@@ -157,6 +162,9 @@ final readonly class DesiredState
         }
         if ($this->purpose !== null) {
             $body['purpose'] = $this->purpose;
+        }
+        if ($this->defaultPhoneRegion !== null) {
+            $body['defaultPhoneRegion'] = $this->defaultPhoneRegion;
         }
 
         return $body;

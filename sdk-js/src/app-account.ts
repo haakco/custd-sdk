@@ -1,4 +1,11 @@
+import type {
+  AddContactEmailRequest,
+  AddContactPhoneRequest,
+  ContactEmailPoint,
+  ContactPhonePoint,
+} from "./admin-auth-project-calls.js";
 import { type CurrentAppProfile, CurrentAppProfileCalls, type CurrentAppProfileField } from "./app-account-calls.js";
+import type { RequestOptions } from "./request.js";
 import {
   optionalString,
   requireBoolean,
@@ -144,7 +151,35 @@ export class CurrentAppProfileError extends Error {
   }
 }
 
+export const CONTACT_POINT_KINDS = ["email", "phone"] as const;
+
+export type ContactPointKind = (typeof CONTACT_POINT_KINDS)[number];
+
+/** All email and phone contact points linked to the signed-in application user. */
+export type ContactPointList = {
+  emails: ContactEmailPoint[];
+  phones: ContactPhonePoint[];
+  defaultPhoneRegion?: string;
+};
+
+/** One-time verification code submission for a linked email or phone contact point. */
+export type ConfirmContactVerificationRequest = {
+  code: string;
+};
+
+/** Active email or phone verification challenge returned when verification starts. */
+export type ContactVerificationChallengeResponse = {
+  contactKind: ContactPointKind;
+  linkId: string;
+  destination: string;
+  expiresAt: string;
+  lastSentAt: string;
+};
+
 const photoPath = "/app/profile/photo";
+const contactsPath = "/app/profile/contacts";
+const contactEmailsPath = `${contactsPath}/emails`;
+const contactPhonesPath = `${contactsPath}/phones`;
 const maxPhotoBytes = 256 * 1024;
 
 export class CurrentAppProfileClient extends CurrentAppProfileCalls {
@@ -181,6 +216,100 @@ export class CurrentAppProfileClient extends CurrentAppProfileCalls {
   /** Fill a previously uninitialized photo and return the current profile. */
   initializePhoto(photo: Blob): Promise<CurrentAppProfile> {
     return this.writePhoto("POST", photo);
+  }
+
+  /** List every email address and phone number linked to the signed-in application user. */
+  async listContacts(options?: RequestOptions): Promise<ContactPointList> {
+    return decodeContactPointList(await this.sendJson("GET", contactsPath, undefined, options));
+  }
+
+  /** Link an additional email address to the signed-in application user. */
+  async addEmail(body: AddContactEmailRequest, options?: RequestOptions): Promise<ContactEmailPoint> {
+    return decodeContactEmailPoint(await this.sendJson("POST", contactEmailsPath, body, options));
+  }
+
+  /** Remove a linked email address from the signed-in application user. */
+  async removeEmail(linkId: string, options?: RequestOptions): Promise<ContactPointList> {
+    return decodeContactPointList(
+      await this.sendJson("DELETE", `${contactEmailsPath}/${encodeContactLinkId(linkId)}`, undefined, options),
+    );
+  }
+
+  /** Promote a linked email address to primary. */
+  async promoteEmail(linkId: string, options?: RequestOptions): Promise<ContactEmailPoint> {
+    return decodeContactEmailPoint(
+      await this.sendJson("POST", `${contactEmailsPath}/${encodeContactLinkId(linkId)}/primary`, undefined, options),
+    );
+  }
+
+  /** Start a verification challenge for a linked email address. */
+  async startEmailVerification(
+    linkId: string,
+    options?: RequestOptions,
+  ): Promise<ContactVerificationChallengeResponse> {
+    return decodeContactVerificationChallenge(
+      await this.sendJson("POST", `${contactEmailsPath}/${encodeContactLinkId(linkId)}/verify`, undefined, options),
+    );
+  }
+
+  /** Confirm a linked email address verification challenge with its one-time code. */
+  async confirmEmailVerification(
+    linkId: string,
+    body: ConfirmContactVerificationRequest,
+    options?: RequestOptions,
+  ): Promise<ContactEmailPoint> {
+    return decodeContactEmailPoint(
+      await this.sendJson("POST", `${contactEmailsPath}/${encodeContactLinkId(linkId)}/verify/confirm`, body, options),
+    );
+  }
+
+  /** Link an additional phone number to the signed-in application user. */
+  async addPhone(body: AddContactPhoneRequest, options?: RequestOptions): Promise<ContactPhonePoint> {
+    return decodeContactPhonePoint(await this.sendJson("POST", contactPhonesPath, body, options));
+  }
+
+  /** Remove a linked phone number from the signed-in application user. */
+  async removePhone(linkId: string, options?: RequestOptions): Promise<ContactPointList> {
+    return decodeContactPointList(
+      await this.sendJson("DELETE", `${contactPhonesPath}/${encodeContactLinkId(linkId)}`, undefined, options),
+    );
+  }
+
+  /** Promote a linked phone number to primary. */
+  async promotePhone(linkId: string, options?: RequestOptions): Promise<ContactPhonePoint> {
+    return decodeContactPhonePoint(
+      await this.sendJson("POST", `${contactPhonesPath}/${encodeContactLinkId(linkId)}/primary`, undefined, options),
+    );
+  }
+
+  /** Start a verification challenge for a linked phone number. */
+  async startPhoneVerification(
+    linkId: string,
+    options?: RequestOptions,
+  ): Promise<ContactVerificationChallengeResponse> {
+    return decodeContactVerificationChallenge(
+      await this.sendJson("POST", `${contactPhonesPath}/${encodeContactLinkId(linkId)}/verify`, undefined, options),
+    );
+  }
+
+  /** Confirm a linked phone number verification challenge with its one-time code. */
+  async confirmPhoneVerification(
+    linkId: string,
+    body: ConfirmContactVerificationRequest,
+    options?: RequestOptions,
+  ): Promise<ContactPhonePoint> {
+    return decodeContactPhonePoint(
+      await this.sendJson("POST", `${contactPhonesPath}/${encodeContactLinkId(linkId)}/verify/confirm`, body, options),
+    );
+  }
+
+  private async sendJson(method: string, path: string, body?: unknown, options?: RequestOptions): Promise<unknown> {
+    const response = await this.send(path, {
+      method,
+      ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+      signal: options?.signal,
+    });
+    return response.json();
   }
 
   private async writePhoto(method: "PUT" | "POST", photo: Blob): Promise<CurrentAppProfile> {
@@ -258,4 +387,76 @@ function decodeField(record: Record<string, unknown>): CurrentAppProfileField {
   optionalString(record, "value", profileContext);
   if (typeof record.value === "string") field.value = record.value;
   return field;
+}
+
+const contactContext = "current app profile contacts";
+
+function encodeContactLinkId(linkId: string): string {
+  const trimmed = linkId.trim();
+  if (!trimmed) throw new TypeError("custd: contact linkId is required");
+  return encodeURIComponent(trimmed);
+}
+
+function decodeContactPointList(json: unknown): ContactPointList {
+  const record = requireRecord(json, contactContext);
+  const emailsRaw =
+    record.emails === null || record.emails === undefined ? [] : requireObjectList(record, "emails", contactContext);
+  const phonesRaw =
+    record.phones === null || record.phones === undefined ? [] : requireObjectList(record, "phones", contactContext);
+  const result: ContactPointList = {
+    emails: emailsRaw.map(decodeContactEmailPoint),
+    phones: phonesRaw.map(decodeContactPhonePoint),
+  };
+  optionalString(record, "defaultPhoneRegion", contactContext);
+  if (typeof record.defaultPhoneRegion === "string") result.defaultPhoneRegion = record.defaultPhoneRegion;
+  return result;
+}
+
+function decodeContactEmailPoint(json: unknown): ContactEmailPoint {
+  const record = requireRecord(json, `${contactContext} email`);
+  const point: ContactEmailPoint = {
+    id: requireString(record, "id", `${contactContext} email`),
+    email: requireString(record, "email", `${contactContext} email`),
+    isPrimary: requireBoolean(record, "isPrimary", `${contactContext} email`),
+    verified: requireBoolean(record, "verified", `${contactContext} email`),
+    createdAt: requireString(record, "createdAt", `${contactContext} email`),
+    updatedAt: requireString(record, "updatedAt", `${contactContext} email`),
+  };
+  optionalString(record, "verificationMethod", `${contactContext} email`);
+  if (typeof record.verificationMethod === "string") point.verificationMethod = record.verificationMethod;
+  optionalString(record, "verifiedAt", `${contactContext} email`);
+  if (typeof record.verifiedAt === "string") point.verifiedAt = record.verifiedAt;
+  return point;
+}
+
+function decodeContactPhonePoint(json: unknown): ContactPhonePoint {
+  const record = requireRecord(json, `${contactContext} phone`);
+  const point: ContactPhonePoint = {
+    id: requireString(record, "id", `${contactContext} phone`),
+    e164: requireString(record, "e164", `${contactContext} phone`),
+    isPrimary: requireBoolean(record, "isPrimary", `${contactContext} phone`),
+    verified: requireBoolean(record, "verified", `${contactContext} phone`),
+    createdAt: requireString(record, "createdAt", `${contactContext} phone`),
+    updatedAt: requireString(record, "updatedAt", `${contactContext} phone`),
+  };
+  for (const key of ["epp", "international", "national", "numberType", "verificationMethod", "verifiedAt"] as const) {
+    optionalString(record, key, `${contactContext} phone`);
+    if (typeof record[key] === "string") point[key] = record[key];
+  }
+  return point;
+}
+
+function decodeContactVerificationChallenge(json: unknown): ContactVerificationChallengeResponse {
+  const record = requireRecord(json, `${contactContext} verification challenge`);
+  const kind = requireString(record, "contactKind", `${contactContext} verification challenge`);
+  if (kind !== "email" && kind !== "phone") {
+    throw new TypeError(`custd: invalid ${contactContext} verification challenge contactKind`);
+  }
+  return {
+    contactKind: kind,
+    linkId: requireString(record, "linkId", `${contactContext} verification challenge`),
+    destination: requireString(record, "destination", `${contactContext} verification challenge`),
+    expiresAt: requireString(record, "expiresAt", `${contactContext} verification challenge`),
+    lastSentAt: requireString(record, "lastSentAt", `${contactContext} verification challenge`),
+  };
 }

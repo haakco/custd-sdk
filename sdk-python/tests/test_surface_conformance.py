@@ -1048,6 +1048,55 @@ ROUTES: dict[str, RouteCase] = {
         lambda c: c.admin.auth_projects.get_principal_profile(TARGET),
     ),
     (
+        "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories"
+        "/{directoryId}/principals/{providerSubject}/contacts"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/directories/{U}/principals/{U}/contacts",
+        lambda c: c.admin.auth_projects.list_principal_contacts(TARGET),
+    ),
+    (
+        "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories"
+        "/{directoryId}/principals/{providerSubject}/contacts/emails"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/directories/{U}/principals/{U}/contacts/emails",
+        lambda c: c.admin.auth_projects.add_principal_email(TARGET, {"email": "a@example.com"}),
+    ),
+    (
+        "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories"
+        "/{directoryId}/principals/{providerSubject}/contacts/emails/{linkId}"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/directories/{U}/principals/{U}/contacts/emails/{U}",
+        lambda c: c.admin.auth_projects.remove_principal_email(TARGET, U),
+    ),
+    (
+        "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories"
+        "/{directoryId}/principals/{providerSubject}/contacts/emails/{linkId}/primary"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/directories/{U}/principals/{U}/contacts/emails/{U}/primary",
+        lambda c: c.admin.auth_projects.promote_principal_email(TARGET, U),
+    ),
+    (
+        "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories"
+        "/{directoryId}/principals/{providerSubject}/contacts/phones"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/directories/{U}/principals/{U}/contacts/phones",
+        lambda c: c.admin.auth_projects.add_principal_phone(TARGET, {"phone": "+27821234567", "region": "ZA"}),
+    ),
+    (
+        "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories"
+        "/{directoryId}/principals/{providerSubject}/contacts/phones/{linkId}"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/directories/{U}/principals/{U}/contacts/phones/{U}",
+        lambda c: c.admin.auth_projects.remove_principal_phone(TARGET, U),
+    ),
+    (
+        "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories"
+        "/{directoryId}/principals/{providerSubject}/contacts/phones/{linkId}/primary"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/directories/{U}/principals/{U}/contacts/phones/{U}/primary",
+        lambda c: c.admin.auth_projects.promote_principal_phone(TARGET, U),
+    ),
+    (
         "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals"
         "/{providerSubject}/audiences"
     ): RouteCase(
@@ -2516,6 +2565,42 @@ ROUTES: dict[str, RouteCase] = {
     ),
     "identity-api DELETE /api/v1/app/profile/photo": RouteCase(
         "/api/v1/app/profile/photo", lambda c: _profile().remove_photo()
+    ),
+    "identity-api GET /api/v1/app/profile/contacts": RouteCase(
+        "/api/v1/app/profile/contacts", lambda c: _profile().list_contacts()
+    ),
+    "identity-api POST /api/v1/app/profile/contacts/emails": RouteCase(
+        "/api/v1/app/profile/contacts/emails", lambda c: _profile().add_email({"email": "a@example.com"})
+    ),
+    "identity-api DELETE /api/v1/app/profile/contacts/emails/{linkId}": RouteCase(
+        f"/api/v1/app/profile/contacts/emails/{U}", lambda c: _profile().remove_email(U)
+    ),
+    "identity-api POST /api/v1/app/profile/contacts/emails/{linkId}/primary": RouteCase(
+        f"/api/v1/app/profile/contacts/emails/{U}/primary", lambda c: _profile().promote_email(U)
+    ),
+    "identity-api POST /api/v1/app/profile/contacts/emails/{linkId}/verify": RouteCase(
+        f"/api/v1/app/profile/contacts/emails/{U}/verify", lambda c: _profile().start_email_verification(U)
+    ),
+    "identity-api POST /api/v1/app/profile/contacts/emails/{linkId}/verify/confirm": RouteCase(
+        f"/api/v1/app/profile/contacts/emails/{U}/verify/confirm",
+        lambda c: _profile().confirm_email_verification(U, {"code": "123456"}),
+    ),
+    "identity-api POST /api/v1/app/profile/contacts/phones": RouteCase(
+        "/api/v1/app/profile/contacts/phones",
+        lambda c: _profile().add_phone({"phone": "+27821234567", "region": "ZA"}),
+    ),
+    "identity-api DELETE /api/v1/app/profile/contacts/phones/{linkId}": RouteCase(
+        f"/api/v1/app/profile/contacts/phones/{U}", lambda c: _profile().remove_phone(U)
+    ),
+    "identity-api POST /api/v1/app/profile/contacts/phones/{linkId}/primary": RouteCase(
+        f"/api/v1/app/profile/contacts/phones/{U}/primary", lambda c: _profile().promote_phone(U)
+    ),
+    "identity-api POST /api/v1/app/profile/contacts/phones/{linkId}/verify": RouteCase(
+        f"/api/v1/app/profile/contacts/phones/{U}/verify", lambda c: _profile().start_phone_verification(U)
+    ),
+    "identity-api POST /api/v1/app/profile/contacts/phones/{linkId}/verify/confirm": RouteCase(
+        f"/api/v1/app/profile/contacts/phones/{U}/verify/confirm",
+        lambda c: _profile().confirm_phone_verification(U, {"code": "123456"}),
     ),
     "admin-api GET /api/v1/admin/apps": RouteCase(
         "/api/v1/admin/apps", lambda c: c.admin.auth_projects.list_apps(after=U)

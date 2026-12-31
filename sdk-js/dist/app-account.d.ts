@@ -1,4 +1,6 @@
+import type { AddContactEmailRequest, AddContactPhoneRequest, ContactEmailPoint, ContactPhonePoint } from "./admin-auth-project-calls.js";
 import { type CurrentAppProfile, CurrentAppProfileCalls } from "./app-account-calls.js";
+import type { RequestOptions } from "./request.js";
 export type CreateAppAccountEntryOptions = {
     /** The trusted issuer that authenticated this application session. */
     issuer: string;
@@ -45,6 +47,26 @@ export declare class CurrentAppProfileError extends Error {
     readonly status: number;
     constructor(status: number);
 }
+export declare const CONTACT_POINT_KINDS: readonly ["email", "phone"];
+export type ContactPointKind = (typeof CONTACT_POINT_KINDS)[number];
+/** All email and phone contact points linked to the signed-in application user. */
+export type ContactPointList = {
+    emails: ContactEmailPoint[];
+    phones: ContactPhonePoint[];
+    defaultPhoneRegion?: string;
+};
+/** One-time verification code submission for a linked email or phone contact point. */
+export type ConfirmContactVerificationRequest = {
+    code: string;
+};
+/** Active email or phone verification challenge returned when verification starts. */
+export type ContactVerificationChallengeResponse = {
+    contactKind: ContactPointKind;
+    linkId: string;
+    destination: string;
+    expiresAt: string;
+    lastSentAt: string;
+};
 export declare class CurrentAppProfileClient extends CurrentAppProfileCalls {
     private readonly config;
     private readonly baseUrl;
@@ -54,6 +76,29 @@ export declare class CurrentAppProfileClient extends CurrentAppProfileCalls {
     uploadPhoto(photo: Blob): Promise<CurrentAppProfile>;
     /** Fill a previously uninitialized photo and return the current profile. */
     initializePhoto(photo: Blob): Promise<CurrentAppProfile>;
+    /** List every email address and phone number linked to the signed-in application user. */
+    listContacts(options?: RequestOptions): Promise<ContactPointList>;
+    /** Link an additional email address to the signed-in application user. */
+    addEmail(body: AddContactEmailRequest, options?: RequestOptions): Promise<ContactEmailPoint>;
+    /** Remove a linked email address from the signed-in application user. */
+    removeEmail(linkId: string, options?: RequestOptions): Promise<ContactPointList>;
+    /** Promote a linked email address to primary. */
+    promoteEmail(linkId: string, options?: RequestOptions): Promise<ContactEmailPoint>;
+    /** Start a verification challenge for a linked email address. */
+    startEmailVerification(linkId: string, options?: RequestOptions): Promise<ContactVerificationChallengeResponse>;
+    /** Confirm a linked email address verification challenge with its one-time code. */
+    confirmEmailVerification(linkId: string, body: ConfirmContactVerificationRequest, options?: RequestOptions): Promise<ContactEmailPoint>;
+    /** Link an additional phone number to the signed-in application user. */
+    addPhone(body: AddContactPhoneRequest, options?: RequestOptions): Promise<ContactPhonePoint>;
+    /** Remove a linked phone number from the signed-in application user. */
+    removePhone(linkId: string, options?: RequestOptions): Promise<ContactPointList>;
+    /** Promote a linked phone number to primary. */
+    promotePhone(linkId: string, options?: RequestOptions): Promise<ContactPhonePoint>;
+    /** Start a verification challenge for a linked phone number. */
+    startPhoneVerification(linkId: string, options?: RequestOptions): Promise<ContactVerificationChallengeResponse>;
+    /** Confirm a linked phone number verification challenge with its one-time code. */
+    confirmPhoneVerification(linkId: string, body: ConfirmContactVerificationRequest, options?: RequestOptions): Promise<ContactPhonePoint>;
+    private sendJson;
     private writePhoto;
     private send;
 }

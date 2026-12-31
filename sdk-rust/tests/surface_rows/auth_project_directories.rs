@@ -1,16 +1,17 @@
 use custd_sdk::{
-    ApplicationMembershipContext, ApplicationMembershipRevocation,
-    ApplicationMembershipRevokeRequest, ApplicationPrincipalErasure,
-    ApplicationPrincipalErasureRequest, ApplicationPrincipalExport,
-    ApplicationPrincipalListResponse, ApplicationPrincipalProfile, ApplicationPrincipalSuspension,
-    ApplicationProfileValuesRequest, ApplicationSessionInventory, ApplicationSessionRevocation,
-    ApplicationSessionRevokeRequest, ApplicationSessionsRevokeAllRequest, AuthDirectoryAction,
-    AuthProjectAudienceGrant, AuthProjectAudienceGrantRequest, AuthProjectDirectoryRequest,
-    AuthProjectDirectoryStatus, AuthProjectEnvironmentOrganisationList,
-    AuthProjectInvitationIssueRequest, AuthProjectInvitationIssued,
-    AuthProjectInvitationListResponse, AuthProjectInvitationRedeliveryRequest,
-    AuthProjectInvitationRevocationRequest, AuthProjectInvitationView, AuthProjectOperation,
-    AuthProjectPrincipalAudiences,
+    AddContactEmailRequest, AddContactPhoneRequest, ApplicationMembershipContext,
+    ApplicationMembershipRevocation, ApplicationMembershipRevokeRequest,
+    ApplicationPrincipalContacts, ApplicationPrincipalErasure, ApplicationPrincipalErasureRequest,
+    ApplicationPrincipalExport, ApplicationPrincipalListResponse, ApplicationPrincipalProfile,
+    ApplicationPrincipalSuspension, ApplicationProfileValuesRequest, ApplicationSessionInventory,
+    ApplicationSessionRevocation, ApplicationSessionRevokeRequest,
+    ApplicationSessionsRevokeAllRequest, AuthDirectoryAction, AuthProjectAudienceGrant,
+    AuthProjectAudienceGrantRequest, AuthProjectDirectoryRequest, AuthProjectDirectoryStatus,
+    AuthProjectEnvironmentOrganisationList, AuthProjectInvitationIssueRequest,
+    AuthProjectInvitationIssued, AuthProjectInvitationListResponse,
+    AuthProjectInvitationRedeliveryRequest, AuthProjectInvitationRevocationRequest,
+    AuthProjectInvitationView, AuthProjectOperation, AuthProjectPrincipalAudiences,
+    ContactEmailPoint, ContactPhonePoint,
 };
 
 use super::{body, round_trip};
@@ -122,6 +123,89 @@ pub fn rows() -> Vec<Row> {
                 ))
             },
             round_trip::<ApplicationPrincipalProfile>,
+        ),
+        row(
+            "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts",
+            "/api/v1/admin/auth-projects/p-1/environments/e-1/directories/d-1/principals/p-1/contacts",
+            |c| {
+                drop(
+                    c.custd
+                        .list_application_principal_contacts("p-1", "e-1", "d-1", "p-1"),
+                )
+            },
+            round_trip::<ApplicationPrincipalContacts>,
+        ),
+        row(
+            "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/emails",
+            "/api/v1/admin/auth-projects/p-1/environments/e-1/directories/d-1/principals/p-1/contacts/emails",
+            |c| {
+                drop(c.custd.add_application_principal_email(
+                    "p-1",
+                    "e-1",
+                    "d-1",
+                    "p-1",
+                    &body::<AddContactEmailRequest>(r#"{"email":"a@example.com"}"#),
+                ))
+            },
+            round_trip::<ContactEmailPoint>,
+        ),
+        row(
+            "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/emails/{linkId}",
+            "/api/v1/admin/auth-projects/p-1/environments/e-1/directories/d-1/principals/p-1/contacts/emails/l-1",
+            |c| {
+                drop(
+                    c.custd
+                        .remove_application_principal_email("p-1", "e-1", "d-1", "p-1", "l-1"),
+                )
+            },
+            round_trip::<ApplicationPrincipalContacts>,
+        ),
+        row(
+            "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/emails/{linkId}/primary",
+            "/api/v1/admin/auth-projects/p-1/environments/e-1/directories/d-1/principals/p-1/contacts/emails/l-1/primary",
+            |c| {
+                drop(
+                    c.custd
+                        .promote_application_principal_email("p-1", "e-1", "d-1", "p-1", "l-1"),
+                )
+            },
+            round_trip::<ContactEmailPoint>,
+        ),
+        row(
+            "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/phones",
+            "/api/v1/admin/auth-projects/p-1/environments/e-1/directories/d-1/principals/p-1/contacts/phones",
+            |c| {
+                drop(c.custd.add_application_principal_phone(
+                    "p-1",
+                    "e-1",
+                    "d-1",
+                    "p-1",
+                    &body::<AddContactPhoneRequest>(r#"{"phone":"+27821234567","region":"ZA"}"#),
+                ))
+            },
+            round_trip::<ContactPhonePoint>,
+        ),
+        row(
+            "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/phones/{linkId}",
+            "/api/v1/admin/auth-projects/p-1/environments/e-1/directories/d-1/principals/p-1/contacts/phones/l-1",
+            |c| {
+                drop(
+                    c.custd
+                        .remove_application_principal_phone("p-1", "e-1", "d-1", "p-1", "l-1"),
+                )
+            },
+            round_trip::<ApplicationPrincipalContacts>,
+        ),
+        row(
+            "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/phones/{linkId}/primary",
+            "/api/v1/admin/auth-projects/p-1/environments/e-1/directories/d-1/principals/p-1/contacts/phones/l-1/primary",
+            |c| {
+                drop(
+                    c.custd
+                        .promote_application_principal_phone("p-1", "e-1", "d-1", "p-1", "l-1"),
+                )
+            },
+            round_trip::<ContactPhonePoint>,
         ),
         row(
             "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/sessions",

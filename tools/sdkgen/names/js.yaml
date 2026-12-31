@@ -285,6 +285,13 @@ operations:
   exportApplicationPrincipal: {method: exportPrincipal, args: [target, options]}
   listApplicationPrincipalMemberships: {method: listPrincipalMemberships, args: [target, options]}
   getApplicationPrincipalProfile: {method: getPrincipalProfile, args: [target, options]}
+  listApplicationPrincipalContacts: {method: listPrincipalContacts, args: [target, options]}
+  addApplicationPrincipalEmail: {method: addPrincipalEmail, args: [target, body, options]}
+  removeApplicationPrincipalEmail: {method: removePrincipalEmail, args: [target, linkId, options]}
+  promoteApplicationPrincipalEmail: {method: promotePrincipalEmail, args: [target, linkId, options]}
+  addApplicationPrincipalPhone: {method: addPrincipalPhone, args: [target, body, options]}
+  removeApplicationPrincipalPhone: {method: removePrincipalPhone, args: [target, linkId, options]}
+  promoteApplicationPrincipalPhone: {method: promotePrincipalPhone, args: [target, linkId, options]}
   listApplicationPrincipalSessions: {method: listPrincipalSessions}
   listAuthInvitations: {method: listInvitations}
   listApplicationPrincipals: {method: listPrincipals, query: ApplicationPrincipalListQuery}
