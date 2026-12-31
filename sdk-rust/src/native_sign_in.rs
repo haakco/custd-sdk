@@ -13,7 +13,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
-use std::net::{Ipv4Addr, TcpListener};
+use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -24,7 +24,7 @@ use credential_entries::CredentialEntries;
 pub use credential_lock::TokenStoreLock;
 use serde::{Deserialize, Serialize};
 
-use crate::browser_login::BrowserLogin;
+use crate::browser_login::{BrowserLogin, bind_loopback_listeners};
 use crate::device::{DeviceLogin, DeviceRefreshError, DeviceToken, SystemClock};
 use crate::discovery::read_with;
 use crate::transport::{Transport, TrustedRoot, UreqTransport};
@@ -421,7 +421,7 @@ impl NativeSignIn {
         if let Some(access_token) = self.try_refresh_for_sign_in(transport)? {
             return Ok(access_token);
         }
-        let (listener, redirect) = bind_loopback_redirect()?;
+        let (listeners, redirect) = bind_loopback_redirect()?;
         let web = HostedAppSignIn {
             issuer: self.native.issuer.clone(),
             authorization_endpoint: self.native.authorization_endpoint.clone(),
@@ -432,9 +432,9 @@ impl NativeSignIn {
             redirect_uri: redirect.clone(),
             post_logout_redirect_uri: redirect.clone(),
         };
-        let token = BrowserLogin::new(&web, redirect, self.scopes()).run_with_listener(
+        let token = BrowserLogin::new(&web, redirect, self.scopes()).run_with_listeners(
             transport,
-            listener,
+            listeners,
             std::time::Duration::from_secs(180),
             announce_url,
         )?;
@@ -650,16 +650,16 @@ fn validate_https_origin(app_origin: &str) -> Result<()> {
         })
 }
 
-/// Binds a free loopback port and returns the bound listener together with the callback URL, so
-/// the port is never dropped and rebound before the browser callback arrives.
-fn bind_loopback_redirect() -> Result<(TcpListener, String)> {
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
-        .map_err(|error| Error::Transport(format!("listen on loopback: {error}")))?;
-    let port = listener
+/// Binds a free loopback port (IPv4 and, when available, IPv6) and returns the bound listeners
+/// together with the callback URL, so the port is never dropped and rebound before the browser
+/// callback arrives.
+fn bind_loopback_redirect() -> Result<(Vec<TcpListener>, String)> {
+    let listeners = bind_loopback_listeners(0)?;
+    let port = listeners[0]
         .local_addr()
         .map_err(|error| Error::Transport(format!("loopback address: {error}")))?
         .port();
-    Ok((listener, format!("http://localhost:{port}/callback")))
+    Ok((listeners, format!("http://localhost:{port}/callback")))
 }
 
 #[cfg(test)]
