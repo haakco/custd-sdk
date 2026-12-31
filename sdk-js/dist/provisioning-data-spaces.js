@@ -2,6 +2,7 @@
 import { apiPath, fillLists } from "./request.js";
 // Where answers hold lists. The server may send null for one; the caller gets an empty list.
 const dataSpaceListResponseLists = ["dataSpaces"];
+const dataSpaceSiteCheckListLists = ["domains"];
 const dataSpaceUsageSummaryLists = ["dataSpaces"];
 const dataSpaceSigningStatusLists = ["producers", "producers[].keyFingerprints"];
 const dataSpaceSiteAdoptionLists = ["credentialClientIds"];
@@ -23,6 +24,10 @@ export class ProvisioningDataSpaceNamespace {
      */
     async list(parentCompanySlug, options) {
         return fillLists(await this.request("GET", apiPath("/data-spaces", {}, { parentCompanySlug }), undefined, options), dataSpaceListResponseLists);
+    }
+    /** List site checks across owned data spaces. */
+    async siteChecks(query = {}, options) {
+        return fillLists(await this.request("GET", apiPath("/data-spaces/site-checks", {}, query), undefined, options), dataSpaceSiteCheckListLists);
     }
     /**
      * Get data space usage.
