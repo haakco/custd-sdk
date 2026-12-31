@@ -37,6 +37,7 @@ from description import references, trim
 SERVICES = (
     "accounting-api",
     "admin-api",
+    "alerts-api",
     "analytics-api",
     "app-delivery",
     "billing",
@@ -53,6 +54,7 @@ SERVICES = (
 OPENAPI: dict[str, tuple[str, ...]] = {
     "accounting-api": ("accounting-api.openapi.yaml",),
     "admin-api": ("admin-api.openapi.yaml",),
+    "alerts-api": ("alerts-api.openapi.yaml",),
     "app-delivery": ("admin-api.openapi.yaml",),
     "identity-api": ("admin-api.openapi.yaml",),
     "notification-api": ("admin-api.openapi.yaml", "notification-api.openapi.yaml"),
@@ -65,6 +67,7 @@ OPENAPI: dict[str, tuple[str, ...]] = {
 DESCRIPTIONS = (
     "accounting-api",
     "admin-api",
+    "alerts-api",
     "analytics-api",
     "billing",
     "files-api",

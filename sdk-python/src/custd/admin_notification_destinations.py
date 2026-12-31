@@ -20,6 +20,7 @@ GetNotificationDestinationEventSlug = Literal[
     "storage_alert_triggered",
     "app_schedule_incident",
     "sqlite_backup_alert",
+    "telemetry_alert",
 ]
 
 # Event slug.
@@ -31,6 +32,7 @@ PutNotificationDestinationEventSlug = Literal[
     "storage_alert_triggered",
     "app_schedule_incident",
     "sqlite_backup_alert",
+    "telemetry_alert",
 ]
 
 # Tenant destination channel.
@@ -53,6 +55,7 @@ NotificationEventSlug = Literal[
     "storage_alert_triggered",
     "app_schedule_incident",
     "sqlite_backup_alert",
+    "telemetry_alert",
 ]
 
 

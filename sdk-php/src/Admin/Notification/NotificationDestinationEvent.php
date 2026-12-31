@@ -19,4 +19,5 @@ final class NotificationDestinationEvent
     public const STORAGE_ALERT_TRIGGERED = 'storage_alert_triggered';
     public const APP_SCHEDULE_INCIDENT = 'app_schedule_incident';
     public const SQLITE_BACKUP_ALERT = 'sqlite_backup_alert';
+    public const TELEMETRY_ALERT = 'telemetry_alert';
 }

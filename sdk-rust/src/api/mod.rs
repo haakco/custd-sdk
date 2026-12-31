@@ -10,6 +10,8 @@ mod accounting;
 mod accounting_evidence;
 #[cfg(feature = "admin")]
 mod alert_recipients;
+#[cfg(feature = "alerts")]
+mod alerts;
 #[cfg(feature = "measurement")]
 mod analytics;
 mod app_discovery;
@@ -258,6 +260,8 @@ pub use accounting::*;
 pub use accounting_evidence::*;
 #[cfg(feature = "admin")]
 pub use alert_recipients::*;
+#[cfg(feature = "alerts")]
+pub use alerts::*;
 #[cfg(feature = "measurement")]
 pub use analytics::*;
 pub use app_discovery::*;
