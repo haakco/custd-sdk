@@ -1,13 +1,11 @@
 //! Self-service email and phone contact-point routes and DTOs on `CustdClient`.
 
-mod support;
-
+use crate::support::{FakeServer, answer};
 use custd_sdk::{
     AddContactEmailRequest, AddContactPhoneRequest, CONTACT_POINT_KIND_EMAIL,
     CONTACT_POINT_KIND_PHONE, ConfirmContactVerificationRequest, ContactPointList, CustdClient,
 };
 use serde_json::json;
-use support::{FakeServer, answer};
 
 #[test]
 fn self_service_contact_points_round_trip_and_redacts_code() {

@@ -10,6 +10,8 @@ final class CustdSignature
     public const WEBHOOK_HEADER = 'X-Custd-Webhook-Signature';
     public const JOB_HEADER = 'X-Custd-Job-Signature';
     public const JOB_PREVIOUS_HEADER = 'X-Custd-Job-Signature-Previous';
+    public const WORKFLOW_HEADER = 'X-Custd-Workflow-Signature';
+    public const WORKFLOW_PREVIOUS_HEADER = 'X-Custd-Workflow-Signature-Previous';
     public const NOTIFICATION_HEADER = 'X-Custd-Signature';
     public const NOTIFICATION_TIMESTAMP_HEADER = 'X-Custd-Timestamp';
     public const DEFAULT_TOLERANCE_SECONDS = 300;

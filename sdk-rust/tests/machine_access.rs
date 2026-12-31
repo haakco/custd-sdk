@@ -1,13 +1,11 @@
 //! Machine access refusals, from the bodies the gate writes (contract-fixtures), and the request ID
 //! a caller quotes.
 
-mod support;
-
+use crate::support::{Answer, FakeServer, answer};
 use custd_sdk::{
     CustdClient, Error, MACHINE_ACCESS_BLOCKED_CODE, MACHINE_ACCESS_UNAVAILABLE_CODE,
     MachineAccessBlock, MachineAccessCompanyUpdateRequest, record_metadata,
 };
-use support::{Answer, FakeServer, answer};
 
 fn fixture(name: &str) -> String {
     std::fs::read_to_string(format!(

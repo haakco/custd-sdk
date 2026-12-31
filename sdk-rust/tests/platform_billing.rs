@@ -1,14 +1,12 @@
 //! Billing and audit fields for platform staff who act for a company.
 
-mod support;
-
+use crate::support::{Answer, FakeServer, answer};
 use custd_sdk::{
     AuditEventOutcome, AuditEventQuery, CustdClient, PartnerProductTermsPageRequest,
     PartnerReferralPageRequest, SellerInvoiceListRequest, StorefrontInvoiceBuyer,
     UsageConsentBasis, UsageInvoiceOptIn,
 };
 use serde_json::{Value, json};
-use support::{Answer, FakeServer, answer};
 
 const PERSON: &str = "0198a3b2-0000-7000-8000-000000000011";
 const PURCHASE: &str = include_str!("../../contract-fixtures/storefront-purchase.json");

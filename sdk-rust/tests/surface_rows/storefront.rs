@@ -1,4 +1,4 @@
-use crate::{Row, bodiless};
+use crate::surface_conformance::{Row, bodiless};
 use custd_sdk::{
     AccountingExportRequest, BillingPartnerPageRequest, PartnerFeeBalanceRequest,
     PartnerPayoutPageRequest, PartnerProductTermsPageRequest, PartnerReferralPageRequest,

@@ -23,7 +23,7 @@ use custd_sdk::{
 use serde_json::Value;
 
 use super::round_trip;
-use crate::{Row, bodiless, row, shape};
+use crate::surface_conformance::{Row, bodiless, row, shape};
 
 pub fn rows() -> Vec<Row> {
     vec![

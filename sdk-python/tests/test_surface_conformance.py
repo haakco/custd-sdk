@@ -433,6 +433,110 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/app-hosting/companies/acme/environments/env-1/database-exports/exp-1/download",
         lambda c: c.app_hosting.download_database_export(APP_HOSTING_ENV, "exp-1"),
     ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/site-copies": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies",
+        lambda c: c.app_hosting.create_site_copy(APP_HOSTING_ENV, {"expiresInMinutes": 60}),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/site-copies": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies",
+        lambda c: c.app_hosting.site_copies(APP_HOSTING_ENV),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1",
+        lambda c: c.app_hosting.site_copy(APP_HOSTING_ENV, "copy-1"),
+    ),
+    f"app-delivery DELETE {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1",
+        lambda c: c.app_hosting.delete_site_copy(APP_HOSTING_ENV, "copy-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/access-credential": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/access-credential",
+        lambda c: c.app_hosting.issue_site_copy_access_credential(APP_HOSTING_ENV, "copy-1"),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/captured-mail": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/captured-mail",
+        lambda c: c.app_hosting.site_copy_captured_mail(APP_HOSTING_ENV, "copy-1", search="reset", limit=20),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/captured-mail/{{messageId}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/captured-mail/msg-1",
+        lambda c: c.app_hosting.site_copy_captured_mail_message(APP_HOSTING_ENV, "copy-1", "msg-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/file-replacements": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/file-replacements",
+        lambda c: c.app_hosting.replace_site_copy_files(
+            APP_HOSTING_ENV,
+            "copy-1",
+            {
+                "files": [
+                    {"path": "wp-content/a.php", "expectedSha256": "0123456789abcdef", "contentBase64": "PD9waHA="}
+                ]
+            },
+        ),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/file-replacements/{{taskUuid}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/file-replacements/task-1",
+        lambda c: c.app_hosting.site_copy_file_replacement(APP_HOSTING_ENV, "copy-1", "task-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/imports": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports",
+        lambda c: c.app_hosting.open_site_copy_import(
+            APP_HOSTING_ENV, "copy-1", {"files": [{"name": "site.zip", "bytes": 1024}]}
+        ),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/imports/{{importUuid}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports/imp-1",
+        lambda c: c.app_hosting.site_copy_import(APP_HOSTING_ENV, "copy-1", "imp-1"),
+    ),
+    f"app-delivery DELETE {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/imports/{{importUuid}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports/imp-1",
+        lambda c: c.app_hosting.discard_site_copy_import(APP_HOSTING_ENV, "copy-1", "imp-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/imports/{{importUuid}}/files": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports/imp-1/files",
+        lambda c: c.app_hosting.upload_site_copy_import_file(APP_HOSTING_ENV, "copy-1", "imp-1", "site.zip", b"PK"),
+    ),
+    f"app-delivery PUT {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/imports/{{importUuid}}/settings": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports/imp-1/settings",
+        lambda c: c.app_hosting.update_site_copy_import_settings(
+            APP_HOSTING_ENV,
+            "copy-1",
+            "imp-1",
+            {"tablePrefix": "wp_", "oldAddress": "https://old.example", "checkOldLinks": True},
+        ),
+    ),
+    (
+        f"app-delivery POST {APP_HOSTING_ROUTE}"
+        "/site-copies/{siteCopyUuid}/imports/{importUuid}/retry-staging"
+    ): RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports/imp-1/retry-staging",
+        lambda c: c.app_hosting.retry_site_copy_import_staging(APP_HOSTING_ENV, "copy-1", "imp-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/imports/{{importUuid}}/confirm": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports/imp-1/confirm",
+        lambda c: c.app_hosting.confirm_site_copy_import(APP_HOSTING_ENV, "copy-1", "imp-1", {"phpVersion": "8.3"}),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/recoveries/{{recoveryUuid}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/recoveries/rec-1",
+        lambda c: c.app_hosting.site_copy_recovery(APP_HOSTING_ENV, "copy-1", "rec-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/recoveries/{{recoveryUuid}}/cancel": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/recoveries/rec-1/cancel",
+        lambda c: c.app_hosting.cancel_site_copy_recovery(APP_HOSTING_ENV, "copy-1", "rec-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/recoveries/{{recoveryUuid}}/retry": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/recoveries/rec-1/retry",
+        lambda c: c.app_hosting.retry_site_copy_recovery(APP_HOSTING_ENV, "copy-1", "rec-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/page-checks": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/page-checks",
+        lambda c: c.app_hosting.check_site_copy_pages(
+            APP_HOSTING_ENV, "copy-1", {"pages": ["home", "checkout"], "checkoutPath": "/checkout"}
+        ),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/page-checks/{{taskUuid}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/page-checks/task-1",
+        lambda c: c.app_hosting.site_copy_page_check(APP_HOSTING_ENV, "copy-1", "task-1"),
+    ),
     f"app-delivery GET {APP_HOSTING_ROUTE}/domains": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/domains",
         lambda c: c.app_hosting.domains(APP_HOSTING_ENV),
@@ -5269,6 +5373,158 @@ ROUTES: dict[str, RouteCase] = {
 }
 
 # A JSON null list in the minimal example must come back as []. Operation ID -> path to the list.
+ROUTES |= {
+    "workflow-api GET /api/v1/workflows/environments": RouteCase(
+        "/api/v1/workflows/environments", lambda c: c.workflows.list_workflow_environments()
+    ),
+    "workflow-api GET /api/v1/workflows/environments/{environmentUuid}/definitions": RouteCase(
+        f"/api/v1/workflows/environments/{U}/definitions", lambda c: c.workflows.list_workflow_definitions(U)
+    ),
+    "workflow-api GET /api/v1/workflows/environments/{environmentUuid}/definitions/{workflowKey}": RouteCase(
+        f"/api/v1/workflows/environments/{U}/definitions/backup",
+        lambda c: c.workflows.get_workflow_definition(U, "backup"),
+    ),
+    "workflow-api PUT /api/v1/workflows/environments/{environmentUuid}/definitions/{workflowKey}": RouteCase(
+        f"/api/v1/workflows/environments/{U}/definitions/backup",
+        lambda c: c.workflows.publish_workflow_definition(
+            U, "backup", {"name": "Backup", "steps": [{"key": "copy", "kind": "call", "next": ["end"]}]}
+        ),
+    ),
+    "workflow-api GET /api/v1/workflows/environments/{environmentUuid}/export": RouteCase(
+        f"/api/v1/workflows/environments/{U}/export", lambda c: c.workflows.export_workflow_data(U, reference="site-42")
+    ),
+    "workflow-api DELETE /api/v1/workflows/environments/{environmentUuid}/references/{reference}": RouteCase(
+        f"/api/v1/workflows/environments/{U}/references/site-42",
+        lambda c: c.workflows.erase_workflow_reference(U, "site-42"),
+    ),
+    "workflow-api GET /api/v1/workflows/environments/{environmentUuid}/runs": RouteCase(
+        f"/api/v1/workflows/environments/{U}/runs",
+        lambda c: c.workflows.list_workflow_runs(
+            U, cursor="run-9", limit=10, status="needs_attention", reference="site-42", workflow_key="backup"
+        ),
+    ),
+    "workflow-api POST /api/v1/workflows/environments/{environmentUuid}/runs": RouteCase(
+        f"/api/v1/workflows/environments/{U}/runs",
+        lambda c: c.workflows.start_workflow_run(
+            U,
+            {"workflowKey": "backup", "input": {"site": 42}, "reference": "site-42", "uniqueKey": "backup-site-42"},
+            OPT,
+        ),
+    ),
+    "workflow-api GET /api/v1/workflows/environments/{environmentUuid}/runs/{runUuid}": RouteCase(
+        f"/api/v1/workflows/environments/{U}/runs/{U}", lambda c: c.workflows.get_workflow_run(U, U)
+    ),
+    "workflow-api POST /api/v1/workflows/environments/{environmentUuid}/runs/{runUuid}/cancel": RouteCase(
+        f"/api/v1/workflows/environments/{U}/runs/{U}/cancel", lambda c: c.workflows.cancel_workflow_run(U, U)
+    ),
+    "workflow-api POST /api/v1/workflows/environments/{environmentUuid}/runs/{runUuid}/retry": RouteCase(
+        f"/api/v1/workflows/environments/{U}/runs/{U}/retry", lambda c: c.workflows.retry_workflow_run(U, U)
+    ),
+    "workflow-api GET /api/v1/workflows/environments/{environmentUuid}/runs/{runUuid}/steps": RouteCase(
+        f"/api/v1/workflows/environments/{U}/runs/{U}/steps",
+        lambda c: c.workflows.list_workflow_run_steps(U, U, cursor="4", limit=10),
+    ),
+    "workflow-api GET /api/v1/workflows/environments/{environmentUuid}/settings": RouteCase(
+        f"/api/v1/workflows/environments/{U}/settings", lambda c: c.workflows.get_workflow_settings(U)
+    ),
+    "workflow-api PUT /api/v1/workflows/environments/{environmentUuid}/settings": RouteCase(
+        f"/api/v1/workflows/environments/{U}/settings",
+        lambda c: c.workflows.put_workflow_settings(
+            U,
+            {"enabled": True, "callUrl": "https://hub.example.com/custd", "maxConcurrentCalls": 5, "retentionDays": 7},
+        ),
+    ),
+    "workflow-api POST /api/v1/workflows/environments/{environmentUuid}/settings/test": RouteCase(
+        f"/api/v1/workflows/environments/{U}/settings/test", lambda c: c.workflows.test_workflow_settings(U)
+    ),
+    "workflow-api GET /api/v1/workflows/environments/{environmentUuid}/signing-secret": RouteCase(
+        f"/api/v1/workflows/environments/{U}/signing-secret", lambda c: c.workflows.get_workflow_signing_secret(U)
+    ),
+    "workflow-api POST /api/v1/workflows/environments/{environmentUuid}/signing-secret/rotate": RouteCase(
+        f"/api/v1/workflows/environments/{U}/signing-secret/rotate",
+        lambda c: c.workflows.rotate_workflow_signing_secret(U, {"revokePrevious": True}),
+    ),
+    "workflow-api GET /api/v1/workflows/environments/{environmentUuid}/usage": RouteCase(
+        f"/api/v1/workflows/environments/{U}/usage", lambda c: c.workflows.get_workflow_usage(U, days=7)
+    ),
+    "workflow-api GET /api/v1/workflows/runs": RouteCase(
+        "/api/v1/workflows/runs",
+        lambda c: c.workflows.list_company_workflow_runs(
+            cursor="run-9", limit=10, status="running", reference="site-42", workflow_key="backup", environment_uuid=U
+        ),
+    ),
+    "workflow-api GET /api/v1/reviews": RouteCase(
+        "/api/v1/reviews",
+        lambda c: c.reviews.list_company_reviews(
+            cursor="review-9",
+            limit=10,
+            status="waiting",
+            type_key="flagged-file",
+            reference="site-42",
+            fingerprint="9f2c",
+            answer="safe",
+            environment_uuid=U,
+        ),
+    ),
+    "workflow-api GET /api/v1/reviews/environments/{environmentUuid}/export": RouteCase(
+        f"/api/v1/reviews/environments/{U}/export", lambda c: c.reviews.export_reviews(U, reference="site-42")
+    ),
+    "workflow-api GET /api/v1/reviews/environments/{environmentUuid}/items": RouteCase(
+        f"/api/v1/reviews/environments/{U}/items",
+        lambda c: c.reviews.list_reviews(
+            U,
+            cursor="review-9",
+            limit=10,
+            status="decided",
+            type_key="flagged-file",
+            reference="site-42",
+            fingerprint="9f2c",
+            answer="safe",
+        ),
+    ),
+    "workflow-api POST /api/v1/reviews/environments/{environmentUuid}/items": RouteCase(
+        f"/api/v1/reviews/environments/{U}/items",
+        lambda c: c.reviews.create_review(
+            U,
+            {
+                "typeKey": "flagged-file",
+                "reference": "site-42",
+                "fingerprint": "9f2c",
+                "title": "a.php",
+                "evidence": [{"name": "Changed lines", "text": "+ eval($x);"}],
+            },
+        ),
+    ),
+    "workflow-api GET /api/v1/reviews/environments/{environmentUuid}/items/{reviewUuid}": RouteCase(
+        f"/api/v1/reviews/environments/{U}/items/{U}", lambda c: c.reviews.get_review(U, U)
+    ),
+    "workflow-api GET /api/v1/reviews/environments/{environmentUuid}/items/{reviewUuid}/decisions": RouteCase(
+        f"/api/v1/reviews/environments/{U}/items/{U}/decisions",
+        lambda c: c.reviews.list_review_decisions(U, U, cursor="decision-9", limit=10),
+    ),
+    "workflow-api POST /api/v1/reviews/environments/{environmentUuid}/items/{reviewUuid}/decisions": RouteCase(
+        f"/api/v1/reviews/environments/{U}/items/{U}/decisions",
+        lambda c: c.reviews.decide_review(U, U, {"answer": "safe", "reason": "A theme file."}),
+    ),
+    "workflow-api DELETE /api/v1/reviews/environments/{environmentUuid}/references/{reference}": RouteCase(
+        f"/api/v1/reviews/environments/{U}/references/site-42", lambda c: c.reviews.erase_review_reference(U, "site-42")
+    ),
+    "workflow-api GET /api/v1/reviews/environments/{environmentUuid}/types": RouteCase(
+        f"/api/v1/reviews/environments/{U}/types", lambda c: c.reviews.list_review_types(U)
+    ),
+    "workflow-api GET /api/v1/reviews/environments/{environmentUuid}/types/{typeKey}": RouteCase(
+        f"/api/v1/reviews/environments/{U}/types/flagged-file", lambda c: c.reviews.get_review_type(U, "flagged-file")
+    ),
+    "workflow-api PUT /api/v1/reviews/environments/{environmentUuid}/types/{typeKey}": RouteCase(
+        f"/api/v1/reviews/environments/{U}/types/flagged-file",
+        lambda c: c.reviews.declare_review_type(
+            U,
+            "flagged-file",
+            {"name": "Flagged file", "answers": [{"key": "safe", "name": "Safe"}], "coversMatching": True},
+        ),
+    ),
+}
+
 NULL_LISTS: dict[str, tuple[str, ...]] = {
     "admin-api GET /api/v1/admin/company-roles": ("roles",),
     "admin-api GET /api/v1/admin/impersonation-sessions": ("sessions",),

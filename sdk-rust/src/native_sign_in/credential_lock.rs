@@ -9,6 +9,7 @@
 
 use std::collections::BTreeSet;
 use std::fs::{self, File, TryLockError};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex, PoisonError};
 use std::thread;
@@ -80,6 +81,7 @@ enum FileLock {
     Locked(File),
     Held,
     Unsupported,
+    Failed(std::io::Error),
 }
 
 /// The locked file, or `None` when files cannot be locked here.
@@ -88,6 +90,11 @@ fn lock_file(path: &Path, deadline: Instant) -> Result<Option<File>> {
         match try_lock_file(path) {
             FileLock::Locked(file) => return Ok(Some(file)),
             FileLock::Unsupported => return Ok(None),
+            FileLock::Failed(error) => {
+                return Err(Error::Transport(format!(
+                    "lock sign-in credential: {error}"
+                )));
+            }
             FileLock::Held if Instant::now() >= deadline => return Err(still_held()),
             FileLock::Held => thread::sleep(POLL),
         }
@@ -95,18 +102,64 @@ fn lock_file(path: &Path, deadline: Instant) -> Result<Option<File>> {
 }
 
 fn try_lock_file(path: &Path) -> FileLock {
-    let file = match open_lock_file(path) {
-        Ok(file) => file,
-        Err(error) if cfg!(windows) && error.raw_os_error() == Some(SHARING_VIOLATION) => {
-            return FileLock::Held;
+    let file = loop {
+        match open_lock_file(path) {
+            Ok(file) => break file,
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(error) if cfg!(windows) && error.raw_os_error() == Some(SHARING_VIOLATION) => {
+                return FileLock::Held;
+            }
+            Err(error) => return classify_lock_error(error),
         }
-        Err(_) => return FileLock::Unsupported,
     };
-    match file.try_lock() {
-        Ok(()) => FileLock::Locked(file),
-        Err(TryLockError::WouldBlock) => FileLock::Held,
-        Err(TryLockError::Error(_)) => FileLock::Unsupported,
+    loop {
+        match file.try_lock() {
+            Ok(()) => return FileLock::Locked(file),
+            Err(TryLockError::WouldBlock) => return FileLock::Held,
+            Err(TryLockError::Error(error)) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(TryLockError::Error(error)) => return classify_lock_error(error),
+        }
     }
+}
+
+/// Only filesystem/path errors that mean file locking cannot exist here fall back to an in-process
+/// lock. Transient resource errors such as `EMFILE` fail loudly instead of silently losing
+/// cross-process coordination.
+fn classify_lock_error(error: std::io::Error) -> FileLock {
+    if is_unsupported_lock_error(&error) {
+        FileLock::Unsupported
+    } else {
+        FileLock::Failed(error)
+    }
+}
+
+fn is_unsupported_lock_error(error: &std::io::Error) -> bool {
+    if matches!(
+        error.kind(),
+        ErrorKind::Unsupported
+            | ErrorKind::PermissionDenied
+            | ErrorKind::ReadOnlyFilesystem
+            | ErrorKind::NotADirectory
+            | ErrorKind::AlreadyExists
+    ) {
+        return true;
+    }
+    #[cfg(unix)]
+    if let Some(code) = error.raw_os_error() {
+        // EACCES (13), EROFS (30), ENOLCK/ENOSYS/EOPNOTSUPP across Linux and macOS.
+        const EACCES: i32 = 13;
+        const EROFS: i32 = 30;
+        #[cfg(target_os = "linux")]
+        const UNSUPPORTED_CODES: &[i32] = &[EACCES, EROFS, 37, 38, 95];
+        #[cfg(target_os = "macos")]
+        const UNSUPPORTED_CODES: &[i32] = &[EACCES, EROFS, 45, 77, 78];
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        const UNSUPPORTED_CODES: &[i32] = &[EACCES, EROFS];
+        if UNSUPPORTED_CODES.contains(&code) {
+            return true;
+        }
+    }
+    false
 }
 
 fn open_lock_file(path: &Path) -> std::io::Result<File> {
@@ -199,6 +252,31 @@ mod tests {
         fs::write(&file, "").unwrap();
         let path = file.join("x.lock");
         drop(TokenStoreLock::acquire("no-file".into(), Some(&path), SHORT).unwrap());
+    }
+
+    #[test]
+    fn transient_resource_errors_fail_instead_of_silently_downgrading() {
+        assert!(matches!(
+            classify_lock_error(std::io::Error::from(ErrorKind::Unsupported)),
+            FileLock::Unsupported
+        ));
+        assert!(matches!(
+            classify_lock_error(std::io::Error::from(ErrorKind::PermissionDenied)),
+            FileLock::Unsupported
+        ));
+        assert!(matches!(
+            classify_lock_error(std::io::Error::from(ErrorKind::ReadOnlyFilesystem)),
+            FileLock::Unsupported
+        ));
+        assert!(matches!(
+            classify_lock_error(std::io::Error::from(ErrorKind::OutOfMemory)),
+            FileLock::Failed(_)
+        ));
+        #[cfg(target_os = "linux")]
+        assert!(matches!(
+            classify_lock_error(std::io::Error::from_raw_os_error(24)), // EMFILE
+            FileLock::Failed(_)
+        ));
     }
 
     /// The other process of the next test.

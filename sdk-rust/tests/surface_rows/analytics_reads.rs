@@ -7,7 +7,7 @@ use custd_sdk::{
 };
 
 use super::{body, round_trip};
-use crate::{Row, row};
+use crate::surface_conformance::{Row, row};
 
 const DRAFT_PREVIEW: &str = r#"{"tenantSlug":"acme","definition":{"dimensions":[],"displayName":"x","enabled":true,"eventTypes":[],"key":"x","metrics":[],"owner":"x","proof":{"forbiddenFields":[],"key":"x","outputLayout":"x","safeMetadataFields":[],"templates":[]},"templates":[],"trust":{"redactionGuard":[],"safeFields":[]},"version":1},"query":{"metrics":[],"template":"x"}}"#;
 

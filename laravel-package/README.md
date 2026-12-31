@@ -134,6 +134,26 @@ With `CUSTD_ERROR_RESEND=true`, a report that got no answer, 429 or 5xx goes on 
 most three times. An outage adds at most ten reports a minute to the queue. Turn it on only when a queue worker runs. It
 does nothing with a queue that runs jobs inside the request (`sync`, `deferred`, `background`).
 
+## Durable workflows and app reviews
+
+Bind the SDK's handler in a service provider, with a result store that writes to your database:
+
+```php
+$this->app->singleton(Handler::class, fn ($app) => new Handler(
+    secret: config('services.custd.workflow_secret'),
+    results: $app->make(DatabaseResultStore::class),
+    step: $app->make(RunStep::class)(...),
+));
+```
+
+Then add the route to `routes/api.php`. A route with CSRF protection refuses the calls.
+
+```php
+Route::post('/custd/workflows', AnswerWorkflowCalls::class);
+```
+
+[The result store and what a step may answer](https://github.com/haakco/custd-sdk/blob/main/docs/workflows.md).
+
 ## Slow pages and queries
 
 Set one secret, and slow pages, slow queries and failing routes show in Custd under **Logs and traces > Problems**:

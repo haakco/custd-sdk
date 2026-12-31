@@ -24,6 +24,7 @@ import json
 import re
 import shutil
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -48,6 +49,7 @@ SERVICES = (
     "processing-api",
     "project-secrets",
     "schema-registry",
+    "workflow-api",
 )
 # app-delivery serves app hosting and identity-api serves identity/auth-domain routes; the admin-api document describes both.
 # notification-api serves campaign email (in admin-api.openapi.yaml) and app notifications (in notification-api.openapi.yaml).
@@ -62,6 +64,7 @@ OPENAPI: dict[str, tuple[str, ...]] = {
     "files-api": ("files-api.openapi.yaml",),
     "processing-api": ("processing-api.openapi.yaml",),
     "project-secrets": ("project-secrets.openapi.yaml",),
+    "workflow-api": ("workflow-api.openapi.yaml",),
 }
 # Every published description, for the generated clients.
 DESCRIPTIONS = (
@@ -77,6 +80,7 @@ DESCRIPTIONS = (
     "project-secrets",
     "schema-registry",
     "support-api",
+    "workflow-api",
 )
 OPERATIONS = "api-operations.json"
 INFRASTRUCTURE = re.compile(r"^/(debug|internal|metrics|health|healthz|readyz|ready)(/|$)")
@@ -192,6 +196,17 @@ def fetch(source: str, name: str) -> bytes:
         return response.read()
 
 
+def fetch_description(source: str, service: str, listed: set[str]) -> bytes | None:
+    """A service's description, or None before Custd publishes the service. One whose operations are listed must have it."""
+    try:
+        return fetch(source, f"{service}.openapi.yaml")
+    except urllib.error.URLError as error:
+        missing = isinstance(error.reason, FileNotFoundError) or getattr(error, "code", None) == 404
+        if missing and service not in listed:
+            return None
+        raise
+
+
 def openapi_operations(documents: dict[str, dict]) -> tuple[dict, dict]:
     """Maps (service, METHOD, path) to the OpenAPI operation, and the schemas by service."""
     operations, schemas = {}, {}
@@ -294,9 +309,14 @@ def main() -> None:
     source = args.source.rstrip("/")
     if "://" not in source:
         source = Path(source).resolve().as_uri()
-    inputs = {name: fetch(source, name) for name in (OPERATIONS, *(f"{s}.openapi.yaml" for s in DESCRIPTIONS))}
+    inputs = {OPERATIONS: fetch(source, OPERATIONS)}
     catalogue = json.loads(inputs[OPERATIONS].decode("utf-8"))
-    documents = {name: yaml.safe_load(data.decode("utf-8")) for name, data in inputs.items() if name != OPERATIONS}
+    listed = {op["service"] for op in catalogue["operations"]}
+    documents = {f"{s}.openapi.yaml": {"paths": {}} for s in DESCRIPTIONS}
+    for service in DESCRIPTIONS:
+        if data := fetch_description(source, service, listed):
+            inputs[f"{service}.openapi.yaml"] = data
+            documents[f"{service}.openapi.yaml"] = yaml.safe_load(data.decode("utf-8"))
     by_route, schemas = openapi_operations(documents)
 
     examples_dir = OUT / "examples"

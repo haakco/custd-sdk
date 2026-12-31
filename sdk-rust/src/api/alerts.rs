@@ -23,15 +23,15 @@ pub struct ActiveAlertList {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActiveAlert {
+    pub series_fingerprint: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub labels: BTreeMap<String, String>,
+    pub state: ActiveAlertState,
     pub rule_uuid: String,
     pub rule_name: String,
     pub severity: AlertSeverity,
     pub source_type: AlertSourceType,
     pub condition_type: AlertConditionType,
-    pub series_fingerprint: String,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub labels: BTreeMap<String, String>,
-    pub state: ActiveAlertState,
     pub last_evaluated_at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub firing_since: Option<String>,
@@ -142,9 +142,9 @@ pub struct AlertEvent {
     pub series_fingerprint: String,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub labels: BTreeMap<String, String>,
+    pub occurred_at: String,
     pub from_state: AlertState,
     pub to_state: AlertState,
-    pub occurred_at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub baseline_value: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -409,10 +409,10 @@ pub struct AlertDryRunSeries {
     pub series_fingerprint: String,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub labels: BTreeMap<String, String>,
-    pub has_data: bool,
-    pub insufficient_baseline: bool,
     pub violated: bool,
     pub would_state: AlertState,
+    pub has_data: bool,
+    pub insufficient_baseline: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub baseline_value: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

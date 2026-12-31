@@ -1,8 +1,7 @@
 //! What calls send beyond a method and path: request bodies, idempotency keys, raw uploads, the
 //! mobile error key, and credentials that stay out of debug output.
 
-mod support;
-
+use crate::support::{FakeServer, Received, answer};
 use custd_sdk::{
     AnalyticsQuerySource, AnalyticsResultSource, AppDeployCredential,
     AppHostingDatabaseExportRequest, AppHostingEnvironment, CampaignRunScheduleRequest,
@@ -17,7 +16,6 @@ use custd_sdk::{
     UpdateAuthProjectOrganisationRequest, capture_mobile_error,
 };
 use serde_json::{Value, json};
-use support::{FakeServer, Received, answer};
 
 const PAGE: &str = r#"{"count":0,"data":null,"hasMore":false,"source":"postgres_raw"}"#;
 

@@ -1,7 +1,6 @@
 //! Replays contract-fixtures/app-realtime.json through the app realtime server calls.
 
-mod support;
-
+use crate::support::{Answer, FakeServer, answer};
 use custd_sdk::{
     APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT, AppRealtimeChange, AppRealtimeGrantRequest,
     AppRealtimePublishBatch, AppRealtimeState, CustdClient, Error,
@@ -11,7 +10,6 @@ use std::net::TcpListener;
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
-use support::{Answer, FakeServer, answer};
 
 fn fixture(key: &str) -> String {
     let contents = include_str!("../../contract-fixtures/app-realtime.json");

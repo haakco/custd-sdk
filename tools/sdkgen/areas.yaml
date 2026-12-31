@@ -38,6 +38,7 @@ secrets:
   admin-api:AppHostingGitHubConnect: [installUrl, authorizeUrl]
   admin-api:AppHostingSecretValue: [value]
   admin-api:AppHostingDatabaseExportDownload: [url]
+  admin-api:AppHostingSiteCopyAccessCredential: [token]
   admin-api:CRMConnectorRequest: [credential]
   admin-api:HostingConnectionSetRequest: [token]
   admin-api:MobileErrorKeyCreateResponse: [mobileKey]
@@ -73,6 +74,7 @@ secrets:
   notification-api:SigningSecretResponse: [signingSecret, previousSigningSecret]
   notification-api:UpdateWebhookResponse: [signingSecret]
   project-secrets:PutSecretRequest: [value]
+  workflow-api:SigningSecretResponse: [signingSecret, previousSigningSecret]
 
 # An operation belongs to the area with the longest matching path. `title` documents the client class.
 areas:
@@ -769,6 +771,14 @@ areas:
     service: project-secrets
     title: Secrets of a project environment and what uses them. A value is never returned.
     paths: [/api/v1/project-secrets]
+  workflows:
+    service: workflow-api
+    title: "Durable workflows: Custd calls your app for each step, saves the answer and decides what comes next."
+    paths: [/api/v1/workflows]
+  reviews:
+    service: workflow-api
+    title: "App reviews: your app asks for a decision, and a person or a program decides with a reason."
+    paths: [/api/v1/reviews]
   schemas:
     service: schema-registry
     title: Event schemas.

@@ -1468,6 +1468,571 @@ pub struct AppHostingServerResources {
     pub memory_limit_mib: Option<i64>,
 }
 
+/// App hosting site copy.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopy {
+    pub uuid: String,
+    /// Only moves forward.
+    pub state: AppHostingSiteCopyState,
+    pub created_at: String,
+    /// When Custd deletes the copy by itself. It cannot be moved.
+    pub expires_at: String,
+    /// The private https address, only while the copy is ready.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deleted_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<AppHostingSiteCopyReason>,
+}
+
+/// App hosting site copy access credential.
+#[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopyAccessCredential {
+    /// HTTP request header name carrying the token (X-Custd-Copy-Credential).
+    pub header: String,
+    /// Short-lived RS256 JWT verified by the copy gateway's OIDC JWKS.
+    pub token: String,
+    /// When the issued token expires.
+    pub expires_at: String,
+    /// The isolated copy's private https origin.
+    pub address: String,
+}
+
+impl fmt::Debug for AppHostingSiteCopyAccessCredential {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AppHostingSiteCopyAccessCredential")
+            .field("header", &self.header)
+            .field("token", &"<redacted>")
+            .field("expires_at", &self.expires_at)
+            .field("address", &self.address)
+            .finish()
+    }
+}
+
+/// App hosting site copy captured mail message.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AppHostingSiteCopyCapturedMailMessage {
+    pub id: String,
+    pub from: String,
+    pub subject: String,
+    pub text: String,
+    /// Untrusted HTML produced by the site; never render unsanitized.
+    pub html: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub to: Vec<String>,
+    pub truncated: bool,
+}
+
+/// App hosting site copy captured mail page.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AppHostingSiteCopyCapturedMailPage {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub messages: Vec<AppHostingSiteCopyCapturedMailSummary>,
+    pub total: i64,
+}
+
+/// App hosting site copy captured mail summary.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopyCapturedMailSummary {
+    pub id: String,
+    pub from: String,
+    pub subject: String,
+    pub captured_at: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub to: Vec<String>,
+    pub size_bytes: i64,
+    pub attachments: i64,
+}
+
+/// App hosting site copy check pages request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopyCheckPagesRequest {
+    /// At most 200 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checkout_path: Option<String>,
+    /// Subset of home, sign_in, admin, checkout. Defaults to all four.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub pages: Vec<String>,
+}
+
+/// App hosting site copy confirm import request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopyConfirmImportRequest {
+    /// At most 16 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub php_version: Option<String>,
+}
+
+/// App hosting site copy file input.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopyFileInput {
+    /// Current SHA-256 hex digest, or null when the file must not exist yet.
+    #[serde(default)]
+    pub expected_sha256: Option<String>,
+    /// 1 to 1024 characters.
+    pub path: String,
+    pub content_base64: String,
+}
+
+/// App hosting site copy file replacement.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopyFileReplacement {
+    pub uuid: String,
+    pub state: AppHostingSiteCopyFileReplacementState,
+    pub started_at: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub files: Vec<AppHostingSiteCopyFileResult>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<String>,
+}
+
+/// App hosting site copy file replacement state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingSiteCopyFileReplacementState {
+    #[serde(rename = "running")]
+    Running,
+    #[serde(rename = "passed")]
+    Passed,
+    #[serde(rename = "failed")]
+    Failed,
+    #[serde(rename = "unavailable")]
+    Unavailable,
+}
+
+impl AppHostingSiteCopyFileReplacementState {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Running => "running",
+            Self::Passed => "passed",
+            Self::Failed => "failed",
+            Self::Unavailable => "unavailable",
+        }
+    }
+}
+
+/// App hosting site copy file result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppHostingSiteCopyFileResult {
+    pub path: String,
+    pub outcome: AppHostingSiteCopyFileResultOutcome,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
+}
+
+/// App hosting site copy file result outcome.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingSiteCopyFileResultOutcome {
+    #[serde(rename = "replaced")]
+    Replaced,
+    #[serde(rename = "unchanged")]
+    Unchanged,
+    #[serde(rename = "not_applied")]
+    NotApplied,
+    #[serde(rename = "conflict")]
+    Conflict,
+    #[serde(rename = "missing")]
+    Missing,
+    #[serde(rename = "unsafe_path")]
+    UnsafePath,
+    #[serde(rename = "write_failed")]
+    WriteFailed,
+}
+
+impl AppHostingSiteCopyFileResultOutcome {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Replaced => "replaced",
+            Self::Unchanged => "unchanged",
+            Self::NotApplied => "not_applied",
+            Self::Conflict => "conflict",
+            Self::Missing => "missing",
+            Self::UnsafePath => "unsafe_path",
+            Self::WriteFailed => "write_failed",
+        }
+    }
+}
+
+/// App hosting site copy import.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopyImport {
+    pub uuid: String,
+    pub status: AppHostingSiteCopyImportStatus,
+    pub input_location: String,
+    pub settings: AppHostingSiteCopyImportSettings,
+    pub expires_at: String,
+    pub restartable: bool,
+    pub staging_retryable: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archive_sha256: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub awaiting_files: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bundle_bytes: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub consumed_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub database_bytes: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detected: Option<AppHostingSiteCopyImportDetection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failed_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_count: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_tree_sha256: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub omissions: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovery_uuid: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restartable_until: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub staged_at: Option<String>,
+}
+
+/// App hosting site copy import detection.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopyImportDetection {
+    pub wordpress_root: String,
+    pub table_prefix: String,
+    pub prefix_source: String,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub complete_prefixes: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+}
+
+/// App hosting site copy import discard.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AppHostingSiteCopyImportDiscard {
+    pub message: String,
+}
+
+/// App hosting site copy import settings.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopyImportSettings {
+    pub check_old_links: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub old_address: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table_prefix: Option<String>,
+}
+
+/// App hosting site copy import status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingSiteCopyImportStatus {
+    #[serde(rename = "uploading")]
+    Uploading,
+    #[serde(rename = "received")]
+    Received,
+    #[serde(rename = "staged")]
+    Staged,
+    #[serde(rename = "failed")]
+    Failed,
+    #[serde(rename = "consumed")]
+    Consumed,
+}
+
+impl AppHostingSiteCopyImportStatus {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Uploading => "uploading",
+            Self::Received => "received",
+            Self::Staged => "staged",
+            Self::Failed => "failed",
+            Self::Consumed => "consumed",
+        }
+    }
+}
+
+/// App hosting site copy import upload file.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AppHostingSiteCopyImportUploadFile {
+    /// 1 to 255 characters.
+    pub name: String,
+    /// At least 1.
+    pub bytes: i64,
+}
+
+/// App hosting site copy list.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopyList {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub site_copies: Vec<AppHostingSiteCopy>,
+    /// How many copies the company may hold at once, over all its environments.
+    pub limit: i64,
+}
+
+/// App hosting site copy open import request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AppHostingSiteCopyOpenImportRequest {
+    /// At least 1 item.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub files: Vec<AppHostingSiteCopyImportUploadFile>,
+}
+
+/// App hosting site copy page check.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopyPageCheck {
+    pub uuid: String,
+    pub state: AppHostingSiteCopyPageCheckState,
+    pub started_at: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub pages: Vec<AppHostingSiteCopyPageResult>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<String>,
+}
+
+/// App hosting site copy page check state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingSiteCopyPageCheckState {
+    #[serde(rename = "running")]
+    Running,
+    #[serde(rename = "passed")]
+    Passed,
+    #[serde(rename = "failed")]
+    Failed,
+    #[serde(rename = "unavailable")]
+    Unavailable,
+}
+
+impl AppHostingSiteCopyPageCheckState {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Running => "running",
+            Self::Passed => "passed",
+            Self::Failed => "failed",
+            Self::Unavailable => "unavailable",
+        }
+    }
+}
+
+/// App hosting site copy page result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopyPageResult {
+    pub page: AppHostingSiteCopyPageResultPage,
+    pub outcome: AppHostingSiteCopyPageResultOutcome,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_milliseconds: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status_code: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+}
+
+/// App hosting site copy page result outcome.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingSiteCopyPageResultOutcome {
+    #[serde(rename = "ok")]
+    Ok,
+    #[serde(rename = "error_shown")]
+    ErrorShown,
+    #[serde(rename = "http_error")]
+    HttpError,
+    #[serde(rename = "redirected_away")]
+    RedirectedAway,
+    #[serde(rename = "sign_in_refused")]
+    SignInRefused,
+    #[serde(rename = "no_answer")]
+    NoAnswer,
+}
+
+impl AppHostingSiteCopyPageResultOutcome {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Ok => "ok",
+            Self::ErrorShown => "error_shown",
+            Self::HttpError => "http_error",
+            Self::RedirectedAway => "redirected_away",
+            Self::SignInRefused => "sign_in_refused",
+            Self::NoAnswer => "no_answer",
+        }
+    }
+}
+
+/// App hosting site copy page result page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingSiteCopyPageResultPage {
+    #[serde(rename = "home")]
+    Home,
+    #[serde(rename = "sign_in")]
+    SignIn,
+    #[serde(rename = "admin")]
+    Admin,
+    #[serde(rename = "checkout")]
+    Checkout,
+}
+
+impl AppHostingSiteCopyPageResultPage {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Home => "home",
+            Self::SignIn => "sign_in",
+            Self::Admin => "admin",
+            Self::Checkout => "checkout",
+        }
+    }
+}
+
+/// App hosting site copy reason.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingSiteCopyReason {
+    #[serde(rename = "requested")]
+    Requested,
+    #[serde(rename = "expired")]
+    Expired,
+    #[serde(rename = "isolation_unavailable")]
+    IsolationUnavailable,
+    #[serde(rename = "hosting_refused")]
+    HostingRefused,
+    #[serde(rename = "environment_missing")]
+    EnvironmentMissing,
+}
+
+impl AppHostingSiteCopyReason {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Requested => "requested",
+            Self::Expired => "expired",
+            Self::IsolationUnavailable => "isolation_unavailable",
+            Self::HostingRefused => "hosting_refused",
+            Self::EnvironmentMissing => "environment_missing",
+        }
+    }
+}
+
+/// App hosting site copy recovery.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopyRecovery {
+    pub uuid: String,
+    pub workload_uuid: String,
+    pub workload_name: String,
+    pub action: String,
+    pub status: String,
+    pub phase: String,
+    pub is_open: bool,
+    pub is_running: bool,
+    pub holds_writers: bool,
+    pub can_cancel: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cancelled_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completed_at: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub completed_steps: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confirmed_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requested_at: Option<String>,
+}
+
+/// App hosting site copy replace files request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AppHostingSiteCopyReplaceFilesRequest {
+    /// 1 to 50 items.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub files: Vec<AppHostingSiteCopyFileInput>,
+}
+
+/// App hosting site copy request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopyRequest {
+    /// How long the copy lives.
+    /// 15 to 1440. Default 240.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_in_minutes: Option<i64>,
+}
+
+/// Only moves forward.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingSiteCopyState {
+    #[serde(rename = "creating")]
+    Creating,
+    #[serde(rename = "protecting")]
+    Protecting,
+    #[serde(rename = "ready")]
+    Ready,
+    #[serde(rename = "deleting")]
+    Deleting,
+    #[serde(rename = "deleted")]
+    Deleted,
+}
+
+impl AppHostingSiteCopyState {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Creating => "creating",
+            Self::Protecting => "protecting",
+            Self::Ready => "ready",
+            Self::Deleting => "deleting",
+            Self::Deleted => "deleted",
+        }
+    }
+}
+
+/// App hosting site copy update import settings request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSiteCopyUpdateImportSettingsRequest {
+    #[serde(default)]
+    pub table_prefix: Option<String>,
+    #[serde(default)]
+    pub old_address: Option<String>,
+    pub check_old_links: bool,
+}
+
 /// App hosting status.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -2421,6 +2986,339 @@ impl CustdClient {
             NO_BODY,
         )
         .map(|_: IgnoredAny| ())
+    }
+
+    /// Create a temporary site copy.
+    pub fn create_app_hosting_site_copy(
+        &self,
+        env: &AppHostingEnvironment,
+        request: &AppHostingSiteCopyRequest,
+    ) -> Result<AppHostingSiteCopy> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// List temporary site copies.
+    pub fn app_hosting_site_copies(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingSiteCopyList> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Read a temporary site copy.
+    pub fn app_hosting_site_copy(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+    ) -> Result<AppHostingSiteCopy> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Delete a temporary site copy.
+    pub fn delete_app_hosting_site_copy(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+    ) -> Result<AppHostingSiteCopy> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+    }
+
+    /// Issue a short-lived access credential for a temporary site copy.
+    pub fn issue_app_hosting_site_copy_access_credential(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+    ) -> Result<AppHostingSiteCopyAccessCredential> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}/access-credential",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?
+        );
+        self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// List captured email messages from a temporary site copy.
+    pub fn list_app_hosting_site_copy_captured_mail(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+        search: Option<&str>,
+        limit: Option<i64>,
+    ) -> Result<AppHostingSiteCopyCapturedMailPage> {
+        let path = api_path(
+            format!(
+                "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}/captured-mail",
+                path_value(&env.company_slug)?,
+                path_value(&env.project_environment_uuid)?,
+                path_value(site_copy_uuid)?
+            ),
+            &[
+                ("search", search.map(str::to_owned)),
+                ("limit", limit.map(|v| v.to_string())),
+            ],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Read one captured email message from a temporary site copy.
+    pub fn get_app_hosting_site_copy_captured_mail(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+        message_id: &str,
+    ) -> Result<AppHostingSiteCopyCapturedMailMessage> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}/captured-mail/{}",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?,
+            path_value(message_id)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Replace named files atomically in a temporary site copy.
+    pub fn replace_app_hosting_site_copy_files(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+        request: &AppHostingSiteCopyReplaceFilesRequest,
+    ) -> Result<AppHostingSiteCopyFileReplacement> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}/file-replacements",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Read a temporary site copy file-replacement task.
+    pub fn get_app_hosting_site_copy_file_replacement(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+        task_uuid: &str,
+    ) -> Result<AppHostingSiteCopyFileReplacement> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}/file-replacements/{}",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?,
+            path_value(task_uuid)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Open a WordPress import upload on a temporary site copy.
+    pub fn open_app_hosting_site_copy_import(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+        request: &AppHostingSiteCopyOpenImportRequest,
+    ) -> Result<AppHostingSiteCopyImport> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}/imports",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Read a temporary site copy import.
+    pub fn get_app_hosting_site_copy_import(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+        import_uuid: &str,
+    ) -> Result<AppHostingSiteCopyImport> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}/imports/{}",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?,
+            path_value(import_uuid)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Discard an unconfirmed site copy import.
+    pub fn discard_app_hosting_site_copy_import(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+        import_uuid: &str,
+    ) -> Result<AppHostingSiteCopyImportDiscard> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}/imports/{}",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?,
+            path_value(import_uuid)?
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+    }
+
+    /// Confirm and start restoring a staged site copy import.
+    pub fn confirm_app_hosting_site_copy_import(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+        import_uuid: &str,
+        request: &AppHostingSiteCopyConfirmImportRequest,
+    ) -> Result<AppHostingSiteCopyRecovery> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}/imports/{}/confirm",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?,
+            path_value(import_uuid)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Retry staging a temporary site copy import.
+    pub fn retry_app_hosting_site_copy_import_staging(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+        import_uuid: &str,
+    ) -> Result<AppHostingSiteCopyImport> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}/imports/{}/retry-staging",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?,
+            path_value(import_uuid)?
+        );
+        self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// Update settings on a staged site copy import.
+    pub fn update_app_hosting_site_copy_import_settings(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+        import_uuid: &str,
+        request: &AppHostingSiteCopyUpdateImportSettingsRequest,
+    ) -> Result<AppHostingSiteCopyImport> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}/imports/{}/settings",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?,
+            path_value(import_uuid)?
+        );
+        self.call(Method::Put, &path, Some(request))
+    }
+
+    /// Check named pages from inside a temporary site copy.
+    pub fn check_app_hosting_site_copy_pages(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+        request: &AppHostingSiteCopyCheckPagesRequest,
+    ) -> Result<AppHostingSiteCopyPageCheck> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}/page-checks",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Read a temporary site copy page-check task.
+    pub fn get_app_hosting_site_copy_page_check(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+        task_uuid: &str,
+    ) -> Result<AppHostingSiteCopyPageCheck> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}/page-checks/{}",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?,
+            path_value(task_uuid)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Read a temporary site copy recovery.
+    pub fn get_app_hosting_site_copy_recovery(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+        recovery_uuid: &str,
+    ) -> Result<AppHostingSiteCopyRecovery> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}/recoveries/{}",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?,
+            path_value(recovery_uuid)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Cancel a temporary site copy recovery.
+    pub fn cancel_app_hosting_site_copy_recovery(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+        recovery_uuid: &str,
+    ) -> Result<AppHostingSiteCopyRecovery> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}/recoveries/{}/cancel",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?,
+            path_value(recovery_uuid)?
+        );
+        self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// Retry a temporary site copy recovery.
+    pub fn retry_app_hosting_site_copy_recovery(
+        &self,
+        env: &AppHostingEnvironment,
+        site_copy_uuid: &str,
+        recovery_uuid: &str,
+    ) -> Result<AppHostingSiteCopyRecovery> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/site-copies/{}/recoveries/{}/retry",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(site_copy_uuid)?,
+            path_value(recovery_uuid)?
+        );
+        self.call(Method::Post, &path, NO_BODY)
     }
 
     /// Read the app's status.

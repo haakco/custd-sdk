@@ -12,7 +12,7 @@ pub fn read_hosted_app_discovery(app_origin: &str) -> Result<HostedAppDiscovery>
     read_with(&UreqTransport::new(), app_origin)
 }
 
-fn read_with(transport: &dyn Transport, app_origin: &str) -> Result<HostedAppDiscovery> {
+pub(crate) fn read_with(transport: &dyn Transport, app_origin: &str) -> Result<HostedAppDiscovery> {
     let url = format!(
         "{}{HOSTED_APP_DISCOVERY_PATH}",
         trim_base_url(app_origin.to_owned())

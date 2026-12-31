@@ -60,10 +60,27 @@ impl BrowserLogin {
         timeout: Duration,
         announce: impl FnOnce(&str),
     ) -> Result<DeviceToken> {
-        let (mut authorization, token) = self.endpoints()?;
+        let _ = self.endpoints()?;
         let callback = self.callback()?;
         let port = callback.port().ok_or_else(callback_config_error)?;
         let listeners = bind_loopback_listeners(port)?;
+        self.run_with_listeners(transport, listeners, timeout, announce)
+    }
+
+    pub(crate) fn run_with_listeners(
+        &self,
+        transport: &dyn Transport,
+        listeners: Vec<TcpListener>,
+        timeout: Duration,
+        announce: impl FnOnce(&str),
+    ) -> Result<DeviceToken> {
+        let (mut authorization, token) = self.endpoints()?;
+        let callback = self.callback()?;
+        for listener in &listeners {
+            listener.set_nonblocking(true).map_err(|_| {
+                Error::Transport("cannot configure the OAuth callback listener".into())
+            })?;
+        }
         let verifier = random_value()?;
         let state = random_value()?;
         let challenge =
@@ -181,16 +198,20 @@ fn random_value() -> Result<String> {
     Ok(URL_SAFE_NO_PAD.encode(bytes))
 }
 
-fn bind_loopback_listeners(port: u16) -> Result<Vec<TcpListener>> {
+pub(crate) fn bind_loopback_listeners(port: u16) -> Result<Vec<TcpListener>> {
     let ipv4 = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).map_err(|_| {
         Error::Transport("cannot listen on the configured OAuth callback port".into())
     })?;
+    let bound_port = ipv4
+        .local_addr()
+        .map_err(|error| Error::Transport(format!("loopback address: {error}")))?
+        .port();
     ipv4.set_nonblocking(true)
         .map_err(|_| Error::Transport("cannot configure the OAuth callback listener".into()))?;
     let mut listeners = vec![ipv4];
     // Also listen on IPv6 loopback when available so browsers resolving `localhost` to `::1`
     // connect immediately without waiting for Happy Eyeballs fallback.
-    if let Ok(ipv6) = TcpListener::bind((Ipv6Addr::LOCALHOST, port))
+    if let Ok(ipv6) = TcpListener::bind((Ipv6Addr::LOCALHOST, bound_port))
         && ipv6.set_nonblocking(true).is_ok()
     {
         listeners.push(ipv6);

@@ -1,13 +1,11 @@
 //! Replays contract-fixtures/domain-releases.json through the staff domain release calls.
 
-mod support;
-
+use crate::support::{Answer, FakeServer, answer};
 use custd_sdk::{
     CustdClient, DOMAIN_HOLDING_IN_USE_MAIL_ROUTES_HERE, DOMAIN_HOLDING_STATE_RELEASED,
     DOMAIN_HOLDING_SURFACE_APP, DOMAIN_IN_USE_CODE, DomainReleaseRequest, Error,
 };
 use serde_json::{Value, json};
-use support::{Answer, FakeServer, answer};
 
 fn fixture(key: &str) -> String {
     let contents = include_str!("../../contract-fixtures/domain-releases.json");

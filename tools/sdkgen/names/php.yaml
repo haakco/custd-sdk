@@ -152,6 +152,8 @@ clients:
   accounting: {client: Accounting\Client, file: Accounting/ClientOperations, namespace: Accounting}
   alerts: {client: Alerts\Client, file: Alerts/ClientOperations, namespace: Alerts}
   project_secrets: {client: ProjectSecrets\Client, file: ProjectSecrets/ClientOperations, namespace: ProjectSecrets}
+  workflows: {client: Workflows\Client, file: Workflows/ClientOperations, namespace: Workflows}
+  reviews: {client: Reviews\Client, file: Reviews/ClientOperations, namespace: Reviews}
   schemas: {client: Schemas\Client, file: Schemas/ClientOperations, namespace: Schemas}
   parsers: {client: Parsers\Client, file: Parsers/ClientOperations, namespace: Parsers}
 
@@ -375,6 +377,26 @@ operations:
   requestAppHostingDatabaseExport: {method: requestDatabaseExport, flatten: true, check: {assertSource: [sourceId]}}
   listAppHostingDatabaseExports: {method: databaseExports}
   downloadAppHostingDatabaseExport: {method: downloadDatabaseExport}
+  createAppHostingSiteCopy: {method: createSiteCopy}
+  listAppHostingSiteCopies: {method: siteCopies}
+  getAppHostingSiteCopy: {method: siteCopy}
+  deleteAppHostingSiteCopy: {method: deleteSiteCopy}
+  issueAppHostingSiteCopyAccessCredential: {method: issueSiteCopyAccessCredential}
+  listAppHostingSiteCopyCapturedMail: {method: siteCopyCapturedMail}
+  getAppHostingSiteCopyCapturedMail: {method: siteCopyCapturedMailMessage}
+  replaceAppHostingSiteCopyFiles: {method: replaceSiteCopyFiles}
+  getAppHostingSiteCopyFileReplacement: {method: siteCopyFileReplacement}
+  openAppHostingSiteCopyImport: {method: openSiteCopyImport}
+  getAppHostingSiteCopyImport: {method: siteCopyImport}
+  discardAppHostingSiteCopyImport: {method: discardSiteCopyImport}
+  updateAppHostingSiteCopyImportSettings: {method: updateSiteCopyImportSettings}
+  retryAppHostingSiteCopyImportStaging: {method: retrySiteCopyImportStaging}
+  confirmAppHostingSiteCopyImport: {method: confirmSiteCopyImport}
+  getAppHostingSiteCopyRecovery: {method: siteCopyRecovery}
+  retryAppHostingSiteCopyRecovery: {method: retrySiteCopyRecovery}
+  cancelAppHostingSiteCopyRecovery: {method: cancelSiteCopyRecovery}
+  checkAppHostingSiteCopyPages: {method: checkSiteCopyPages}
+  getAppHostingSiteCopyPageCheck: {method: siteCopyPageCheck}
   requestAppHostingDatabaseRestore: {method: requestDatabaseRestore}
   getAppHostingDatabaseRestore: {method: databaseRestore}
   ensureAppHostingOrgDatabase: {method: ensureOrgDatabase, flatten: true}
@@ -1021,6 +1043,13 @@ types:
   accounting-api:ListReceivableMatchesResult: Accounting\ReceivableMatchResult
   accounting-api:BankLineDetailState: Accounting\BankLineState
   accounting-api:BankStatementPreviewFormat: Accounting\BankStatementFormat
+  workflow-api:RunDetailStatus: Workflows\RunStatus
+  workflow-api:StepRunKind: Workflows\StepKind
+  workflow-api:ListWorkflowRunsStatus: Workflows\RunStatus
+  workflow-api:ListCompanyWorkflowRunsStatus: Workflows\RunStatus
+  workflow-api:ReviewDetailStatus: Reviews\ReviewStatus
+  workflow-api:ListReviewsStatus: Reviews\ReviewStatus
+  workflow-api:ListCompanyReviewsStatus: Reviews\ReviewStatus
   alerts-api:ActiveAlertListResponse: Alerts\ActiveAlertList
   alerts-api:ActiveAlertResponse: Alerts\ActiveAlert
   alerts-api:ActiveAlertResponseConditionType: Alerts\AlertConditionType
@@ -1186,6 +1215,37 @@ types:
   admin-api:AppHostingDatabaseExport: AppHosting\DatabaseExport
   admin-api:AppHostingDatabaseExportDownload: AppHosting\DatabaseExportDownload
   admin-api:AppHostingDatabaseExportList: AppHosting\DatabaseExportList
+  admin-api:AppHostingSiteCopy: AppHosting\SiteCopy
+  admin-api:AppHostingSiteCopyAccessCredential: AppHosting\SiteCopyAccessCredential
+  admin-api:AppHostingSiteCopyCapturedMailMessage: AppHosting\SiteCopyCapturedMailMessage
+  admin-api:AppHostingSiteCopyCapturedMailPage: AppHosting\SiteCopyCapturedMailPage
+  admin-api:AppHostingSiteCopyCapturedMailSummary: AppHosting\SiteCopyCapturedMailSummary
+  admin-api:AppHostingSiteCopyCheckPagesRequest: AppHosting\SiteCopyCheckPagesRequest
+  admin-api:AppHostingSiteCopyConfirmImportRequest: AppHosting\SiteCopyConfirmImportRequest
+  admin-api:AppHostingSiteCopyFileInput: AppHosting\SiteCopyFileInput
+  admin-api:AppHostingSiteCopyFileReplacement: AppHosting\SiteCopyFileReplacement
+  admin-api:AppHostingSiteCopyFileReplacementState: AppHosting\SiteCopyFileReplacementState
+  admin-api:AppHostingSiteCopyFileResult: AppHosting\SiteCopyFileResult
+  admin-api:AppHostingSiteCopyFileResultOutcome: AppHosting\SiteCopyFileResultOutcome
+  admin-api:AppHostingSiteCopyImport: AppHosting\SiteCopyImport
+  admin-api:AppHostingSiteCopyImportStatus: AppHosting\SiteCopyImportStatus
+  admin-api:AppHostingSiteCopyImportDetection: AppHosting\SiteCopyImportDetection
+  admin-api:AppHostingSiteCopyImportDiscard: AppHosting\SiteCopyImportDiscard
+  admin-api:AppHostingSiteCopyImportSettings: AppHosting\SiteCopyImportSettings
+  admin-api:AppHostingSiteCopyImportUploadFile: AppHosting\SiteCopyImportUploadFile
+  admin-api:AppHostingSiteCopyList: AppHosting\SiteCopyList
+  admin-api:AppHostingSiteCopyOpenImportRequest: AppHosting\SiteCopyOpenImportRequest
+  admin-api:AppHostingSiteCopyPageCheck: AppHosting\SiteCopyPageCheck
+  admin-api:AppHostingSiteCopyPageCheckState: AppHosting\SiteCopyPageCheckState
+  admin-api:AppHostingSiteCopyPageResult: AppHosting\SiteCopyPageResult
+  admin-api:AppHostingSiteCopyPageResultOutcome: AppHosting\SiteCopyPageResultOutcome
+  admin-api:AppHostingSiteCopyPageResultPage: AppHosting\SiteCopyPageResultPage
+  admin-api:AppHostingSiteCopyReason: AppHosting\SiteCopyReason
+  admin-api:AppHostingSiteCopyRecovery: AppHosting\SiteCopyRecovery
+  admin-api:AppHostingSiteCopyReplaceFilesRequest: AppHosting\SiteCopyReplaceFilesRequest
+  admin-api:AppHostingSiteCopyRequest: AppHosting\SiteCopyRequest
+  admin-api:AppHostingSiteCopyState: AppHosting\SiteCopyState
+  admin-api:AppHostingSiteCopyUpdateImportSettingsRequest: AppHosting\SiteCopyUpdateImportSettingsRequest
   admin-api:AppHostingDatabaseRestore: AppHosting\DatabaseRestore
   admin-api:AppHostingDatabaseRestoreRequest: {name: AppHosting\DatabaseRestoreRequest, uses: [AppHosting\DatabaseRestoreRequestHelpers], check: assertValid}
   admin-api:AppHostingDatabaseStatus: AppHosting\DatabaseStatus
@@ -2504,3 +2564,6 @@ handwritten:
   downloadFileByGrant: Reads the file and its name from the bytes and headers of the answer.
   exportOrganisationFiles: Reads the archive and its name from the bytes and headers of the answer.
   exportProcessingCSV: Returns raw text/csv bytes (OpenAPI currently describes base64 JSON string).
+  exportWorkflowData: Returns the file as text, one JSON object a line.
+  exportReviews: Returns the file as text, one JSON object a line.
+  uploadAppHostingSiteCopyImportFile: Sends the bytes of a file, which every SDK does by hand.

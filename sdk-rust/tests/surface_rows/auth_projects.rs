@@ -12,7 +12,7 @@ use custd_sdk::{
 use serde_json::{Value, json};
 
 use super::{body, round_trip, round_trip_filling};
-use crate::{Row, row};
+use crate::surface_conformance::{Row, row};
 
 /// An answer without a display name or its source reads them as empty.
 fn status(value: &Value) -> Result<(), serde_json::Error> {

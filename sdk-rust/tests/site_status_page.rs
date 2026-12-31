@@ -1,11 +1,9 @@
-mod support;
-
+use crate::support::{FakeServer, answer};
 use custd_sdk::{
     CustdClient, SiteStatusComponentStatus, SiteStatusDraft, SiteStatusPage, SiteStatusSettings,
     SiteStatusUpdateRequest,
 };
 use serde_json::Value;
-use support::{FakeServer, answer};
 
 const FIXTURE: &str = include_str!("../../contract-fixtures/site-status-page.json");
 const BASE: &str = "/api/v1/site-domains/d%2F1/status-page";

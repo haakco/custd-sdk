@@ -11,7 +11,7 @@ use custd_sdk::{
 };
 
 use super::{body, empty_object, round_trip};
-use crate::{Row, bodiless, row};
+use crate::surface_conformance::{Row, bodiless, row};
 
 pub fn rows() -> Vec<Row> {
     vec![
