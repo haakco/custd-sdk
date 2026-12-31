@@ -55,6 +55,7 @@ export * from "./app-account-calls.js";
 export * from "./app-files-calls.js";
 export * from "./app-hosting-calls.js";
 export * from "./app-notifications.js";
+export * from "./dashboards.js";
 export * from "./ingest-operations-calls.js";
 export * from "./ingest-types.js";
 export * from "./measurement-calls.js";

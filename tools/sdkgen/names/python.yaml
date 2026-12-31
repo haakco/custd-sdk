@@ -144,6 +144,8 @@ clients:
   app_processing: {client: AuthProjectCalls, file: admin_auth_project_calls, body: request, options: true}
   accounting: {client: AccountingClient, file: accounting, body: request}
   alerts: {client: AlertsClient, file: alerts, body: request}
+  dashboards: {client: DashboardsClient, file: dashboards, body: request}
+  shared_dashboards: {client: SharedDashboardsFunctions, file: shared_dashboards, functions: true, body: request}
   project_secrets: {client: ProjectSecretsClient, file: project_secrets, body: request}
   workflows: {client: WorkflowCalls, file: workflow_calls, body: request}
   reviews: {client: ReviewCalls, file: review_calls, body: request}
@@ -315,6 +317,8 @@ operations:
   listAuthDirectories: {method: list_directories}
   actOnAuthDirectory: {method: act_on_directory}
   getAuthDomainMonitoringInventory: {method: read_auth_domain_monitoring_inventory, args: [monitoring_key=X-Custd-Auth-Domain-Monitoring-Key]}
+  getSharedDashboard: {method: read_shared_dashboard, args: [share_token=X-Dashboard-Share-Token]}
+  querySharedDashboardPanel: {method: query_shared_dashboard_panel, args: [share_token=X-Dashboard-Share-Token, panel_uuid=panelUuid, request=body]}
   listCompanyDomains: {method: list}
   createCompanyDomain: {method: add}
   deleteCompanyDomain: {method: remove}
@@ -1867,6 +1871,35 @@ types:
   alerts-api:UpdateRuleRequestConditionType: AlertConditionType
   alerts-api:UpdateRuleRequestSeverity: AlertSeverity
   alerts-api:UpdateRuleRequestSourceType: AlertSourceType
+  dashboards-api:CloneDashboardRequestVisibility: DashboardVisibility
+  dashboards-api:CreateDashboardRequestVisibility: DashboardVisibility
+  dashboards-api:CreateShareRequest: CreateDashboardShareRequest
+  dashboards-api:CreatedShareResponse: CreatedDashboardShare
+  dashboards-api:DashboardListResponse: DashboardList
+  dashboards-api:DashboardResponse: Dashboard
+  dashboards-api:LabelMatch: DashboardLabelMatch
+  dashboards-api:LogRow: DashboardLogRow
+  dashboards-api:PanelDisplayConfig: DashboardPanelDisplayConfig
+  dashboards-api:PanelInput: DashboardPanelInput
+  dashboards-api:PanelInputPanelKind: DashboardPanelKind
+  dashboards-api:PanelInputQuerySource: DashboardQuerySource
+  dashboards-api:PanelQueryConfig: DashboardPanelQueryConfig
+  dashboards-api:PanelQueryRequest: DashboardPanelQueryRequest
+  dashboards-api:PanelQueryResponse: DashboardPanelQueryResult
+  dashboards-api:PanelResponse: DashboardPanel
+  dashboards-api:QueryPoint: DashboardQueryPoint
+  dashboards-api:QueryPreviewRequest: DashboardQueryPreviewRequest
+  dashboards-api:QueryPreviewRequestPanelKind: DashboardPanelKind
+  dashboards-api:QueryPreviewRequestQuerySource: DashboardQuerySource
+  dashboards-api:QuerySeries: DashboardQuerySeries
+  dashboards-api:RouteHealthRow: DashboardRouteHealthRow
+  dashboards-api:ShareListResponse: DashboardShareList
+  dashboards-api:SharePolicyFields: SharedDashboardPolicy
+  dashboards-api:ShareResponse: DashboardShare
+  dashboards-api:SharedDashboardResponse: SharedDashboard
+  dashboards-api:TraceRow: DashboardTraceRow
+  dashboards-api:UpdateDashboardRequestVisibility: DashboardVisibility
+  dashboards-api:Variable: DashboardVariable
   project-secrets:SecretMetadata: ProjectSecretMetadata
   project-secrets:BindingMetadata: ProjectSecretBinding
   project-secrets:PutSecretRequest: {kind: dataclass, name: PutProjectSecretRequest}

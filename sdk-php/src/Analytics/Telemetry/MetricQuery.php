@@ -13,10 +13,10 @@ final readonly class MetricQuery
 {
     /**
      * @param string $metric 1 to 256 characters.
-     * @param MetricAggregate::*|null $aggregate Omitted: rate for a counter, else avg.
+     * @param MetricAggregate::*|null $aggregate Omitted: counter rate or avg.
      * @param list<MetricLabelMatch>|null $filters At most 10 items.
      * @param string|null $from Omitted means one hour before to.
-     * @param list<string>|null $groupBy Labels to split lines by. At most 5 items.
+     * @param list<string>|null $groupBy Labels to split lines by. At most 8 items.
      * @param int|null $stepSeconds Omitted picks a step that gives about 300 points. At least 0.
      * @param string|null $to Omitted means now.
      */

@@ -22,6 +22,7 @@ import { appHostingRows } from "./surface-rows-app-hosting.test-helper";
 import { appWriteRows } from "./surface-rows-app-writes.test-helper";
 import { authProjectRows } from "./surface-rows-auth-projects.test-helper";
 import { coreRows } from "./surface-rows-core.test-helper";
+import { dashboardsRows } from "./surface-rows-dashboards.test-helper";
 import { ingestRows } from "./surface-rows-ingest.test-helper";
 import { measurementRows } from "./surface-rows-measurement.test-helper";
 import { notifyRows } from "./surface-rows-notify.test-helper";
@@ -842,6 +843,11 @@ const baselineRows: Row[] = [
     id: "admin-api GET /api/v1/admin/retention/policies/{tenantSlug}/runs",
     params: { tenantSlug: "tenantSlug-1" },
     call: (c) => c.custd.admin.retention.listRuns("tenantSlug-1", { limit: 10, offset: 5 }),
+  },
+  {
+    id: "admin-api GET /api/v1/companies/{slug}/telemetry/retention",
+    params: { slug: "acme" },
+    call: (c) => c.custd.admin.retention.getTelemetryRetention("acme"),
   },
   {
     id: "admin-api GET /api/v1/admin/schema/audit",
@@ -3528,6 +3534,7 @@ const areas: RowArea[] = [
   accountHelpRows,
   accountingRows,
   alertsRows,
+  dashboardsRows,
   appHostingRows,
   appWriteRows,
   authProjectRows,

@@ -13,6 +13,9 @@ use HaakCo\Custd\Fields;
  */
 final readonly class LogRulePreviewLine
 {
+    /**
+     * @param array<string, string> $attributes
+     */
     public function __construct(
         public string $body,
         public string $serviceName,
@@ -24,6 +27,7 @@ final readonly class LogRulePreviewLine
         public ?string $severity = null,
         public ?string $split = null,
         public ?string $traceId = null,
+        public array $attributes = [],
     ) {
     }
 
@@ -40,6 +44,7 @@ final readonly class LogRulePreviewLine
             Fields::optionalString($payload, 'severity'),
             Fields::optionalString($payload, 'split'),
             Fields::optionalString($payload, 'traceId'),
+            Fields::optionalStringMap($payload, 'attributes') ?? [],
         );
     }
 }

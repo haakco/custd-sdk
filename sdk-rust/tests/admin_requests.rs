@@ -1234,7 +1234,8 @@ fn a_metric_query_sends_its_filters_and_a_missing_peak_is_apart_from_zero() {
             metric: "system.cpu.time".into(),
             filters: vec![custd_sdk::TelemetryMetricLabelMatch {
                 label: "host.name".into(),
-                value: "web-1".into(),
+                value: Some("web-1".into()),
+                ..Default::default()
             }],
             group_by: vec!["state".into()],
             ..Default::default()
@@ -1340,4 +1341,101 @@ fn a_telemetry_credential_sends_only_its_purpose_and_site() {
     let sent: serde_json::Value = serde_json::from_str(&server.next().body).unwrap();
     assert_eq!(sent["purposeProfile"], "telemetry");
     assert_eq!(sent["siteUuid"], "site-1");
+}
+
+#[test]
+fn dashboards_share_token_is_redacted_and_sent_in_header_and_stage4_telemetry_fields_round_trip() {
+    let created = custd_sdk::CreatedDashboardShare {
+        share: custd_sdk::DashboardShare {
+            uuid: "share-1".into(),
+            dashboard_uuid: "dash-1".into(),
+            label: "Status".into(),
+            token_prefix: "dsh_abc".into(),
+            ..Default::default()
+        },
+        token: "dsh_super_secret_token".into(),
+    };
+    let debug_text = format!("{created:?}");
+    assert!(!debug_text.contains("dsh_super_secret_token"));
+    assert!(debug_text.contains("<redacted>"));
+
+    let server = FakeServer::start(vec![
+        answer(
+            200,
+            r#"{"dashboard":{"panels":[],"uuid":"dash-1","slug":"ops","title":"Ops","description":"","folder":"","tags":[],"visibility":"company","isBuiltin":false,"defaultRange":"6h","refreshSeconds":30,"variables":[],"version":1,"createdAt":"2026-12-31T00:00:00Z","updatedAt":"2026-12-31T00:00:00Z"},"policy":{"lockedVariables":{"service":"api"},"allowRangeChange":false}}"#,
+        ),
+        answer(
+            200,
+            r#"{"defaultDays":30,"effectiveLogsDays":90,"effectiveTracesDays":90,"enforcementEnabled":true,"legalHold":false,"activeAllowances":[],"upgradeOffers":[]}"#,
+        ),
+        answer(
+            200,
+            r#"{"data":{"metric":"http.server.duration","kind":"gauge","aggregate":"p95","start":"2026-12-31T00:00:00Z","end":"2026-12-31T01:00:00Z","stepSeconds":60,"omittedLines":0,"lastObservedAt":"2026-12-31T00:59:00Z","lines":[]},"count":0,"hasMore":false,"source":"postgres_raw"}"#,
+        ),
+        answer(
+            200,
+            r#"{"data":[],"count":0,"hasMore":false,"source":"postgres_raw"}"#,
+        ),
+    ]);
+
+    let shared = custd_sdk::read_shared_dashboard(&server.base_url, "dsh_public_tok").unwrap();
+    assert_eq!(shared.dashboard.slug, "ops");
+    let shared_req = server.next();
+    assert_eq!(
+        shared_req.header("x-dashboard-share-token"),
+        Some("dsh_public_tok")
+    );
+    assert_eq!(shared_req.header("authorization"), None);
+
+    let client = CustdClient::new(&server.base_url, "t");
+    let retention = client.get_telemetry_retention("acme").unwrap();
+    assert_eq!(retention.effective_logs_days, 90);
+    assert_eq!(
+        server.next().target,
+        "/api/v1/companies/acme/telemetry/retention"
+    );
+
+    let metric = client
+        .query_telemetry_metric(&custd_sdk::TelemetryMetricQuery {
+            metric: "http.server.duration".into(),
+            aggregate: Some(custd_sdk::TelemetryMetricAggregate::P95),
+            filters: vec![custd_sdk::TelemetryMetricLabelMatch {
+                label: "http.route".into(),
+                prefixes: vec!["/api/".into()],
+                ..Default::default()
+            }],
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(
+        metric.data.last_observed_at.as_deref(),
+        Some("2026-12-31T00:59:00Z")
+    );
+    let metric_sent: serde_json::Value = serde_json::from_str(&server.next().body).unwrap();
+    assert_eq!(metric_sent["aggregate"], "p95");
+    assert_eq!(metric_sent["filters"][0]["prefixes"], json!(["/api/"]));
+
+    let _ = client
+        .search_telemetry_logs(&custd_sdk::TelemetryLogFilter {
+            environment: Some("production".into()),
+            attributes: std::collections::BTreeMap::from([("tenant".into(), "acme".into())]),
+            attribute_in: std::collections::BTreeMap::from([(
+                "http.method".into(),
+                vec!["GET".into(), "POST".into()],
+            )]),
+            attribute_prefixes: std::collections::BTreeMap::from([(
+                "http.route".into(),
+                "/api/".into(),
+            )]),
+            ..Default::default()
+        })
+        .unwrap();
+    let log_sent: serde_json::Value = serde_json::from_str(&server.next().body).unwrap();
+    assert_eq!(log_sent["environment"], "production");
+    assert_eq!(log_sent["attributes"]["tenant"], "acme");
+    assert_eq!(
+        log_sent["attributeIn"]["http.method"],
+        json!(["GET", "POST"])
+    );
+    assert_eq!(log_sent["attributePrefixes"]["http.route"], "/api/");
 }

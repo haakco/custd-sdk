@@ -13,6 +13,9 @@ use HaakCo\Custd\Fields;
  */
 final readonly class LogEntry
 {
+    /**
+     * @param array<string, string> $attributes
+     */
     public function __construct(
         public string $timestamp,
         public string $serviceName,
@@ -22,6 +25,7 @@ final readonly class LogEntry
         public ?string $route = null,
         public ?string $traceId = null,
         public ?string $commitSha = null,
+        public array $attributes = [],
     ) {
     }
 
@@ -36,6 +40,7 @@ final readonly class LogEntry
             Fields::optionalString($payload, 'route'),
             Fields::optionalString($payload, 'traceId'),
             Fields::optionalString($payload, 'commitSha'),
+            Fields::optionalStringMap($payload, 'attributes') ?? [],
         );
     }
 }

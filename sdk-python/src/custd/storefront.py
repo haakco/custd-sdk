@@ -397,6 +397,12 @@ class StorefrontDataSpaceCapacity(TypedDict):
     extraProducersPerSpacePerUnit: int
 
 
+class TelemetryRetentionGrant(TypedDict):
+    """Telemetry retention grant."""
+
+    retentionDays: int
+
+
 class StorefrontOffer(TypedDict):
     """Offer."""
 
@@ -406,6 +412,7 @@ class StorefrontOffer(TypedDict):
     priceRevision: StorefrontPriceRevision
     complementaryForOfferUuid: NotRequired[str]
     dataSpaceCapacity: NotRequired[StorefrontDataSpaceCapacity]
+    telemetryRetention: NotRequired[TelemetryRetentionGrant]
 
 
 class StorefrontCatalogue(TypedDict):

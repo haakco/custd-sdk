@@ -17,11 +17,13 @@ final readonly class MetricLine
      * @param array<string, string> $labels
      * @param list<MetricPoint> $points
      * @param int $series How many stored series the line is made of.
+     * @param string|null $lastObservedAt Most recent observed sample time in this group.
      */
     public function __construct(
         public array $labels,
         public array $points,
         public int $series,
+        public ?string $lastObservedAt = null,
     ) {
     }
 
@@ -31,6 +33,7 @@ final readonly class MetricLine
             Fields::stringMap($payload, 'labels'),
             array_map(MetricPoint::fromPayload(...), Fields::objects($payload, 'points')),
             Fields::integer($payload, 'series'),
+            Fields::optionalString($payload, 'lastObservedAt'),
         );
     }
 }

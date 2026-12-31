@@ -1,5 +1,5 @@
 import { type ApiRequester, type RequestOptions } from "./request.js";
-import type { AppDiscoveryDocument, SiteReport, SiteStatusPage } from "./shared-types.js";
+import type { AppDiscoveryDocument, Dashboard, DashboardPanelQueryRequest, DashboardPanelQueryResult, SiteReport, SiteStatusPage } from "./shared-types.js";
 /** Auth domain monitoring inventory. */
 export type AuthDomainMonitoringInventory = {
     hosts: string[];
@@ -15,6 +15,18 @@ export type SiteStatusSubscriptionRequest = {
 export type SiteStatusSubscriptionToken = {
     /** Token from the email. Secret: never log it. */
     token: string;
+};
+/** Share policy fields. */
+export type SharedDashboardPolicy = {
+    lockedVariables: Record<string, string>;
+    allowRangeChange: boolean;
+    expiresAt?: string;
+    lockedRange?: string;
+};
+/** Shared dashboard response. */
+export type SharedDashboard = {
+    dashboard: Dashboard;
+    policy: SharedDashboardPolicy;
 };
 /** Calls that need no credential of their own. */
 export declare class PublicReadClient {
@@ -52,4 +64,8 @@ export declare class PublicReadClient {
      * @param token Token of a live share link.
      */
     sharedSiteReport(token: string, options?: RequestOptions): Promise<SiteReport>;
+    /** Resolve a public read-only shared dashboard by share token header. */
+    sharedDashboard(shareToken: string, options?: RequestOptions): Promise<SharedDashboard>;
+    /** Execute a panel belonging to a public read-only shared dashboard. */
+    querySharedDashboardPanel(shareToken: string, panelUuid: string, body: DashboardPanelQueryRequest, options?: RequestOptions): Promise<DashboardPanelQueryResult>;
 }

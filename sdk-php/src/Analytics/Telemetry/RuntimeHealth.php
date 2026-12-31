@@ -30,6 +30,7 @@ final readonly class RuntimeHealth
         public ?string $method = null,
         public ?int $sampledRequests = null,
         public array $slowSql = [],
+        public ?int $requestCount = null,
     ) {
     }
 
@@ -47,6 +48,7 @@ final readonly class RuntimeHealth
             Fields::optionalString($payload, 'method'),
             Fields::optionalInteger($payload, 'sampledRequests'),
             array_map(SlowSQL::fromPayload(...), Fields::optionalObjects($payload, 'slowSql') ?? []),
+            Fields::optionalInteger($payload, 'requestCount'),
         );
     }
 }

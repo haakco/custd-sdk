@@ -63,6 +63,7 @@ secrets:
   billing:ConfigureRequest: [checkoutSecretKey, paymentsReadToken]
   billing:PartnerInvitation: [code]
   billing:AcceptPartnerInvitation: [code]
+  dashboards-api:CreatedShareResponse: [token]
   files-api:ConfigBundle: [heartbeatUrl]
   files-api:GrantResponse: [grantToken, downloadUrl]
   files-api:IssuedCredentialResponse: [secretAccessKey]
@@ -307,8 +308,10 @@ areas:
     paths: [/api/v1/admin/offboarding]
   retention:
     service: admin-api
-    title: Retention policies and their runs.
-    paths: [/api/v1/admin/retention]
+    title: Retention policies, telemetry retention posture and their runs.
+    paths:
+      - /api/v1/admin/retention
+      - /api/v1/companies/{slug}/telemetry/retention
   tenant_storage:
     service: admin-api
     title: Storage locations a company may use.
@@ -767,6 +770,16 @@ areas:
     service: alerts-api
     title: Metric and log alert rules, active alerts, transition history, quiet times and silences.
     paths: [/api/v1/alerts]
+  dashboards:
+    service: dashboards-api
+    title: >-
+      Saved and built-in operational dashboards, panel queries and read-only share links. A share token is
+      returned only when it is created: store it and never log it.
+    paths: [/api/v1/dashboards]
+  shared_dashboards:
+    service: dashboards-api
+    title: Public read-only shared dashboards resolved by share token header.
+    paths: [/api/v1/shared-dashboards]
   project_secrets:
     service: project-secrets
     title: Secrets of a project environment and what uses them. A value is never returned.

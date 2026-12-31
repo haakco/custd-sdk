@@ -17,7 +17,8 @@ final readonly class MetricSeries
      * @param MetricAggregate::* $aggregate
      * @param MetricKind::* $kind
      * @param list<MetricLine> $lines
-     * @param int $omittedLines Groups over the 50 one answer holds.
+     * @param int $omittedLines Groups over the 200 one answer holds.
+     * @param string|null $lastObservedAt Most recent observed sample time across all lines.
      */
     public function __construct(
         public string $aggregate,
@@ -29,6 +30,7 @@ final readonly class MetricSeries
         public string $start,
         public int $stepSeconds,
         public ?string $unit = null,
+        public ?string $lastObservedAt = null,
     ) {
     }
 
@@ -44,6 +46,7 @@ final readonly class MetricSeries
             Fields::string($payload, 'start'),
             Fields::integer($payload, 'stepSeconds'),
             Fields::optionalString($payload, 'unit'),
+            Fields::optionalString($payload, 'lastObservedAt'),
         );
     }
 }

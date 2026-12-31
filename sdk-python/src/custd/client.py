@@ -75,6 +75,7 @@ from .app_files import FilesClient
 from .app_hosting import AppHostingClient
 from .app_notifications import AppNotificationsClient
 from .application_token_verifier import JWKSFetcher
+from .dashboards import DashboardsClient
 from .data_space_provisioning import DataSpaceProvisioningClient
 from .errors import RequestError, RetryableError, ValidationError, ingest_request_error, problem_request_error
 from .ingest_admin import IngestAdminClient
@@ -547,6 +548,7 @@ class CustdClient:
         self.reviews = ReviewsClient(self.admin)
         self.workflows = WorkflowsClient(self.admin)
         self.alerts = AlertsClient(self.admin)
+        self.dashboards = DashboardsClient(self.admin)
         self.project_secrets = ProjectSecretsClient(self.admin)
         self.support = SupportClient(self.admin)
         self.account_help = AccountHelpClient(self.admin)
