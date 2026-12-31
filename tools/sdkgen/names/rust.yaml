@@ -214,6 +214,7 @@ operations:
   retryAppHostingFleetMigration: {method: retry_app_hosting_org_database_fleet_migration}
   getAppHostingOrgDatabase: {method: app_hosting_org_database}
   createDataSpace: {args: [parent_company_slug, request]}
+  listDataSpaceSiteChecks: {args: [parent_company_slug, cursor, limit]}
   reserveProducerReservation: {args: [slug, parent_company_slug, request]}
   claimProducerReservation: {args: [slug, producer_slug, parent_company_slug, request]}
   revokePrivacyConsent: {text: [purpose]}
