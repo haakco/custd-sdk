@@ -49,6 +49,7 @@ import { UncertaintyModelAdminClient } from "./admin-uncertainty-models.js";
 import { UsageAdminClient } from "./admin-usage.js";
 import { AdminUserAdminClient } from "./admin-users.js";
 import { WorkflowTimingAdminClient } from "./admin-workflow-timings.js";
+import { AlertsClient } from "./alerts.js";
 import { AnalyticsEventClient } from "./analytics-events.js";
 import { AppClient, type ApplicationAuthorityDecision, type ApplicationAuthorityRequest } from "./app-client.js";
 import { AppFilesClient } from "./app-files.js";
@@ -330,6 +331,7 @@ export declare class CustdClient {
     readonly appNotifications: AppNotificationsClient;
     readonly files: AppFilesClient;
     readonly accounting: AccountingClient;
+    readonly alerts: AlertsClient;
     readonly projectSecrets: ProjectSecretsClient;
     readonly support: SupportClient;
     readonly reviews: ReviewsClient;

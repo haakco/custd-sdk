@@ -7,6 +7,9 @@ use custd_sdk::{
     EnvironmentBucketCredentialList, EnvironmentBucketList, EnvironmentBucketObjectRestore,
     EnvironmentBucketObjectVersionPage, EnvironmentBucketVersionQuery,
     IssuedEnvironmentBucketCredential, RestoreEnvironmentBucketObjectRequest,
+    SqliteBackupCreateRequest, SqliteBackupCreatedDatabaseResponse, SqliteBackupDatabaseResponse,
+    SqliteBackupHealthResponse, SqliteBackupIssuedCredentialResponse, SqliteBackupListResponse,
+    SqliteBackupOperation, SqliteBackupOperationsResponse, SqliteBackupRequestDownloadRequest,
     UpdateEnvironmentBucketVersioningRequest, download_file,
 };
 
@@ -255,6 +258,100 @@ pub fn rows() -> Vec<Row> {
             |c| {
                 let _ = c.custd.revoke_bucket_credential("e-1", "b-1", "c-1");
             },
+        ),
+        row(
+            "files-api POST /api/v1/files/environments/{envId}/sqlite-backups",
+            "/api/v1/files/environments/e-1/sqlite-backups",
+            |c| {
+                let _ = c.custd.create_sqlite_backup(
+                    "e-1",
+                    &SqliteBackupCreateRequest {
+                        name: "orders-db".to_owned(),
+                        db_path_hint: Some("/data/orders.db".to_owned()),
+                        purchase_key: None,
+                    },
+                );
+            },
+            round_trip::<SqliteBackupCreatedDatabaseResponse>,
+        ),
+        row(
+            "files-api GET /api/v1/files/environments/{envId}/sqlite-backups",
+            "/api/v1/files/environments/e-1/sqlite-backups",
+            |c| {
+                let _ = c.custd.list_sqlite_backups("e-1");
+            },
+            round_trip::<SqliteBackupListResponse>,
+        ),
+        row(
+            "files-api GET /api/v1/files/environments/{envId}/sqlite-backups/health",
+            "/api/v1/files/environments/e-1/sqlite-backups/health",
+            |c| {
+                let _ = c.custd.get_sqlite_backups_health("e-1");
+            },
+            round_trip::<SqliteBackupHealthResponse>,
+        ),
+        row(
+            "files-api GET /api/v1/files/environments/{envId}/sqlite-backups/{backupId}",
+            "/api/v1/files/environments/e-1/sqlite-backups/bkp-1",
+            |c| {
+                let _ = c.custd.get_sqlite_backup("e-1", "bkp-1");
+            },
+            round_trip::<SqliteBackupDatabaseResponse>,
+        ),
+        row(
+            "files-api DELETE /api/v1/files/environments/{envId}/sqlite-backups/{backupId}",
+            "/api/v1/files/environments/e-1/sqlite-backups/bkp-1",
+            |c| {
+                let _ = c.custd.delete_sqlite_backup("e-1", "bkp-1");
+            },
+            round_trip::<SqliteBackupDatabaseResponse>,
+        ),
+        row(
+            "files-api POST /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/credentials",
+            "/api/v1/files/environments/e-1/sqlite-backups/bkp-1/credentials",
+            |c| {
+                let _ = c.custd.rotate_sqlite_backup_credential("e-1", "bkp-1");
+            },
+            round_trip::<SqliteBackupIssuedCredentialResponse>,
+        ),
+        bodiless(
+            "files-api DELETE /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/credentials/{credentialId}",
+            "/api/v1/files/environments/e-1/sqlite-backups/bkp-1/credentials/c-1",
+            |c| {
+                let _ = c
+                    .custd
+                    .revoke_sqlite_backup_credential("e-1", "bkp-1", "c-1");
+            },
+        ),
+        row(
+            "files-api POST /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/downloads",
+            "/api/v1/files/environments/e-1/sqlite-backups/bkp-1/downloads",
+            |c| {
+                let _ = c.custd.request_sqlite_backup_download(
+                    "e-1",
+                    "bkp-1",
+                    Some(&SqliteBackupRequestDownloadRequest {
+                        target_timestamp: Some("2026-12-30T14:30:00Z".to_owned()),
+                    }),
+                );
+            },
+            round_trip::<SqliteBackupOperation>,
+        ),
+        row(
+            "files-api GET /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/operations",
+            "/api/v1/files/environments/e-1/sqlite-backups/bkp-1/operations",
+            |c| {
+                let _ = c.custd.list_sqlite_backup_operations("e-1", "bkp-1");
+            },
+            round_trip::<SqliteBackupOperationsResponse>,
+        ),
+        row(
+            "files-api POST /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/verify",
+            "/api/v1/files/environments/e-1/sqlite-backups/bkp-1/verify",
+            |c| {
+                let _ = c.custd.trigger_sqlite_backup_verify("e-1", "bkp-1");
+            },
+            round_trip::<SqliteBackupOperation>,
         ),
     ]
 }

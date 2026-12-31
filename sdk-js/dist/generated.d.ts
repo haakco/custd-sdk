@@ -48,6 +48,7 @@ export * from "./admin-uncertainty-models.js";
 export * from "./admin-usage.js";
 export * from "./admin-users.js";
 export * from "./admin-workflow-timings.js";
+export * from "./alerts.js";
 export * from "./analytics-events.js";
 export * from "./app-account-calls.js";
 export * from "./app-files-calls.js";

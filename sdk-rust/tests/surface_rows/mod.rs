@@ -6,6 +6,7 @@ mod admin_actions;
 mod admin_apps;
 mod admin_sites;
 mod admin_users;
+mod alerts;
 mod analytics_events;
 mod analytics_reads;
 mod app_files;
@@ -207,6 +208,7 @@ pub fn admin_rows() -> Vec<Row> {
     rows.extend(app_processing::rows());
     rows.extend(steps_2_to_6::rows());
     rows.extend(accounting::rows());
+    rows.extend(alerts::rows());
     rows.extend(project_secrets::rows());
     rows.extend(auth_takeover::rows());
     rows.extend(storefront::rows());

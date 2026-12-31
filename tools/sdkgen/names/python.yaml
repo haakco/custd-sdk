@@ -133,6 +133,7 @@ clients:
   storefront_usage: {client: StorefrontClient, file: storefront, body: request}
   files: {client: FilesCalls, file: app_files_calls, body: data, options: true}
   file_buckets: {client: FilesCalls, file: app_files_calls, body: request, options: true}
+  sqlite_backups: {client: FilesCalls, file: app_files_calls, body: request, options: true}
   ingest: {client: IngestTypes, file: ingest_types}
   collector: {client: IngestTypes, file: ingest_types}
   parser_preview: {client: ParserClient, file: parsers, body: request}
@@ -142,6 +143,7 @@ clients:
   app_notifications: {client: AppNotificationsClient, file: app_notifications, body: request, options: true}
   app_processing: {client: AuthProjectCalls, file: admin_auth_project_calls, body: request, options: true}
   accounting: {client: AccountingClient, file: accounting, body: request}
+  alerts: {client: AlertsClient, file: alerts, body: request}
   project_secrets: {client: ProjectSecretsClient, file: project_secrets, body: request}
   workflows: {client: WorkflowCalls, file: workflow_calls, body: request}
   reviews: {client: ReviewCalls, file: review_calls, body: request}
@@ -991,6 +993,16 @@ operations:
   restoreEnvironmentBucketObject: {method: restore_bucket_object}
   updateEnvironmentBucketVersioning: {method: update_bucket_versioning}
   listEnvironmentBucketVersions: {method: list_bucket_versions, args: [env_id, bucket_id, '*', prefix, key_marker, version_id_marker, limit, options]}
+  listEnvironmentSqliteBackups: {method: list_sqlite_backups}
+  createEnvironmentSqliteBackup: {method: create_sqlite_backup}
+  getEnvironmentSqliteBackupsHealth: {method: get_sqlite_backups_health}
+  deleteEnvironmentSqliteBackup: {method: delete_sqlite_backup}
+  getEnvironmentSqliteBackup: {method: get_sqlite_backup}
+  rotateEnvironmentSqliteBackupCredential: {method: rotate_sqlite_backup_credential}
+  revokeEnvironmentSqliteBackupCredential: {method: revoke_sqlite_backup_credential}
+  requestEnvironmentSqliteBackupDownload: {method: request_sqlite_backup_download}
+  listEnvironmentSqliteBackupOperations: {method: list_sqlite_backup_operations}
+  triggerEnvironmentSqliteBackupVerify: {method: trigger_sqlite_backup_verify}
   previewParser: {method: preview, prepare: parser_framing}
   getCleanupJob: {args: [job_uuid=uuid]}
   listMonitoringAlerts: {method: monitoring_alerts, wrap: {type: IngestMonitoringAlertList, field: alerts}}
@@ -1784,6 +1796,9 @@ types:
   files-api:ListCredentialsResponse: BucketCredentialListResponse
   files-api:CredentialSummary: BucketCredentialSummary
   files-api:IssuedCredentialResponse: {kind: dataclass, name: IssuedBucketCredential}
+  files-api:ConfigBundle: SqliteBackupConfigBundle
+  files-api:Limits: SqliteBackupLimits
+  files-api:Operation: SqliteBackupOperation
   notification-api:CreateAppTemplateRequest: CreateAppNotificationTemplateRequest
   notification-api:ListAppTemplatesResponse: AppNotificationTemplateList
   notification-api:RenderedAppTemplate: RenderedAppNotificationTemplate
@@ -1800,6 +1815,51 @@ types:
   accounting-api:ListReceivableMatchesResult: ReceivableMatchResult
   accounting-api:BankLineDetailState: BankLineState
   accounting-api:BankStatementPreviewFormat: BankStatementFormat
+  alerts-api:ActiveAlertListResponse: ActiveAlertList
+  alerts-api:ActiveAlertResponse: ActiveAlert
+  alerts-api:ActiveAlertResponseConditionType: AlertConditionType
+  alerts-api:ActiveAlertResponseSeverity: AlertSeverity
+  alerts-api:ActiveAlertResponseSourceType: AlertSourceType
+  alerts-api:ActiveAlertResponseState: ActiveAlertState
+  alerts-api:AlertEventResponse: AlertEvent
+  alerts-api:AlertEventResponseFromState: AlertState
+  alerts-api:AlertEventResponseSuppressedBy: AlertSuppressionKind
+  alerts-api:AlertEventResponseToState: AlertState
+  alerts-api:AlertHistoryResponse: AlertHistory
+  alerts-api:ConditionConfigDTO: AlertConditionConfig
+  alerts-api:ConditionConfigDTODeltaMode: AlertDeltaMode
+  alerts-api:ConditionConfigDTOOperator: AlertConditionOperator
+  alerts-api:ConditionConfigDTOZeroBaselineBehavior: AlertZeroBaselineBehavior
+  alerts-api:CreateQuietTimeRequest: CreateAlertQuietTimeRequest
+  alerts-api:CreateRuleRequest: CreateAlertRuleRequest
+  alerts-api:CreateRuleRequestConditionType: AlertConditionType
+  alerts-api:CreateRuleRequestSeverity: AlertSeverity
+  alerts-api:CreateRuleRequestSourceType: AlertSourceType
+  alerts-api:CreateSilenceRequest: CreateAlertSilenceRequest
+  alerts-api:DryRunResponse: AlertDryRunResult
+  alerts-api:DryRunSeriesResponse: AlertDryRunSeries
+  alerts-api:DryRunSeriesResponseSuppressedBy: AlertSuppressionKind
+  alerts-api:DryRunSeriesResponseWouldState: AlertState
+  alerts-api:LabelFilterDTO: AlertLabelFilter
+  alerts-api:ListActiveAlertsState: ActiveAlertState
+  alerts-api:ListAlertHistoryState: AlertState
+  alerts-api:QueryConfigDTO: AlertQueryConfig
+  alerts-api:QueryConfigDTOAggregate: AlertMetricAggregate
+  alerts-api:QuietTimeListResponse: AlertQuietTimeList
+  alerts-api:QuietTimeResponse: AlertQuietTime
+  alerts-api:RuleListResponse: AlertRuleList
+  alerts-api:RuleResponse: AlertRule
+  alerts-api:RuleResponseConditionType: AlertConditionType
+  alerts-api:RuleResponseSeverity: AlertSeverity
+  alerts-api:RuleResponseSourceType: AlertSourceType
+  alerts-api:RuleSummaryDTO: AlertRuleSummary
+  alerts-api:SilenceListResponse: AlertSilenceList
+  alerts-api:SilenceResponse: AlertSilence
+  alerts-api:UpdateQuietTimeRequest: UpdateAlertQuietTimeRequest
+  alerts-api:UpdateRuleRequest: UpdateAlertRuleRequest
+  alerts-api:UpdateRuleRequestConditionType: AlertConditionType
+  alerts-api:UpdateRuleRequestSeverity: AlertSeverity
+  alerts-api:UpdateRuleRequestSourceType: AlertSourceType
   project-secrets:SecretMetadata: ProjectSecretMetadata
   project-secrets:BindingMetadata: ProjectSecretBinding
   project-secrets:PutSecretRequest: {kind: dataclass, name: PutProjectSecretRequest}

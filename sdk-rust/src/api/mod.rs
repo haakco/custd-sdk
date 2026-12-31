@@ -10,6 +10,8 @@ mod accounting;
 mod accounting_evidence;
 #[cfg(feature = "admin")]
 mod alert_recipients;
+#[cfg(feature = "alerts")]
+mod alerts;
 #[cfg(feature = "measurement")]
 mod analytics;
 mod app_discovery;
@@ -212,6 +214,8 @@ mod site_status_page;
 mod site_trace_keys;
 #[cfg(feature = "sites")]
 mod sites;
+#[cfg(feature = "app")]
+mod sqlite_backups;
 #[cfg(feature = "admin")]
 mod storage_alerts;
 #[cfg(feature = "commerce")]
@@ -260,6 +264,8 @@ pub use accounting::*;
 pub use accounting_evidence::*;
 #[cfg(feature = "admin")]
 pub use alert_recipients::*;
+#[cfg(feature = "alerts")]
+pub use alerts::*;
 #[cfg(feature = "measurement")]
 pub use analytics::*;
 pub use app_discovery::*;
@@ -456,6 +462,8 @@ pub use site_status_page::*;
 pub use site_trace_keys::*;
 #[cfg(feature = "sites")]
 pub use sites::*;
+#[cfg(feature = "app")]
+pub use sqlite_backups::*;
 #[cfg(feature = "admin")]
 pub use storage_alerts::*;
 #[cfg(feature = "commerce")]

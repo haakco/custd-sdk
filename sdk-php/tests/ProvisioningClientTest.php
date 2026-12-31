@@ -124,6 +124,38 @@ final class ProvisioningClientTest extends TestCase
         ], array_map(static fn (array $call): string => $call["method"] . " " . $call["url"], $calls));
     }
 
+    public function testProvisioningResolvesAndRefreshesOAuthTokenLazily(): void
+    {
+        $tokenRequests = 0;
+        $sentTokens = [];
+        $client = new CustdClient("http://localhost:8080", null, [
+            "oauth" => [
+                "client_id" => "broker",
+                "client_secret" => "secret",
+                "token_url" => "http://localhost:4444/oauth2/token",
+                "transport" => static function () use (&$tokenRequests): array {
+                    $tokenRequests++;
+
+                    return ["access_token" => "prov-token-{$tokenRequests}", "expires_in" => 0];
+                },
+            ],
+            "admin_http_client" => static function (string $method, string $url, ?array $body, string $token) use (&$sentTokens): array {
+                $sentTokens[] = $token;
+
+                return ["status" => 200, "body" => '{"parentCompanySlug":"agency","domains":[]}'];
+            },
+        ]);
+
+        $provisioning = $client->provisioning();
+        $this->assertSame(0, $tokenRequests, "provisioning() must not fetch an OAuth token at construction");
+
+        $provisioning->listDataSpaceSiteChecks();
+        $provisioning->listDataSpaceSiteChecks();
+
+        $this->assertSame(2, $tokenRequests);
+        $this->assertSame(["prov-token-1", "prov-token-2"], $sentTokens);
+    }
+
     public function testOwnedCampaignRevisionPublicationUsesTypedRequestAndResponse(): void
     {
         $revisionID = str_repeat("a", 64);

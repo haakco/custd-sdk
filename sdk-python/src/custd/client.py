@@ -68,6 +68,7 @@ from .admin_timeplans import TimePlanAdminClient
 from .admin_usage import UsageAdminClient
 from .admin_users import AdminUserAdminClient
 from .admin_workflow_timings import WorkflowTimingAdminClient
+from .alerts import AlertsClient
 from .analytics_events import AnalyticsEventClient
 from .app_client import AppClient, ApplicationAuthorityDecision, ApplicationAuthorityRequest
 from .app_files import FilesClient
@@ -545,6 +546,7 @@ class CustdClient:
         self.accounting = AccountingClient(self.admin)
         self.reviews = ReviewsClient(self.admin)
         self.workflows = WorkflowsClient(self.admin)
+        self.alerts = AlertsClient(self.admin)
         self.project_secrets = ProjectSecretsClient(self.admin)
         self.support = SupportClient(self.admin)
         self.account_help = AccountHelpClient(self.admin)

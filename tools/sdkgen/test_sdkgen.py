@@ -397,6 +397,58 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(sorted(published["components"]["schemas"]), ["New", "Thing"])
         self.assertIn("added", published["components"]["schemas"]["Thing"]["properties"])
 
+    def test_keep_unpublished_deduplicates_moved_routes_by_method_and_path(self) -> None:
+        sync = sync_script()
+        entries = [
+            {
+                "id": "identity-api GET /api/v1/auth-projects",
+                "service": "identity-api",
+                "method": "GET",
+                "path": "/api/v1/auth-projects",
+                "sdk": "required",
+                "operationId": "listAuthProjects",
+            },
+        ]
+        keep_from_ops = {
+            "operations": [
+                {
+                    "id": "admin-api GET /api/v1/auth-projects",
+                    "service": "admin-api",
+                    "method": "GET",
+                    "path": "/api/v1/auth-projects",
+                    "sdk": "required",
+                    "operationId": "listAuthProjects",
+                    "example": "examples/listAuthProjects.json",
+                },
+                {
+                    "id": "admin-api POST /api/v1/future-only",
+                    "service": "admin-api",
+                    "method": "POST",
+                    "path": "/api/v1/future-only",
+                    "sdk": "required",
+                    "operationId": "createFutureOnly",
+                    "example": "examples/createFutureOnly.json",
+                },
+            ],
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            keep_from = Path(folder, "keep_from")
+            out_dir = Path(folder, "out")
+            (keep_from / "examples").mkdir(parents=True)
+            (out_dir / "examples").mkdir(parents=True)
+            (keep_from / "operations.json").write_text(json.dumps(keep_from_ops), encoding="utf-8")
+            (keep_from / "examples" / "listAuthProjects.json").write_text('{"minimal":{},"maximal":{}}\n', encoding="utf-8")
+            (keep_from / "examples" / "createFutureOnly.json").write_text('{"minimal":{},"maximal":{}}\n', encoding="utf-8")
+            with patch.object(sync, "OUT", out_dir):
+                kept = sync.keep_unpublished(entries, keep_from)
+            self.assertEqual(kept, ["admin-api POST /api/v1/future-only"])
+            self.assertEqual([e["id"] for e in entries], [
+                "identity-api GET /api/v1/auth-projects",
+                "admin-api POST /api/v1/future-only",
+            ])
+            self.assertFalse((out_dir / "examples" / "listAuthProjects.json").exists())
+            self.assertTrue((out_dir / "examples" / "createFutureOnly.json").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

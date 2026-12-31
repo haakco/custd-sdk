@@ -50,6 +50,7 @@ import { UncertaintyModelAdminClient } from "./admin-uncertainty-models.js";
 import { UsageAdminClient } from "./admin-usage.js";
 import { AdminUserAdminClient } from "./admin-users.js";
 import { WorkflowTimingAdminClient } from "./admin-workflow-timings.js";
+import { AlertsClient } from "./alerts.js";
 import { AnalyticsEventClient } from "./analytics-events.js";
 import { AppClient } from "./app-client.js";
 import { AppFilesClient } from "./app-files.js";
@@ -258,6 +259,7 @@ export class CustdClient {
         this.appNotifications = new AppNotificationsClient((method, path, body, options, headers) => this.rootRequest(method, path, body, options, headers));
         this.files = new AppFilesClient(request, respond, (...call) => this.publicResponse(...call));
         this.accounting = new AccountingClient(request);
+        this.alerts = new AlertsClient(request);
         this.projectSecrets = new ProjectSecretsClient(request);
         this.support = new SupportClient((method, path, body, options, headers) => this.send(`/api/v1${path}`, method, body, options, headers));
         this.reviews = new ReviewsClient(request, respond);
