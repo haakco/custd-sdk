@@ -445,7 +445,7 @@ operations:
   # data_spaces
   createDataSpace: {method: Create, args: [body, parentCompanySlug]}
   listDataSpaces: {method: List}
-  listDataSpaceSiteChecks: {method: SiteChecks}
+  listDataSpaceSiteChecks: {method: SiteChecks, args: [parentCompanySlug, cursor, limit]}
   getDataSpaceUsage: {method: Usage}
   revokeDataSpace: {method: Revoke}
   eraseDataSpace: {method: Erase}

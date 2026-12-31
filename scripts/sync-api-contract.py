@@ -268,9 +268,12 @@ def success_schema(operation: dict) -> dict | None:
 
 def keep_unpublished(entries: list[dict], keep_from: Path) -> list[str]:
     """Adds the rows keep_from has that Custd does not publish yet, with their examples."""
-    published = {e["id"] for e in entries}
-    kept = [e for e in json.loads((keep_from / "operations.json").read_text(encoding="utf-8"))["operations"]
-            if e["id"] not in published]
+    published_ids = {e["id"] for e in entries}
+    published_routes = {(e["method"].upper(), e["path"]) for e in entries}
+    kept = [
+        e for e in json.loads((keep_from / "operations.json").read_text(encoding="utf-8"))["operations"]
+        if e["id"] not in published_ids and (e["method"].upper(), e["path"]) not in published_routes
+    ]
     for entry in kept:
         if "example" in entry:
             shutil.copyfile(keep_from / entry["example"], OUT / entry["example"])
