@@ -24,6 +24,8 @@ final class Wave2ClientRows
 
     private const BUCKET = '01950000-0000-7000-8000-000000000301';
 
+    private const BACKUP = '01950000-0000-7000-8000-000000000351';
+
     private const CRED = '01950000-0000-7000-8000-000000000401';
 
     private const SECRET = '01950000-0000-7000-8000-000000000801';
@@ -56,6 +58,16 @@ final class Wave2ClientRows
             ['files-api GET /api/v1/files/environments/{envId}/buckets/{bucketId}/credentials', 'GET', ['envId' => self::ENV, 'bucketId' => self::BUCKET], fn (CustdClient $c) => $c->files()->listBucketCredentials(self::ENV, self::BUCKET)],
             ['files-api POST /api/v1/files/environments/{envId}/buckets/{bucketId}/credentials', 'POST', ['envId' => self::ENV, 'bucketId' => self::BUCKET], fn (CustdClient $c) => $c->files()->issueBucketCredential(self::ENV, self::BUCKET)],
             ['files-api DELETE /api/v1/files/environments/{envId}/buckets/{bucketId}/credentials/{credentialId}', 'DELETE', ['envId' => self::ENV, 'bucketId' => self::BUCKET, 'credentialId' => self::CRED], fn (CustdClient $c) => $c->files()->revokeBucketCredential(self::ENV, self::BUCKET, self::CRED)],
+            ['files-api POST /api/v1/files/environments/{envId}/sqlite-backups', 'POST', ['envId' => self::ENV], fn (CustdClient $c) => $c->files()->createSqliteBackup(self::ENV, new Files\SqliteBackupCreateRequest('orders-db', '/data/orders.db'))],
+            ['files-api GET /api/v1/files/environments/{envId}/sqlite-backups', 'GET', ['envId' => self::ENV], fn (CustdClient $c) => $c->files()->listSqliteBackups(self::ENV)],
+            ['files-api GET /api/v1/files/environments/{envId}/sqlite-backups/health', 'GET', ['envId' => self::ENV], fn (CustdClient $c) => $c->files()->getSqliteBackupsHealth(self::ENV)],
+            ['files-api GET /api/v1/files/environments/{envId}/sqlite-backups/{backupId}', 'GET', ['envId' => self::ENV, 'backupId' => self::BACKUP], fn (CustdClient $c) => $c->files()->getSqliteBackup(self::ENV, self::BACKUP)],
+            ['files-api DELETE /api/v1/files/environments/{envId}/sqlite-backups/{backupId}', 'DELETE', ['envId' => self::ENV, 'backupId' => self::BACKUP], fn (CustdClient $c) => $c->files()->deleteSqliteBackup(self::ENV, self::BACKUP)],
+            ['files-api POST /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/credentials', 'POST', ['envId' => self::ENV, 'backupId' => self::BACKUP], fn (CustdClient $c) => $c->files()->rotateSqliteBackupCredential(self::ENV, self::BACKUP)],
+            ['files-api DELETE /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/credentials/{credentialId}', 'DELETE', ['envId' => self::ENV, 'backupId' => self::BACKUP, 'credentialId' => self::CRED], fn (CustdClient $c) => $c->files()->revokeSqliteBackupCredential(self::ENV, self::BACKUP, self::CRED)],
+            ['files-api POST /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/downloads', 'POST', ['envId' => self::ENV, 'backupId' => self::BACKUP], fn (CustdClient $c) => $c->files()->requestSqliteBackupDownload(self::ENV, self::BACKUP, new Files\SqliteBackupRequestDownloadRequest('2026-12-30T14:30:00Z'))],
+            ['files-api GET /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/operations', 'GET', ['envId' => self::ENV, 'backupId' => self::BACKUP], fn (CustdClient $c) => $c->files()->listSqliteBackupOperations(self::ENV, self::BACKUP)],
+            ['files-api POST /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/verify', 'POST', ['envId' => self::ENV, 'backupId' => self::BACKUP], fn (CustdClient $c) => $c->files()->triggerSqliteBackupVerify(self::ENV, self::BACKUP)],
 
             // App Notifications (16)
             ['notification-api POST /v1/notifications/environments/{environmentId}/templates', 'POST', ['environmentId' => self::ENV], fn (CustdClient $c) => $c->appNotifications()->createAppNotificationTemplate(self::ENV, new AN\CreateTemplateRequest('reminder', 'email', 'Hello {{name}}', ['name'], 'Hi'))],

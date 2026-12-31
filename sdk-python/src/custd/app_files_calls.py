@@ -69,6 +69,23 @@ class BucketResponse(TypedDict):
     versioning: NotRequired[BucketVersioning]
 
 
+class SqliteBackupConfigBundle(TypedDict):
+    """Config bundle."""
+
+    endpoint: str
+    bucket: str
+    region: str
+    backupPath: str
+    heartbeatUrl: Annotated[str, SECRET]
+    linuxYaml: str
+    linuxInstallGuide: str
+    dockerYaml: str
+    dockerInstallGuide: str
+    windowsYaml: str
+    windowsInstallGuide: str
+    restoreCommand: str
+
+
 class CreateBucketRequest(TypedDict):
     """Create bucket request."""
 
@@ -148,6 +165,18 @@ class IssuedBucketCredential:
     __repr__ = masked
 
 
+class SqliteBackupLimits(TypedDict):
+    """Limits."""
+
+    maxDatabaseBytes: int
+    maxStoredBytesPerDatabase: int
+    heartbeatRateLimitPerMinute: int
+    maxRestoreDownloadsPerDay: int
+    lagAlertSeconds: int
+    lagFailedSeconds: int
+    dataLocation: str
+
+
 class BucketListResponse(TypedDict):
     """List buckets response."""
 
@@ -210,6 +239,28 @@ class BucketObjectVersionPage(TypedDict):
     nextVersionIdMarker: NotRequired[str]
 
 
+class SqliteBackupOperation(TypedDict):
+    """Operation."""
+
+    uuid: str
+    operationType: str
+    status: str
+    attempt: int
+    targetTimestamp: str | None
+    targetEnvironmentUuid: str | None
+    targetSqliteOperationUuid: str | None
+    databaseBytes: int
+    integrityStatus: str | None
+    integrityDetail: str | None
+    failureReason: str | None
+    downloadUrl: Annotated[str | None, SECRET]
+    downloadObjectKey: str | None
+    downloadExpiresAt: str | None
+    startedAt: str | None
+    finishedAt: str | None
+    createdAt: str
+
+
 class RestoreBucketObjectRequest(TypedDict):
     """Restore bucket object request."""
 
@@ -223,6 +274,127 @@ class FileQuotaRequest(TypedDict):
 
     maxBytes: int
     maxFiles: int
+
+
+class SqliteBackupCreateRequest(TypedDict):
+    """Sqlite backup create request."""
+
+    name: str
+    dbPathHint: NotRequired[str]
+    purchaseKey: NotRequired[str]
+
+
+class SqliteBackupDatabaseResponse(TypedDict):
+    """Sqlite backup database response."""
+
+    backupId: str
+    companyId: str
+    projectId: str
+    environmentId: str
+    name: str
+    purchaseKey: str
+    backupPath: str
+    dbPathHint: str
+    retentionDays: int
+    healthStatus: str
+    lagSeconds: int
+    storedBytes: int
+    databaseBytes: int
+    estimatedMonthlyCentsInclVat: int
+    currency: str
+    writeOnce: bool
+    appendOnly: bool
+    credentials: list[BucketCredentialSummary]
+    operations: list[SqliteBackupOperation]
+    createdBySubject: str
+    createdAt: str
+    updatedAt: str
+    backupsDeletedAt: NotRequired[str]
+    bucket: NotRequired[str]
+    cancelledAt: NotRequired[str]
+    configs: NotRequired[SqliteBackupConfigBundle]
+    dataLocation: NotRequired[str]
+    deleteBackupsAfter: NotRequired[str]
+    encryption: NotRequired[str]
+    endpoint: NotRequired[str]
+    healthReason: NotRequired[str]
+    lastHeartbeatAt: NotRequired[str]
+    lastObservedTxid: NotRequired[str]
+    lastSyncedAt: NotRequired[str]
+    lastVerifiedAt: NotRequired[str]
+    lastVerifyDetail: NotRequired[str]
+    lastVerifyExtensionsNote: NotRequired[str]
+    lastVerifyStatus: NotRequired[str]
+    newestRestoreAt: NotRequired[str]
+    oldestRestoreAt: NotRequired[str]
+    region: NotRequired[str]
+
+
+class SqliteBackupIssuedCredentialResponse(TypedDict):
+    """Sqlite backup issued credential response."""
+
+    credentialId: str
+    accessKeyId: str
+    secretAccessKey: Annotated[str, SECRET]
+    accessKeyHint: str
+    state: str
+    createdAt: str
+
+
+class SqliteBackupCreatedDatabaseResponse(TypedDict):
+    """Sqlite backup created database response."""
+
+    database: SqliteBackupDatabaseResponse
+    replayed: bool
+    credential: NotRequired[SqliteBackupIssuedCredentialResponse]
+
+
+class SqliteBackupHealthItem(TypedDict):
+    """Sqlite backup health item."""
+
+    backupId: str
+    name: str
+    healthStatus: str
+    lagSeconds: int
+    storedBytes: int
+    databaseBytes: int
+    cancelledAt: NotRequired[str]
+    healthReason: NotRequired[str]
+    lastHeartbeatAt: NotRequired[str]
+    lastSyncedAt: NotRequired[str]
+    lastVerifiedAt: NotRequired[str]
+    lastVerifyDetail: NotRequired[str]
+    lastVerifyStatus: NotRequired[str]
+    newestRestoreAt: NotRequired[str]
+    oldestRestoreAt: NotRequired[str]
+
+
+class SqliteBackupHealthResponse(TypedDict):
+    """Sqlite backup health response."""
+
+    databases: list[SqliteBackupHealthItem]
+
+
+class SqliteBackupListResponse(TypedDict):
+    """Sqlite backup list response."""
+
+    databases: list[SqliteBackupDatabaseResponse]
+    totalStoredBytes: int
+    totalEstimatedMonthlyCentsInclVat: int
+    currency: str
+    limits: NotRequired[SqliteBackupLimits]
+
+
+class SqliteBackupOperationsResponse(TypedDict):
+    """Sqlite backup operations response."""
+
+    operations: list[SqliteBackupOperation]
+
+
+class SqliteBackupRequestDownloadRequest(TypedDict):
+    """Sqlite backup request download request."""
+
+    targetTimestamp: NotRequired[str]
 
 
 class UpdateBucketVersioningRequest(TypedDict):
@@ -556,6 +728,177 @@ class FilesCalls:
                 "GET",
                 f"/api/v1/files/environments/{segment(env_id)}/buckets/{segment(bucket_id)}/versions",
                 query={"prefix": prefix, "keyMarker": key_marker, "versionIdMarker": version_id_marker, "limit": limit},
+                options=options,
+            ),
+        )
+
+    def create_sqlite_backup(
+        self, env_id: str, request: SqliteBackupCreateRequest, options: AdminRequestOptions | None = None
+    ) -> SqliteBackupCreatedDatabaseResponse:
+        """Create a managed SQLite backup database.
+
+        ``env_id``: Project environment UUID.
+        """
+        return decode(
+            SqliteBackupCreatedDatabaseResponse,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/files/environments/{segment(env_id)}/sqlite-backups",
+                body=request,
+                options=options,
+            ),
+        )
+
+    def list_sqlite_backups(self, env_id: str, options: AdminRequestOptions | None = None) -> SqliteBackupListResponse:
+        """List managed SQLite backups for an environment.
+
+        ``env_id``: Project environment UUID.
+        """
+        return decode(
+            SqliteBackupListResponse,
+            send(self._api, "GET", f"/api/v1/files/environments/{segment(env_id)}/sqlite-backups", options=options),
+        )
+
+    def get_sqlite_backups_health(
+        self, env_id: str, options: AdminRequestOptions | None = None
+    ) -> SqliteBackupHealthResponse:
+        """Get inline-safe SQLite backup health for an environment.
+
+        ``env_id``: Project environment UUID.
+        """
+        return decode(
+            SqliteBackupHealthResponse,
+            send(
+                self._api, "GET", f"/api/v1/files/environments/{segment(env_id)}/sqlite-backups/health", options=options
+            ),
+        )
+
+    def get_sqlite_backup(
+        self, env_id: str, backup_id: str, options: AdminRequestOptions | None = None
+    ) -> SqliteBackupDatabaseResponse:
+        """Get a managed SQLite backup database.
+
+        ``env_id``: Project environment UUID.
+        ``backup_id``: SQLite backup UUID.
+        """
+        return decode(
+            SqliteBackupDatabaseResponse,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/files/environments/{segment(env_id)}/sqlite-backups/{segment(backup_id)}",
+                options=options,
+            ),
+        )
+
+    def delete_sqlite_backup(
+        self, env_id: str, backup_id: str, options: AdminRequestOptions | None = None
+    ) -> SqliteBackupDatabaseResponse:
+        """Cancel a managed SQLite backup database.
+
+        ``env_id``: Project environment UUID.
+        ``backup_id``: SQLite backup UUID.
+        """
+        return decode(
+            SqliteBackupDatabaseResponse,
+            send(
+                self._api,
+                "DELETE",
+                f"/api/v1/files/environments/{segment(env_id)}/sqlite-backups/{segment(backup_id)}",
+                options=options,
+            ),
+        )
+
+    def rotate_sqlite_backup_credential(
+        self, env_id: str, backup_id: str, options: AdminRequestOptions | None = None
+    ) -> SqliteBackupIssuedCredentialResponse:
+        """Rotate an S3 credential for a managed SQLite backup database.
+
+        ``env_id``: Project environment UUID.
+        ``backup_id``: SQLite backup UUID.
+        """
+        return decode(
+            SqliteBackupIssuedCredentialResponse,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/files/environments/{segment(env_id)}/sqlite-backups/{segment(backup_id)}/credentials",
+                options=options,
+            ),
+        )
+
+    def revoke_sqlite_backup_credential(
+        self, env_id: str, backup_id: str, credential_id: str, options: AdminRequestOptions | None = None
+    ) -> None:
+        """Revoke an S3 credential for a managed SQLite backup database.
+
+        ``env_id``: Project environment UUID.
+        ``backup_id``: SQLite backup UUID.
+        ``credential_id``: SQLite backup credential UUID.
+        """
+        send(
+            self._api,
+            "DELETE",
+            f"/api/v1/files/environments/{segment(env_id)}/sqlite-backups/{segment(backup_id)}/credentials/{segment(credential_id)}",
+            options=options,
+        )
+
+    def request_sqlite_backup_download(
+        self,
+        env_id: str,
+        backup_id: str,
+        request: SqliteBackupRequestDownloadRequest | None = None,
+        options: AdminRequestOptions | None = None,
+    ) -> SqliteBackupOperation:
+        """Request a point-in-time SQLite backup restore download.
+
+        ``env_id``: Project environment UUID.
+        ``backup_id``: SQLite backup UUID.
+        """
+        return decode(
+            SqliteBackupOperation,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/files/environments/{segment(env_id)}/sqlite-backups/{segment(backup_id)}/downloads",
+                body=request,
+                options=options,
+            ),
+        )
+
+    def list_sqlite_backup_operations(
+        self, env_id: str, backup_id: str, options: AdminRequestOptions | None = None
+    ) -> SqliteBackupOperationsResponse:
+        """List download and verify operations for a managed SQLite backup database.
+
+        ``env_id``: Project environment UUID.
+        ``backup_id``: SQLite backup UUID.
+        """
+        return decode(
+            SqliteBackupOperationsResponse,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/files/environments/{segment(env_id)}/sqlite-backups/{segment(backup_id)}/operations",
+                options=options,
+            ),
+        )
+
+    def trigger_sqlite_backup_verify(
+        self, env_id: str, backup_id: str, options: AdminRequestOptions | None = None
+    ) -> SqliteBackupOperation:
+        """Trigger an out-of-band SQLite backup integrity verification.
+
+        ``env_id``: Project environment UUID.
+        ``backup_id``: SQLite backup UUID.
+        """
+        return decode(
+            SqliteBackupOperation,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/files/environments/{segment(env_id)}/sqlite-backups/{segment(backup_id)}/verify",
                 options=options,
             ),
         )

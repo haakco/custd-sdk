@@ -146,6 +146,7 @@ clients:
   storefront_usage: {client: CustdClient, file: storefront_usage, acting_company: true, feature: commerce}
   files: {client: CustdClient, file: files, feature: app}
   file_buckets: {client: CustdClient, file: file_buckets, feature: app}
+  sqlite_backups: {client: CustdClient, file: sqlite_backups, feature: app}
   ingest: {client: CustdClient, file: ingest, feature: ingest}
   collector: {client: CustdClient, file: collector, feature: ingest}
   parser_preview: {client: CustdClient, file: parser_preview, feature: ingest}
@@ -216,6 +217,7 @@ operations:
   retryAppHostingFleetMigration: {method: retry_app_hosting_org_database_fleet_migration}
   getAppHostingOrgDatabase: {method: app_hosting_org_database}
   createDataSpace: {args: [parent_company_slug, request]}
+  listDataSpaceSiteChecks: {args: [parent_company_slug, cursor, limit]}
   reserveProducerReservation: {args: [slug, parent_company_slug, request]}
   claimProducerReservation: {args: [slug, producer_slug, parent_company_slug, request]}
   revokePrivacyConsent: {text: [purpose]}
@@ -339,6 +341,16 @@ operations:
   restoreEnvironmentBucketObject: {method: restore_bucket_object}
   updateEnvironmentBucketVersioning: {method: update_bucket_versioning}
   listEnvironmentBucketVersions: {method: list_bucket_versions, query: EnvironmentBucketVersionQuery}
+  listEnvironmentSqliteBackups: {method: list_sqlite_backups}
+  createEnvironmentSqliteBackup: {method: create_sqlite_backup}
+  getEnvironmentSqliteBackupsHealth: {method: get_sqlite_backups_health}
+  deleteEnvironmentSqliteBackup: {method: delete_sqlite_backup}
+  getEnvironmentSqliteBackup: {method: get_sqlite_backup}
+  rotateEnvironmentSqliteBackupCredential: {method: rotate_sqlite_backup_credential}
+  revokeEnvironmentSqliteBackupCredential: {method: revoke_sqlite_backup_credential}
+  requestEnvironmentSqliteBackupDownload: {method: request_sqlite_backup_download}
+  listEnvironmentSqliteBackupOperations: {method: list_sqlite_backup_operations}
+  triggerEnvironmentSqliteBackupVerify: {method: trigger_sqlite_backup_verify}
   listMonitoringAlerts: {method: list_ingest_monitoring_alerts, wrap: {type: IngestMonitoringAlertList, field: alerts}}
   getMonitoringSummary: {method: get_ingest_monitoring_summary, text: [counters]}
   reportMobileError: {method: capture_mobile_error}
@@ -1503,6 +1515,7 @@ types:
   billing:UsageScope: UsageInvoiceScope
   billing:WindowEvidence: {name: UsageWindowEvidence, as: {state: String}}
   files-api:BucketResponse: EnvironmentBucket
+  files-api:ConfigBundle: SqliteBackupConfigBundle
   files-api:CreateBucketRequest: CreateEnvironmentBucketRequest
   files-api:CreateGrantRequest: AppFileGrantRequest
   files-api:CredentialSummary: EnvironmentBucketCredentialSummary
@@ -1510,6 +1523,7 @@ types:
   files-api:GrantResponse: AppFileGrant
   files-api:IdempotencyFileMatch: AppFileIdempotencyMatch
   files-api:IssuedCredentialResponse: IssuedEnvironmentBucketCredential
+  files-api:Limits: SqliteBackupLimits
   files-api:ListBucketsResponse: EnvironmentBucketList
   files-api:ListCredentialsResponse: EnvironmentBucketCredentialList
   files-api:ListFilesResponse: AppFileList
@@ -1517,6 +1531,7 @@ types:
   files-api:ObjectRestoreResult: EnvironmentBucketObjectRestore
   files-api:ObjectVersion: EnvironmentBucketObjectVersion
   files-api:ObjectVersionPage: EnvironmentBucketObjectVersionPage
+  files-api:Operation: SqliteBackupOperation
   files-api:RestoreBucketObjectRequest: RestoreEnvironmentBucketObjectRequest
   files-api:SetQuotaRequest: AppFileQuotaRequest
   files-api:UpdateBucketVersioningRequest: UpdateEnvironmentBucketVersioningRequest

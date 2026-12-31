@@ -7,11 +7,11 @@ use std::fmt;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
-use crate::Result;
 use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
+use crate::{EnvironmentBucketCredentialSummary, Result};
 
 /// Bucket connection.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -97,20 +97,6 @@ pub struct CreateEnvironmentBucketRequest {
     pub noncurrent_retention_days: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub versioning: Option<String>,
-}
-
-/// Credential summary.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EnvironmentBucketCredentialSummary {
-    pub uuid: String,
-    pub access_key_hint: String,
-    pub state: String,
-    pub created_at: String,
-    #[serde(default)]
-    pub activated_at: Option<String>,
-    #[serde(default)]
-    pub revoked_at: Option<String>,
 }
 
 /// Issued credential response.

@@ -7642,6 +7642,21 @@ pub struct UsageWindowEvidence {
     pub calculation_version: i64,
 }
 
+/// Credential summary.
+#[cfg(feature = "app")]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EnvironmentBucketCredentialSummary {
+    pub uuid: String,
+    pub access_key_hint: String,
+    pub state: String,
+    pub created_at: String,
+    #[serde(default)]
+    pub activated_at: Option<String>,
+    #[serde(default)]
+    pub revoked_at: Option<String>,
+}
+
 /// Event batch response.
 #[cfg(feature = "ingest")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
