@@ -49,7 +49,7 @@ impl BrowserLogin {
         timeout: Duration,
         announce: impl FnOnce(&str),
     ) -> Result<DeviceToken> {
-        let (mut authorization, token) = self.endpoints()?;
+        let _ = self.endpoints()?;
         let callback = self.callback()?;
         let address = (
             Ipv4Addr::LOCALHOST,
@@ -58,6 +58,18 @@ impl BrowserLogin {
         let listener = TcpListener::bind(address).map_err(|_| {
             Error::Transport("cannot listen on the configured OAuth callback port".into())
         })?;
+        self.run_with_listener(transport, listener, timeout, announce)
+    }
+
+    pub(crate) fn run_with_listener(
+        &self,
+        transport: &dyn Transport,
+        listener: TcpListener,
+        timeout: Duration,
+        announce: impl FnOnce(&str),
+    ) -> Result<DeviceToken> {
+        let (mut authorization, token) = self.endpoints()?;
+        let callback = self.callback()?;
         listener
             .set_nonblocking(true)
             .map_err(|_| Error::Transport("cannot configure the OAuth callback listener".into()))?;

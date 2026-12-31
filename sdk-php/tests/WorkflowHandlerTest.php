@@ -98,6 +98,28 @@ final class WorkflowHandlerTest extends TestCase
         self::assertStringNotContainsString('wfsec_', print_r($handler, true));
     }
 
+    public function testThrowingOnErrorNeverEscapesHandle(): void
+    {
+        $fixture = self::fixture();
+        $handler = new Handler(
+            $fixture->secret,
+            results: new MemoryResultStore(),
+            step: static function (): never {
+                throw new \RuntimeException('step exploded');
+            },
+            onError: static function (): never {
+                throw new \RuntimeException('logger exploded');
+            },
+        );
+        $body = '{"type":"step","repeatKey":"run-1:1","attempt":1,"nextSteps":["end"],"runUuid":"run-1","workflowKey":"wf","workflowVersion":1,"stepKey":"s1","input":{}}';
+        $response = $handler->handle(new CallRequest(
+            self::sign((object) ['secret' => 'current'], $body, $fixture),
+            $body,
+        ));
+        self::assertSame(500, $response->status);
+        self::assertSame('step_failed', json_decode($response->body, true, flags: JSON_THROW_ON_ERROR)['error']);
+    }
+
     private function checkCall(Handler $handler, \stdClass $fixture): void
     {
         $body = $this->call->body ?? str_repeat(' ', $this->call->bodyBytes ?? 0);
@@ -184,12 +206,17 @@ final class WorkflowHandlerTest extends TestCase
         }
         $answer = $step->answer ?? new \stdClass();
         $progress = $answer->progress ?? null;
+        $progressMessage = isset($step->progressMessageLength)
+            ? str_repeat('a', $step->progressMessageLength)
+            : ($progress->message ?? null);
         $repeat = $answer->repeat ?? null;
 
         return new StepAnswer(
             isset($step->outputTextLength) ? str_repeat('a', $step->outputTextLength) : $answer->output ?? null,
             $answer->next ?? null,
-            $progress === null ? null : new StepProgress($progress->done, $progress->total ?? null, $progress->message ?? null),
+            ($progress === null && $progressMessage === null)
+                ? null
+                : new StepProgress($progress->done ?? 0, $progress->total ?? null, $progressMessage),
             $repeat === null ? null : new StepRepeat(
                 isset($step->positionTextLength) ? str_repeat('a', $step->positionTextLength) : $repeat->position ?? null,
                 $repeat->afterSeconds ?? 0,

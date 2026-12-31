@@ -794,4 +794,16 @@ fn stored_credential_format_is_shared_by_every_sdk() {
         let encoded = encoded.as_str().unwrap();
         assert!(decode_credential(encoded).is_none(), "{encoded}");
     }
+    for corrupt in [
+        r#"{"accessToken":"at-1","expiresAt":-1}"#,
+        r#"{"accessToken":"at-1","expiresAt":1e25}"#,
+        r#"{"accessToken":"at-1","expiresAt":1e30}"#,
+        r#"{"accessToken":"at-1","expiresAtMs":-5000}"#,
+        r#"{"accessToken":"at-1","expiresAtMs":1e30}"#,
+    ] {
+        assert!(
+            decode_credential(corrupt).is_none(),
+            "corrupt expiry must be rejected: {corrupt}"
+        );
+    }
 }

@@ -19,6 +19,7 @@ const (
 	workflowMaxBodyBytes     = 1 << 20
 	workflowMaxOutputBytes   = 64 << 10
 	workflowMaxPositionBytes = 4 << 10
+	workflowMaxAnswerBytes   = 96 << 10
 	workflowMaxAfterSeconds  = 24 * 60 * 60
 
 	workflowCallTypeStep     = "step"
@@ -63,10 +64,10 @@ type ReviewDecisionCall struct {
 	Decision ReviewDecision `json:"decision"`
 }
 
-// WorkflowProgress is how far a step got. Leave Total out while you do not know it.
+// WorkflowProgress is how far a step got. Leave Total nil while you do not know it.
 type WorkflowProgress struct {
 	Done    int64  `json:"done"`
-	Total   int64  `json:"total,omitempty"`
+	Total   *int64 `json:"total,omitempty"`
 	Message string `json:"message,omitempty"`
 }
 
@@ -192,7 +193,11 @@ func NewWorkflowHandler(config *WorkflowHandlerConfig) (*WorkflowHandler, error)
 
 // ServeHTTP answers one call from Custd.
 func (h *WorkflowHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	body, err := io.ReadAll(io.LimitReader(r.Body, workflowMaxBodyBytes+1))
+	var body []byte
+	var err error
+	if r.Body != nil {
+		body, err = io.ReadAll(io.LimitReader(r.Body, workflowMaxBodyBytes+1))
+	}
 	response := workflowFailure(errWorkflowRequest)
 	if err == nil {
 		response = h.Handle(r.Context(), &WorkflowRequest{
@@ -265,6 +270,9 @@ func workflowFailure(failure *workflowError) WorkflowResponse {
 }
 
 func (h *WorkflowHandler) answer(ctx context.Context, request *WorkflowRequest) ([]byte, error) {
+	if request == nil {
+		return nil, errWorkflowRequest
+	}
 	if len(request.Body) > workflowMaxBodyBytes {
 		return nil, errWorkflowBodySize
 	}
@@ -304,7 +312,9 @@ func (h *WorkflowHandler) prove(challenge string) ([]byte, error) {
 
 func (h *WorkflowHandler) step(ctx context.Context, body []byte) ([]byte, error) {
 	var call WorkflowStepCall
-	if err := json.Unmarshal(body, &call); err != nil || call.RepeatKey == "" || len(call.NextSteps) == 0 {
+	if err := json.Unmarshal(body, &call); err != nil ||
+		call.RepeatKey == "" || len(call.NextSteps) == 0 || slices.Contains(call.NextSteps, "") ||
+		call.RunUUID == "" || call.WorkflowKey == "" || call.StepKey == "" {
 		return nil, errWorkflowRequest
 	}
 	if h.config.Step == nil {
@@ -315,7 +325,10 @@ func (h *WorkflowHandler) step(ctx context.Context, body []byte) ([]byte, error)
 
 func (h *WorkflowHandler) decision(ctx context.Context, body []byte) ([]byte, error) {
 	var call ReviewDecisionCall
-	if err := json.Unmarshal(body, &call); err != nil || call.RepeatKey == "" || call.Decision.DecisionUUID == "" {
+	if err := json.Unmarshal(body, &call); err != nil ||
+		call.RepeatKey == "" || call.EnvironmentUUID == "" || call.TypeKey == "" || call.Fingerprint == "" ||
+		call.Decision.DecisionUUID == "" || call.Decision.Answer == "" || call.Decision.DecidedAt.IsZero() ||
+		call.Decision.ReviewUUID == "" || call.Decision.DecidedBy.Kind == "" || call.Decision.DecidedBy.ID == "" {
 		return nil, errWorkflowRequest
 	}
 	if h.config.Decision == nil {
@@ -368,7 +381,7 @@ type workflowRepeatBody struct {
 
 // encodeWorkflowAnswer refuses an answer Custd would refuse: once saved, every retry would get it again.
 func encodeWorkflowAnswer(answer *WorkflowStepAnswer, nextSteps []string) ([]byte, error) {
-	if progress := answer.Progress; progress != nil && (progress.Done < 0 || progress.Total < 0) {
+	if progress := answer.Progress; progress != nil && (progress.Done < 0 || (progress.Total != nil && *progress.Total < 0)) {
 		return nil, invalidWorkflowAnswer("progress counts cannot be negative", nil)
 	}
 	output, err := workflowJSON(answer.Output, workflowMaxOutputBytes, "the output is larger than 64 KB; store the data and send its id")
@@ -383,7 +396,14 @@ func encodeWorkflowAnswer(answer *WorkflowStepAnswer, nextSteps []string) ([]byt
 	} else if err := checkWorkflowNext(answer.Next, nextSteps); err != nil {
 		return nil, err
 	}
-	return json.Marshal(body)
+	encoded, err := json.Marshal(body)
+	if err != nil {
+		return nil, invalidWorkflowAnswer("the answer cannot be written as JSON", err)
+	}
+	if len(encoded) > workflowMaxAnswerBytes {
+		return nil, invalidWorkflowAnswer("the answer is larger than 96 KB", nil)
+	}
+	return encoded, nil
 }
 
 // checkWorkflowNext lets an answer leave the next step out only when there is one.

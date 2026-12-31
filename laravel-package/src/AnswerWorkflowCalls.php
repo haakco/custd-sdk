@@ -16,18 +16,36 @@ use Illuminate\Http\Response;
  */
 final class AnswerWorkflowCalls
 {
+    private const MAX_BODY_BYTES = 1024 * 1024;
+
     public function __construct(private readonly Handler $handler)
     {
     }
 
     public function __invoke(Request $request): Response
     {
+        $body = self::readBoundedBody($request);
         $answer = $this->handler->handle(new CallRequest(
             $request->header(CustdSignature::WORKFLOW_HEADER),
-            $request->getContent(),
+            $body,
             $request->header(CustdSignature::WORKFLOW_PREVIOUS_HEADER),
         ));
 
         return new Response($answer->body, $answer->status, $answer->headers);
+    }
+
+    /**
+     * Reads at most MAX_BODY_BYTES + 1 bytes from the request stream so an oversized upload cannot exhaust memory
+     * before size and signature checks run.
+     */
+    private static function readBoundedBody(Request $request): string
+    {
+        $stream = $request->getContent(asResource: true);
+        if (!is_resource($stream)) {
+            return '';
+        }
+        $body = stream_get_contents($stream, self::MAX_BODY_BYTES + 1);
+
+        return is_string($body) ? $body : '';
     }
 }

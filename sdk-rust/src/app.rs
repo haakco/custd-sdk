@@ -215,6 +215,7 @@ pub struct AppClient {
     environment_id: Option<String>,
     issuer: Option<String>,
     application_audience: Option<String>,
+    application_native_audience: Option<String>,
     entitlements_cache: EntitlementCache,
 }
 
@@ -276,11 +277,15 @@ impl AppClient {
         let application_audience = client
             .environment()
             .and_then(|env| env.application_audience.clone());
+        let application_native_audience = client
+            .environment()
+            .and_then(|env| env.application_native_audience.clone());
         Self {
             client,
             environment_id,
             issuer,
             application_audience,
+            application_native_audience,
             entitlements_cache: Arc::new(Mutex::new(HashMap::new())),
         }
     }
@@ -288,6 +293,11 @@ impl AppClient {
     /// Returns the Custd project environment UUID configured on this client, if any.
     pub fn environment_id(&self) -> Option<&str> {
         self.environment_id.as_deref()
+    }
+
+    /// Returns the optional native-app OAuth audience configured on this client, if any.
+    pub fn application_native_audience(&self) -> Option<&str> {
+        self.application_native_audience.as_deref()
     }
 
     /// Overrides the environment UUID used by [`AppClient::environment_id`], [`AppClient::audit`],
@@ -309,6 +319,13 @@ impl AppClient {
     pub fn with_application_audience(mut self, audience: impl Into<String>) -> Self {
         let trimmed = audience.into().trim().to_owned();
         self.application_audience = (!trimmed.is_empty()).then_some(trimmed);
+        self
+    }
+
+    /// Overrides the native-app OAuth audience reported by [`AppClient::application_native_audience`].
+    pub fn with_application_native_audience(mut self, audience: impl Into<String>) -> Self {
+        let trimmed = audience.into().trim().to_owned();
+        self.application_native_audience = (!trimmed.is_empty()).then_some(trimmed);
         self
     }
 

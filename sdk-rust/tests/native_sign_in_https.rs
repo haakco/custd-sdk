@@ -311,22 +311,50 @@ fn checks_every_certificate_as_strictly_as_before() {
         refuses_to_connect(service.open(None)),
         "the default trusts public authorities only"
     );
-    let stranger = TrustedRoot::from_pem(authority().pem().as_bytes()).unwrap();
+    let stranger_ca = authority();
+    let stranger = TrustedRoot::from_pem(stranger_ca.pem().as_bytes()).unwrap();
     assert!(
         refuses_to_connect(service.open(Some(stranger))),
         "another authority did not sign it"
+    );
+    let bundle_pem = format!("{}\n{}", stranger_ca.pem(), service.authority.pem());
+    let bundle = TrustedRoot::from_pem(bundle_pem.as_bytes()).unwrap();
+    assert!(
+        service.open(Some(bundle)).is_ok(),
+        "a multi-certificate PEM bundle trusts every certificate in it"
     );
     let misnamed = Service::start_as("elsewhere.test");
     assert!(
         refuses_to_connect(misnamed.open(Some(misnamed.root()))),
         "the name must match"
     );
-    assert!(TrustedRoot::from_pem(b"not a certificate").is_err());
+    assert!(matches!(
+        TrustedRoot::from_pem(b"not a certificate"),
+        Err(Error::InvalidInput(_))
+    ));
+    assert!(matches!(
+        TrustedRoot::from_pem(b"-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----\n"),
+        Err(Error::InvalidInput(_))
+    ));
 }
 
 #[test]
 fn a_trusted_root_does_not_allow_plain_http() {
     let service = Service::start();
+    let plain_origin = service.origin.replace("https://", "http://");
+    for root in [None, Some(service.root())] {
+        let opened = NativeSignIn::open_with(
+            &plain_origin,
+            NativeSignInOptions {
+                store: Arc::new(MemoryTokenStore::default()),
+                trusted_root: root,
+            },
+        );
+        assert!(
+            matches!(opened, Err(Error::InvalidInput(_))),
+            "open_with must refuse plain HTTP origins"
+        );
+    }
     let mut native = service
         .open(Some(service.root()))
         .unwrap()

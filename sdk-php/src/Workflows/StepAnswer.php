@@ -12,6 +12,7 @@ final readonly class StepAnswer
 {
     private const MAX_OUTPUT_BYTES = 64 * 1024;
     private const MAX_POSITION_BYTES = 4 * 1024;
+    private const MAX_ANSWER_BYTES = 96 * 1024;
     private const MAX_AFTER_SECONDS = 24 * 60 * 60;
 
     /**
@@ -43,12 +44,17 @@ final readonly class StepAnswer
             $this->checkNext($nextSteps);
         }
 
-        return CallResponse::json(self::present([
+        $encoded = CallResponse::json(self::present([
             'output' => $this->output,
             'next' => $this->next === '' ? null : $this->next,
             'progress' => $this->progress === null ? null : self::present(get_object_vars($this->progress)),
             'repeat' => $this->repeat === null ? null : $this->repeatBody($this->repeat),
         ]));
+        if (strlen($encoded) > self::MAX_ANSWER_BYTES) {
+            throw CallException::invalidAnswer('the answer is larger than 96 KB');
+        }
+
+        return $encoded;
     }
 
     /**

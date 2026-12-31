@@ -1,5 +1,5 @@
 {
-  "description": "The rules every SDK's WorkflowHandler shares. Each case is one handler with an empty result store; its calls run in order. A call is signed now with `secret` unless `signature` says otherwise: `secret` is current, previous or another secret itself, `ageSeconds` how long ago, `body` another body that was signed, and null no header. A case with `previousSecret` gives the handler that secret too. `previousSignature` is the X-Custd-Workflow-Signature-Previous header. `step` is what the app's step does: `answer`, `refuse` with a reason, or `fail` with an error; `outputTextLength` and `positionTextLength` set a text of that many letters. `received` is what the step was given. `store` makes one read or save of the result fail. `stepRuns` counts the runs of the step in the case so far. `decisionRuns`, when set, counts the review decisions the app was given, and `decisionFails` makes it fail with that error. `without` is the function the app does not have: step or decision. `bodyBytes` is a body of that many spaces.",
+  "description": "The rules every SDK's WorkflowHandler shares. Each case is one handler with an empty result store; its calls run in order. A call is signed now with `secret` unless `signature` says otherwise: `secret` is current, previous or another secret itself, `ageSeconds` how long ago, `body` another body that was signed, and null no header. A case with `previousSecret` gives the handler that secret too. `previousSignature` is the X-Custd-Workflow-Signature-Previous header. `step` is what the app's step does: `answer`, `refuse` with a reason, or `fail` with an error; `outputTextLength`, `positionTextLength` and `progressMessageLength` set a text of that many letters. `received` is what the step was given. `store` makes one read or save of the result fail. `stepRuns` counts the runs of the step in the case so far. `decisionRuns`, when set, counts the review decisions the app was given, and `decisionFails` makes it fail with that error. `without` is the function the app does not have: step or decision. `bodyBytes` is a body of that many spaces.",
   "headers": {
     "signature": "X-Custd-Workflow-Signature",
     "previousSignature": "X-Custd-Workflow-Signature-Previous",
@@ -1392,6 +1392,105 @@
             "error": "not_handled"
           },
           "stepRuns": 0
+        }
+      ]
+    },
+    {
+      "name": "refuses a step with an empty next step",
+      "calls": [
+        {
+          "body": "{\"type\":\"step\",\"repeatKey\":\"01a104c3-fd1a-7f1e-8cf4-442b200c62dc:3\",\"attempt\":1,\"nextSteps\":[\"check\",\"\"],\"runUuid\":\"01a104c3-fd1a-7f1e-8cf4-442b200c62dc\",\"workflowKey\":\"site-backup\",\"workflowVersion\":2,\"stepKey\":\"copy-files\",\"input\":{}}",
+          "response": {
+            "status": 400,
+            "error": "invalid_request"
+          },
+          "stepRuns": 0
+        }
+      ]
+    },
+    {
+      "name": "refuses a step missing required fields",
+      "calls": [
+        {
+          "body": "{\"type\":\"step\",\"repeatKey\":\"01a104c3-fd1a-7f1e-8cf4-442b200c62dc:3\",\"attempt\":1,\"nextSteps\":[\"check\"],\"input\":{}}",
+          "response": {
+            "status": 400,
+            "error": "invalid_request"
+          },
+          "stepRuns": 0
+        },
+        {
+          "body": "{\"type\":\"step\",\"repeatKey\":\"01a104c3-fd1a-7f1e-8cf4-442b200c62dc:3\",\"attempt\":1,\"nextSteps\":[\"check\"],\"runUuid\":\"01a104c3-fd1a-7f1e-8cf4-442b200c62dc\",\"workflowKey\":\"site-backup\",\"workflowVersion\":2,\"input\":{}}",
+          "response": {
+            "status": 400,
+            "error": "invalid_request"
+          },
+          "stepRuns": 0
+        }
+      ]
+    },
+    {
+      "name": "refuses a decision without required decision fields",
+      "calls": [
+        {
+          "body": "{\"type\":\"review_decision\",\"repeatKey\":\"review-decision:01a104c3-0000-7f1e-8cf4-000000000002\",\"attempt\":1,\"environmentUuid\":\"01a104c3-0000-7f1e-8cf4-000000000001\",\"typeKey\":\"flagged-file\",\"fingerprint\":\"sha256:9f2c\",\"coversMatching\":true,\"decision\":{}}",
+          "response": {
+            "status": 400,
+            "error": "invalid_request"
+          },
+          "stepRuns": 0,
+          "decisionRuns": 0
+        },
+        {
+          "body": "{\"type\":\"review_decision\",\"repeatKey\":\"review-decision:01a104c3-0000-7f1e-8cf4-000000000002\",\"attempt\":1,\"environmentUuid\":\"01a104c3-0000-7f1e-8cf4-000000000001\",\"typeKey\":\"flagged-file\",\"fingerprint\":\"sha256:9f2c\",\"coversMatching\":true,\"decision\":{\"decisionUuid\":\"\",\"number\":2,\"answer\":\"safe\",\"decidedBy\":{\"kind\":\"person\",\"id\":\"01a104c3-0000-7f1e-8cf4-000000000003\",\"name\":\"Ana\"},\"decidedAt\":\"2026-12-30T14:00:00Z\",\"reviewUuid\":\"01a104c3-0000-7f1e-8cf4-000000000004\"}}",
+          "response": {
+            "status": 400,
+            "error": "invalid_request"
+          },
+          "stepRuns": 0,
+          "decisionRuns": 0
+        }
+      ]
+    },
+    {
+      "name": "does not save an answer over 96 KB",
+      "calls": [
+        {
+          "body": "{\"type\":\"step\",\"repeatKey\":\"01a104c3-fd1a-7f1e-8cf4-442b200c62dc:3\",\"attempt\":1,\"nextSteps\":[\"check\"],\"runUuid\":\"01a104c3-fd1a-7f1e-8cf4-442b200c62dc\",\"workflowKey\":\"site-backup\",\"workflowVersion\":2,\"stepKey\":\"copy-files\",\"input\":{}}",
+          "step": {
+            "outputTextLength": 65000,
+            "progressMessageLength": 35000,
+            "answer": {
+              "progress": {
+                "done": 1
+              }
+            }
+          },
+          "response": {
+            "status": 500,
+            "error": "invalid_answer",
+            "message": "the answer is larger than 96 KB"
+          },
+          "stepRuns": 1
+        },
+        {
+          "body": "{\"type\":\"step\",\"repeatKey\":\"01a104c3-fd1a-7f1e-8cf4-442b200c62dc:3\",\"attempt\":2,\"nextSteps\":[\"check\"],\"runUuid\":\"01a104c3-fd1a-7f1e-8cf4-442b200c62dc\",\"workflowKey\":\"site-backup\",\"workflowVersion\":2,\"stepKey\":\"copy-files\",\"input\":{}}",
+          "step": {
+            "answer": {
+              "output": {
+                "ok": true
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "output": {
+                "ok": true
+              }
+            }
+          },
+          "stepRuns": 2
         }
       ]
     }

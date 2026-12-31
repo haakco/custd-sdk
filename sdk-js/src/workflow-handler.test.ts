@@ -22,6 +22,7 @@ type CallFixture = {
     answer?: WorkflowStepAnswer;
     outputTextLength?: number;
     positionTextLength?: number;
+    progressMessageLength?: number;
     refuse?: string;
     fail?: string;
   };
@@ -72,12 +73,27 @@ class App extends MemoryWorkflowResultStore {
   step(call: WorkflowStepCall): WorkflowStepAnswer {
     this.stepRuns++;
     this.received = call;
-    const { answer = {}, outputTextLength, positionTextLength, refuse, fail } = this.call.step ?? {};
+    const {
+      answer = {},
+      outputTextLength,
+      positionTextLength,
+      progressMessageLength,
+      refuse,
+      fail,
+    } = this.call.step ?? {};
     if (refuse) throw new WorkflowRefusal(refuse);
     if (fail) throw new Error(fail);
-    if (outputTextLength) return { ...answer, output: "a".repeat(outputTextLength) };
-    if (positionTextLength) return { ...answer, repeat: { position: "a".repeat(positionTextLength) } };
-    return answer;
+    const result: WorkflowStepAnswer = { ...answer };
+    if (outputTextLength) result.output = "a".repeat(outputTextLength);
+    if (positionTextLength) result.repeat = { ...result.repeat, position: "a".repeat(positionTextLength) };
+    if (progressMessageLength) {
+      result.progress = {
+        done: result.progress?.done ?? 0,
+        ...result.progress,
+        message: "a".repeat(progressMessageLength),
+      };
+    }
+    return result;
   }
 
   decision(call: ReviewDecisionCall): void {
@@ -136,5 +152,77 @@ describe("WorkflowHandler", () => {
     expect(() => new WorkflowHandler({ secret: "s" })).toThrow("a step or a decision function");
     expect(() => new WorkflowHandler({ secret: "s", step })).toThrow("result store");
     expect(() => new WorkflowHandler({ secret: "", results: app, step })).toThrow("signing secret");
+  });
+
+  it("handles malformed requests, normalizes empty fields, rejects non-integer progress, and isolates onError", async () => {
+    const validStep = JSON.stringify({
+      type: "step",
+      repeatKey: "run-1:1",
+      attempt: 1,
+      nextSteps: ["end"],
+      runUuid: "run-1",
+      workflowKey: "wf",
+      workflowVersion: 1,
+      stepKey: "s1",
+      input: {},
+    });
+    const signed = (body: string) => ({
+      signature: sign({ secret: "current" }, body),
+      body: new TextEncoder().encode(body),
+    });
+
+    // Null/undefined/non-Uint8Array request -> 400 invalid_request
+    const store = new MemoryWorkflowResultStore();
+    const normalHandler = new WorkflowHandler({
+      secret: fixture.secret,
+      results: store,
+      step: () => ({ output: null, next: "", repeat: { position: null, afterSeconds: 0 } }),
+    });
+    for (const bad of [null, undefined, { signature: "x", body: "not-bytes" }] as unknown[]) {
+      const res = await normalHandler.handle(bad as Parameters<WorkflowHandler["handle"]>[0]);
+      expect(res.status).toBe(400);
+      expect(JSON.parse(res.body).error).toBe("invalid_request");
+    }
+
+    // Normalizes output: null, next: "", position: null, afterSeconds: 0 out before saving
+    const normalizedRes = await normalHandler.handle(signed(validStep));
+    expect(normalizedRes.status).toBe(200);
+    expect(normalizedRes.body).toBe('{"repeat":{}}');
+    expect(await store.find("run-1:1")).toBe('{"repeat":{}}');
+
+    // Rejects NaN, Infinity, floats in progress.done / progress.total without saving
+    for (const progress of [
+      { done: Number.NaN },
+      { done: Number.POSITIVE_INFINITY },
+      { done: 1.5 },
+      { done: 1, total: Number.NaN },
+      { done: 1, total: 2.5 },
+    ]) {
+      const s = new MemoryWorkflowResultStore();
+      const h = new WorkflowHandler({
+        secret: fixture.secret,
+        results: s,
+        step: () => ({ progress }),
+      });
+      const res = await h.handle(signed(validStep));
+      expect(res.status).toBe(500);
+      expect(JSON.parse(res.body).error).toBe("invalid_answer");
+      expect(await s.find("run-1:1")).toBeNull();
+    }
+
+    // A throwing onError never escapes handle()
+    const throwingLoggerHandler = new WorkflowHandler({
+      secret: fixture.secret,
+      results: new MemoryWorkflowResultStore(),
+      step: () => {
+        throw new Error("boom");
+      },
+      onError: () => {
+        throw new Error("logger failed");
+      },
+    });
+    const res = await throwingLoggerHandler.handle(signed(validStep));
+    expect(res.status).toBe(500);
+    expect(JSON.parse(res.body).error).toBe("step_failed");
   });
 });

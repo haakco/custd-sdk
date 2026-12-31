@@ -44,10 +44,14 @@ def step_answer(step: dict[str, Any]) -> WorkflowStepAnswer:
     if repeat is not None:
         position = "a" * step.get("positionTextLength", 0) or repeat.get("position")
         repeat = WorkflowStepRepeat(position=position, after_seconds=repeat.get("afterSeconds", 0))
+    progress_data = dict(answer["progress"]) if "progress" in answer else None
+    if step.get("progressMessageLength", 0):
+        progress_data = progress_data or {"done": 0}
+        progress_data["message"] = "a" * step["progressMessageLength"]
     return WorkflowStepAnswer(
         output="a" * step.get("outputTextLength", 0) or answer.get("output"),
         next=answer.get("next"),
-        progress=WorkflowProgress(**answer["progress"]) if "progress" in answer else None,
+        progress=WorkflowProgress(**progress_data) if progress_data is not None else None,
         repeat=repeat,
     )
 
@@ -152,6 +156,56 @@ class WorkflowHandlerTest(unittest.TestCase):
             WorkflowHandler("s", step=app.step)
         with self.assertRaisesRegex(ValueError, "signing secret"):
             WorkflowHandler("", results=app, step=app.step)
+
+    def test_rejects_non_integer_progress_and_after_seconds_and_isolates_on_error(self) -> None:
+        body = json.dumps(
+            {
+                "type": "step",
+                "repeatKey": "run-1:1",
+                "attempt": 1,
+                "nextSteps": ["end"],
+                "runUuid": "run-1",
+                "workflowKey": "wf",
+                "workflowVersion": 1,
+                "stepKey": "s1",
+                "input": {},
+            }
+        )
+        req = WorkflowRequest(signature=sign({"secret": "current"}, body), body=body.encode())
+
+        bad_answers: list[WorkflowStepAnswer] = [
+            WorkflowStepAnswer(progress=WorkflowProgress(done=True)),  # type: ignore[arg-type]
+            WorkflowStepAnswer(progress=WorkflowProgress(done=1.5)),  # type: ignore[arg-type]
+            WorkflowStepAnswer(progress=WorkflowProgress(done=float("nan"))),  # type: ignore[arg-type]
+            WorkflowStepAnswer(progress=WorkflowProgress(done=1, total=False)),  # type: ignore[arg-type]
+            WorkflowStepAnswer(progress=WorkflowProgress(done=1, total=2.5)),  # type: ignore[arg-type]
+            WorkflowStepAnswer(repeat=WorkflowStepRepeat(after_seconds=True)),  # type: ignore[arg-type]
+            WorkflowStepAnswer(repeat=WorkflowStepRepeat(after_seconds=1.5)),  # type: ignore[arg-type]
+            WorkflowStepAnswer(repeat=WorkflowStepRepeat(after_seconds=float("nan"))),  # type: ignore[arg-type]
+        ]
+        for bad in bad_answers:
+            store = MemoryWorkflowResultStore()
+            handler = WorkflowHandler(FIXTURE["secret"], results=store, step=lambda _call, ans=bad: ans)
+            response = handler.handle(req)
+            self.assertEqual(500, response.status)
+            self.assertEqual("invalid_answer", json.loads(response.body)["error"])
+            self.assertIsNone(store.find("run-1:1"))
+
+        def failing_step(_call: WorkflowStepCall) -> WorkflowStepAnswer:
+            raise RuntimeError("step exploded")
+
+        def broken_logger(_error: Exception) -> None:
+            raise RuntimeError("logger exploded")
+
+        handler = WorkflowHandler(
+            FIXTURE["secret"],
+            results=MemoryWorkflowResultStore(),
+            step=failing_step,
+            on_error=broken_logger,
+        )
+        response = handler.handle(req)
+        self.assertEqual(500, response.status)
+        self.assertEqual("step_failed", json.loads(response.body)["error"])
 
 
 if __name__ == "__main__":

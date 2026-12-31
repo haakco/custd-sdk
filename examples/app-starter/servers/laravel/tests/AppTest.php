@@ -58,6 +58,17 @@ final class AppTest extends TestCase
             $this->withToken($this->signIn('org-alpha', 'another-api'))->getJson($path)->assertUnauthorized();
         }
         $this->withToken($this->signIn('org-alpha'))->getJson('/api/me')->assertOk();
+
+        // Direct gateway invocation (without SignedIn middleware) still verifies native tokens and refuses other audiences.
+        $controller = $this->app->make(\App\Http\Controllers\CustdGatewayController::class);
+        $directNative = \Illuminate\Http\Request::create('/api/custd/organisations', 'GET', server: [
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $native,
+        ]);
+        self::assertNotSame(401, $controller($directNative)->getStatusCode());
+        $directOther = \Illuminate\Http\Request::create('/api/custd/organisations', 'GET', server: [
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $this->signIn('org-alpha', 'another-api'),
+        ]);
+        self::assertSame(401, $controller($directOther)->getStatusCode());
     }
 
     #[DataProvider('refusals')]

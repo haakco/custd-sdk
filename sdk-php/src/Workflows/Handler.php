@@ -73,7 +73,10 @@ final readonly class Handler
         }
         $failure = $error instanceof CallException ? $error : new CallException(500, 'step_failed', 'The step failed.');
         if ($failure->status === 500 && $this->onError !== null) {
-            ($this->onError)($error);
+            try {
+                ($this->onError)($error);
+            } catch (\Throwable) {
+            }
         }
 
         return new CallResponse($failure->status, CallResponse::json(['error' => $failure->errorCode, 'message' => $failure->getMessage()]));

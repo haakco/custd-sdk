@@ -63,6 +63,10 @@ impl App {
                 after_seconds: None,
             });
         }
+        if let Some(length) = step["progressMessageLength"].as_u64() {
+            let progress = answer.progress.get_or_insert_default();
+            progress.message = Some("a".repeat(length as usize));
+        }
         Ok(answer)
     }
 
@@ -223,4 +227,43 @@ fn needs_its_parts() {
         assert!(!format!("{config:?}").contains("\"s\""));
         assert!(WorkflowHandler::new(config).is_err());
     }
+}
+
+#[test]
+fn normalizes_null_and_empty_fields_before_saving() {
+    let fixture: Value = serde_json::from_str(FIXTURE).unwrap();
+    let store = Arc::new(MemoryWorkflowResultStore::default());
+    let handler = WorkflowHandler::new(WorkflowHandlerConfig {
+        secret: fixture["secret"].as_str().unwrap().to_owned(),
+        results: Some(store.clone()),
+        step: Some(Arc::new(|_: &WorkflowStepCall| {
+            Ok(WorkflowStepAnswer {
+                output: Some(Value::Null),
+                next: Some(String::new()),
+                progress: None,
+                repeat: Some(WorkflowStepRepeat {
+                    position: Some(Value::Null),
+                    after_seconds: Some(0),
+                }),
+            })
+        })),
+        ..WorkflowHandlerConfig::default()
+    })
+    .unwrap();
+    let body = r#"{"type":"step","repeatKey":"run-1:1","attempt":1,"nextSteps":["end"],"runUuid":"run-1","workflowKey":"wf","workflowVersion":1,"stepKey":"s1","input":{}}"#;
+    let sig = sign(&json!({ "secret": "current" }), body, &fixture);
+    let response = handler.handle(&WorkflowRequest {
+        signature: sig.as_deref(),
+        previous_signature: None,
+        body: body.as_bytes(),
+    });
+    assert_eq!(response.status, 200);
+    assert_eq!(
+        String::from_utf8(response.body).unwrap(),
+        r#"{"repeat":{}}"#
+    );
+    assert_eq!(
+        store.find("run-1:1").unwrap().as_deref(),
+        Some(r#"{"repeat":{}}"#)
+    );
 }

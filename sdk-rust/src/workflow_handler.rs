@@ -21,6 +21,7 @@ pub const WORKFLOW_MAX_BODY_BYTES: usize = 1 << 20;
 
 const MAX_OUTPUT_BYTES: usize = 64 << 10;
 const MAX_POSITION_BYTES: usize = 4 << 10;
+const MAX_ANSWER_BYTES: usize = 96 << 10;
 const MAX_AFTER_SECONDS: i64 = 24 * 60 * 60;
 
 impl CustdClient {
@@ -442,7 +443,13 @@ impl WorkflowHandler {
 
     /// Answers from the saved result, or runs the step and saves its answer first.
     fn once(&self, call: &WorkflowStepCall) -> std::result::Result<String, WorkflowError> {
-        if call.repeat_key.is_empty() || call.next_steps.is_empty() {
+        if call.repeat_key.is_empty()
+            || call.next_steps.is_empty()
+            || call.next_steps.iter().any(String::is_empty)
+            || call.run_uuid.is_empty()
+            || call.workflow_key.is_empty()
+            || call.step_key.is_empty()
+        {
             return Err(invalid_request().into());
         }
         let (Some(step), Some(results)) = (&self.config.step, &self.config.results) else {
@@ -459,7 +466,16 @@ impl WorkflowHandler {
     }
 
     fn decide(&self, call: &ReviewDecisionCall) -> std::result::Result<String, CallFailure> {
-        if call.repeat_key.is_empty() {
+        if call.repeat_key.is_empty()
+            || call.environment_uuid.is_empty()
+            || call.type_key.is_empty()
+            || call.fingerprint.is_empty()
+            || call.decision.decision_uuid.is_empty()
+            || call.decision.answer.is_empty()
+            || call.decision.decided_at.is_empty()
+            || call.decision.review_uuid.is_empty()
+            || call.decision.decided_by.id.is_empty()
+        {
             return Err(invalid_request());
         }
         let decision = self.config.decision.as_ref().ok_or_else(not_handled)?;
@@ -494,10 +510,27 @@ fn encode_answer(
         Some(repeat) => check_repeat(answer, repeat)?,
         None => check_next(answer.next.as_deref().unwrap_or_default(), next_steps)?,
     }
-    serde_json::to_string(answer).map_err(|error| CallFailure {
+    let normalized = WorkflowStepAnswer {
+        output: answer.output.as_ref().filter(|v| !v.is_null()).cloned(),
+        next: answer
+            .next
+            .as_deref()
+            .filter(|next| !next.is_empty())
+            .map(str::to_owned),
+        progress: answer.progress.clone(),
+        repeat: answer.repeat.as_ref().map(|repeat| WorkflowStepRepeat {
+            position: repeat.position.as_ref().filter(|v| !v.is_null()).cloned(),
+            after_seconds: repeat.after_seconds.filter(|&seconds| seconds > 0),
+        }),
+    };
+    let encoded = serde_json::to_string(&normalized).map_err(|error| CallFailure {
         source: Some(error.into()),
         ..invalid_answer("the answer cannot be written as JSON")
-    })
+    })?;
+    if encoded.len() > MAX_ANSWER_BYTES {
+        return Err(invalid_answer("the answer is larger than 96 KB"));
+    }
+    Ok(encoded)
 }
 
 /// Lets an answer leave the next step out only when there is one.

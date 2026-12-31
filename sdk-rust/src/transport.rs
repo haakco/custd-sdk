@@ -141,21 +141,98 @@ pub(crate) trait Transport: Send + Sync {
     fn stream(&self, request: &HttpRequest) -> Result<HttpStream, TransportError>;
 }
 
-/// A certificate authority of your own, for an HTTPS server that a public one did not sign, such as the fixture in your
-/// tests. It takes the place of the public authorities: a certificate that it did not sign is refused, and so is a
-/// certificate for another host or one that has expired.
+/// One or more certificate authorities of your own, for an HTTPS server that a public one did not sign, such as the
+/// fixture in your tests. They take the place of the public authorities: a certificate that none of them signed is
+/// refused, and so is a certificate for another host or one that has expired.
 #[cfg(feature = "native-sign-in")]
 #[derive(Debug, Clone)]
-pub struct TrustedRoot(ureq::tls::Certificate<'static>);
+pub struct TrustedRoot(Vec<ureq::tls::Certificate<'static>>);
 
 #[cfg(feature = "native-sign-in")]
 impl TrustedRoot {
-    /// Reads the first certificate in PEM text.
+    /// Reads every certificate in PEM text and checks its X.509 DER structure.
     pub fn from_pem(pem: &[u8]) -> crate::Result<Self> {
-        ureq::tls::Certificate::from_pem(pem)
-            .map(Self)
-            .map_err(|error| Error::InvalidInput(format!("read the trusted root: {error}")))
+        let mut certificates = Vec::new();
+        for item in ureq::tls::parse_pem(pem) {
+            let item = item
+                .map_err(|error| Error::InvalidInput(format!("read the trusted root: {error}")))?;
+            if let ureq::tls::PemItem::Certificate(certificate) = item {
+                validate_x509_der(certificate.der())?;
+                certificates.push(certificate);
+            }
+        }
+        if certificates.is_empty() {
+            return Err(Error::InvalidInput(
+                "read the trusted root: no certificate found in PEM".to_owned(),
+            ));
+        }
+        Ok(Self(certificates))
     }
+}
+
+#[cfg(feature = "native-sign-in")]
+fn validate_x509_der(der: &[u8]) -> crate::Result<()> {
+    let invalid = || Error::InvalidInput("read the trusted root: invalid X.509 DER".to_owned());
+    let (tag, body, rest) = read_der_tlv(der).ok_or_else(invalid)?;
+    if tag != 0x30 || !rest.is_empty() {
+        return Err(invalid());
+    }
+    let (tbs_tag, tbs_body, rest) = read_der_tlv(body).ok_or_else(invalid)?;
+    if tbs_tag != 0x30 || count_der_elements(tbs_body).is_none_or(|count| count < 6) {
+        return Err(invalid());
+    }
+    let (alg_tag, alg_body, rest) = read_der_tlv(rest).ok_or_else(invalid)?;
+    if alg_tag != 0x30 || count_der_elements(alg_body).is_none_or(|count| count == 0) {
+        return Err(invalid());
+    }
+    let (sig_tag, sig_body, rest) = read_der_tlv(rest).ok_or_else(invalid)?;
+    if sig_tag != 0x03 || sig_body.len() < 2 || sig_body[0] > 7 || !rest.is_empty() {
+        return Err(invalid());
+    }
+    Ok(())
+}
+
+#[cfg(feature = "native-sign-in")]
+fn count_der_elements(mut input: &[u8]) -> Option<usize> {
+    let mut count = 0;
+    while !input.is_empty() {
+        let (_, _, rest) = read_der_tlv(input)?;
+        count += 1;
+        input = rest;
+    }
+    Some(count)
+}
+
+#[cfg(feature = "native-sign-in")]
+fn read_der_tlv(input: &[u8]) -> Option<(u8, &[u8], &[u8])> {
+    let (&tag, after_tag) = input.split_first()?;
+    let (&len_byte, mut rest) = after_tag.split_first()?;
+    let len = if len_byte & 0x80 == 0 {
+        usize::from(len_byte)
+    } else {
+        let count = usize::from(len_byte & 0x7f);
+        if count == 0 || count > std::mem::size_of::<usize>() || rest.len() < count {
+            return None;
+        }
+        let (len_bytes, tail) = rest.split_at(count);
+        if len_bytes[0] == 0 {
+            return None;
+        }
+        let mut len = 0usize;
+        for &byte in len_bytes {
+            len = (len << 8) | usize::from(byte);
+        }
+        if len < 0x80 {
+            return None;
+        }
+        rest = tail;
+        len
+    };
+    if rest.len() < len {
+        return None;
+    }
+    let (value, tail) = rest.split_at(len);
+    Some((tag, value, tail))
 }
 
 /// The real transport: ureq with rustls, no redirects, and every status returned as a response.
@@ -175,10 +252,10 @@ impl UreqTransport {
     /// Trusts only `root`, or the public authorities without one.
     #[cfg(feature = "native-sign-in")]
     pub fn trusting(root: Option<&TrustedRoot>) -> Self {
-        let Some(TrustedRoot(certificate)) = root else {
+        let Some(TrustedRoot(certificates)) = root else {
             return Self::new();
         };
-        let roots = ureq::tls::RootCerts::new_with_certs(std::slice::from_ref(certificate));
+        let roots = ureq::tls::RootCerts::new_with_certs(certificates);
         let tls = ureq::tls::TlsConfig::builder().root_certs(roots).build();
         Self::with_tls(REQUEST_TIMEOUT, tls)
     }

@@ -23,11 +23,12 @@ type workflowSignatureFixture struct {
 }
 
 type workflowStepFixture struct {
-	Answer             WorkflowStepAnswer `json:"answer"`
-	OutputTextLength   int                `json:"outputTextLength"`
-	PositionTextLength int                `json:"positionTextLength"`
-	Refuse             string             `json:"refuse"`
-	Fail               string             `json:"fail"`
+	Answer                WorkflowStepAnswer `json:"answer"`
+	OutputTextLength      int                `json:"outputTextLength"`
+	PositionTextLength    int                `json:"positionTextLength"`
+	ProgressMessageLength int                `json:"progressMessageLength"`
+	Refuse                string             `json:"refuse"`
+	Fail                  string             `json:"fail"`
 }
 
 type workflowCallFixture struct {
@@ -103,6 +104,12 @@ func (a *workflowApp) step(_ context.Context, call *WorkflowStepCall) (WorkflowS
 	}
 	if step.PositionTextLength > 0 {
 		step.Answer.Repeat.Position = strings.Repeat("a", step.PositionTextLength)
+	}
+	if step.ProgressMessageLength > 0 {
+		if step.Answer.Progress == nil {
+			step.Answer.Progress = &WorkflowProgress{}
+		}
+		step.Answer.Progress.Message = strings.Repeat("a", step.ProgressMessageLength)
 	}
 	return step.Answer, nil
 }
@@ -229,5 +236,40 @@ func TestNewWorkflowHandlerNeedsItsParts(t *testing.T) {
 		if _, err := NewWorkflowHandler(config); err == nil {
 			t.Fatalf("a handler was built from %+v", config)
 		}
+	}
+}
+
+func TestWorkflowHandlerHandlesNilRequestsAndExplicitZeroTotal(t *testing.T) {
+	zero := int64(0)
+	handler, err := NewWorkflowHandler(&WorkflowHandlerConfig{
+		Secret:  "wfsec_test",
+		Results: &MemoryWorkflowResultStore{},
+		Step: func(_ context.Context, _ *WorkflowStepCall) (WorkflowStepAnswer, error) {
+			return WorkflowStepAnswer{Progress: &WorkflowProgress{Done: 0, Total: &zero}}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if res := handler.Handle(t.Context(), nil); res.Status != http.StatusBadRequest {
+		t.Fatalf("Handle(nil) status = %d, want 400", res.Status)
+	}
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/custd/workflows", nil)
+	req.Body = nil
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("ServeHTTP(nil body) status = %d, want 401", rec.Code)
+	}
+
+	body := `{"type":"step","repeatKey":"run-1:1","attempt":1,"nextSteps":["end"],"runUuid":"run-1","workflowKey":"wf","workflowVersion":1,"stepKey":"s1","input":{}}`
+	signedReq := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/custd/workflows", strings.NewReader(body))
+	setWorkflowSignature(signedReq, WorkflowSignatureHeader, &workflowSignatureFixture{Secret: "wfsec_test"}, map[string]string{}, body)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, signedReq)
+	if rec.Code != http.StatusOK || !sameJSON(rec.Body.String(), `{"progress":{"done":0,"total":0}}`) {
+		t.Fatalf("explicit zero total = %d %s", rec.Code, rec.Body.String())
 	}
 }

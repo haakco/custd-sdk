@@ -31,14 +31,33 @@ final readonly class ReviewDecisionCall
 
     public static function fromPayload(\stdClass $payload): self
     {
+        $repeatKey = Fields::string($payload, 'repeatKey');
+        $environmentUuid = Fields::string($payload, 'environmentUuid');
+        $typeKey = Fields::string($payload, 'typeKey');
+        $fingerprint = Fields::string($payload, 'fingerprint');
+        $decision = ReviewDecision::fromPayload(Fields::object($payload, 'decision'));
+        if (
+            $repeatKey === ''
+            || $environmentUuid === ''
+            || $typeKey === ''
+            || $fingerprint === ''
+            || $decision->decisionUuid === ''
+            || $decision->answer === ''
+            || $decision->decidedAt === ''
+            || $decision->reviewUuid === ''
+            || $decision->decidedBy->id === ''
+        ) {
+            throw new \UnexpectedValueException('custd: review decision call is missing required fields');
+        }
+
         return new self(
-            Fields::string($payload, 'repeatKey'),
+            $repeatKey,
             Fields::integer($payload, 'attempt'),
-            Fields::string($payload, 'environmentUuid'),
-            Fields::string($payload, 'typeKey'),
-            Fields::string($payload, 'fingerprint'),
+            $environmentUuid,
+            $typeKey,
+            $fingerprint,
             Fields::boolean($payload, 'coversMatching'),
-            ReviewDecision::fromPayload(Fields::object($payload, 'decision')),
+            $decision,
             Fields::optionalString($payload, 'reference'),
         );
     }

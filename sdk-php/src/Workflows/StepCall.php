@@ -34,14 +34,30 @@ final readonly class StepCall
 
     public static function fromPayload(\stdClass $payload): self
     {
+        $repeatKey = Fields::string($payload, 'repeatKey');
+        $nextSteps = Fields::strings($payload, 'nextSteps');
+        $runUuid = Fields::string($payload, 'runUuid');
+        $workflowKey = Fields::string($payload, 'workflowKey');
+        $stepKey = Fields::string($payload, 'stepKey');
+        if (
+            $repeatKey === ''
+            || $nextSteps === []
+            || in_array('', $nextSteps, true)
+            || $runUuid === ''
+            || $workflowKey === ''
+            || $stepKey === ''
+        ) {
+            throw CallException::invalidRequest();
+        }
+
         return new self(
-            Fields::string($payload, 'repeatKey'),
+            $repeatKey,
             Fields::integer($payload, 'attempt'),
-            Fields::strings($payload, 'nextSteps') ?: throw CallException::invalidRequest(),
-            Fields::string($payload, 'runUuid'),
-            Fields::string($payload, 'workflowKey'),
+            $nextSteps,
+            $runUuid,
+            $workflowKey,
             Fields::integer($payload, 'workflowVersion'),
-            Fields::string($payload, 'stepKey'),
+            $stepKey,
             Fields::raw($payload, 'input'),
             Fields::optionalString($payload, 'reference'),
             Fields::raw($payload, 'previousOutput'),

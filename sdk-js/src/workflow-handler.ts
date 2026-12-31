@@ -5,6 +5,7 @@ import type { ReviewDecision } from "./reviews.js";
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_OUTPUT_BYTES = 64 * 1024;
 const MAX_POSITION_BYTES = 4 * 1024;
+const MAX_ANSWER_BYTES = 96 * 1024;
 const MAX_AFTER_SECONDS = 24 * 60 * 60;
 
 /** One step of a run that Custd asks your app to do. */
@@ -178,11 +179,19 @@ export class WorkflowHandler {
   private fail(error: unknown): WorkflowResponse {
     if (error instanceof WorkflowRefusal) return respond(422, JSON.stringify({ reason: error.reason }));
     const failure = error instanceof CallFailure ? error : new CallFailure(500, "step_failed", "The step failed.");
-    if (failure.status === 500) this.config.onError?.(error);
+    if (failure.status === 500 && this.config.onError) {
+      try {
+        this.config.onError(error);
+      } catch {
+        // Never let an error logger break handle()'s no-throw contract.
+      }
+    }
     return respond(failure.status, JSON.stringify({ error: failure.code, message: failure.message }));
   }
 
-  private async answer({ signature, previousSignature, body }: WorkflowRequest): Promise<string> {
+  private async answer(request: WorkflowRequest): Promise<string> {
+    if (request == null || !(request.body instanceof Uint8Array)) throw invalidRequest();
+    const { signature, previousSignature, body } = request;
     if (body.length > MAX_BODY_BYTES) throw new CallFailure(413, "body_too_large", "The request is too large.");
     const { secret, previousSecret } = this.config;
     if (!verifyCustdSignature({ secret, previousSecret, header: signature, previousHeader: previousSignature, body })) {
@@ -193,8 +202,8 @@ export class WorkflowHandler {
       return JSON.stringify({ proof: createHmac("sha256", secret).update(call.challenge).digest("hex") });
     }
     if (!isText(call.repeatKey)) throw invalidRequest();
-    if (type === "step" && isNextSteps(call.nextSteps)) return this.once(call as WorkflowStepCall);
-    if (type === "review_decision" && isObject(call.decision)) return this.decide(call as ReviewDecisionCall);
+    if (type === "step" && isValidStepCall(call)) return this.once(call as WorkflowStepCall);
+    if (type === "review_decision" && isValidDecisionCall(call)) return this.decide(call as ReviewDecisionCall);
     throw invalidRequest();
   }
 
@@ -221,10 +230,54 @@ export class WorkflowHandler {
 }
 
 const isText = (value: unknown): value is string => typeof value === "string" && value !== "";
+const isOptionalText = (value: unknown): boolean => value === undefined || value === null || typeof value === "string";
 const isNextSteps = (value: unknown): value is string[] =>
   Array.isArray(value) && value.length > 0 && value.every(isText);
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+function isValidStepCall(call: Record<string, unknown>): boolean {
+  return (
+    Number.isInteger(call.attempt) &&
+    isNextSteps(call.nextSteps) &&
+    isText(call.runUuid) &&
+    isText(call.workflowKey) &&
+    Number.isInteger(call.workflowVersion) &&
+    isText(call.stepKey) &&
+    isOptionalText(call.reference)
+  );
+}
+
+function isValidDecisionCall(call: Record<string, unknown>): boolean {
+  if (
+    !Number.isInteger(call.attempt) ||
+    !isText(call.environmentUuid) ||
+    !isText(call.typeKey) ||
+    !isText(call.fingerprint) ||
+    typeof call.coversMatching !== "boolean" ||
+    !isOptionalText(call.reference) ||
+    !isObject(call.decision)
+  ) {
+    return false;
+  }
+  const { decisionUuid, number, answer, decidedAt, reviewUuid, decidedBy, reason } = call.decision;
+  if (
+    !isText(decisionUuid) ||
+    !Number.isInteger(number) ||
+    !isText(answer) ||
+    !isText(decidedAt) ||
+    !isText(reviewUuid) ||
+    !isOptionalText(reason) ||
+    !isObject(decidedBy)
+  ) {
+    return false;
+  }
+  return (
+    (decidedBy.kind === "person" || decidedBy.kind === "program") &&
+    isText(decidedBy.id) &&
+    isOptionalText(decidedBy.name)
+  );
+}
 
 async function attempt<T>(use: () => Promise<T>): Promise<T> {
   try {
@@ -252,10 +305,16 @@ function parseCall(body: Uint8Array): Record<string, unknown> {
 /** Refuses an answer Custd would refuse: once saved, every retry would get it again. */
 function encodeAnswer(answer: WorkflowStepAnswer, nextSteps: string[]): string {
   const { output, next, progress, repeat } = answer;
-  if (progress && (progress.done < 0 || (progress.total ?? 0) < 0)) {
-    throw invalidAnswer("progress counts cannot be negative");
+  if (progress) {
+    if (!Number.isInteger(progress.done) || (progress.total !== undefined && !Number.isInteger(progress.total))) {
+      throw invalidAnswer("progress counts must be whole numbers");
+    }
+    if (progress.done < 0 || (progress.total ?? 0) < 0) {
+      throw invalidAnswer("progress counts cannot be negative");
+    }
   }
   checkSize(output, MAX_OUTPUT_BYTES, "the output is larger than 64 KB; store the data and send its id");
+  let normalizedRepeat: WorkflowStepRepeat | undefined;
   if (repeat) {
     if (next || (output ?? null) !== null) throw invalidAnswer("an answer with repeat has no next and no output");
     const { afterSeconds = 0, position } = repeat;
@@ -263,10 +322,27 @@ function encodeAnswer(answer: WorkflowStepAnswer, nextSteps: string[]): string {
       throw invalidAnswer(`afterSeconds must be 0 to ${MAX_AFTER_SECONDS}`);
     }
     checkSize(position, MAX_POSITION_BYTES, "the position is larger than 4 KB");
+    normalizedRepeat = {};
+    if (position !== undefined && position !== null) normalizedRepeat.position = position;
+    if (afterSeconds > 0) normalizedRepeat.afterSeconds = afterSeconds;
   } else if (next ? !nextSteps.includes(next) : nextSteps.length > 1) {
     throw invalidAnswer(`next must be one of: ${nextSteps.join(", ")}`);
   }
-  return JSON.stringify({ output, next, progress, repeat });
+  const normalized: Record<string, unknown> = {};
+  if (output !== undefined && output !== null) normalized.output = output;
+  if (next) normalized.next = next;
+  if (progress) {
+    const p: Record<string, unknown> = { done: progress.done };
+    if (progress.total !== undefined) p.total = progress.total;
+    if (progress.message !== undefined) p.message = progress.message;
+    normalized.progress = p;
+  }
+  if (normalizedRepeat) normalized.repeat = normalizedRepeat;
+  const encoded = JSON.stringify(normalized);
+  if (new TextEncoder().encode(encoded).length > MAX_ANSWER_BYTES) {
+    throw invalidAnswer("the answer is larger than 96 KB");
+  }
+  return encoded;
 }
 
 function checkSize(value: unknown, maxBytes: number, tooLarge: string): void {

@@ -13,7 +13,6 @@ use axum::{
 use custd_sdk::{
     AppFileGrantRequest, AppFileUploadOptions, AppUserGateway, AppUserGatewayRequest,
     ApplicationPrincipal, ApplicationTokenVerifier, CustdClient,
-    ENV_CUSTD_APPLICATION_NATIVE_AUDIENCE,
 };
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
@@ -73,12 +72,15 @@ pub fn router(client: CustdClient, store: Store) -> custd_sdk::Result<Router> {
 /// Accepts the tokens of the web app and, when the app has them, of its command line tool and desktop app: Custd gives
 /// native apps their own audience.
 fn sign_ins(client: &CustdClient, store: &Arc<Store>) -> custd_sdk::Result<Vec<SignIn>> {
-    let native = std::env::var(ENV_CUSTD_APPLICATION_NATIVE_AUDIENCE)
-        .ok()
-        .filter(|audience| !audience.trim().is_empty());
     let web = client.app();
+    let native = client
+        .environment()
+        .and_then(|env| env.application_native_audience.as_deref())
+        .map(str::trim)
+        .filter(|audience| !audience.is_empty())
+        .map(str::to_owned);
     let mut apps = vec![web.clone()];
-    apps.extend(native.map(|audience| web.with_application_audience(audience.trim())));
+    apps.extend(native.map(|audience| web.with_application_audience(audience)));
     apps.into_iter()
         .map(|app| {
             Ok(SignIn {

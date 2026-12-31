@@ -29,6 +29,7 @@ __all__ = [
 _MAX_BODY_BYTES = 1024 * 1024
 _MAX_OUTPUT_BYTES = 64 * 1024
 _MAX_POSITION_BYTES = 4 * 1024
+_MAX_ANSWER_BYTES = 96 * 1024
 _MAX_AFTER_SECONDS = 24 * 60 * 60
 _T = TypeVar("_T")
 
@@ -244,7 +245,10 @@ class WorkflowHandler:
             return _respond(422, _json({"reason": error.reason}))
         failure = error if isinstance(error, _CallError) else _CallError(500, "step_failed", "The step failed.")
         if failure.status == 500 and self._on_error is not None:
-            self._on_error(error)
+            try:
+                self._on_error(error)
+            except Exception:
+                pass
         return _respond(failure.status, _json({"error": failure.code, "message": failure.message}))
 
     def _answer(self, request: WorkflowRequest) -> str:
@@ -264,9 +268,9 @@ class WorkflowHandler:
             return self._prove(call.get("challenge"))
         if not _is_text(call.get("repeatKey")):
             raise _invalid_request()
-        if kind == "step" and _is_next_steps(call.get("nextSteps")):
+        if kind == "step" and _is_valid_step_call(call):
             return self._once(_step_call(call))
-        if kind == "review_decision" and isinstance(call.get("decision"), dict):
+        if kind == "review_decision" and _is_valid_decision_call(call):
             return self._decide(_decision_call(call))
         raise _invalid_request()
 
@@ -309,12 +313,62 @@ def _reach_store(use: Callable[[], _T]) -> _T:
         raise _CallError(500, "result_store_failed", "The app could not reach its saved results.") from error
 
 
+def _is_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def _is_text(value: object) -> bool:
     return isinstance(value, str) and value != ""
 
 
+def _is_optional_text(value: object) -> bool:
+    return value is None or isinstance(value, str)
+
+
 def _is_next_steps(value: object) -> bool:
     return isinstance(value, list) and value != [] and all(_is_text(step) for step in value)
+
+
+def _is_valid_step_call(call: dict[str, Any]) -> bool:
+    return (
+        _is_int(call.get("attempt"))
+        and _is_next_steps(call.get("nextSteps"))
+        and _is_text(call.get("runUuid"))
+        and _is_text(call.get("workflowKey"))
+        and _is_int(call.get("workflowVersion"))
+        and _is_text(call.get("stepKey"))
+        and _is_optional_text(call.get("reference"))
+    )
+
+
+def _is_valid_decision_call(call: dict[str, Any]) -> bool:
+    decision = call.get("decision")
+    if (
+        not _is_int(call.get("attempt"))
+        or not _is_text(call.get("environmentUuid"))
+        or not _is_text(call.get("typeKey"))
+        or not _is_text(call.get("fingerprint"))
+        or not isinstance(call.get("coversMatching"), bool)
+        or not _is_optional_text(call.get("reference"))
+        or not isinstance(decision, dict)
+    ):
+        return False
+    decided_by = decision.get("decidedBy")
+    if (
+        not _is_text(decision.get("decisionUuid"))
+        or not _is_int(decision.get("number"))
+        or not _is_text(decision.get("answer"))
+        or not _is_text(decision.get("decidedAt"))
+        or not _is_text(decision.get("reviewUuid"))
+        or not _is_optional_text(decision.get("reason"))
+        or not isinstance(decided_by, dict)
+    ):
+        return False
+    return (
+        decided_by.get("kind") in ("person", "program")
+        and _is_text(decided_by.get("id"))
+        and _is_optional_text(decided_by.get("name"))
+    )
 
 
 def _json(value: object) -> str:
@@ -363,8 +417,11 @@ def _decision_call(call: dict[str, Any]) -> ReviewDecisionCall:
 def _encode_answer(answer: WorkflowStepAnswer, next_steps: list[str]) -> str:
     """Refuse an answer Custd would refuse: once saved, every retry would get it again."""
     progress = answer.progress
-    if progress is not None and (progress.done < 0 or (progress.total or 0) < 0):
-        raise _invalid_answer("progress counts cannot be negative")
+    if progress is not None:
+        if not _is_int(progress.done) or (progress.total is not None and not _is_int(progress.total)):
+            raise _invalid_answer("progress counts must be whole numbers")
+        if progress.done < 0 or (progress.total is not None and progress.total < 0):
+            raise _invalid_answer("progress counts cannot be negative")
     _check_size(answer.output, _MAX_OUTPUT_BYTES, "the output is larger than 64 KB; store the data and send its id")
     if answer.repeat is None and (answer.next not in next_steps if answer.next else len(next_steps) > 1):
         raise _invalid_answer(f"next must be one of: {', '.join(next_steps)}")
@@ -374,13 +431,19 @@ def _encode_answer(answer: WorkflowStepAnswer, next_steps: list[str]) -> str:
         "progress": None if progress is None else _without_none(vars(progress)),
         "repeat": None if answer.repeat is None else _encode_repeat(answer, answer.repeat),
     }
-    return _json(_without_none(body))
+    try:
+        encoded = _json(_without_none(body))
+    except (TypeError, ValueError, RecursionError) as error:
+        raise _invalid_answer("the answer cannot be written as JSON") from error
+    if len(encoded.encode("utf-8")) > _MAX_ANSWER_BYTES:
+        raise _invalid_answer("the answer is larger than 96 KB")
+    return encoded
 
 
 def _encode_repeat(answer: WorkflowStepAnswer, repeat: WorkflowStepRepeat) -> dict[str, Any]:
     if answer.next or answer.output is not None:
         raise _invalid_answer("an answer with repeat has no next and no output")
-    if not 0 <= repeat.after_seconds <= _MAX_AFTER_SECONDS:
+    if not _is_int(repeat.after_seconds) or not 0 <= repeat.after_seconds <= _MAX_AFTER_SECONDS:
         raise _invalid_answer(f"afterSeconds must be 0 to {_MAX_AFTER_SECONDS}")
     _check_size(repeat.position, _MAX_POSITION_BYTES, "the position is larger than 4 KB")
     return _without_none({"position": repeat.position, "afterSeconds": repeat.after_seconds or None})
