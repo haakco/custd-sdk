@@ -2220,6 +2220,9 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/schemas/page_view/1.0.0", lambda c: c.admin.schemas.get("page_view", "1.0.0")
     ),
     "schema-registry POST /api/v1/schemas": RouteCase("/api/v1/schemas", lambda c: c.admin.schemas.register(SCHEMA)),
+    "admin-api GET /api/v1/data-spaces/site-checks": RouteCase(
+        "/api/v1/data-spaces/site-checks", lambda c: c.provisioning.data_spaces.list_site_checks()
+    ),
     "admin-api GET /api/v1/data-spaces/usage": RouteCase(
         "/api/v1/data-spaces/usage", lambda c: c.provisioning.data_spaces.get_usage()
     ),
@@ -2403,23 +2406,23 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api GET /api/v1/app-hosts/{host}/discovery": RouteCase(
         "/api/v1/app-hosts/app.example.com/discovery", lambda c: read_app_discovery(BASE_URL, "app.example.com")
     ),
-    "admin-api GET /api/v1/app/profile": RouteCase("/api/v1/app/profile", lambda c: _profile().read()),
-    "admin-api PATCH /api/v1/app/profile": RouteCase(
+    "identity-api GET /api/v1/app/profile": RouteCase("/api/v1/app/profile", lambda c: _profile().read()),
+    "identity-api PATCH /api/v1/app/profile": RouteCase(
         "/api/v1/app/profile", lambda c: _profile().update(PROFILE_UPDATE)
     ),
-    "admin-api POST /api/v1/app/profile": RouteCase(
+    "identity-api POST /api/v1/app/profile": RouteCase(
         "/api/v1/app/profile", lambda c: _profile().initialize(PROFILE_UPDATE)
     ),
-    "admin-api GET /api/v1/app/profile/photo": RouteCase(
+    "identity-api GET /api/v1/app/profile/photo": RouteCase(
         "/api/v1/app/profile/photo", lambda c: _profile().read_photo()
     ),
-    "admin-api PUT /api/v1/app/profile/photo": RouteCase(
+    "identity-api PUT /api/v1/app/profile/photo": RouteCase(
         "/api/v1/app/profile/photo", lambda c: _profile().upload_photo(b"png", "image/png")
     ),
-    "admin-api POST /api/v1/app/profile/photo": RouteCase(
+    "identity-api POST /api/v1/app/profile/photo": RouteCase(
         "/api/v1/app/profile/photo", lambda c: _profile().initialize_photo(b"png", "image/webp")
     ),
-    "admin-api DELETE /api/v1/app/profile/photo": RouteCase(
+    "identity-api DELETE /api/v1/app/profile/photo": RouteCase(
         "/api/v1/app/profile/photo", lambda c: _profile().remove_photo()
     ),
     "admin-api GET /api/v1/admin/apps": RouteCase(
@@ -3067,7 +3070,7 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api GET /api/v1/shared-site-reports/{token}": RouteCase(
         "/api/v1/shared-site-reports/a1", lambda c: read_shared_site_report(BASE_URL, "a1")
     ),
-    "admin-api GET /api/v1/auth-domain-monitoring/inventory": RouteCase(
+    "identity-api GET /api/v1/auth-domain-monitoring/inventory": RouteCase(
         "/api/v1/auth-domain-monitoring/inventory", lambda c: read_auth_domain_monitoring_inventory(BASE_URL, "k1")
     ),
     "admin-api DELETE /api/v1/admin/email-relay/{tenantSlug}": RouteCase(
@@ -5209,6 +5212,7 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "analytics-api POST /api/v1/reporting/insights/subject": ("data", "buckets"),
     "analytics-api GET /api/v1/reporting/exports": ("exports",),
     "admin-api GET /api/v1/tenant-storage-locations": ("locations",),
+    "admin-api GET /api/v1/data-spaces/site-checks": ("domains",),
     "admin-api GET /api/v1/data-spaces/usage": ("dataSpaces",),
     "admin-api GET /api/v1/data-spaces/{slug}/producer-reservations": ("reservations",),
     "admin-api GET /api/v1/producer-provisioning/{clientId}": ("scopes",),
@@ -5225,12 +5229,12 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
         "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}"
         "/releases/{releaseId}/verify"
     ): ("manifest", "files"),
-    "admin-api DELETE /api/v1/app/profile/photo": ("fields",),
-    "admin-api GET /api/v1/app/profile": ("fields",),
-    "admin-api PATCH /api/v1/app/profile": ("fields",),
-    "admin-api POST /api/v1/app/profile": ("fields",),
-    "admin-api POST /api/v1/app/profile/photo": ("fields",),
-    "admin-api PUT /api/v1/app/profile/photo": ("fields",),
+    "identity-api DELETE /api/v1/app/profile/photo": ("fields",),
+    "identity-api GET /api/v1/app/profile": ("fields",),
+    "identity-api PATCH /api/v1/app/profile": ("fields",),
+    "identity-api POST /api/v1/app/profile": ("fields",),
+    "identity-api POST /api/v1/app/profile/photo": ("fields",),
+    "identity-api PUT /api/v1/app/profile/photo": ("fields",),
     "admin-api GET /api/v1/admin/apps": ("apps",),
     "admin-api GET /api/v1/admin/apps/{slug}/deploy-credentials": ("credentials",),
     "admin-api GET /api/v1/admin/apps/{slug}/server-credentials": ("credentials",),
@@ -5375,7 +5379,7 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "admin-api GET /api/v1/site-domains/{domainUuid}/registration-history": ("periods",),
     "admin-api GET /api/v1/site-domains/{domainUuid}/moves": ("moves",),
     "admin-api GET /api/v1/site-domains/{domainUuid}/moves/{moveUuid}": ("steps",),
-    "admin-api GET /api/v1/auth-domain-monitoring/inventory": ("pausedHosts",),
+    "identity-api GET /api/v1/auth-domain-monitoring/inventory": ("pausedHosts",),
     "admin-api POST /api/v1/managed-audit/provision": ("allowedEnvironments",),
     "admin-api PUT /api/v1/site-ai-owner/settings": ("keys",),
     "admin-api PUT /api/v1/site-ai-owner/consent": ("keys",),
@@ -5489,6 +5493,9 @@ QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
     "admin-api GET /api/v1/admin/usage/me": lambda c: c.admin.usage.get(USAGE_WINDOW),
     "admin-api GET /api/v1/admin/subject-exports": lambda c: c.admin.subject_exports.list(limit=10),
     "admin-api GET /api/v1/data-spaces": lambda c: c.provisioning.data_spaces.list("parent"),
+    "admin-api GET /api/v1/data-spaces/site-checks": (
+        lambda c: c.provisioning.data_spaces.list_site_checks("cur", 10, "parent")
+    ),
     "admin-api GET /api/v1/data-spaces/usage": lambda c: c.provisioning.data_spaces.get_usage("parent"),
     "admin-api POST /api/v1/data-spaces": lambda c: c.provisioning.data_spaces.create({}, "parent"),
     f"admin-api GET {_RESERVATIONS}": lambda c: c.provisioning.reservations.list("acme", "parent"),

@@ -100,4 +100,32 @@ describe("ModelCalculator", () => {
     expect(await screen.findByText("3,000 $ (90%: 2,990 $ to 3,010 $)")).toBeTruthy();
     expect(screen.queryByRole("status")).toBeNull();
   });
+
+  it("handles quantity names with spaces using valid whitespace-free input IDs", async () => {
+    const spacedVersion: AppModelVersion = {
+      ...version,
+      quantities: [
+        { name: "Design work", unit: "days", kind: "input", input: { shape: "point", value: 5 } },
+        { name: "Total cost", unit: "$", kind: "formula", formula: "Design work * 100" },
+      ],
+    };
+    const calculate = vi.fn(async () => ({ quantities: [{ name: "Total cost", summary: summary(700) }] }));
+    render(
+      <ModelCalculator
+        version={spacedVersion}
+        inputs={["Design work"]}
+        outputs={["Total cost"]}
+        calculate={calculate}
+      />,
+    );
+    const input = screen.getByLabelText("Design work (days)") as HTMLInputElement;
+    expect(input.id).not.toMatch(/\s/);
+    fireEvent.change(input, { target: { value: "=bad" } });
+    fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
+    const describedBy = input.getAttribute("aria-describedby") ?? "";
+    expect(describedBy).not.toMatch(/\s/);
+    expect(document.getElementById(describedBy)?.textContent).toBe(
+      "A calculator takes a value, a range or k of n, not a formula.",
+    );
+  });
 });

@@ -97,6 +97,34 @@ export type DataSpaceSiteAdoption = {
 };
 /** Data space site adoption status. */
 export type DataSpaceSiteAdoptionStatus = "adopted" | "already_adopted";
+/** Data space site check. */
+export type DataSpaceSiteCheck = {
+    companySlug: string;
+    siteUuid: string;
+    domainUuid: string;
+    host: string;
+    addressKind: DataSpaceSiteCheckAddressKind;
+    checkMode: DataSpaceSiteCheckCheckMode;
+    uptimeStatus: DataSpaceSiteCheckUptimeStatus;
+    checkedPath?: string;
+    openIncidentStartedAt?: string;
+    statusCode?: number;
+    tlsLastCheckedAt?: string;
+    tlsLastFailure?: string;
+    tlsValidTo?: string;
+};
+/** Data space site check address kind. */
+export type DataSpaceSiteCheckAddressKind = "canonical" | "temporary";
+/** Data space site check check mode. */
+export type DataSpaceSiteCheckCheckMode = "paused" | "uptime" | "warm";
+/** Data space site check list. */
+export type DataSpaceSiteCheckList = {
+    parentCompanySlug: string;
+    domains: DataSpaceSiteCheck[];
+    nextCursor?: string;
+};
+/** Data space site check uptime status. */
+export type DataSpaceSiteCheckUptimeStatus = "unknown" | "up" | "failing" | "down" | "paused";
 /** Data space usage row. */
 export type DataSpaceUsageRow = {
     slug: string;
@@ -163,6 +191,15 @@ export type SigningRefusalCounts = {
     invalidSignature: number;
     lastRefusedAt?: string;
 };
+/** What `siteChecks` asks for. */
+export type ListDataSpaceSiteChecksQuery = {
+    /** Platform administrator only: parent company to act for. */
+    parentCompanySlug?: string;
+    /** nextCursor from the previous page. */
+    cursor?: string;
+    /** Max verified domains per page (default 1000). 1 to 1000. Default 1000. */
+    limit?: number;
+};
 /** Data spaces of a parent company. */
 export declare class ProvisioningDataSpaceNamespace {
     private readonly request;
@@ -177,6 +214,8 @@ export declare class ProvisioningDataSpaceNamespace {
      * @param parentCompanySlug Platform administrator only: parent company to act for.
      */
     list(parentCompanySlug?: string, options?: RequestOptions): Promise<DataSpaceListResponse>;
+    /** List site checks across owned data spaces. */
+    siteChecks(query?: ListDataSpaceSiteChecksQuery, options?: RequestOptions): Promise<DataSpaceSiteCheckList>;
     /**
      * Get data space usage.
      * @param parentCompanySlug Platform administrator only: parent company to act for.

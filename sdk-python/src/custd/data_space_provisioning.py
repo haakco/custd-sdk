@@ -31,6 +31,15 @@ DataSpaceSigningState = Literal["active", "revoked", "erased"]
 # Data space site adoption status.
 DataSpaceSiteAdoptionStatus = Literal["adopted", "already_adopted"]
 
+# Data space site check address kind.
+DataSpaceSiteCheckAddressKind = Literal["canonical", "temporary"]
+
+# Data space site check check mode.
+DataSpaceSiteCheckCheckMode = Literal["paused", "uptime", "warm"]
+
+# Data space site check uptime status.
+DataSpaceSiteCheckUptimeStatus = Literal["unknown", "up", "failing", "down", "paused"]
+
 # Mail stream the connection sends.
 SendingStream = Literal["campaign", "transactional"]
 
@@ -171,6 +180,32 @@ class DataSpaceSiteAdoption(TypedDict):
     credentialClientIds: list[str]
 
 
+class DataSpaceSiteCheck(TypedDict):
+    """Data space site check."""
+
+    companySlug: str
+    siteUuid: str
+    domainUuid: str
+    host: str
+    addressKind: DataSpaceSiteCheckAddressKind
+    checkMode: DataSpaceSiteCheckCheckMode
+    uptimeStatus: DataSpaceSiteCheckUptimeStatus
+    checkedPath: NotRequired[str]
+    openIncidentStartedAt: NotRequired[str]
+    statusCode: NotRequired[int]
+    tlsLastCheckedAt: NotRequired[str]
+    tlsLastFailure: NotRequired[str]
+    tlsValidTo: NotRequired[str]
+
+
+class DataSpaceSiteCheckList(TypedDict):
+    """Data space site check list."""
+
+    parentCompanySlug: str
+    domains: list[DataSpaceSiteCheck]
+    nextCursor: NotRequired[str]
+
+
 class DataSpaceUsageRow(TypedDict):
     """Data space usage row."""
 
@@ -264,6 +299,25 @@ class DataSpaceProvisioningClient:
         return decode(
             DataSpaceListResponse,
             send(self._api, "GET", "/api/v1/data-spaces", query={"parentCompanySlug": parent_company_slug}),
+        )
+
+    def list_site_checks(
+        self, cursor: str | None = None, limit: int | None = None, parent_company_slug: str | None = None
+    ) -> DataSpaceSiteCheckList:
+        """List site checks across owned data spaces.
+
+        ``cursor``: nextCursor from the previous page.
+        ``limit``: Max verified domains per page (default 1000). 1 to 1000. Default 1000.
+        ``parent_company_slug``: Platform administrator only: parent company to act for.
+        """
+        return decode(
+            DataSpaceSiteCheckList,
+            send(
+                self._api,
+                "GET",
+                "/api/v1/data-spaces/site-checks",
+                query={"cursor": cursor, "limit": limit, "parentCompanySlug": parent_company_slug},
+            ),
         )
 
     def get_usage(self, parent_company_slug: str | None = None) -> DataSpaceUsageSummary:

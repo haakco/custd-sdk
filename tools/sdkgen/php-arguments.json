@@ -11744,6 +11744,26 @@
     "movedRecords",
     "credentialClientIds"
   ],
+  "Provisioning\\DataSpaceSiteCheck": [
+    "addressKind",
+    "checkMode",
+    "companySlug",
+    "domainUuid",
+    "host",
+    "siteUuid",
+    "uptimeStatus",
+    "checkedPath",
+    "openIncidentStartedAt",
+    "statusCode",
+    "tlsLastCheckedAt",
+    "tlsLastFailure",
+    "tlsValidTo"
+  ],
+  "Provisioning\\DataSpaceSiteCheckList": [
+    "domains",
+    "parentCompanySlug",
+    "nextCursor"
+  ],
   "Provisioning\\DataSpaceUsage": [
     "parentCompanySlug",
     "retainedLogicalBytes",

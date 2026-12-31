@@ -2,6 +2,7 @@ import { type APP_ITEM_KINDS, APP_LINK_ROLES, type AppItemKind, type AppLinkRole
 import type { AppProjectEstimateList } from "./admin-measurement-project-calls.js";
 import type { AppModelCreate, AppUncertaintyModel } from "./admin-uncertainty-models.js";
 import { APP_ALERT_ERROR_CODES } from "./app-alerts.js";
+import type { AppForecastInterval } from "./measurement-project-runs.js";
 import type { AppForecastMethod } from "./shared-types.js";
 
 // Shared DTOs, problem codes and link helpers for app items. Link tokens travel only in the
@@ -122,6 +123,12 @@ export type AppPlanPart = {
   itemUuid: string;
   required: boolean;
   prerequisites: string[];
+  /** True when the referenced item has expired or been deleted. */
+  missing?: boolean;
+  /** Minimum days the part takes once its prerequisites finish (for waiting parts). */
+  durationMinDays?: number | null;
+  /** Maximum days the part takes once its prerequisites finish (for waiting parts). */
+  durationMaxDays?: number | null;
 };
 
 export type AppPlan = {
@@ -131,6 +138,17 @@ export type AppPlan = {
   parts: AppPlanPart[];
 };
 
+/** Per-part completion and critical-path statistics within a plan forecast. */
+export type AppPlanPartForecast = {
+  itemUuid: string;
+  required: boolean;
+  criticalPathFraction: number;
+  completedAt?: string;
+  completionMedian?: string;
+  completionInterval?: AppForecastInterval;
+  horizonMissFraction?: number;
+};
+
 export type AppPlanForecast = {
   revision: number;
   asOf: string;
@@ -138,6 +156,7 @@ export type AppPlanForecast = {
   model: string;
   requiredParts: number;
   completedParts: number;
+  canceledParts?: number;
   missingParts: string[];
   deadlineProbability?: number;
   median?: string;
@@ -148,6 +167,7 @@ export type AppPlanForecast = {
   horizonMissFraction?: number;
   observedProgress?: AppPlanProgressPoint[];
   projectedProgress?: AppPlanProgressBand[];
+  parts?: AppPlanPartForecast[];
 };
 
 export type AppPlanProgressPoint = { at: string; completed: number };

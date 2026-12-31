@@ -3,6 +3,7 @@ import { AppItemError, type AppModelQuantity } from "@haakco/custd-sdk/browser";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ModelEditor } from "./model-editor.js";
+import { isValidModelQuantityName, normalizeModelQuantityName } from "./model-shorthand.js";
 
 afterEach(cleanup);
 
@@ -153,5 +154,116 @@ describe("ModelEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove price" }));
     expect(document.activeElement).toBe(screen.getAllByLabelText("Name")[0]);
     expect((document.activeElement as HTMLInputElement).value).toBe("visitors");
+  });
+
+  it("allows single spaces in quantity names, trims surrounding spaces, and preserves formulas referencing them", async () => {
+    const onSave = vi.fn(async () => undefined);
+    render(
+      <ModelEditor
+        quantities={[
+          {
+            name: "Design work",
+            unit: "days",
+            kind: "input",
+            input: { shape: "range", low: 5, high: 10, distribution: "normal" },
+          },
+          { name: "Hourly rate", unit: "$", kind: "input", input: { shape: "point", value: 100 } },
+        ]}
+        onSave={onSave}
+      />,
+    );
+    fireEvent.change(screen.getAllByLabelText("Name")[0] as HTMLElement, { target: { value: " Design work " } });
+    fireEvent.click(screen.getByRole("button", { name: "Add quantity" }));
+    const names = screen.getAllByLabelText("Name");
+    const values = screen.getAllByLabelText("Value");
+    fireEvent.change(names[2] as HTMLElement, { target: { value: "Total cost" } });
+    fireEvent.change(values[2] as HTMLElement, { target: { value: "=Design work * Hourly rate" } });
+    save();
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith({
+        quantities: [
+          {
+            name: "Design work",
+            unit: "days",
+            kind: "input",
+            input: { shape: "range", low: 5, high: 10, distribution: "normal" },
+          },
+          { name: "Hourly rate", unit: "$", kind: "input", input: { shape: "point", value: 100 } },
+          { name: "Total cost", kind: "formula", formula: "Design work * Hourly rate" },
+        ],
+      }),
+    );
+  });
+
+  it("rejects consecutive spaces, invalid characters, and duplicates after trimming", async () => {
+    const onSave = vi.fn(async () => undefined);
+    render(
+      <ModelEditor
+        quantities={[
+          { name: "Design work", kind: "input", input: { shape: "point", value: 5 } },
+          { name: "Review work", kind: "input", input: { shape: "point", value: 2 } },
+        ]}
+        onSave={onSave}
+      />,
+    );
+    const names = screen.getAllByLabelText("Name");
+    fireEvent.change(names[0] as HTMLElement, { target: { value: "Design  work" } });
+    save();
+    expect(names[0]?.getAttribute("aria-invalid")).toBe("true");
+    expect(onSave).not.toHaveBeenCalled();
+
+    fireEvent.change(names[0] as HTMLElement, { target: { value: "Design work" } });
+    fireEvent.change(names[1] as HTMLElement, { target: { value: "Design work " } });
+    save();
+    expect(names[1]?.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("Another quantity has this name.")).toBeTruthy();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("places server field errors on space-named quantities even with surrounding spaces in the input", async () => {
+    const onSave = vi.fn(async () => {
+      throw new AppItemError(400, "model_unknown_reference", {
+        code: "model_unknown_reference",
+        fieldErrors: [
+          {
+            subject: "Total cost",
+            field: "formula",
+            code: "model_unknown_reference",
+            message: 'unknown quantity "Missing"',
+          },
+        ],
+      });
+    });
+    render(
+      <ModelEditor quantities={[{ name: "Total cost", kind: "formula", formula: "Missing * 2" }]} onSave={onSave} />,
+    );
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: " Total cost " } });
+    save();
+    await waitFor(() => expect(screen.getByLabelText("Value").getAttribute("aria-invalid")).toBe("true"));
+    expect(screen.getByText('unknown quantity "Missing"')).toBeTruthy();
+  });
+});
+
+describe("model quantity name validation", () => {
+  it("accepts letters, digits, underscores, and single internal spaces up to 64 characters", () => {
+    expect(normalizeModelQuantityName("  Design work  ")).toBe("Design work");
+    for (const valid of ["a", "_", "price", "days_left", "Design work", "Phase 1", "Q2 2026 cost", "a".repeat(64)]) {
+      expect(isValidModelQuantityName(valid), valid).toBe(true);
+    }
+    for (const invalid of [
+      "",
+      " ",
+      " Design",
+      "Design ",
+      "Design  work",
+      "Design\twork",
+      "1st phase",
+      "Design-work",
+      "Design+work",
+      "[Design work]",
+      "a".repeat(65),
+    ]) {
+      expect(isValidModelQuantityName(invalid), invalid).toBe(false);
+    }
   });
 });
