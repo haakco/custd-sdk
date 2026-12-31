@@ -1,0 +1,14 @@
+{
+  "maximal": {
+    "backupId": "example",
+    "copyId": "example",
+    "loaded": true,
+    "loadedAt": "2026-11-20T06:00:00Z"
+  },
+  "minimal": {
+    "backupId": "example",
+    "copyId": "example",
+    "loaded": true,
+    "loadedAt": "2026-11-20T06:00:00Z"
+  }
+}

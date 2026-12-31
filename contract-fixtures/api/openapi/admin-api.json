@@ -28556,6 +28556,65 @@
         }
       }
     },
+    "/api/v1/data-spaces/site-checks": {
+      "get": {
+        "operationId": "listDataSpaceSiteChecks",
+        "summary": "List site checks across owned data spaces",
+        "parameters": [
+          {
+            "description": "Platform administrator only: parent company to act for.",
+            "explode": false,
+            "in": "query",
+            "name": "parentCompanySlug",
+            "schema": {
+              "description": "Platform administrator only: parent company to act for.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "nextCursor from the previous page.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "nextCursor from the previous page.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Max verified domains per page (default 1000).",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 1000,
+              "description": "Max verified domains per page (default 1000).",
+              "format": "int64",
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataSpaceSiteCheckList"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/data-spaces/usage": {
       "get": {
         "operationId": "getDataSpaceUsage",
@@ -30464,7 +30523,8 @@
                 "site_incident",
                 "site_ai_allowance",
                 "storage_alert_triggered",
-                "app_schedule_incident"
+                "app_schedule_incident",
+                "telemetry_alert"
               ],
               "type": "string"
             }
@@ -30515,7 +30575,8 @@
                 "site_incident",
                 "site_ai_allowance",
                 "storage_alert_triggered",
-                "app_schedule_incident"
+                "app_schedule_incident",
+                "telemetry_alert"
               ],
               "type": "string"
             }
@@ -40078,6 +40139,253 @@
         }
       }
     },
+    "/api/v1/temp-site-copies": {
+      "post": {
+        "operationId": "createTempSiteCopy",
+        "summary": "Create or reuse an isolated temporary site copy",
+        "parameters": [
+          {
+            "description": "Optional idempotency key for safe retries.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional idempotency key for safe retries.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppHostingTempSiteCopyCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppHostingTempSiteCopy"
+                }
+              }
+            },
+            "description": "An existing live copy matched the Idempotency-Key or a wiped reusable copy was claimed."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppHostingTempSiteCopy"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        }
+      }
+    },
+    "/api/v1/temp-site-copies/{copyId}": {
+      "delete": {
+        "operationId": "deleteTempSiteCopy",
+        "summary": "Delete a temporary site copy",
+        "parameters": [
+          {
+            "description": "Temporary site copy UUID.",
+            "in": "path",
+            "name": "copyId",
+            "required": true,
+            "schema": {
+              "description": "Temporary site copy UUID.",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppHostingTempSiteCopyDeleteResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "operationId": "getTempSiteCopy",
+        "summary": "Read one temporary site copy",
+        "parameters": [
+          {
+            "description": "Temporary site copy UUID.",
+            "in": "path",
+            "name": "copyId",
+            "required": true,
+            "schema": {
+              "description": "Temporary site copy UUID.",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppHostingTempSiteCopy"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/temp-site-copies/{copyId}/load-backup": {
+      "post": {
+        "operationId": "loadTempSiteCopyBackup",
+        "summary": "Load a backup or Hosting site into a temporary copy",
+        "parameters": [
+          {
+            "description": "Temporary site copy UUID.",
+            "in": "path",
+            "name": "copyId",
+            "required": true,
+            "schema": {
+              "description": "Temporary site copy UUID.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppHostingTempSiteCopyLoadBackupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppHostingTempSiteCopyLoadBackupResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/temp-site-copies/{copyId}/repair-check": {
+      "post": {
+        "operationId": "runTempSiteCopyRepairCheck",
+        "summary": "Replace verified files and run isolated page checks",
+        "parameters": [
+          {
+            "description": "Temporary site copy UUID.",
+            "in": "path",
+            "name": "copyId",
+            "required": true,
+            "schema": {
+              "description": "Temporary site copy UUID.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppHostingTempSiteCopyRepairCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppHostingTempSiteCopyRepairCheckResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/temp-site-copies/{copyId}/wipe": {
+      "post": {
+        "operationId": "wipeTempSiteCopy",
+        "summary": "Wipe a temporary site copy for clean reuse",
+        "parameters": [
+          {
+            "description": "Temporary site copy UUID.",
+            "in": "path",
+            "name": "copyId",
+            "required": true,
+            "schema": {
+              "description": "Temporary site copy UUID.",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppHostingTempSiteCopyWipeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/tenant-storage-locations": {
       "get": {
         "operationId": "listTenantStorageLocations",
@@ -44942,6 +45250,321 @@
           "key",
           "mountPath",
           "sizeMib"
+        ],
+        "type": "object"
+      },
+      "AppHostingTempSiteCopy": {
+        "additionalProperties": false,
+        "properties": {
+          "companyId": {
+            "type": "string"
+          },
+          "copyId": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "partitionKey": {
+            "type": "string"
+          },
+          "previewUrl": {
+            "type": "string"
+          },
+          "reusablePerCompany": {
+            "type": "boolean"
+          },
+          "reused": {
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "creating",
+              "ready",
+              "wiping",
+              "wiped",
+              "deleting",
+              "deleted",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "ttlSeconds": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "copyId",
+          "companyId",
+          "status",
+          "reusablePerCompany",
+          "reused",
+          "ttlSeconds",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "AppHostingTempSiteCopyCheckResult": {
+        "additionalProperties": false,
+        "properties": {
+          "check": {
+            "enum": [
+              "home",
+              "login",
+              "admin",
+              "checkout"
+            ],
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "httpStatus": {
+            "description": "HTTP status code from the probe, or null on transport failure.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "passed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "check",
+          "passed",
+          "httpStatus"
+        ],
+        "type": "object"
+      },
+      "AppHostingTempSiteCopyCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "companyId": {
+            "description": "Owning company slug; defaults to and must match the token company.",
+            "type": "string"
+          },
+          "disableCron": {
+            "description": "Must be true (or omitted); false is rejected.",
+            "type": "boolean"
+          },
+          "disableEmail": {
+            "description": "Must be true (or omitted); false is rejected.",
+            "type": "boolean"
+          },
+          "disablePayments": {
+            "description": "Must be true (or omitted); false is rejected.",
+            "type": "boolean"
+          },
+          "idempotencyKey": {
+            "description": "Optional idempotency key (also accepted via header).",
+            "type": "string"
+          },
+          "isolateEgress": {
+            "description": "Must be true (or omitted); false is rejected.",
+            "type": "boolean"
+          },
+          "partitionKey": {
+            "description": "Optional key isolating reusable copies per customer or workload.",
+            "type": "string"
+          },
+          "reusablePerCompany": {
+            "description": "Reuse a wiped copy for this company and partitionKey.",
+            "type": "boolean"
+          },
+          "ttlSeconds": {
+            "description": "Lifetime in seconds (default 14400, hard max 86400).",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "AppHostingTempSiteCopyDeleteResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "copyId": {
+            "type": "string"
+          },
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "copyId",
+          "deleted"
+        ],
+        "type": "object"
+      },
+      "AppHostingTempSiteCopyLoadBackupRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "backupId": {
+            "type": "string"
+          },
+          "checksumSha256": {
+            "type": "string"
+          },
+          "databaseSnapshotRef": {
+            "type": "string"
+          },
+          "filesArchiveRef": {
+            "type": "string"
+          },
+          "hostingEnvironmentId": {
+            "type": "string"
+          },
+          "siteId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AppHostingTempSiteCopyLoadBackupResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "backupId": {
+            "type": "string"
+          },
+          "copyId": {
+            "type": "string"
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "loadedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "copyId",
+          "loaded",
+          "backupId",
+          "loadedAt"
+        ],
+        "type": "object"
+      },
+      "AppHostingTempSiteCopyRepairCheckRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/AppHostingTempSiteCopyRepairFile"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "runAwthyScan": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "files",
+          "checks"
+        ],
+        "type": "object"
+      },
+      "AppHostingTempSiteCopyRepairCheckResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "awthyScanClean": {
+            "type": "boolean"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/AppHostingTempSiteCopyCheckResult"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "copyId": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "replacedFiles": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "copyId",
+          "passed",
+          "replacedFiles",
+          "checks",
+          "awthyScanClean",
+          "summary"
+        ],
+        "type": "object"
+      },
+      "AppHostingTempSiteCopyRepairFile": {
+        "additionalProperties": false,
+        "properties": {
+          "contentBase64": {
+            "type": "string"
+          },
+          "officialSource": {
+            "type": "string"
+          },
+          "relativePath": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "relativePath",
+          "contentBase64",
+          "sha256",
+          "officialSource"
+        ],
+        "type": "object"
+      },
+      "AppHostingTempSiteCopyWipeResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "copyId": {
+            "type": "string"
+          },
+          "wiped": {
+            "type": "boolean"
+          },
+          "wipedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "copyId",
+          "wiped",
+          "wipedAt"
         ],
         "type": "object"
       },
@@ -53963,6 +54586,105 @@
           "status",
           "movedRecords",
           "credentialClientIds"
+        ],
+        "type": "object"
+      },
+      "DataSpaceSiteCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "addressKind": {
+            "enum": [
+              "canonical",
+              "temporary"
+            ],
+            "type": "string"
+          },
+          "checkMode": {
+            "enum": [
+              "paused",
+              "uptime",
+              "warm"
+            ],
+            "type": "string"
+          },
+          "checkedPath": {
+            "type": "string"
+          },
+          "companySlug": {
+            "type": "string"
+          },
+          "domainUuid": {
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          },
+          "openIncidentStartedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "siteUuid": {
+            "type": "string"
+          },
+          "statusCode": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "tlsLastCheckedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "tlsLastFailure": {
+            "type": "string"
+          },
+          "tlsValidTo": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "uptimeStatus": {
+            "enum": [
+              "unknown",
+              "up",
+              "failing",
+              "down",
+              "paused"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "companySlug",
+          "siteUuid",
+          "domainUuid",
+          "host",
+          "addressKind",
+          "checkMode",
+          "uptimeStatus"
+        ],
+        "type": "object"
+      },
+      "DataSpaceSiteCheckList": {
+        "additionalProperties": false,
+        "properties": {
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/DataSpaceSiteCheck"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "nextCursor": {
+            "type": "string"
+          },
+          "parentCompanySlug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "parentCompanySlug",
+          "domains"
         ],
         "type": "object"
       },
@@ -68279,7 +69001,8 @@
               "site-insights",
               "site-insights-attesting",
               "site-insights-read",
-              "site-search-pool"
+              "site-search-pool",
+              "temp-site-copies"
             ],
             "type": "string"
           },
@@ -86816,7 +87539,8 @@
               "site_status_page_confirm",
               "site_status_page_update",
               "storage_alert_triggered",
-              "app_schedule_incident"
+              "app_schedule_incident",
+              "telemetry_alert"
             ],
             "type": "string"
           },

@@ -269,4 +269,149 @@ trait ClientOperations
             ['prefix' => $query?->prefix, 'keyMarker' => $query?->keyMarker, 'versionIdMarker' => $query?->versionIdMarker, 'limit' => $query?->limit],
         ));
     }
+
+    /**
+     * Create a managed SQLite backup database.
+     *
+     * @param string $envId Project environment UUID.
+     */
+    public function createSqliteBackup(
+        string $envId,
+        SqliteBackupCreateRequest $request,
+    ): SqliteBackupCreatedDatabaseResponse {
+        return SqliteBackupCreatedDatabaseResponse::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/files/environments/' . Path::segment($envId) . '/sqlite-backups',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * List managed SQLite backups for an environment.
+     *
+     * @param string $envId Project environment UUID.
+     */
+    public function listSqliteBackups(string $envId): SqliteBackupListResponse
+    {
+        return SqliteBackupListResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/files/environments/' . Path::segment($envId) . '/sqlite-backups',
+        ));
+    }
+
+    /**
+     * Get inline-safe SQLite backup health for an environment.
+     *
+     * @param string $envId Project environment UUID.
+     */
+    public function getSqliteBackupsHealth(string $envId): SqliteBackupHealthResponse
+    {
+        return SqliteBackupHealthResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/files/environments/' . Path::segment($envId) . '/sqlite-backups/health',
+        ));
+    }
+
+    /**
+     * Get a managed SQLite backup database.
+     *
+     * @param string $envId Project environment UUID.
+     * @param string $backupId SQLite backup UUID.
+     */
+    public function getSqliteBackup(string $envId, string $backupId): SqliteBackupDatabaseResponse
+    {
+        return SqliteBackupDatabaseResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/files/environments/' . Path::segment($envId) . '/sqlite-backups/' . Path::segment($backupId),
+        ));
+    }
+
+    /**
+     * Cancel a managed SQLite backup database.
+     *
+     * @param string $envId Project environment UUID.
+     * @param string $backupId SQLite backup UUID.
+     */
+    public function deleteSqliteBackup(string $envId, string $backupId): SqliteBackupDatabaseResponse
+    {
+        return SqliteBackupDatabaseResponse::fromPayload($this->http->object(
+            'DELETE',
+            '/api/v1/files/environments/' . Path::segment($envId) . '/sqlite-backups/' . Path::segment($backupId),
+        ));
+    }
+
+    /**
+     * Rotate an S3 credential for a managed SQLite backup database.
+     *
+     * @param string $envId Project environment UUID.
+     * @param string $backupId SQLite backup UUID.
+     */
+    public function rotateSqliteBackupCredential(string $envId, string $backupId): SqliteBackupIssuedCredentialResponse
+    {
+        return SqliteBackupIssuedCredentialResponse::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/files/environments/' . Path::segment($envId) . '/sqlite-backups/' . Path::segment($backupId) . '/credentials',
+        ));
+    }
+
+    /**
+     * Revoke an S3 credential for a managed SQLite backup database.
+     *
+     * @param string $envId Project environment UUID.
+     * @param string $backupId SQLite backup UUID.
+     * @param string $credentialId SQLite backup credential UUID.
+     */
+    public function revokeSqliteBackupCredential(string $envId, string $backupId, string $credentialId): void
+    {
+        $this->http->none(
+            'DELETE',
+            '/api/v1/files/environments/' . Path::segment($envId) . '/sqlite-backups/' . Path::segment($backupId) . '/credentials/' . Path::segment($credentialId),
+        );
+    }
+
+    /**
+     * Request a point-in-time SQLite backup restore download.
+     *
+     * @param string $envId Project environment UUID.
+     * @param string $backupId SQLite backup UUID.
+     */
+    public function requestSqliteBackupDownload(
+        string $envId,
+        string $backupId,
+        ?SqliteBackupRequestDownloadRequest $request = null,
+    ): SqliteBackupOperation {
+        return SqliteBackupOperation::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/files/environments/' . Path::segment($envId) . '/sqlite-backups/' . Path::segment($backupId) . '/downloads',
+            body: $request?->serialise(),
+        ));
+    }
+
+    /**
+     * List download and verify operations for a managed SQLite backup database.
+     *
+     * @param string $envId Project environment UUID.
+     * @param string $backupId SQLite backup UUID.
+     */
+    public function listSqliteBackupOperations(string $envId, string $backupId): SqliteBackupOperationsResponse
+    {
+        return SqliteBackupOperationsResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/files/environments/' . Path::segment($envId) . '/sqlite-backups/' . Path::segment($backupId) . '/operations',
+        ));
+    }
+
+    /**
+     * Trigger an out-of-band SQLite backup integrity verification.
+     *
+     * @param string $envId Project environment UUID.
+     * @param string $backupId SQLite backup UUID.
+     */
+    public function triggerSqliteBackupVerify(string $envId, string $backupId): SqliteBackupOperation
+    {
+        return SqliteBackupOperation::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/files/environments/' . Path::segment($envId) . '/sqlite-backups/' . Path::segment($backupId) . '/verify',
+        ));
+    }
 }

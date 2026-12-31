@@ -17,6 +17,7 @@ import { CustdClient, type SubjectInsightRequest } from "./index";
 import { auditFilter, type Clients, dto, type Row, type RowArea, usageWindow } from "./surface-conformance.test-helper";
 import { accountHelpRows } from "./surface-rows-account-help.test-helper";
 import { accountingRows } from "./surface-rows-accounting.test-helper";
+import { alertsRows } from "./surface-rows-alerts.test-helper";
 import { appHostingRows } from "./surface-rows-app-hosting.test-helper";
 import { appWriteRows } from "./surface-rows-app-writes.test-helper";
 import { authProjectRows } from "./surface-rows-auth-projects.test-helper";
@@ -240,7 +241,7 @@ const baselineRows: Row[] = [
     params: { slug: "slug-1" },
     call: (c) => c.custd.admin.tenants.delete("slug-1"),
   },
-  { id: "admin-api DELETE /api/v1/app/profile/photo", call: (c) => c.profile.removePhoto() },
+  { id: "identity-api DELETE /api/v1/app/profile/photo", call: (c) => c.profile.removePhoto() },
   {
     id: "admin-api DELETE /api/v1/data-spaces/{slug}",
     params: { slug: "slug-1" },
@@ -719,8 +720,8 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.timePlans.get("companySlug-1", "planUuid-1"),
   },
   { id: "admin-api GET /api/v1/admin/usage/me", call: (c) => c.custd.admin.usage.get(usageWindow) },
-  { id: "admin-api GET /api/v1/app/profile", call: (c) => c.profile.read() },
-  { id: "admin-api GET /api/v1/app/profile/photo", response: photo, call: (c) => c.profile.readPhoto() },
+  { id: "identity-api GET /api/v1/app/profile", call: (c) => c.profile.read() },
+  { id: "identity-api GET /api/v1/app/profile/photo", response: photo, call: (c) => c.profile.readPhoto() },
   {
     id: "admin-api GET /api/v1/data-spaces",
     query: { parentCompanySlug: "acme" },
@@ -1262,7 +1263,7 @@ const baselineRows: Row[] = [
       }),
   },
   {
-    id: "admin-api PATCH /api/v1/app/profile",
+    id: "identity-api PATCH /api/v1/app/profile",
     call: (c) => c.profile.update({ address: {}, values: [{ fieldKey: "example", value: "example" }] }),
   },
   {
@@ -1949,7 +1950,7 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.timePlans.retire("companySlug-1", "planUuid-1"),
   },
   {
-    id: "admin-api POST /api/v1/app/profile",
+    id: "identity-api POST /api/v1/app/profile",
     call: (c) => c.profile.initialize({ address: {}, values: [{ fieldKey: "example", value: "example" }] }),
   },
   {
@@ -2790,8 +2791,8 @@ const baselineRows: Row[] = [
     params: { siteUuid: "site-1" },
     call: (c) => fetchBrowserSiteConfig("http://localhost:8080", "site-1", c.fetch),
   },
-  { id: "admin-api PUT /api/v1/app/profile/photo", call: (c) => c.profile.uploadPhoto(pngPhoto()) },
-  { id: "admin-api POST /api/v1/app/profile/photo", call: (c) => c.profile.initializePhoto(pngPhoto()) },
+  { id: "identity-api PUT /api/v1/app/profile/photo", call: (c) => c.profile.uploadPhoto(pngPhoto()) },
+  { id: "identity-api POST /api/v1/app/profile/photo", call: (c) => c.profile.initializePhoto(pngPhoto()) },
   {
     id: "admin-api POST /api/v1/admin/tenants/{slug}/finalize",
     params: { slug: "slug-1" },
@@ -2837,6 +2838,11 @@ const baselineRows: Row[] = [
         purchasedStorageBytes: 1,
         warnPercent: 1,
       }),
+  },
+  {
+    id: "admin-api GET /api/v1/data-spaces/site-checks",
+    query: { cursor: "cur-1", limit: "10", parentCompanySlug: "acme" },
+    call: (c) => c.custd.provisioning.dataSpaces.siteChecks({ cursor: "cur-1", limit: 10, parentCompanySlug: "acme" }),
   },
   { id: "admin-api GET /api/v1/data-spaces/usage", call: (c) => c.custd.provisioning.dataSpaces.usage("acme") },
   {
@@ -3271,7 +3277,7 @@ const baselineDecoded = [
   "admin-api GET /api/v1/admin/measurement/projects",
   "admin-api GET /api/v1/admin/measurement/projects/{projectUuid}",
   "admin-api POST /api/v1/admin/measurement/projects",
-  "admin-api DELETE /api/v1/app/profile/photo",
+  "identity-api DELETE /api/v1/app/profile/photo",
   "admin-api GET /api/v1/admin/apps/{slug}/deploy-credentials",
   "admin-api GET /api/v1/admin/audit/events",
   "admin-api GET /api/v1/admin/audit/events/{eventId}",
@@ -3287,7 +3293,8 @@ const baselineDecoded = [
   "admin-api GET /api/v1/admin/workflow-timings/runs",
   "admin-api GET /api/v1/admin/workflow-timings/runs/{runUuid}",
   "admin-api GET /api/v1/admin/workflow-timings/runs/{runUuid}/prediction",
-  "admin-api GET /api/v1/app/profile",
+  "identity-api GET /api/v1/app/profile",
+  "admin-api GET /api/v1/data-spaces/site-checks",
   "admin-api GET /api/v1/data-spaces/usage",
   "admin-api GET /api/v1/producer-provisioning",
   "admin-api GET /api/v1/producer-provisioning/{clientId}",
@@ -3297,7 +3304,7 @@ const baselineDecoded = [
   "admin-api GET /api/v1/site-domains/{domainUuid}/maintenance",
   "admin-api GET /api/v1/tenant-storage-locations",
   "admin-api GET /api/v1/tenant-storage-locations/{id}",
-  "admin-api PATCH /api/v1/app/profile",
+  "identity-api PATCH /api/v1/app/profile",
   "admin-api POST /api/v1/admin/offboarding/requests/{requestUuid}/execute",
   "admin-api POST /api/v1/admin/offboarding/requests/{requestUuid}/preview",
   "admin-api POST /api/v1/admin/offboarding/requests/{requestUuid}/retry",
@@ -3306,10 +3313,10 @@ const baselineDecoded = [
   "admin-api POST /api/v1/admin/workflow-timings/observations",
   "admin-api POST /api/v1/admin/workflow-timings/observations:batch",
   "admin-api POST /api/v1/admin/workflow-timings/runs/{runUuid}/rebuild",
-  "admin-api POST /api/v1/app/profile",
-  "admin-api POST /api/v1/app/profile/photo",
+  "identity-api POST /api/v1/app/profile",
+  "identity-api POST /api/v1/app/profile/photo",
   "admin-api PUT /api/v1/admin/workflow-timings/definitions/{workflowKey}",
-  "admin-api PUT /api/v1/app/profile/photo",
+  "identity-api PUT /api/v1/app/profile/photo",
   "analytics-api POST /api/v1/analytics/query-range",
   "analytics-api POST /api/v1/reporting/insights/subject",
   "analytics-api POST /api/v1/reporting/query",
@@ -3320,6 +3327,7 @@ const areas: RowArea[] = [
   coreRows,
   accountHelpRows,
   accountingRows,
+  alertsRows,
   appHostingRows,
   appWriteRows,
   authProjectRows,

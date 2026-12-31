@@ -4,6 +4,7 @@ const orgId = "org-1";
 const envId = "env-1";
 const fileId = "file-1";
 const bucketId = "bucket-1";
+const backupId = "backup-1";
 const credentialId = "cred-1";
 const projectId = "project-1";
 const environmentId = "environment-1";
@@ -153,6 +154,58 @@ export const wave2Rows: RowArea = {
       params: { envId, bucketId, credentialId },
       response: noContent,
       call: (c) => c.custd.files.revokeBucketCredential(envId, bucketId, credentialId),
+    },
+    {
+      id: "files-api POST /api/v1/files/environments/{envId}/sqlite-backups",
+      params: { envId },
+      call: (c) => c.custd.files.createSqliteBackup(envId, { name: "orders-db", dbPathHint: "/data/orders.db" }),
+    },
+    {
+      id: "files-api GET /api/v1/files/environments/{envId}/sqlite-backups",
+      params: { envId },
+      call: (c) => c.custd.files.listSqliteBackups(envId),
+    },
+    {
+      id: "files-api GET /api/v1/files/environments/{envId}/sqlite-backups/health",
+      params: { envId },
+      call: (c) => c.custd.files.getSqliteBackupsHealth(envId),
+    },
+    {
+      id: "files-api GET /api/v1/files/environments/{envId}/sqlite-backups/{backupId}",
+      params: { envId, backupId },
+      call: (c) => c.custd.files.getSqliteBackup(envId, backupId),
+    },
+    {
+      id: "files-api DELETE /api/v1/files/environments/{envId}/sqlite-backups/{backupId}",
+      params: { envId, backupId },
+      call: (c) => c.custd.files.deleteSqliteBackup(envId, backupId),
+    },
+    {
+      id: "files-api POST /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/credentials",
+      params: { envId, backupId },
+      call: (c) => c.custd.files.rotateSqliteBackupCredential(envId, backupId),
+    },
+    {
+      id: "files-api DELETE /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/credentials/{credentialId}",
+      params: { envId, backupId, credentialId },
+      response: noContent,
+      call: (c) => c.custd.files.revokeSqliteBackupCredential(envId, backupId, credentialId),
+    },
+    {
+      id: "files-api POST /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/downloads",
+      params: { envId, backupId },
+      call: (c) =>
+        c.custd.files.requestSqliteBackupDownload(envId, backupId, { targetTimestamp: "2026-12-30T14:30:00Z" }),
+    },
+    {
+      id: "files-api GET /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/operations",
+      params: { envId, backupId },
+      call: (c) => c.custd.files.listSqliteBackupOperations(envId, backupId),
+    },
+    {
+      id: "files-api POST /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/verify",
+      params: { envId, backupId },
+      call: (c) => c.custd.files.triggerSqliteBackupVerify(envId, backupId),
     },
 
     // --- App Notifications (16 ops) ---

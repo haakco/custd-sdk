@@ -284,8 +284,10 @@ export { ModelEditor, type ModelEditorLabels, type ModelEditorProps } from "./mo
 export {
   formatModelNumber,
   formatModelValue,
+  isValidModelQuantityName,
   type ModelValue,
   type ModelValueParse,
+  normalizeModelQuantityName,
   parseModelValue,
 } from "./model-shorthand.js";
 export {

@@ -124,6 +124,39 @@ export type DataSpaceSiteAdoption = {
 /** Data space site adoption status. */
 export type DataSpaceSiteAdoptionStatus = "adopted" | "already_adopted";
 
+/** Data space site check. */
+export type DataSpaceSiteCheck = {
+  companySlug: string;
+  siteUuid: string;
+  domainUuid: string;
+  host: string;
+  addressKind: DataSpaceSiteCheckAddressKind;
+  checkMode: DataSpaceSiteCheckCheckMode;
+  uptimeStatus: DataSpaceSiteCheckUptimeStatus;
+  checkedPath?: string;
+  openIncidentStartedAt?: string;
+  statusCode?: number;
+  tlsLastCheckedAt?: string;
+  tlsLastFailure?: string;
+  tlsValidTo?: string;
+};
+
+/** Data space site check address kind. */
+export type DataSpaceSiteCheckAddressKind = "canonical" | "temporary";
+
+/** Data space site check check mode. */
+export type DataSpaceSiteCheckCheckMode = "paused" | "uptime" | "warm";
+
+/** Data space site check list. */
+export type DataSpaceSiteCheckList = {
+  parentCompanySlug: string;
+  domains: DataSpaceSiteCheck[];
+  nextCursor?: string;
+};
+
+/** Data space site check uptime status. */
+export type DataSpaceSiteCheckUptimeStatus = "unknown" | "up" | "failing" | "down" | "paused";
+
 /** Data space usage row. */
 export type DataSpaceUsageRow = {
   slug: string;
@@ -200,8 +233,19 @@ export type SigningRefusalCounts = {
   lastRefusedAt?: string;
 };
 
+/** What `siteChecks` asks for. */
+export type ListDataSpaceSiteChecksQuery = {
+  /** Platform administrator only: parent company to act for. */
+  parentCompanySlug?: string;
+  /** nextCursor from the previous page. */
+  cursor?: string;
+  /** Max verified domains per page (default 1000). 1 to 1000. Default 1000. */
+  limit?: number;
+};
+
 // Where answers hold lists. The server may send null for one; the caller gets an empty list.
 const dataSpaceListResponseLists = ["dataSpaces"];
+const dataSpaceSiteCheckListLists = ["domains"];
 const dataSpaceUsageSummaryLists = ["dataSpaces"];
 const dataSpaceSigningStatusLists = ["producers", "producers[].keyFingerprints"];
 const dataSpaceSiteAdoptionLists = ["credentialClientIds"];
@@ -231,6 +275,22 @@ export class ProvisioningDataSpaceNamespace {
         options,
       ),
       dataSpaceListResponseLists,
+    );
+  }
+
+  /** List site checks across owned data spaces. */
+  async siteChecks(
+    query: ListDataSpaceSiteChecksQuery = {},
+    options?: RequestOptions,
+  ): Promise<DataSpaceSiteCheckList> {
+    return fillLists(
+      await this.request<DataSpaceSiteCheckList>(
+        "GET",
+        apiPath("/data-spaces/site-checks", {}, query),
+        undefined,
+        options,
+      ),
+      dataSpaceSiteCheckListLists,
     );
   }
 

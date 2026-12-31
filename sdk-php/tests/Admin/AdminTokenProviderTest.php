@@ -117,4 +117,34 @@ final class AdminTokenProviderTest extends TestCase
         $this->assertSame(2, $tokenRequests);
         $this->assertSame(['oauth-token-1', 'oauth-token-2'], $sent);
     }
+
+    public function testParsersFactoryRefreshesOauthTokenLazily(): void
+    {
+        $tokenRequests = 0;
+        $sent = [];
+        $client = new CustdClient(self::BASE_URL, null, [
+            'oauth' => [
+                'client_id' => 'operator',
+                'client_secret' => 'secret',
+                'token_url' => 'http://localhost:4444/oauth2/token',
+                'transport' => function () use (&$tokenRequests): array {
+                    $tokenRequests++;
+                    return ['access_token' => "parsers-token-{$tokenRequests}", 'expires_in' => 0];
+                },
+            ],
+            'admin_http_client' => function (string $method, string $url, ?array $body, string $token) use (&$sent): array {
+                $sent[] = $token;
+                return ['status' => 200, 'body' => '[]'];
+            },
+        ]);
+
+        $parsers = $client->parsers();
+        $this->assertSame(0, $tokenRequests, 'parsers() must not snapshot a token at construction');
+
+        $parsers->list();
+        $parsers->list();
+
+        $this->assertSame(2, $tokenRequests);
+        $this->assertSame(['parsers-token-1', 'parsers-token-2'], $sent);
+    }
 }

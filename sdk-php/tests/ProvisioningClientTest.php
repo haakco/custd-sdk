@@ -7,6 +7,9 @@ namespace HaakCo\Custd\Tests;
 use HaakCo\Custd\CustdClient;
 use HaakCo\Custd\Provisioning\CampaignDraftSource;
 use HaakCo\Custd\Provisioning\DataSpaceCreateRequest;
+use HaakCo\Custd\Provisioning\DataSpaceSiteCheckAddressKind;
+use HaakCo\Custd\Provisioning\DataSpaceSiteCheckCheckMode;
+use HaakCo\Custd\Provisioning\DataSpaceSiteCheckUptimeStatus;
 use HaakCo\Custd\Provisioning\PreviewOwnedCampaignEmailDraftRequest;
 use HaakCo\Custd\Provisioning\PreviewOwnedCampaignEmailRevisionRequest;
 use HaakCo\Custd\Provisioning\PublishOwnedCampaignEmailRevisionRequest;
@@ -43,6 +46,114 @@ final class ProvisioningClientTest extends TestCase
             "GET http://localhost:8080/api/v1/data-spaces/agency%20store%2F001/producer-reservations",
             "DELETE http://localhost:8080/api/v1/data-spaces/agency%20store%2F001?parentCompanySlug=agency",
         ], array_map(static fn (array $call): string => $call["method"] . " " . $call["url"], $calls));
+    }
+
+    public function testListDataSpaceSiteChecksSendsQueryParamsAndDecodesNullableFields(): void
+    {
+        $calls = [];
+        $client = self::client($calls, [
+            ["status" => 200, "body" => json_encode([
+                "parentCompanySlug" => "agency",
+                "nextCursor" => "cursor-2",
+                "domains" => [
+                    [
+                        "companySlug" => "agency-store-001",
+                        "siteUuid" => "0198a3b2-0000-7000-8000-000000000001",
+                        "domainUuid" => "0198a3b2-0000-7000-8000-000000000002",
+                        "host" => "shop.example.com",
+                        "addressKind" => DataSpaceSiteCheckAddressKind::CANONICAL,
+                        "checkMode" => DataSpaceSiteCheckCheckMode::UPTIME,
+                        "uptimeStatus" => DataSpaceSiteCheckUptimeStatus::DOWN,
+                        "checkedPath" => "/health",
+                        "statusCode" => 503,
+                        "openIncidentStartedAt" => "2026-12-30T10:00:00Z",
+                        "tlsValidTo" => "2027-03-01T00:00:00Z",
+                        "tlsLastCheckedAt" => "2026-12-30T09:55:00Z",
+                        "tlsLastFailure" => null,
+                    ],
+                    [
+                        "companySlug" => "agency-store-002",
+                        "siteUuid" => "0198a3b2-0000-7000-8000-000000000003",
+                        "domainUuid" => "0198a3b2-0000-7000-8000-000000000004",
+                        "host" => "preview.example.com",
+                        "addressKind" => DataSpaceSiteCheckAddressKind::TEMPORARY,
+                        "checkMode" => DataSpaceSiteCheckCheckMode::PAUSED,
+                        "uptimeStatus" => DataSpaceSiteCheckUptimeStatus::PAUSED,
+                    ],
+                ],
+            ], JSON_THROW_ON_ERROR)],
+            ["status" => 200, "body" => '{"parentCompanySlug":"agency","domains":[]}'],
+        ]);
+
+        $page = $client->provisioning()->listDataSpaceSiteChecks("cursor-1", 50, "agency");
+        $empty = $client->provisioning()->listDataSpaceSiteChecks();
+
+        $this->assertSame("agency", $page->parentCompanySlug);
+        $this->assertSame("cursor-2", $page->nextCursor);
+        $this->assertCount(2, $page->domains);
+
+        $first = $page->domains[0];
+        $this->assertSame("agency-store-001", $first->companySlug);
+        $this->assertSame("shop.example.com", $first->host);
+        $this->assertSame(DataSpaceSiteCheckAddressKind::CANONICAL, $first->addressKind);
+        $this->assertSame(DataSpaceSiteCheckCheckMode::UPTIME, $first->checkMode);
+        $this->assertSame(DataSpaceSiteCheckUptimeStatus::DOWN, $first->uptimeStatus);
+        $this->assertSame("/health", $first->checkedPath);
+        $this->assertSame(503, $first->statusCode);
+        $this->assertSame("2026-12-30T10:00:00Z", $first->openIncidentStartedAt);
+        $this->assertSame("2027-03-01T00:00:00Z", $first->tlsValidTo);
+        $this->assertSame("2026-12-30T09:55:00Z", $first->tlsLastCheckedAt);
+        $this->assertNull($first->tlsLastFailure);
+
+        $second = $page->domains[1];
+        $this->assertSame("preview.example.com", $second->host);
+        $this->assertNull($second->checkedPath);
+        $this->assertNull($second->statusCode);
+        $this->assertNull($second->openIncidentStartedAt);
+        $this->assertNull($second->tlsValidTo);
+        $this->assertNull($second->tlsLastCheckedAt);
+        $this->assertNull($second->tlsLastFailure);
+
+        $this->assertSame("agency", $empty->parentCompanySlug);
+        $this->assertSame([], $empty->domains);
+        $this->assertNull($empty->nextCursor);
+
+        $this->assertSame([
+            "GET http://localhost:8080/api/v1/data-spaces/site-checks?parentCompanySlug=agency&cursor=cursor-1&limit=50",
+            "GET http://localhost:8080/api/v1/data-spaces/site-checks",
+        ], array_map(static fn (array $call): string => $call["method"] . " " . $call["url"], $calls));
+    }
+
+    public function testProvisioningResolvesAndRefreshesOAuthTokenLazily(): void
+    {
+        $tokenRequests = 0;
+        $sentTokens = [];
+        $client = new CustdClient("http://localhost:8080", null, [
+            "oauth" => [
+                "client_id" => "broker",
+                "client_secret" => "secret",
+                "token_url" => "http://localhost:4444/oauth2/token",
+                "transport" => static function () use (&$tokenRequests): array {
+                    $tokenRequests++;
+
+                    return ["access_token" => "prov-token-{$tokenRequests}", "expires_in" => 0];
+                },
+            ],
+            "admin_http_client" => static function (string $method, string $url, ?array $body, string $token) use (&$sentTokens): array {
+                $sentTokens[] = $token;
+
+                return ["status" => 200, "body" => '{"parentCompanySlug":"agency","domains":[]}'];
+            },
+        ]);
+
+        $provisioning = $client->provisioning();
+        $this->assertSame(0, $tokenRequests, "provisioning() must not fetch an OAuth token at construction");
+
+        $provisioning->listDataSpaceSiteChecks();
+        $provisioning->listDataSpaceSiteChecks();
+
+        $this->assertSame(2, $tokenRequests);
+        $this->assertSame(["prov-token-1", "prov-token-2"], $sentTokens);
     }
 
     public function testOwnedCampaignRevisionPublicationUsesTypedRequestAndResponse(): void

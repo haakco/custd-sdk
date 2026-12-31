@@ -200,7 +200,7 @@ export const coreRows: RowArea = {
       call: (c) => c.custd.publicReads.sharedSiteReport("share-token-1"),
     },
     {
-      id: "admin-api GET /api/v1/auth-domain-monitoring/inventory",
+      id: "identity-api GET /api/v1/auth-domain-monitoring/inventory",
       call: (c) => c.custd.publicReads.authDomainMonitoringInventory("monitoring-key-1"),
     },
   ],

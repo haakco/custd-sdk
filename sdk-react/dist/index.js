@@ -69,7 +69,7 @@ export { MeasureNextPanel, } from "./measure-next-panel.js";
 export { ModelCalculator, } from "./model-calculator.js";
 export { downloadSummaryCsv } from "./model-csv.js";
 export { ModelEditor } from "./model-editor.js";
-export { formatModelNumber, formatModelValue, parseModelValue, } from "./model-shorthand.js";
+export { formatModelNumber, formatModelValue, isValidModelQuantityName, normalizeModelQuantityName, parseModelValue, } from "./model-shorthand.js";
 export { CUSTD_DEFAULT_NOTIFICATION_CHANNELS, CustdNotificationInbox, CustdNotificationPreferences, createNotificationInboxHandlers, createNotificationPreferencesHandlers, } from "./notifications.js";
 export { QuantityHistogram, } from "./quantity-histogram.js";
 export { SafeMarkdown } from "./safe-markdown.js";

@@ -8877,6 +8877,213 @@
     "dimensions",
     "steps"
   ],
+  "Alerts\\ActiveAlert": [
+    "conditionType",
+    "labels",
+    "lastEvaluatedAt",
+    "ruleName",
+    "ruleUuid",
+    "seriesFingerprint",
+    "severity",
+    "sourceType",
+    "state",
+    "firingSince",
+    "lastBaselineValue",
+    "lastDataAt",
+    "lastNotifiedAt",
+    "lastValue",
+    "pendingSince"
+  ],
+  "Alerts\\ActiveAlertList": [
+    "alerts"
+  ],
+  "Alerts\\AlertConditionConfig": [
+    "baselineOffsetSeconds",
+    "deltaMode",
+    "noDataAfterSeconds",
+    "operator",
+    "threshold",
+    "zeroBaselineBehavior"
+  ],
+  "Alerts\\AlertDryRunResult": [
+    "evaluatedAt",
+    "series"
+  ],
+  "Alerts\\AlertDryRunSeries": [
+    "hasData",
+    "insufficientBaseline",
+    "labels",
+    "seriesFingerprint",
+    "violated",
+    "wouldState",
+    "baselineValue",
+    "computedDelta",
+    "observedValue",
+    "samples",
+    "suppressedBy"
+  ],
+  "Alerts\\AlertEvent": [
+    "fromState",
+    "labels",
+    "occurredAt",
+    "ruleName",
+    "ruleUuid",
+    "seriesFingerprint",
+    "toState",
+    "uuid",
+    "baselineValue",
+    "batchUuid",
+    "observedValue",
+    "suppressedBy"
+  ],
+  "Alerts\\AlertHistory": [
+    "events",
+    "limit",
+    "offset",
+    "total"
+  ],
+  "Alerts\\AlertLabelFilter": [
+    "label",
+    "value"
+  ],
+  "Alerts\\AlertQueryConfig": [
+    "aggregate",
+    "contains",
+    "filters",
+    "logRate",
+    "metric",
+    "route",
+    "serviceName",
+    "severity",
+    "stepSeconds"
+  ],
+  "Alerts\\AlertQuietTime": [
+    "createdAt",
+    "daysOfWeek",
+    "enabled",
+    "endMinute",
+    "matchLabels",
+    "name",
+    "startMinute",
+    "timezone",
+    "updatedAt",
+    "uuid"
+  ],
+  "Alerts\\AlertQuietTimeList": [
+    "quietTimes"
+  ],
+  "Alerts\\AlertRule": [
+    "conditionConfig",
+    "conditionType",
+    "createdAt",
+    "description",
+    "enabled",
+    "evalIntervalSeconds",
+    "forDurationSeconds",
+    "groupByLabels",
+    "groupIntervalSeconds",
+    "groupWaitSeconds",
+    "lastError",
+    "name",
+    "nextEvalAt",
+    "queryConfig",
+    "quietTimeUuids",
+    "repeatIntervalSeconds",
+    "sendRecovery",
+    "severity",
+    "sourceType",
+    "summary",
+    "updatedAt",
+    "uuid",
+    "windowSeconds",
+    "lastEvaluatedAt"
+  ],
+  "Alerts\\AlertRuleList": [
+    "rules"
+  ],
+  "Alerts\\AlertRuleSummary": [
+    "firingCount",
+    "noDataCount",
+    "pendingCount"
+  ],
+  "Alerts\\AlertSilence": [
+    "createdAt",
+    "createdBy",
+    "endsAt",
+    "matchLabels",
+    "reason",
+    "startsAt",
+    "updatedAt",
+    "uuid",
+    "revokedAt",
+    "ruleUuid"
+  ],
+  "Alerts\\AlertSilenceList": [
+    "silences"
+  ],
+  "Alerts\\CreateAlertQuietTimeRequest": [
+    "daysOfWeek",
+    "endMinute",
+    "name",
+    "startMinute",
+    "timezone",
+    "enabled",
+    "matchLabels"
+  ],
+  "Alerts\\CreateAlertRuleRequest": [
+    "conditionConfig",
+    "conditionType",
+    "evalIntervalSeconds",
+    "name",
+    "queryConfig",
+    "severity",
+    "sourceType",
+    "windowSeconds",
+    "description",
+    "enabled",
+    "forDurationSeconds",
+    "groupByLabels",
+    "groupIntervalSeconds",
+    "groupWaitSeconds",
+    "quietTimeUuids",
+    "repeatIntervalSeconds",
+    "sendRecovery"
+  ],
+  "Alerts\\CreateAlertSilenceRequest": [
+    "endsAt",
+    "reason",
+    "startsAt",
+    "matchLabels",
+    "ruleUuid"
+  ],
+  "Alerts\\UpdateAlertQuietTimeRequest": [
+    "daysOfWeek",
+    "enabled",
+    "endMinute",
+    "matchLabels",
+    "name",
+    "startMinute",
+    "timezone"
+  ],
+  "Alerts\\UpdateAlertRuleRequest": [
+    "conditionConfig",
+    "conditionType",
+    "description",
+    "enabled",
+    "evalIntervalSeconds",
+    "forDurationSeconds",
+    "groupByLabels",
+    "groupIntervalSeconds",
+    "groupWaitSeconds",
+    "name",
+    "queryConfig",
+    "quietTimeUuids",
+    "repeatIntervalSeconds",
+    "sendRecovery",
+    "severity",
+    "sourceType",
+    "windowSeconds"
+  ],
   "Analytics\\AnalyticsEventsQueryRequest": [
     "date",
     "eventType",
@@ -11150,6 +11357,142 @@
     "maxBytes",
     "maxFiles"
   ],
+  "Files\\SqliteBackupConfigBundle": [
+    "backupPath",
+    "bucket",
+    "dockerInstallGuide",
+    "dockerYaml",
+    "endpoint",
+    "heartbeatUrl",
+    "linuxInstallGuide",
+    "linuxYaml",
+    "region",
+    "restoreCommand",
+    "windowsInstallGuide",
+    "windowsYaml"
+  ],
+  "Files\\SqliteBackupCreateRequest": [
+    "name",
+    "dbPathHint",
+    "purchaseKey"
+  ],
+  "Files\\SqliteBackupCreatedDatabaseResponse": [
+    "database",
+    "replayed",
+    "credential"
+  ],
+  "Files\\SqliteBackupDatabaseResponse": [
+    "appendOnly",
+    "backupId",
+    "backupPath",
+    "companyId",
+    "createdAt",
+    "createdBySubject",
+    "credentials",
+    "currency",
+    "databaseBytes",
+    "dbPathHint",
+    "environmentId",
+    "estimatedMonthlyCentsInclVat",
+    "healthStatus",
+    "lagSeconds",
+    "name",
+    "operations",
+    "projectId",
+    "purchaseKey",
+    "retentionDays",
+    "storedBytes",
+    "updatedAt",
+    "writeOnce",
+    "backupsDeletedAt",
+    "bucket",
+    "cancelledAt",
+    "configs",
+    "dataLocation",
+    "deleteBackupsAfter",
+    "encryption",
+    "endpoint",
+    "healthReason",
+    "lastHeartbeatAt",
+    "lastObservedTxid",
+    "lastSyncedAt",
+    "lastVerifiedAt",
+    "lastVerifyDetail",
+    "lastVerifyExtensionsNote",
+    "lastVerifyStatus",
+    "newestRestoreAt",
+    "oldestRestoreAt",
+    "region"
+  ],
+  "Files\\SqliteBackupHealthItem": [
+    "backupId",
+    "databaseBytes",
+    "healthStatus",
+    "lagSeconds",
+    "name",
+    "storedBytes",
+    "cancelledAt",
+    "healthReason",
+    "lastHeartbeatAt",
+    "lastSyncedAt",
+    "lastVerifiedAt",
+    "lastVerifyDetail",
+    "lastVerifyStatus",
+    "newestRestoreAt",
+    "oldestRestoreAt"
+  ],
+  "Files\\SqliteBackupHealthResponse": [
+    "databases"
+  ],
+  "Files\\SqliteBackupIssuedCredentialResponse": [
+    "accessKeyHint",
+    "accessKeyId",
+    "createdAt",
+    "credentialId",
+    "secretAccessKey",
+    "state"
+  ],
+  "Files\\SqliteBackupLimits": [
+    "dataLocation",
+    "heartbeatRateLimitPerMinute",
+    "lagAlertSeconds",
+    "lagFailedSeconds",
+    "maxDatabaseBytes",
+    "maxRestoreDownloadsPerDay",
+    "maxStoredBytesPerDatabase"
+  ],
+  "Files\\SqliteBackupListResponse": [
+    "currency",
+    "databases",
+    "totalEstimatedMonthlyCentsInclVat",
+    "totalStoredBytes",
+    "limits"
+  ],
+  "Files\\SqliteBackupOperation": [
+    "attempt",
+    "createdAt",
+    "databaseBytes",
+    "downloadExpiresAt",
+    "downloadObjectKey",
+    "downloadUrl",
+    "failureReason",
+    "finishedAt",
+    "integrityDetail",
+    "integrityStatus",
+    "operationType",
+    "startedAt",
+    "status",
+    "targetEnvironmentUuid",
+    "targetSqliteOperationUuid",
+    "targetTimestamp",
+    "uuid"
+  ],
+  "Files\\SqliteBackupOperationsResponse": [
+    "operations"
+  ],
+  "Files\\SqliteBackupRequestDownloadRequest": [
+    "targetTimestamp"
+  ],
   "Files\\UpdateBucketVersioningRequest": [
     "versioning",
     "noncurrentRetentionDays"
@@ -11727,6 +12070,26 @@
     "status",
     "movedRecords",
     "credentialClientIds"
+  ],
+  "Provisioning\\DataSpaceSiteCheck": [
+    "addressKind",
+    "checkMode",
+    "companySlug",
+    "domainUuid",
+    "host",
+    "siteUuid",
+    "uptimeStatus",
+    "checkedPath",
+    "openIncidentStartedAt",
+    "statusCode",
+    "tlsLastCheckedAt",
+    "tlsLastFailure",
+    "tlsValidTo"
+  ],
+  "Provisioning\\DataSpaceSiteCheckList": [
+    "domains",
+    "parentCompanySlug",
+    "nextCursor"
   ],
   "Provisioning\\DataSpaceUsage": [
     "parentCompanySlug",

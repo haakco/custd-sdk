@@ -1,0 +1,27 @@
+{
+  "maximal": {
+    "awthyScanClean": true,
+    "checks": [
+      {
+        "check": "home",
+        "detail": "example",
+        "httpStatus": 1,
+        "passed": true
+      }
+    ],
+    "copyId": "example",
+    "passed": true,
+    "replacedFiles": [
+      "example"
+    ],
+    "summary": "example"
+  },
+  "minimal": {
+    "awthyScanClean": true,
+    "checks": null,
+    "copyId": "example",
+    "passed": true,
+    "replacedFiles": null,
+    "summary": "example"
+  }
+}

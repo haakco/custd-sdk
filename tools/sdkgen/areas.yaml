@@ -51,8 +51,11 @@ secrets:
   billing:ConfigureRequest: [checkoutSecretKey, paymentsReadToken]
   billing:PartnerInvitation: [code]
   billing:AcceptPartnerInvitation: [code]
+  files-api:ConfigBundle: [heartbeatUrl]
   files-api:GrantResponse: [grantToken, downloadUrl]
   files-api:IssuedCredentialResponse: [secretAccessKey]
+  files-api:Operation: [downloadUrl]
+  files-api:SqliteBackupIssuedCredentialResponse: [secretAccessKey]
   ingest-api:CollectorBatch: [writeKey]
   notification-api:AppSMSProviderView: [callbackToken]
   notification-api:CreateWebhookResponse: [signingSecret]
@@ -693,6 +696,12 @@ areas:
     title: >-
       Object storage buckets of an environment. A secret key is returned only on create: store it and never log it.
     paths: [/api/v1/files/environments]
+  sqlite_backups:
+    service: files-api
+    title: >-
+      Managed SQLite backups for a project environment. S3 secret keys are returned only on create and rotate:
+      store them and never log them.
+    paths: ["/api/v1/files/environments/{envId}/sqlite-backups"]
   ingest:
     service: ingest-api
     title: Sends events and raw logs.
@@ -741,6 +750,10 @@ areas:
     service: accounting-api
     title: Bank statements, the payments in them, and the invoices they settle.
     paths: [/api/v1/accounting]
+  alerts:
+    service: alerts-api
+    title: Metric and log alert rules, active alerts, transition history, quiet times and silences.
+    paths: [/api/v1/alerts]
   project_secrets:
     service: project-secrets
     title: Secrets of a project environment and what uses them. A value is never returned.

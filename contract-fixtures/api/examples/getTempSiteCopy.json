@@ -1,0 +1,22 @@
+{
+  "maximal": {
+    "companyId": "example",
+    "copyId": "example",
+    "expiresAt": "2026-11-20T06:00:00Z",
+    "partitionKey": "example",
+    "previewUrl": "example",
+    "reusablePerCompany": true,
+    "reused": true,
+    "status": "creating",
+    "ttlSeconds": 1
+  },
+  "minimal": {
+    "companyId": "example",
+    "copyId": "example",
+    "expiresAt": "2026-11-20T06:00:00Z",
+    "reusablePerCompany": true,
+    "reused": true,
+    "status": "creating",
+    "ttlSeconds": 1
+  }
+}

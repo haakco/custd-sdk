@@ -2204,6 +2204,9 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/schemas/page_view/1.0.0", lambda c: c.admin.schemas.get("page_view", "1.0.0")
     ),
     "schema-registry POST /api/v1/schemas": RouteCase("/api/v1/schemas", lambda c: c.admin.schemas.register(SCHEMA)),
+    "admin-api GET /api/v1/data-spaces/site-checks": RouteCase(
+        "/api/v1/data-spaces/site-checks", lambda c: c.provisioning.data_spaces.list_site_checks()
+    ),
     "admin-api GET /api/v1/data-spaces/usage": RouteCase(
         "/api/v1/data-spaces/usage", lambda c: c.provisioning.data_spaces.get_usage()
     ),
@@ -2387,23 +2390,23 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api GET /api/v1/app-hosts/{host}/discovery": RouteCase(
         "/api/v1/app-hosts/app.example.com/discovery", lambda c: read_app_discovery(BASE_URL, "app.example.com")
     ),
-    "admin-api GET /api/v1/app/profile": RouteCase("/api/v1/app/profile", lambda c: _profile().read()),
-    "admin-api PATCH /api/v1/app/profile": RouteCase(
+    "identity-api GET /api/v1/app/profile": RouteCase("/api/v1/app/profile", lambda c: _profile().read()),
+    "identity-api PATCH /api/v1/app/profile": RouteCase(
         "/api/v1/app/profile", lambda c: _profile().update(PROFILE_UPDATE)
     ),
-    "admin-api POST /api/v1/app/profile": RouteCase(
+    "identity-api POST /api/v1/app/profile": RouteCase(
         "/api/v1/app/profile", lambda c: _profile().initialize(PROFILE_UPDATE)
     ),
-    "admin-api GET /api/v1/app/profile/photo": RouteCase(
+    "identity-api GET /api/v1/app/profile/photo": RouteCase(
         "/api/v1/app/profile/photo", lambda c: _profile().read_photo()
     ),
-    "admin-api PUT /api/v1/app/profile/photo": RouteCase(
+    "identity-api PUT /api/v1/app/profile/photo": RouteCase(
         "/api/v1/app/profile/photo", lambda c: _profile().upload_photo(b"png", "image/png")
     ),
-    "admin-api POST /api/v1/app/profile/photo": RouteCase(
+    "identity-api POST /api/v1/app/profile/photo": RouteCase(
         "/api/v1/app/profile/photo", lambda c: _profile().initialize_photo(b"png", "image/webp")
     ),
-    "admin-api DELETE /api/v1/app/profile/photo": RouteCase(
+    "identity-api DELETE /api/v1/app/profile/photo": RouteCase(
         "/api/v1/app/profile/photo", lambda c: _profile().remove_photo()
     ),
     "admin-api GET /api/v1/admin/apps": RouteCase(
@@ -3051,7 +3054,7 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api GET /api/v1/shared-site-reports/{token}": RouteCase(
         "/api/v1/shared-site-reports/a1", lambda c: read_shared_site_report(BASE_URL, "a1")
     ),
-    "admin-api GET /api/v1/auth-domain-monitoring/inventory": RouteCase(
+    "identity-api GET /api/v1/auth-domain-monitoring/inventory": RouteCase(
         "/api/v1/auth-domain-monitoring/inventory", lambda c: read_auth_domain_monitoring_inventory(BASE_URL, "k1")
     ),
     "admin-api DELETE /api/v1/admin/email-relay/{tenantSlug}": RouteCase(
@@ -3861,6 +3864,50 @@ ROUTES: dict[str, RouteCase] = {
         f"/api/v1/files/environments/{U}/buckets/{U}/credentials/{U}",
         lambda c: c.files.revoke_bucket_credential(U, U, U),
     ),
+    # Managed SQLite Backups (10 ops)
+    "files-api POST /api/v1/files/environments/{envId}/sqlite-backups": RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups",
+        lambda c: c.files.create_sqlite_backup(U, {"name": "orders-db", "dbPathHint": "/data/orders.db"}),
+    ),
+    "files-api GET /api/v1/files/environments/{envId}/sqlite-backups": RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups",
+        lambda c: c.files.list_sqlite_backups(U),
+    ),
+    "files-api GET /api/v1/files/environments/{envId}/sqlite-backups/health": RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups/health",
+        lambda c: c.files.get_sqlite_backups_health(U),
+    ),
+    "files-api GET /api/v1/files/environments/{envId}/sqlite-backups/{backupId}": RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups/{U}",
+        lambda c: c.files.get_sqlite_backup(U, U),
+    ),
+    "files-api DELETE /api/v1/files/environments/{envId}/sqlite-backups/{backupId}": RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups/{U}",
+        lambda c: c.files.delete_sqlite_backup(U, U),
+    ),
+    "files-api POST /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/credentials": RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups/{U}/credentials",
+        lambda c: c.files.rotate_sqlite_backup_credential(U, U),
+    ),
+    (
+        "files-api DELETE /api/v1/files/environments/{envId}/sqlite-backups/{backupId}"
+        "/credentials/{credentialId}"
+    ): RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups/{U}/credentials/{U}",
+        lambda c: c.files.revoke_sqlite_backup_credential(U, U, U),
+    ),
+    "files-api POST /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/downloads": RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups/{U}/downloads",
+        lambda c: c.files.request_sqlite_backup_download(U, U, {"targetTimestamp": "2026-12-30T14:30:00Z"}),
+    ),
+    "files-api GET /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/operations": RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups/{U}/operations",
+        lambda c: c.files.list_sqlite_backup_operations(U, U),
+    ),
+    "files-api POST /api/v1/files/environments/{envId}/sqlite-backups/{backupId}/verify": RouteCase(
+        f"/api/v1/files/environments/{U}/sqlite-backups/{U}/verify",
+        lambda c: c.files.trigger_sqlite_backup_verify(U, U),
+    ),
     # App Notifications (16 ops)
     "notification-api POST /v1/notifications/environments/{environmentId}/templates": RouteCase(
         f"/v1/notifications/environments/{U}/templates",
@@ -4047,6 +4094,124 @@ ROUTES: dict[str, RouteCase] = {
     "accounting-api GET /api/v1/accounting/status": RouteCase(
         "/api/v1/accounting/status",
         lambda c: c.accounting.get_accounting_status(),
+    ),
+    # Alerts (18 ops)
+    "alerts-api GET /api/v1/alerts/active": RouteCase(
+        "/api/v1/alerts/active",
+        lambda c: c.alerts.list_active_alerts(rule_uuid=U, state="firing"),
+    ),
+    "alerts-api GET /api/v1/alerts/history": RouteCase(
+        "/api/v1/alerts/history",
+        lambda c: c.alerts.list_alert_history(
+            rule_uuid=U,
+            state="firing",
+            suppressed_only=True,
+            from_="2026-11-20T06:00:00Z",
+            to="2026-11-21T06:00:00Z",
+            limit=50,
+            offset=0,
+        ),
+    ),
+    "alerts-api GET /api/v1/alerts/quiet-times": RouteCase(
+        "/api/v1/alerts/quiet-times",
+        lambda c: c.alerts.list_alert_quiet_times(),
+    ),
+    "alerts-api POST /api/v1/alerts/quiet-times": RouteCase(
+        "/api/v1/alerts/quiet-times",
+        lambda c: c.alerts.create_alert_quiet_time(
+            {
+                "name": "Overnight maintenance",
+                "timezone": "Africa/Johannesburg",
+                "daysOfWeek": [0, 6],
+                "startMinute": 0,
+                "endMinute": 360,
+            }
+        ),
+    ),
+    "alerts-api GET /api/v1/alerts/quiet-times/{uuid}": RouteCase(
+        f"/api/v1/alerts/quiet-times/{U}",
+        lambda c: c.alerts.get_alert_quiet_time(U),
+    ),
+    "alerts-api PATCH /api/v1/alerts/quiet-times/{uuid}": RouteCase(
+        f"/api/v1/alerts/quiet-times/{U}",
+        lambda c: c.alerts.update_alert_quiet_time(U, {"name": "Updated quiet time", "enabled": True}),
+    ),
+    "alerts-api DELETE /api/v1/alerts/quiet-times/{uuid}": RouteCase(
+        f"/api/v1/alerts/quiet-times/{U}",
+        lambda c: c.alerts.delete_alert_quiet_time(U),
+    ),
+    "alerts-api GET /api/v1/alerts/rules": RouteCase(
+        "/api/v1/alerts/rules",
+        lambda c: c.alerts.list_alert_rules(),
+    ),
+    "alerts-api POST /api/v1/alerts/rules": RouteCase(
+        "/api/v1/alerts/rules",
+        lambda c: c.alerts.create_alert_rule(
+            {
+                "name": "High error rate",
+                "sourceType": "metric",
+                "conditionType": "threshold",
+                "severity": "critical",
+                "queryConfig": {"metric": "http.server.errors", "aggregate": "rate", "serviceName": "api"},
+                "conditionConfig": {"operator": "gt", "threshold": 0.05},
+                "evalIntervalSeconds": 60,
+                "windowSeconds": 300,
+            }
+        ),
+    ),
+    "alerts-api POST /api/v1/alerts/rules/evaluate": RouteCase(
+        "/api/v1/alerts/rules/evaluate",
+        lambda c: c.alerts.evaluate_alert_rule(
+            {
+                "name": "High error rate",
+                "sourceType": "metric",
+                "conditionType": "threshold",
+                "severity": "critical",
+                "queryConfig": {"metric": "http.server.errors", "aggregate": "rate", "serviceName": "api"},
+                "conditionConfig": {"operator": "gt", "threshold": 0.05},
+                "evalIntervalSeconds": 60,
+                "windowSeconds": 300,
+            }
+        ),
+    ),
+    "alerts-api GET /api/v1/alerts/rules/{uuid}": RouteCase(
+        f"/api/v1/alerts/rules/{U}",
+        lambda c: c.alerts.get_alert_rule(U),
+    ),
+    "alerts-api PATCH /api/v1/alerts/rules/{uuid}": RouteCase(
+        f"/api/v1/alerts/rules/{U}",
+        lambda c: c.alerts.update_alert_rule(U, {"name": "Updated rule", "enabled": True}),
+    ),
+    "alerts-api DELETE /api/v1/alerts/rules/{uuid}": RouteCase(
+        f"/api/v1/alerts/rules/{U}",
+        lambda c: c.alerts.delete_alert_rule(U),
+    ),
+    "alerts-api POST /api/v1/alerts/rules/{uuid}/test": RouteCase(
+        f"/api/v1/alerts/rules/{U}/test",
+        lambda c: c.alerts.test_alert_rule(U),
+    ),
+    "alerts-api GET /api/v1/alerts/silences": RouteCase(
+        "/api/v1/alerts/silences",
+        lambda c: c.alerts.list_alert_silences(active_only=True),
+    ),
+    "alerts-api POST /api/v1/alerts/silences": RouteCase(
+        "/api/v1/alerts/silences",
+        lambda c: c.alerts.create_alert_silence(
+            {
+                "startsAt": "2026-11-20T06:00:00Z",
+                "endsAt": "2026-11-21T06:00:00Z",
+                "reason": "Planned maintenance",
+                "ruleUuid": U,
+            }
+        ),
+    ),
+    "alerts-api GET /api/v1/alerts/silences/{uuid}": RouteCase(
+        f"/api/v1/alerts/silences/{U}",
+        lambda c: c.alerts.get_alert_silence(U),
+    ),
+    "alerts-api DELETE /api/v1/alerts/silences/{uuid}": RouteCase(
+        f"/api/v1/alerts/silences/{U}",
+        lambda c: c.alerts.revoke_alert_silence(U),
     ),
     # Project Secrets (5 ops)
     "project-secrets PUT /api/v1/project-secrets/projects/{projectId}/environments/{envId}/secrets/{name}": RouteCase(
@@ -5041,6 +5206,7 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "analytics-api POST /api/v1/reporting/insights/subject": ("data", "buckets"),
     "analytics-api GET /api/v1/reporting/exports": ("exports",),
     "admin-api GET /api/v1/tenant-storage-locations": ("locations",),
+    "admin-api GET /api/v1/data-spaces/site-checks": ("domains",),
     "admin-api GET /api/v1/data-spaces/usage": ("dataSpaces",),
     "admin-api GET /api/v1/data-spaces/{slug}/producer-reservations": ("reservations",),
     "admin-api GET /api/v1/producer-provisioning/{clientId}": ("scopes",),
@@ -5057,12 +5223,12 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
         "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}"
         "/releases/{releaseId}/verify"
     ): ("manifest", "files"),
-    "admin-api DELETE /api/v1/app/profile/photo": ("fields",),
-    "admin-api GET /api/v1/app/profile": ("fields",),
-    "admin-api PATCH /api/v1/app/profile": ("fields",),
-    "admin-api POST /api/v1/app/profile": ("fields",),
-    "admin-api POST /api/v1/app/profile/photo": ("fields",),
-    "admin-api PUT /api/v1/app/profile/photo": ("fields",),
+    "identity-api DELETE /api/v1/app/profile/photo": ("fields",),
+    "identity-api GET /api/v1/app/profile": ("fields",),
+    "identity-api PATCH /api/v1/app/profile": ("fields",),
+    "identity-api POST /api/v1/app/profile": ("fields",),
+    "identity-api POST /api/v1/app/profile/photo": ("fields",),
+    "identity-api PUT /api/v1/app/profile/photo": ("fields",),
     "admin-api GET /api/v1/admin/apps": ("apps",),
     "admin-api GET /api/v1/admin/apps/{slug}/deploy-credentials": ("credentials",),
     "admin-api GET /api/v1/admin/apps/{slug}/server-credentials": ("credentials",),
@@ -5207,7 +5373,7 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "admin-api GET /api/v1/site-domains/{domainUuid}/registration-history": ("periods",),
     "admin-api GET /api/v1/site-domains/{domainUuid}/moves": ("moves",),
     "admin-api GET /api/v1/site-domains/{domainUuid}/moves/{moveUuid}": ("steps",),
-    "admin-api GET /api/v1/auth-domain-monitoring/inventory": ("pausedHosts",),
+    "identity-api GET /api/v1/auth-domain-monitoring/inventory": ("pausedHosts",),
     "admin-api POST /api/v1/managed-audit/provision": ("allowedEnvironments",),
     "admin-api PUT /api/v1/site-ai-owner/settings": ("keys",),
     "admin-api PUT /api/v1/site-ai-owner/consent": ("keys",),
@@ -5321,6 +5487,9 @@ QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
     "admin-api GET /api/v1/admin/usage/me": lambda c: c.admin.usage.get(USAGE_WINDOW),
     "admin-api GET /api/v1/admin/subject-exports": lambda c: c.admin.subject_exports.list(limit=10),
     "admin-api GET /api/v1/data-spaces": lambda c: c.provisioning.data_spaces.list("parent"),
+    "admin-api GET /api/v1/data-spaces/site-checks": (
+        lambda c: c.provisioning.data_spaces.list_site_checks("cur", 10, "parent")
+    ),
     "admin-api GET /api/v1/data-spaces/usage": lambda c: c.provisioning.data_spaces.get_usage("parent"),
     "admin-api POST /api/v1/data-spaces": lambda c: c.provisioning.data_spaces.create({}, "parent"),
     f"admin-api GET {_RESERVATIONS}": lambda c: c.provisioning.reservations.list("acme", "parent"),

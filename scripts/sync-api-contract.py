@@ -37,22 +37,26 @@ from description import references, trim
 SERVICES = (
     "accounting-api",
     "admin-api",
+    "alerts-api",
     "analytics-api",
     "app-delivery",
     "billing",
     "files-api",
+    "identity-api",
     "ingest-api",
     "notification-api",
     "processing-api",
     "project-secrets",
     "schema-registry",
 )
-# app-delivery serves app hosting; the admin-api document describes its routes.
+# app-delivery serves app hosting and identity-api serves identity/auth-domain routes; the admin-api document describes both.
 # notification-api serves campaign email (in admin-api.openapi.yaml) and app notifications (in notification-api.openapi.yaml).
 OPENAPI: dict[str, tuple[str, ...]] = {
     "accounting-api": ("accounting-api.openapi.yaml",),
     "admin-api": ("admin-api.openapi.yaml",),
+    "alerts-api": ("alerts-api.openapi.yaml",),
     "app-delivery": ("admin-api.openapi.yaml",),
+    "identity-api": ("admin-api.openapi.yaml",),
     "notification-api": ("admin-api.openapi.yaml", "notification-api.openapi.yaml"),
     "analytics-api": ("analytics-api.openapi.yaml",),
     "files-api": ("files-api.openapi.yaml",),
@@ -63,6 +67,7 @@ OPENAPI: dict[str, tuple[str, ...]] = {
 DESCRIPTIONS = (
     "accounting-api",
     "admin-api",
+    "alerts-api",
     "analytics-api",
     "billing",
     "files-api",
@@ -266,9 +271,12 @@ def success_schema(operation: dict) -> dict | None:
 
 def keep_unpublished(entries: list[dict], keep_from: Path) -> list[str]:
     """Adds the rows keep_from has that Custd does not publish yet, with their examples."""
-    published = {e["id"] for e in entries}
-    kept = [e for e in json.loads((keep_from / "operations.json").read_text(encoding="utf-8"))["operations"]
-            if e["id"] not in published]
+    published_ids = {e["id"] for e in entries}
+    published_routes = {(e["method"].upper(), e["path"]) for e in entries}
+    kept = [
+        e for e in json.loads((keep_from / "operations.json").read_text(encoding="utf-8"))["operations"]
+        if e["id"] not in published_ids and (e["method"].upper(), e["path"]) not in published_routes
+    ]
     for entry in kept:
         if "example" in entry:
             shutil.copyfile(keep_from / entry["example"], OUT / entry["example"])
