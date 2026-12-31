@@ -256,6 +256,7 @@
     "admin-api GET /api/v1/approvals",
     "admin-api GET /api/v1/approvals/{approvalUuid}",
     "admin-api GET /api/v1/data-spaces",
+    "admin-api GET /api/v1/data-spaces/site-checks",
     "admin-api GET /api/v1/data-spaces/usage",
     "admin-api GET /api/v1/data-spaces/{slug}/erasure",
     "admin-api GET /api/v1/data-spaces/{slug}/privacy-erasures/{requestUuid}",

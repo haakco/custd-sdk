@@ -2838,6 +2838,11 @@ const baselineRows: Row[] = [
         warnPercent: 1,
       }),
   },
+  {
+    id: "admin-api GET /api/v1/data-spaces/site-checks",
+    query: { cursor: "cur-1", limit: "10", parentCompanySlug: "acme" },
+    call: (c) => c.custd.provisioning.dataSpaces.siteChecks({ cursor: "cur-1", limit: 10, parentCompanySlug: "acme" }),
+  },
   { id: "admin-api GET /api/v1/data-spaces/usage", call: (c) => c.custd.provisioning.dataSpaces.usage("acme") },
   {
     id: "admin-api GET /api/v1/producer-provisioning/{clientId}",
@@ -3288,6 +3293,7 @@ const baselineDecoded = [
   "admin-api GET /api/v1/admin/workflow-timings/runs/{runUuid}",
   "admin-api GET /api/v1/admin/workflow-timings/runs/{runUuid}/prediction",
   "identity-api GET /api/v1/app/profile",
+  "admin-api GET /api/v1/data-spaces/site-checks",
   "admin-api GET /api/v1/data-spaces/usage",
   "admin-api GET /api/v1/producer-provisioning",
   "admin-api GET /api/v1/producer-provisioning/{clientId}",

@@ -3802,6 +3802,29 @@
       "example": "examples/listDataSpaces.json"
     },
     {
+      "id": "admin-api GET /api/v1/data-spaces/site-checks",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/data-spaces/site-checks",
+      "sdk": "required",
+      "operationId": "listDataSpaceSiteChecks",
+      "query": [
+        {
+          "name": "parentCompanySlug",
+          "required": false
+        },
+        {
+          "name": "cursor",
+          "required": false
+        },
+        {
+          "name": "limit",
+          "required": false
+        }
+      ],
+      "example": "examples/listDataSpaceSiteChecks.json"
+    },
+    {
       "id": "admin-api GET /api/v1/data-spaces/usage",
       "service": "admin-api",
       "method": "GET",

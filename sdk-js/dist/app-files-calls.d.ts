@@ -501,7 +501,7 @@ export declare class AppFilesCalls {
      * @param envId Project environment UUID.
      * @param backupId SQLite backup UUID.
      */
-    requestSqliteBackupDownload(envId: string, backupId: string, body: SqliteBackupRequestDownloadRequest, options?: RequestOptions): Promise<SqliteBackupOperation>;
+    requestSqliteBackupDownload(envId: string, backupId: string, body?: SqliteBackupRequestDownloadRequest, options?: RequestOptions): Promise<SqliteBackupOperation>;
     /**
      * List download and verify operations for a managed SQLite backup database.
      * @param envId Project environment UUID.

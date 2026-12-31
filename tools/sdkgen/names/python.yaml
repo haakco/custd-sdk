@@ -401,6 +401,7 @@ operations:
   retireAppHostingOrgDatabase: {method: retire_org_database, args: [env, organisation_uuid, request=body]}
   listDataSpaces: {method: list, args: [parent_company_slug]}
   createDataSpace: {method: create, args: [data_space=body, parent_company_slug]}
+  listDataSpaceSiteChecks: {method: list_site_checks, args: [cursor, limit, parent_company_slug]}
   getDataSpaceUsage: {method: get_usage, args: [parent_company_slug]}
   revokeDataSpace: {method: revoke, args: [slug, parent_company_slug]}
   getDataSpaceErasure: {method: get_erasure, args: [slug, parent_company_slug]}

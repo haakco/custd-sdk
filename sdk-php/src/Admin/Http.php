@@ -11,6 +11,7 @@ use HaakCo\Custd\Problem;
 final class Http
 {
     private const DEFAULT_TIMEOUT_SECONDS = 15.0;
+    private const MAX_CONNECT_TIMEOUT_MS = 5000;
     /**
      * @param string|callable():string $token A bearer token, or a provider that
      *     returns one. A provider runs immediately before each request, so a
@@ -458,6 +459,17 @@ final class Http
         return $headers;
     }
 
+    /** @return array<int, int> */
+    private static function curlTimeoutOptions(?float $timeoutSeconds): array
+    {
+        $timeoutMs = max(1, (int) round(($timeoutSeconds ?? self::DEFAULT_TIMEOUT_SECONDS) * 1000.0));
+
+        return [
+            CURLOPT_TIMEOUT_MS => $timeoutMs,
+            CURLOPT_CONNECTTIMEOUT_MS => min($timeoutMs, self::MAX_CONNECT_TIMEOUT_MS),
+        ];
+    }
+
     /**
      * @param array<string, mixed>|string|null $body
      * @param array<string, string> $extraHeaders
@@ -479,14 +491,12 @@ final class Http
         foreach ($extraHeaders as $name => $value) {
             $headers[] = $name . ": " . $value;
         }
-        $timeoutMs = max(1, (int) round(($timeoutSeconds ?? self::DEFAULT_TIMEOUT_SECONDS) * 1000.0));
         $options = [
             CURLOPT_CUSTOMREQUEST => $method,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER => $headers,
-            CURLOPT_TIMEOUT_MS => $timeoutMs,
             CURLOPT_HEADERFUNCTION => MetadataRecorder::curlHeaderCollector($responseHeaders),
-        ];
+        ] + self::curlTimeoutOptions($timeoutSeconds);
         if ($body !== null) {
             $options[CURLOPT_POSTFIELDS] = is_string($body) ? $body : json_encode($body, JSON_THROW_ON_ERROR);
         }

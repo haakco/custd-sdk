@@ -534,6 +534,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api POST /api/v1/data-spaces/{slug}/sites/{siteUuid}/adopt', 'POST', ['slug' => 'acme-store', 'siteUuid' => self::A], fn (CustdClient $c) => $c->provisioning()->adoptDataSpaceSite('acme-store', self::A)],
             ['admin-api DELETE /api/v1/producer-provisioning/{clientId}', 'DELETE', ['clientId' => self::A], fn (CustdClient $c) => $c->provisioning()->revokeProducer(self::A)],
             ['admin-api GET /api/v1/producer-provisioning/{clientId}', 'GET', ['clientId' => self::A], fn (CustdClient $c) => $c->provisioning()->getProducer(self::A)],
+            ['admin-api GET /api/v1/data-spaces/site-checks', 'GET', [], fn (CustdClient $c) => $c->provisioning()->listDataSpaceSiteChecks()],
             ['admin-api GET /api/v1/data-spaces/usage', 'GET', [], fn (CustdClient $c) => $c->provisioning()->getDataSpaceUsage()],
             ['admin-api POST /api/v1/data-spaces/{slug}/producer-reservations', 'POST', ['slug' => 'acme-store'], fn (CustdClient $c) => $c->provisioning()->reserveProducer('acme-store', new PV\ProducerReservationRequest('webhook', 600))],
             ['admin-api GET /api/v1/data-spaces/{slug}/producer-reservations', 'GET', ['slug' => 'acme-store'], fn (CustdClient $c) => $c->provisioning()->listProducerReservations('acme-store')],

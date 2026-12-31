@@ -1,9 +1,9 @@
 use custd_sdk::{
     CustomerDataRetention, CustomerDataRetentionRequest, DataSpace, DataSpaceCreateRequest,
     DataSpaceErasure, DataSpaceListResponse, DataSpacePrivacyErasureRequest,
-    DataSpaceSigningStatus, DataSpaceSiteAdoption, DataSpaceUsageSummary, PrivacyErasureResponse,
-    ProducerReservation, ProducerReservationClaimRequest, ProducerReservationCreateRequest,
-    ProducerReservationListResponse,
+    DataSpaceSigningStatus, DataSpaceSiteAdoption, DataSpaceSiteCheckList, DataSpaceUsageSummary,
+    PrivacyErasureResponse, ProducerReservation, ProducerReservationClaimRequest,
+    ProducerReservationCreateRequest, ProducerReservationListResponse,
 };
 
 use super::{body, round_trip};
@@ -27,6 +27,17 @@ pub fn rows() -> Vec<Row> {
                 ))
             },
             round_trip::<DataSpace>,
+        ),
+        row(
+            "admin-api GET /api/v1/data-spaces/site-checks",
+            "/api/v1/data-spaces/site-checks?parentCompanySlug=p-1&cursor=c-1&limit=50",
+            |c| {
+                drop(
+                    c.custd
+                        .list_data_space_site_checks(Some("p-1"), Some("c-1"), Some(50)),
+                )
+            },
+            round_trip::<DataSpaceSiteCheckList>,
         ),
         row(
             "admin-api GET /api/v1/data-spaces/usage",

@@ -2204,6 +2204,9 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/schemas/page_view/1.0.0", lambda c: c.admin.schemas.get("page_view", "1.0.0")
     ),
     "schema-registry POST /api/v1/schemas": RouteCase("/api/v1/schemas", lambda c: c.admin.schemas.register(SCHEMA)),
+    "admin-api GET /api/v1/data-spaces/site-checks": RouteCase(
+        "/api/v1/data-spaces/site-checks", lambda c: c.provisioning.data_spaces.list_site_checks()
+    ),
     "admin-api GET /api/v1/data-spaces/usage": RouteCase(
         "/api/v1/data-spaces/usage", lambda c: c.provisioning.data_spaces.get_usage()
     ),
@@ -5085,6 +5088,7 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "analytics-api POST /api/v1/reporting/insights/subject": ("data", "buckets"),
     "analytics-api GET /api/v1/reporting/exports": ("exports",),
     "admin-api GET /api/v1/tenant-storage-locations": ("locations",),
+    "admin-api GET /api/v1/data-spaces/site-checks": ("domains",),
     "admin-api GET /api/v1/data-spaces/usage": ("dataSpaces",),
     "admin-api GET /api/v1/data-spaces/{slug}/producer-reservations": ("reservations",),
     "admin-api GET /api/v1/producer-provisioning/{clientId}": ("scopes",),
@@ -5365,6 +5369,9 @@ QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
     "admin-api GET /api/v1/admin/usage/me": lambda c: c.admin.usage.get(USAGE_WINDOW),
     "admin-api GET /api/v1/admin/subject-exports": lambda c: c.admin.subject_exports.list(limit=10),
     "admin-api GET /api/v1/data-spaces": lambda c: c.provisioning.data_spaces.list("parent"),
+    "admin-api GET /api/v1/data-spaces/site-checks": (
+        lambda c: c.provisioning.data_spaces.list_site_checks("cur", 10, "parent")
+    ),
     "admin-api GET /api/v1/data-spaces/usage": lambda c: c.provisioning.data_spaces.get_usage("parent"),
     "admin-api POST /api/v1/data-spaces": lambda c: c.provisioning.data_spaces.create({}, "parent"),
     f"admin-api GET {_RESERVATIONS}": lambda c: c.provisioning.reservations.list("acme", "parent"),

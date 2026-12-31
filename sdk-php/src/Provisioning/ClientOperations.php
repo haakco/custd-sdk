@@ -146,6 +146,25 @@ trait ClientOperations
     }
 
     /**
+     * List site checks across owned data spaces.
+     *
+     * @param string|null $cursor nextCursor from the previous page.
+     * @param int|null $limit Max verified domains per page (default 1000). 1 to 1000. Default 1000.
+     * @param string|null $parentCompanySlug Platform administrator only: parent company to act for.
+     */
+    public function listDataSpaceSiteChecks(
+        ?string $cursor = null,
+        ?int $limit = null,
+        ?string $parentCompanySlug = null,
+    ): DataSpaceSiteCheckList {
+        return DataSpaceSiteCheckList::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/data-spaces/site-checks',
+            ['parentCompanySlug' => $parentCompanySlug, 'cursor' => $cursor, 'limit' => $limit],
+        ));
+    }
+
+    /**
      * Get data space usage.
      *
      * @param string|null $parentCompanySlug Platform administrator only: parent company to act for.
