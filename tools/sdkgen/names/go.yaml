@@ -141,6 +141,7 @@ clients:
   storefront_usage: {client: StorefrontClient, file: storefront, surface: billing, company: config, via: c.client, holds: "client *CustdClient"}
   files: {client: FilesClient, file: files, surface: files, via: c.client, holds: "client *CustdClient"}
   file_buckets: {client: FilesClient, file: files, surface: files, via: c.client, holds: "client *CustdClient"}
+  sqlite_backups: {client: FilesClient, file: files, surface: files, via: c.client, holds: "client *CustdClient"}
   ingest: {client: CustdClient, file: custd, surface: public, via: c, holds: handwritten}
   collector: {client: CustdClient, file: custd, surface: public, via: c, holds: handwritten}
   parser_preview: {client: ParserClient, file: parser, surface: parser, via: c.client, holds: "client *CustdClient"}
@@ -1102,6 +1103,17 @@ operations:
   restoreEnvironmentBucketObject: {method: RestoreBucketObject}
   updateEnvironmentBucketVersioning: {method: UpdateBucketVersioning}
   listEnvironmentBucketVersions: {method: ListBucketVersions, args: [envId, bucketId, ListBucketVersionsOptions]}
+  # sqlite_backups
+  listEnvironmentSqliteBackups: {method: ListSqliteBackups}
+  createEnvironmentSqliteBackup: {method: CreateSqliteBackup}
+  getEnvironmentSqliteBackupsHealth: {method: GetSqliteBackupsHealth}
+  deleteEnvironmentSqliteBackup: {method: DeleteSqliteBackup}
+  getEnvironmentSqliteBackup: {method: GetSqliteBackup}
+  rotateEnvironmentSqliteBackupCredential: {method: RotateSqliteBackupCredential}
+  revokeEnvironmentSqliteBackupCredential: {method: RevokeSqliteBackupCredential}
+  requestEnvironmentSqliteBackupDownload: {method: RequestSqliteBackupDownload}
+  listEnvironmentSqliteBackupOperations: {method: ListSqliteBackupOperations}
+  triggerEnvironmentSqliteBackupVerify: {method: TriggerSqliteBackupVerify}
   # parser_preview
   previewParser: {method: Preview, validate: true}
   # ingest_operations
@@ -2866,14 +2878,17 @@ types:
   files-api:BucketResponse: FileBucket
   files-api:BucketUsage: FileBucketUsage
   files-api:BucketVersioning: FileBucketVersioning
+  files-api:ConfigBundle: SqliteBackupConfigBundle
   files-api:CreateGrantRequest: CreateDownloadGrantRequest
   files-api:CredentialSummary: BucketCredentialSummary
   files-api:GrantResponse: FileDownloadGrant
   files-api:IssuedCredentialResponse: IssuedBucketCredential
+  files-api:Limits: SqliteBackupLimits
   files-api:ListCredentialsResponse: ListBucketCredentialsResponse
   files-api:ObjectRestoreResult: BucketObjectRestoreResult
   files-api:ObjectVersion: BucketObjectVersion
   files-api:ObjectVersionPage: BucketObjectVersionPage
+  files-api:Operation: SqliteBackupOperation
   files-api:SetQuotaRequest: SetFileQuotaRequest
   files-api:UsageRecord: FileUsageRecord
   ingest-api:AccountResponse: Account

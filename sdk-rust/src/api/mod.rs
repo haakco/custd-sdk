@@ -210,6 +210,8 @@ mod site_status_page;
 mod site_trace_keys;
 #[cfg(feature = "sites")]
 mod sites;
+#[cfg(feature = "app")]
+mod sqlite_backups;
 #[cfg(feature = "admin")]
 mod storage_alerts;
 #[cfg(feature = "commerce")]
@@ -450,6 +452,8 @@ pub use site_status_page::*;
 pub use site_trace_keys::*;
 #[cfg(feature = "sites")]
 pub use sites::*;
+#[cfg(feature = "app")]
+pub use sqlite_backups::*;
 #[cfg(feature = "admin")]
 pub use storage_alerts::*;
 #[cfg(feature = "commerce")]

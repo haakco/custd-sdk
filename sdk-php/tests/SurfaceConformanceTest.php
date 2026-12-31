@@ -819,9 +819,9 @@ final class SurfaceConformanceTest extends TestCase
         $pack = new RP\PackDefinition('pack', 'Pack', 'owner', 1, true, [], [], [], [], new RP\TrustDiagnostics([], []), new RP\ProofProfile('proof', [], [], [], 'table'));
 
         return [
-            ['admin-api GET /api/v1/app/profile/photo', 'GET', [], fn (CustdClient $c) => $c->appProfile('app-token')->readPhoto()],
-            ['admin-api PUT /api/v1/app/profile/photo', 'PUT', [], fn (CustdClient $c) => $c->appProfile('app-token')->uploadPhoto(new AppProfilePhoto(AppProfilePhoto::PNG, $png))],
-            ['admin-api POST /api/v1/app/profile/photo', 'POST', [], fn (CustdClient $c) => $c->appProfile('app-token')->initializePhoto(new AppProfilePhoto(AppProfilePhoto::PNG, $png))],
+            ['identity-api GET /api/v1/app/profile/photo', 'GET', [], fn (CustdClient $c) => $c->appProfile('app-token')->readPhoto()],
+            ['identity-api PUT /api/v1/app/profile/photo', 'PUT', [], fn (CustdClient $c) => $c->appProfile('app-token')->uploadPhoto(new AppProfilePhoto(AppProfilePhoto::PNG, $png))],
+            ['identity-api POST /api/v1/app/profile/photo', 'POST', [], fn (CustdClient $c) => $c->appProfile('app-token')->initializePhoto(new AppProfilePhoto(AppProfilePhoto::PNG, $png))],
             ['admin-api GET /api/v1/shared-site-reports/{token}', 'GET', ['token' => 'token-1'], fn (CustdClient $c) => $c->publicReads()->sharedSiteReport('token-1')],
             ['admin-api POST /api/v1/admin/offboarding/requests/{requestUuid}/execute', 'POST', ['requestUuid' => self::A], fn (CustdClient $c) => $c->adminOffboarding()->execute(self::A)],
             ['admin-api GET /api/v1/admin/usage', 'GET', [], fn (CustdClient $c) => $c->adminSystemUsage()->list(companySlug: 'acme')],

@@ -41,6 +41,7 @@ SERVICES = (
     "app-delivery",
     "billing",
     "files-api",
+    "identity-api",
     "ingest-api",
     "notification-api",
     "processing-api",
@@ -48,11 +49,13 @@ SERVICES = (
     "schema-registry",
 )
 # app-delivery serves app hosting; the admin-api document describes its routes.
+# identity-api serves app profile and auth-domain monitoring; the admin-api document describes its routes.
 # notification-api serves campaign email (in admin-api.openapi.yaml) and app notifications (in notification-api.openapi.yaml).
 OPENAPI: dict[str, tuple[str, ...]] = {
     "accounting-api": ("accounting-api.openapi.yaml",),
     "admin-api": ("admin-api.openapi.yaml",),
     "app-delivery": ("admin-api.openapi.yaml",),
+    "identity-api": ("admin-api.openapi.yaml",),
     "notification-api": ("admin-api.openapi.yaml", "notification-api.openapi.yaml"),
     "analytics-api": ("analytics-api.openapi.yaml",),
     "files-api": ("files-api.openapi.yaml",),

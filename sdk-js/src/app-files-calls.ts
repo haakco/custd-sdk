@@ -51,6 +51,23 @@ export type BucketVersioning = {
   noncurrentRetentionDays?: number;
 };
 
+/** Config bundle. */
+export type SqliteBackupConfigBundle = {
+  endpoint: string;
+  bucket: string;
+  region: string;
+  backupPath: string;
+  /** Secret: never log it. */
+  heartbeatUrl: string;
+  linuxYaml: string;
+  linuxInstallGuide: string;
+  dockerYaml: string;
+  dockerInstallGuide: string;
+  windowsYaml: string;
+  windowsInstallGuide: string;
+  restoreCommand: string;
+};
+
 /** Create bucket request. */
 export type CreateEnvironmentBucketRequest = {
   name: string;
@@ -123,6 +140,17 @@ export type IssuedBucketCredential = {
   connection?: BucketConnection;
 };
 
+/** Limits. */
+export type SqliteBackupLimits = {
+  maxDatabaseBytes: number;
+  maxStoredBytesPerDatabase: number;
+  heartbeatRateLimitPerMinute: number;
+  maxRestoreDownloadsPerDay: number;
+  lagAlertSeconds: number;
+  lagFailedSeconds: number;
+  dataLocation: string;
+};
+
 /** List buckets response. */
 export type ListEnvironmentBucketsResponse = {
   buckets: EnvironmentBucket[];
@@ -172,6 +200,28 @@ export type BucketObjectVersionPage = {
   nextVersionIdMarker?: string;
 };
 
+/** Operation. */
+export type SqliteBackupOperation = {
+  uuid: string;
+  operationType: string;
+  status: string;
+  attempt: number;
+  targetTimestamp: string | null;
+  targetEnvironmentUuid: string | null;
+  targetSqliteOperationUuid: string | null;
+  databaseBytes: number;
+  integrityStatus: string | null;
+  integrityDetail: string | null;
+  failureReason: string | null;
+  /** Secret: never log it. */
+  downloadUrl: string | null;
+  downloadObjectKey: string | null;
+  downloadExpiresAt: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string;
+};
+
 /** Restore bucket object request. */
 export type RestoreBucketObjectRequest = {
   key: string;
@@ -183,6 +233,119 @@ export type RestoreBucketObjectRequest = {
 export type SetFileQuotaRequest = {
   maxBytes: number;
   maxFiles: number;
+};
+
+/** Sqlite backup create request. */
+export type SqliteBackupCreateRequest = {
+  name: string;
+  dbPathHint?: string;
+  purchaseKey?: string;
+};
+
+/** Sqlite backup created database response. */
+export type SqliteBackupCreatedDatabaseResponse = {
+  database: SqliteBackupDatabaseResponse;
+  replayed: boolean;
+  credential?: SqliteBackupIssuedCredentialResponse;
+};
+
+/** Sqlite backup database response. */
+export type SqliteBackupDatabaseResponse = {
+  backupId: string;
+  companyId: string;
+  projectId: string;
+  environmentId: string;
+  name: string;
+  purchaseKey: string;
+  backupPath: string;
+  dbPathHint: string;
+  retentionDays: number;
+  healthStatus: string;
+  lagSeconds: number;
+  storedBytes: number;
+  databaseBytes: number;
+  estimatedMonthlyCentsInclVat: number;
+  currency: string;
+  writeOnce: boolean;
+  appendOnly: boolean;
+  credentials: BucketCredentialSummary[];
+  operations: SqliteBackupOperation[];
+  createdBySubject: string;
+  createdAt: string;
+  updatedAt: string;
+  backupsDeletedAt?: string;
+  bucket?: string;
+  cancelledAt?: string;
+  configs?: SqliteBackupConfigBundle;
+  dataLocation?: string;
+  deleteBackupsAfter?: string;
+  encryption?: string;
+  endpoint?: string;
+  healthReason?: string;
+  lastHeartbeatAt?: string;
+  lastObservedTxid?: string;
+  lastSyncedAt?: string;
+  lastVerifiedAt?: string;
+  lastVerifyDetail?: string;
+  lastVerifyExtensionsNote?: string;
+  lastVerifyStatus?: string;
+  newestRestoreAt?: string;
+  oldestRestoreAt?: string;
+  region?: string;
+};
+
+/** Sqlite backup health item. */
+export type SqliteBackupHealthItem = {
+  backupId: string;
+  name: string;
+  healthStatus: string;
+  lagSeconds: number;
+  storedBytes: number;
+  databaseBytes: number;
+  cancelledAt?: string;
+  healthReason?: string;
+  lastHeartbeatAt?: string;
+  lastSyncedAt?: string;
+  lastVerifiedAt?: string;
+  lastVerifyDetail?: string;
+  lastVerifyStatus?: string;
+  newestRestoreAt?: string;
+  oldestRestoreAt?: string;
+};
+
+/** Sqlite backup health response. */
+export type SqliteBackupHealthResponse = {
+  databases: SqliteBackupHealthItem[];
+};
+
+/** Sqlite backup issued credential response. */
+export type SqliteBackupIssuedCredentialResponse = {
+  credentialId: string;
+  accessKeyId: string;
+  /** Secret: never log it. */
+  secretAccessKey: string;
+  accessKeyHint: string;
+  state: string;
+  createdAt: string;
+};
+
+/** Sqlite backup list response. */
+export type SqliteBackupListResponse = {
+  databases: SqliteBackupDatabaseResponse[];
+  totalStoredBytes: number;
+  totalEstimatedMonthlyCentsInclVat: number;
+  currency: string;
+  limits?: SqliteBackupLimits;
+};
+
+/** Sqlite backup operations response. */
+export type SqliteBackupOperationsResponse = {
+  operations: SqliteBackupOperation[];
+};
+
+/** Sqlite backup request download request. */
+export type SqliteBackupRequestDownloadRequest = {
+  targetTimestamp?: string;
 };
 
 /** Update bucket versioning request. */
@@ -232,8 +395,13 @@ const lookupIdempotencyKeysResponseLists = ["matches"];
 const listEnvironmentBucketsResponseLists = ["buckets"];
 const listBucketCredentialsResponseLists = ["credentials"];
 const bucketObjectVersionPageLists = ["versions"];
+const sqliteBackupCreatedDatabaseResponseLists = ["database.credentials", "database.operations"];
+const sqliteBackupListResponseLists = ["databases", "databases[].credentials", "databases[].operations"];
+const sqliteBackupHealthResponseLists = ["databases"];
+const sqliteBackupDatabaseResponseLists = ["credentials", "operations"];
+const sqliteBackupOperationsResponseLists = ["operations"];
 
-/** Organisation files and file buckets. */
+/** Organisation files */
 export class AppFilesCalls {
   constructor(
     protected readonly request: ApiRequester,
@@ -545,6 +713,200 @@ export class AppFilesCalls {
         options,
       ),
       bucketObjectVersionPageLists,
+    );
+  }
+
+  /**
+   * Create a managed SQLite backup database.
+   * @param envId Project environment UUID.
+   */
+  async createSqliteBackup(
+    envId: string,
+    body: SqliteBackupCreateRequest,
+    options?: RequestOptions,
+  ): Promise<SqliteBackupCreatedDatabaseResponse> {
+    return fillLists(
+      await this.request<SqliteBackupCreatedDatabaseResponse>(
+        "POST",
+        apiPath("/files/environments/{envId}/sqlite-backups", { envId }),
+        body,
+        options,
+      ),
+      sqliteBackupCreatedDatabaseResponseLists,
+    );
+  }
+
+  /**
+   * List managed SQLite backups for an environment.
+   * @param envId Project environment UUID.
+   */
+  async listSqliteBackups(envId: string, options?: RequestOptions): Promise<SqliteBackupListResponse> {
+    return fillLists(
+      await this.request<SqliteBackupListResponse>(
+        "GET",
+        apiPath("/files/environments/{envId}/sqlite-backups", { envId }),
+        undefined,
+        options,
+      ),
+      sqliteBackupListResponseLists,
+    );
+  }
+
+  /**
+   * Get inline-safe SQLite backup health for an environment.
+   * @param envId Project environment UUID.
+   */
+  async getSqliteBackupsHealth(envId: string, options?: RequestOptions): Promise<SqliteBackupHealthResponse> {
+    return fillLists(
+      await this.request<SqliteBackupHealthResponse>(
+        "GET",
+        apiPath("/files/environments/{envId}/sqlite-backups/health", { envId }),
+        undefined,
+        options,
+      ),
+      sqliteBackupHealthResponseLists,
+    );
+  }
+
+  /**
+   * Get a managed SQLite backup database.
+   * @param envId Project environment UUID.
+   * @param backupId SQLite backup UUID.
+   */
+  async getSqliteBackup(
+    envId: string,
+    backupId: string,
+    options?: RequestOptions,
+  ): Promise<SqliteBackupDatabaseResponse> {
+    return fillLists(
+      await this.request<SqliteBackupDatabaseResponse>(
+        "GET",
+        apiPath("/files/environments/{envId}/sqlite-backups/{backupId}", { envId, backupId }),
+        undefined,
+        options,
+      ),
+      sqliteBackupDatabaseResponseLists,
+    );
+  }
+
+  /**
+   * Cancel a managed SQLite backup database.
+   * @param envId Project environment UUID.
+   * @param backupId SQLite backup UUID.
+   */
+  async deleteSqliteBackup(
+    envId: string,
+    backupId: string,
+    options?: RequestOptions,
+  ): Promise<SqliteBackupDatabaseResponse> {
+    return fillLists(
+      await this.request<SqliteBackupDatabaseResponse>(
+        "DELETE",
+        apiPath("/files/environments/{envId}/sqlite-backups/{backupId}", { envId, backupId }),
+        undefined,
+        options,
+      ),
+      sqliteBackupDatabaseResponseLists,
+    );
+  }
+
+  /**
+   * Rotate an S3 credential for a managed SQLite backup database.
+   * @param envId Project environment UUID.
+   * @param backupId SQLite backup UUID.
+   */
+  async rotateSqliteBackupCredential(
+    envId: string,
+    backupId: string,
+    options?: RequestOptions,
+  ): Promise<SqliteBackupIssuedCredentialResponse> {
+    return this.request<SqliteBackupIssuedCredentialResponse>(
+      "POST",
+      apiPath("/files/environments/{envId}/sqlite-backups/{backupId}/credentials", { envId, backupId }),
+      undefined,
+      options,
+    );
+  }
+
+  /**
+   * Revoke an S3 credential for a managed SQLite backup database.
+   * @param envId Project environment UUID.
+   * @param backupId SQLite backup UUID.
+   * @param credentialId SQLite backup credential UUID.
+   */
+  async revokeSqliteBackupCredential(
+    envId: string,
+    backupId: string,
+    credentialId: string,
+    options?: RequestOptions,
+  ): Promise<void> {
+    return this.request<void>(
+      "DELETE",
+      apiPath("/files/environments/{envId}/sqlite-backups/{backupId}/credentials/{credentialId}", {
+        envId,
+        backupId,
+        credentialId,
+      }),
+      undefined,
+      options,
+    );
+  }
+
+  /**
+   * Request a point-in-time SQLite backup restore download.
+   * @param envId Project environment UUID.
+   * @param backupId SQLite backup UUID.
+   */
+  async requestSqliteBackupDownload(
+    envId: string,
+    backupId: string,
+    body?: SqliteBackupRequestDownloadRequest,
+    options?: RequestOptions,
+  ): Promise<SqliteBackupOperation> {
+    return this.request<SqliteBackupOperation>(
+      "POST",
+      apiPath("/files/environments/{envId}/sqlite-backups/{backupId}/downloads", { envId, backupId }),
+      body,
+      options,
+    );
+  }
+
+  /**
+   * List download and verify operations for a managed SQLite backup database.
+   * @param envId Project environment UUID.
+   * @param backupId SQLite backup UUID.
+   */
+  async listSqliteBackupOperations(
+    envId: string,
+    backupId: string,
+    options?: RequestOptions,
+  ): Promise<SqliteBackupOperationsResponse> {
+    return fillLists(
+      await this.request<SqliteBackupOperationsResponse>(
+        "GET",
+        apiPath("/files/environments/{envId}/sqlite-backups/{backupId}/operations", { envId, backupId }),
+        undefined,
+        options,
+      ),
+      sqliteBackupOperationsResponseLists,
+    );
+  }
+
+  /**
+   * Trigger an out-of-band SQLite backup integrity verification.
+   * @param envId Project environment UUID.
+   * @param backupId SQLite backup UUID.
+   */
+  async triggerSqliteBackupVerify(
+    envId: string,
+    backupId: string,
+    options?: RequestOptions,
+  ): Promise<SqliteBackupOperation> {
+    return this.request<SqliteBackupOperation>(
+      "POST",
+      apiPath("/files/environments/{envId}/sqlite-backups/{backupId}/verify", { envId, backupId }),
+      undefined,
+      options,
     );
   }
 }

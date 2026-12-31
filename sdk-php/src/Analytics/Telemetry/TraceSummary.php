@@ -13,6 +13,9 @@ use HaakCo\Custd\Fields;
  */
 final readonly class TraceSummary
 {
+    /**
+     * @param string|null $jobName The background job that the trace is one run of.
+     */
     public function __construct(
         public string $traceId,
         public string $serviceName,
@@ -25,6 +28,8 @@ final readonly class TraceSummary
         public ?int $statusCode = null,
         public ?string $commitSha = null,
         public ?string $releaseName = null,
+        public ?string $environment = null,
+        public ?string $jobName = null,
     ) {
     }
 
@@ -42,6 +47,8 @@ final readonly class TraceSummary
             Fields::optionalInteger($payload, 'statusCode'),
             Fields::optionalString($payload, 'commitSha'),
             Fields::optionalString($payload, 'releaseName'),
+            Fields::optionalString($payload, 'environment'),
+            Fields::optionalString($payload, 'jobName'),
         );
     }
 }

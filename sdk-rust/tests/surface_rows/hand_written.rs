@@ -155,18 +155,18 @@ pub fn rows() -> Vec<Row> {
             },
         ),
         bodiless(
-            "admin-api GET /api/v1/app/profile/photo",
+            "identity-api GET /api/v1/app/profile/photo",
             "/api/v1/app/profile/photo",
             |c| drop(c.custd.get_current_app_profile_photo()),
         ),
         row(
-            "admin-api PUT /api/v1/app/profile/photo",
+            "identity-api PUT /api/v1/app/profile/photo",
             "/api/v1/app/profile/photo",
             |c| drop(c.custd.update_current_app_profile_photo(&png())),
             round_trip::<CurrentApplicationProfile>,
         ),
         row(
-            "admin-api POST /api/v1/app/profile/photo",
+            "identity-api POST /api/v1/app/profile/photo",
             "/api/v1/app/profile/photo",
             |c| drop(c.custd.initialize_current_app_profile_photo(&png())),
             round_trip::<CurrentApplicationProfile>,
@@ -195,7 +195,7 @@ pub fn rows() -> Vec<Row> {
             shape::<HostedAppDiscovery>,
         ),
         row(
-            "admin-api GET /api/v1/auth-domain-monitoring/inventory",
+            "identity-api GET /api/v1/auth-domain-monitoring/inventory",
             "/api/v1/auth-domain-monitoring/inventory",
             |c| drop(read_auth_domain_monitoring_inventory(&c.base_url, "k-1")),
             round_trip::<AuthDomainMonitoringInventory>,
