@@ -6,8 +6,11 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin;
 
+use HaakCo\Custd\Admin\AuthProject\AddContactEmailRequest;
+use HaakCo\Custd\Admin\AuthProject\AddContactPhoneRequest;
 use HaakCo\Custd\Admin\AuthProject\AppLinkList;
 use HaakCo\Custd\Admin\AuthProject\ApplicationMembershipContext;
+use HaakCo\Custd\Admin\AuthProject\ApplicationPrincipalContacts;
 use HaakCo\Custd\Admin\AuthProject\ApplicationPrincipalErasure;
 use HaakCo\Custd\Admin\AuthProject\ApplicationPrincipalErasureRequest;
 use HaakCo\Custd\Admin\AuthProject\ApplicationPrincipalExport;
@@ -27,6 +30,8 @@ use HaakCo\Custd\Admin\AuthProject\Capability;
 use HaakCo\Custd\Admin\AuthProject\ClientSyncReport;
 use HaakCo\Custd\Admin\AuthProject\ClientSyncRequest;
 use HaakCo\Custd\Admin\AuthProject\CompanyBinding;
+use HaakCo\Custd\Admin\AuthProject\ContactEmailPoint;
+use HaakCo\Custd\Admin\AuthProject\ContactPhonePoint;
 use HaakCo\Custd\Admin\AuthProject\CreateRequest;
 use HaakCo\Custd\Admin\AuthProject\Creation;
 use HaakCo\Custd\Admin\AuthProject\DeletionSite;
@@ -873,6 +878,112 @@ trait AuthProjectClientOperations
             '/api/v1/admin/auth-projects/' . Path::segment($projectId) . '/environments/' . Path::segment($environmentId) . '/invitations/revoke',
             body: $body->serialise(),
             headers: ['Idempotency-Key' => $options?->idempotencyKey, 'X-Custd-Owning-User-UUID' => $options?->owningUserUuid],
+        ));
+    }
+
+    /**
+     * List one application principal's email and phone contact points.
+     */
+    public function listPrincipalContacts(
+        ApplicationPrincipalTarget $target,
+        ?RequestOptions $options = null,
+    ): ApplicationPrincipalContacts {
+        return ApplicationPrincipalContacts::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/admin/auth-projects/' . Path::segment($target->projectId) . '/environments/' . Path::segment($target->environmentId) . '/directories/' . Path::segment($target->directoryId) . '/principals/' . Path::segment($target->providerSubject) . '/contacts',
+            headers: ['X-Custd-Owning-User-UUID' => $options?->owningUserUuid],
+        ));
+    }
+
+    /**
+     * Add an email contact point to an application principal.
+     */
+    public function addPrincipalEmail(
+        ApplicationPrincipalTarget $target,
+        AddContactEmailRequest $body,
+        ?RequestOptions $options = null,
+    ): ContactEmailPoint {
+        return ContactEmailPoint::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/admin/auth-projects/' . Path::segment($target->projectId) . '/environments/' . Path::segment($target->environmentId) . '/directories/' . Path::segment($target->directoryId) . '/principals/' . Path::segment($target->providerSubject) . '/contacts/emails',
+            body: $body->serialise(),
+            headers: ['X-Custd-Owning-User-UUID' => $options?->owningUserUuid],
+        ));
+    }
+
+    /**
+     * Remove an email contact point from an application principal.
+     */
+    public function removePrincipalEmail(
+        ApplicationPrincipalTarget $target,
+        string $linkId,
+        ?RequestOptions $options = null,
+    ): ApplicationPrincipalContacts {
+        return ApplicationPrincipalContacts::fromPayload($this->http->object(
+            'DELETE',
+            '/api/v1/admin/auth-projects/' . Path::segment($target->projectId) . '/environments/' . Path::segment($target->environmentId) . '/directories/' . Path::segment($target->directoryId) . '/principals/' . Path::segment($target->providerSubject) . '/contacts/emails/' . Path::segment($linkId),
+            headers: ['X-Custd-Owning-User-UUID' => $options?->owningUserUuid],
+        ));
+    }
+
+    /**
+     * Promote one linked email contact point to primary.
+     */
+    public function promotePrincipalEmail(
+        ApplicationPrincipalTarget $target,
+        string $linkId,
+        ?RequestOptions $options = null,
+    ): ContactEmailPoint {
+        return ContactEmailPoint::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/admin/auth-projects/' . Path::segment($target->projectId) . '/environments/' . Path::segment($target->environmentId) . '/directories/' . Path::segment($target->directoryId) . '/principals/' . Path::segment($target->providerSubject) . '/contacts/emails/' . Path::segment($linkId) . '/primary',
+            headers: ['X-Custd-Owning-User-UUID' => $options?->owningUserUuid],
+        ));
+    }
+
+    /**
+     * Add a phone contact point to an application principal.
+     */
+    public function addPrincipalPhone(
+        ApplicationPrincipalTarget $target,
+        AddContactPhoneRequest $body,
+        ?RequestOptions $options = null,
+    ): ContactPhonePoint {
+        return ContactPhonePoint::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/admin/auth-projects/' . Path::segment($target->projectId) . '/environments/' . Path::segment($target->environmentId) . '/directories/' . Path::segment($target->directoryId) . '/principals/' . Path::segment($target->providerSubject) . '/contacts/phones',
+            body: $body->serialise(),
+            headers: ['X-Custd-Owning-User-UUID' => $options?->owningUserUuid],
+        ));
+    }
+
+    /**
+     * Remove a phone contact point from an application principal.
+     */
+    public function removePrincipalPhone(
+        ApplicationPrincipalTarget $target,
+        string $linkId,
+        ?RequestOptions $options = null,
+    ): ApplicationPrincipalContacts {
+        return ApplicationPrincipalContacts::fromPayload($this->http->object(
+            'DELETE',
+            '/api/v1/admin/auth-projects/' . Path::segment($target->projectId) . '/environments/' . Path::segment($target->environmentId) . '/directories/' . Path::segment($target->directoryId) . '/principals/' . Path::segment($target->providerSubject) . '/contacts/phones/' . Path::segment($linkId),
+            headers: ['X-Custd-Owning-User-UUID' => $options?->owningUserUuid],
+        ));
+    }
+
+    /**
+     * Promote one linked phone contact point to primary.
+     */
+    public function promotePrincipalPhone(
+        ApplicationPrincipalTarget $target,
+        string $linkId,
+        ?RequestOptions $options = null,
+    ): ContactPhonePoint {
+        return ContactPhonePoint::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/admin/auth-projects/' . Path::segment($target->projectId) . '/environments/' . Path::segment($target->environmentId) . '/directories/' . Path::segment($target->directoryId) . '/principals/' . Path::segment($target->providerSubject) . '/contacts/phones/' . Path::segment($linkId) . '/primary',
+            headers: ['X-Custd-Owning-User-UUID' => $options?->owningUserUuid],
         ));
     }
 

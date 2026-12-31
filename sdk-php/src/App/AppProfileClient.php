@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace HaakCo\Custd\App;
 
 use HaakCo\Custd\Admin\ApiHttp;
+use HaakCo\Custd\Admin\AuthProject\AddContactEmailRequest;
+use HaakCo\Custd\Admin\AuthProject\AddContactPhoneRequest;
+use HaakCo\Custd\Admin\AuthProject\ContactEmailPoint;
+use HaakCo\Custd\Admin\AuthProject\ContactPhonePoint;
 
 /**
  * AppProfileClient reads and changes the signed-in application user's own profile and photo. Its
@@ -90,6 +94,112 @@ final class AppProfileClient
     public function initializePhoto(AppProfilePhoto $photo): CurrentApplicationProfile
     {
         return $this->writePhoto('POST', $photo);
+    }
+
+    /** List every email address and phone number linked to the signed-in user. */
+    public function listContacts(): ContactPointList
+    {
+        return ContactPointList::fromPayload($this->http->object('GET', '/api/v1/app/profile/contacts'));
+    }
+
+    /** Link an additional email address to the signed-in user. */
+    public function addEmail(AddContactEmailRequest $request): ContactEmailPoint
+    {
+        return ContactEmailPoint::fromPayload(
+            $this->http->object('POST', '/api/v1/app/profile/contacts/emails', [], $request->serialise()),
+        );
+    }
+
+    /** Remove a linked email address from the signed-in user. */
+    public function removeEmail(string $linkId): ContactPointList
+    {
+        return ContactPointList::fromPayload(
+            $this->http->object('DELETE', '/api/v1/app/profile/contacts/emails/'.self::contactLinkId($linkId)),
+        );
+    }
+
+    /** Promote a linked email address to primary. */
+    public function promoteEmail(string $linkId): ContactEmailPoint
+    {
+        return ContactEmailPoint::fromPayload(
+            $this->http->object('POST', '/api/v1/app/profile/contacts/emails/'.self::contactLinkId($linkId).'/primary'),
+        );
+    }
+
+    /** Start a verification challenge for a linked email address. */
+    public function startEmailVerification(string $linkId): ContactVerificationChallengeResponse
+    {
+        return ContactVerificationChallengeResponse::fromPayload(
+            $this->http->object('POST', '/api/v1/app/profile/contacts/emails/'.self::contactLinkId($linkId).'/verify'),
+        );
+    }
+
+    /** Confirm a linked email address verification challenge with its one-time code. */
+    public function confirmEmailVerification(string $linkId, ConfirmContactVerificationRequest $request): ContactEmailPoint
+    {
+        return ContactEmailPoint::fromPayload(
+            $this->http->object(
+                'POST',
+                '/api/v1/app/profile/contacts/emails/'.self::contactLinkId($linkId).'/verify/confirm',
+                [],
+                $request->serialise(),
+            ),
+        );
+    }
+
+    /** Link an additional phone number to the signed-in user. */
+    public function addPhone(AddContactPhoneRequest $request): ContactPhonePoint
+    {
+        return ContactPhonePoint::fromPayload(
+            $this->http->object('POST', '/api/v1/app/profile/contacts/phones', [], $request->serialise()),
+        );
+    }
+
+    /** Remove a linked phone number from the signed-in user. */
+    public function removePhone(string $linkId): ContactPointList
+    {
+        return ContactPointList::fromPayload(
+            $this->http->object('DELETE', '/api/v1/app/profile/contacts/phones/'.self::contactLinkId($linkId)),
+        );
+    }
+
+    /** Promote a linked phone number to primary. */
+    public function promotePhone(string $linkId): ContactPhonePoint
+    {
+        return ContactPhonePoint::fromPayload(
+            $this->http->object('POST', '/api/v1/app/profile/contacts/phones/'.self::contactLinkId($linkId).'/primary'),
+        );
+    }
+
+    /** Start a verification challenge for a linked phone number. */
+    public function startPhoneVerification(string $linkId): ContactVerificationChallengeResponse
+    {
+        return ContactVerificationChallengeResponse::fromPayload(
+            $this->http->object('POST', '/api/v1/app/profile/contacts/phones/'.self::contactLinkId($linkId).'/verify'),
+        );
+    }
+
+    /** Confirm a linked phone number verification challenge with its one-time code. */
+    public function confirmPhoneVerification(string $linkId, ConfirmContactVerificationRequest $request): ContactPhonePoint
+    {
+        return ContactPhonePoint::fromPayload(
+            $this->http->object(
+                'POST',
+                '/api/v1/app/profile/contacts/phones/'.self::contactLinkId($linkId).'/verify/confirm',
+                [],
+                $request->serialise(),
+            ),
+        );
+    }
+
+    private static function contactLinkId(string $linkId): string
+    {
+        $trimmed = trim($linkId);
+        if ($trimmed === '') {
+            throw new \InvalidArgumentException('custd: contact linkId is required');
+        }
+
+        return rawurlencode($trimmed);
     }
 
     private function writePhoto(string $method, AppProfilePhoto $photo): CurrentApplicationProfile

@@ -322,6 +322,13 @@ operations:
   revokeApplicationPrincipalMembership: {method: RevokePrincipalMembership}
   setApplicationPrincipalProfile: {method: SetPrincipalProfile, args: [ApplicationPrincipalTarget, body, options]}
   getApplicationPrincipalProfile: {method: GetPrincipalProfile, args: [ApplicationPrincipalTarget, options]}
+  listApplicationPrincipalContacts: {method: ListPrincipalContacts, args: [ApplicationPrincipalTarget, options]}
+  addApplicationPrincipalEmail: {method: AddPrincipalEmail, args: [ApplicationPrincipalTarget, body, options]}
+  removeApplicationPrincipalEmail: {method: RemovePrincipalEmail, args: [ApplicationPrincipalTarget, linkId, options]}
+  promoteApplicationPrincipalEmail: {method: PromotePrincipalEmail, args: [ApplicationPrincipalTarget, linkId, options]}
+  addApplicationPrincipalPhone: {method: AddPrincipalPhone, args: [ApplicationPrincipalTarget, body, options]}
+  removeApplicationPrincipalPhone: {method: RemovePrincipalPhone, args: [ApplicationPrincipalTarget, linkId, options]}
+  promoteApplicationPrincipalPhone: {method: PromotePrincipalPhone, args: [ApplicationPrincipalTarget, linkId, options]}
   restoreApplicationPrincipal: {method: RestorePrincipal, args: [ApplicationPrincipalTarget, options]}
   listApplicationPrincipalSessions: {method: ListPrincipalSessions}
   revokeApplicationPrincipalSession: {method: RevokePrincipalSession}

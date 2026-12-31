@@ -1,5 +1,5 @@
 export type { AppRealtimeGrant } from "./admin-app-realtime.js";
-export { APP_ITEM_KINDS, APP_LINK_ROLES, type AppItemKind, type AppLinkRole, } from "./admin-auth-project-calls.js";
+export { type AddContactEmailRequest, type AddContactPhoneRequest, APP_ITEM_KINDS, APP_LINK_ROLES, type AppItemKind, type AppLinkRole, type ContactEmailPoint, type ContactPhonePoint, } from "./admin-auth-project-calls.js";
 export type { AppEstimateCreateRequest, AppProjectEstimate, AppProjectEstimateList, AppRunCreateRequest, } from "./admin-measurement-project-calls.js";
 export { APP_MODEL_INPUT_SHAPES, APP_MODEL_QUANTITY_KINDS, APP_MODEL_RANGE_DISTRIBUTIONS, type AppModelCopyRequest, type AppModelCreate, type AppModelInput, type AppModelInputShape, type AppModelQuantity, type AppModelQuantityKind, type AppModelQueuedRunFailure, type AppModelRangeDistribution, type AppModelVersion, type AppUncertaintyModel, } from "./admin-uncertainty-models.js";
 export * from "./app-account.js";

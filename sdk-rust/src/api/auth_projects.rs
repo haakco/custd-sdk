@@ -453,6 +453,8 @@ pub struct AuthProjectSummary {
     pub purpose: AuthProjectSummaryPurpose,
     pub identity_mode: AuthProjectCreateRequestIdentityMode,
     pub audience_entitlement_mode: AuthProjectCreateRequestAudienceEntitlementMode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_phone_region: Option<String>,
 }
 
 /// Auth project summary purpose.
@@ -641,6 +643,11 @@ pub struct AuthProjectDesiredState {
     /// empty string clears it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brand_support_url: Option<String>,
+    /// Optional uppercase ISO 3166-1 alpha-2 country code (e.g. ZA, GB, US) used as the default
+    /// region for parsing local phone numbers. Omitted or null keeps the stored region; "" clears
+    /// it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_phone_region: Option<String>,
     #[serde(default)]
     pub display_name: String,
     /// Who owns displayName: application, or hosting. Empty leaves it unsaid, which records
