@@ -1,0 +1,98 @@
+package custd
+
+// AppItemKindPlan is the app item kind for finish-to-start dependency plans.
+const AppItemKindPlan AppItemKind = "plan"
+
+// AppForecastInterval aliases MeasurementForecastInterval for plan part completion intervals.
+type AppForecastInterval = MeasurementForecastInterval
+
+// AppPlanPart is one part in an app item plan's finish-to-start dependency graph.
+type AppPlanPart struct {
+	ItemUUID      string   `json:"itemUuid"`
+	Required      bool     `json:"required"`
+	Prerequisites []string `json:"prerequisites"`
+	// Missing is true when the referenced item has expired or been deleted.
+	Missing bool `json:"missing,omitempty"`
+	// DurationMinDays is the minimum days the part takes once its prerequisites finish (for waiting parts).
+	DurationMinDays *float64 `json:"durationMinDays,omitempty"`
+	// DurationMaxDays is the maximum days the part takes once its prerequisites finish (for waiting parts).
+	DurationMaxDays *float64 `json:"durationMaxDays,omitempty"`
+}
+
+// AppItemPlan is the plan payload of a plan app item (mirrors AppPlan in sdk-js/src/app-items.ts;
+// named AppItemPlan here because AppPlan is the environment entitlements/billing plan).
+type AppItemPlan struct {
+	Name     string        `json:"name,omitempty"`
+	Revision int64         `json:"revision"`
+	Deadline string        `json:"deadline,omitempty"`
+	Parts    []AppPlanPart `json:"parts"`
+}
+
+// AppPlanProgressPoint is one observed completion count on a plan forecast timeline.
+type AppPlanProgressPoint struct {
+	At        string `json:"at"`
+	Completed int    `json:"completed"`
+}
+
+// AppPlanProgressBand is one projected completion band on a plan forecast timeline.
+type AppPlanProgressBand struct {
+	At     string  `json:"at"`
+	Lower  float64 `json:"lower"`
+	Median float64 `json:"median"`
+	Upper  float64 `json:"upper"`
+}
+
+// AppPlanPartForecast reports per-part completion and critical-path statistics within a plan forecast.
+type AppPlanPartForecast struct {
+	ItemUUID             string               `json:"itemUuid"`
+	Required             bool                 `json:"required"`
+	CriticalPathFraction float64              `json:"criticalPathFraction"`
+	CompletedAt          string               `json:"completedAt,omitempty"`
+	CompletionMedian     string               `json:"completionMedian,omitempty"`
+	CompletionInterval   *AppForecastInterval `json:"completionInterval,omitempty"`
+	HorizonMissFraction  *float64             `json:"horizonMissFraction,omitempty"`
+}
+
+// AppPlanForecast is the completion forecast of an app item plan.
+type AppPlanForecast struct {
+	Revision            int64    `json:"revision"`
+	AsOf                string   `json:"asOf"`
+	Horizon             string   `json:"horizon"`
+	Model               string   `json:"model"`
+	RequiredParts       int      `json:"requiredParts"`
+	CompletedParts      int      `json:"completedParts"`
+	CanceledParts       int      `json:"canceledParts"`
+	MissingParts        []string `json:"missingParts"`
+	DeadlineProbability *float64 `json:"deadlineProbability,omitempty"`
+	Median              string   `json:"median,omitempty"`
+	// PreviousMedian is the median of the immediately preceding stored forecast, when available.
+	PreviousMedian      string                 `json:"previousMedian,omitempty"`
+	Lower               string                 `json:"lower,omitempty"`
+	Upper               string                 `json:"upper,omitempty"`
+	HorizonMissFraction *float64               `json:"horizonMissFraction,omitempty"`
+	ObservedProgress    []AppPlanProgressPoint `json:"observedProgress,omitempty"`
+	ProjectedProgress   []AppPlanProgressBand  `json:"projectedProgress,omitempty"`
+	Parts               []AppPlanPartForecast  `json:"parts,omitempty"`
+}
+
+// AppPlanPartUpdate is one part inside AppPlanUpdate.
+type AppPlanPartUpdate struct {
+	ItemUUID      string   `json:"itemUuid"`
+	Required      bool     `json:"required"`
+	Prerequisites []string `json:"prerequisites"`
+	// Missing is true when the referenced item has expired or been deleted.
+	Missing bool `json:"missing,omitempty"`
+	// LinkToken is needed only when adding a part that the signed-in caller does not own.
+	LinkToken string `json:"linkToken,omitempty"`
+	// DurationMinDays is the minimum days the part takes once its prerequisites finish (for waiting parts).
+	DurationMinDays *float64 `json:"durationMinDays,omitempty"`
+	// DurationMaxDays is the maximum days the part takes once its prerequisites finish (for waiting parts).
+	DurationMaxDays *float64 `json:"durationMaxDays,omitempty"`
+}
+
+// AppPlanUpdate updates an app item plan's deadline and parts with optimistic concurrency.
+type AppPlanUpdate struct {
+	ExpectedRevision int64               `json:"expectedRevision"`
+	Deadline         *string             `json:"deadline,omitempty"`
+	Parts            []AppPlanPartUpdate `json:"parts"`
+}

@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::api_path::{api_path, path_value};
 use crate::app_models::AppUncertaintyModel;
+use crate::app_plans::AppItemPlan;
 use crate::app_steps_2_to_6::{
     AppApiKeysClient, AppEntitlementsClient, AppFeatureFlagsClient, AppImportsClient,
     AppInboxClient, AppJobsClient, AppPdfClient, AppSearchClient, AppTeamsClient,
@@ -92,6 +93,8 @@ pub struct AppItemRead {
     pub measurement_project: Option<MeasurementProject>,
     pub estimates: Option<ProjectEstimateList>,
     pub link_collection: Option<AppLinkCollection>,
+    #[serde(default)]
+    pub plan: Option<AppItemPlan>,
     pub uncertainty_model: Option<AppUncertaintyModel>,
 }
 
