@@ -1,5 +1,11 @@
 package custd
 
+import (
+	"encoding/json"
+	"fmt"
+	"log/slog"
+)
+
 // AppItemKindPlan is the app item kind for finish-to-start dependency plans.
 const AppItemKindPlan AppItemKind = "plan"
 
@@ -94,9 +100,54 @@ type AppPlanPartUpdate struct {
 	DurationStartedAt *string `json:"durationStartedAt,omitempty"`
 }
 
+// String hides the secrets the value holds.
+func (v AppPlanPartUpdate) String() string {
+	type plain AppPlanPartUpdate
+	if v.LinkToken != "" {
+		v.LinkToken = hiddenSecret
+	}
+	return fmt.Sprintf("%+v", plain(v))
+}
+
+// GoString hides the secrets the value holds.
+func (v AppPlanPartUpdate) GoString() string { return v.String() }
+
+// LogValue hides the secrets the value holds.
+func (v AppPlanPartUpdate) LogValue() slog.Value { return slog.StringValue(v.String()) }
+
+// MarshalJSON sends a list that is not set as an empty one.
+func (v AppPlanPartUpdate) MarshalJSON() ([]byte, error) {
+	type plain AppPlanPartUpdate
+	if v.Prerequisites == nil {
+		v.Prerequisites = []string{}
+	}
+	return json.Marshal(plain(v))
+}
+
 // AppPlanUpdate updates an app item plan's deadline and parts with optimistic concurrency.
 type AppPlanUpdate struct {
 	ExpectedRevision int64               `json:"expectedRevision"`
 	Deadline         *string             `json:"deadline,omitempty"`
 	Parts            []AppPlanPartUpdate `json:"parts"`
+}
+
+// String hides the secrets the value holds.
+func (v AppPlanUpdate) String() string {
+	type plain AppPlanUpdate
+	return fmt.Sprintf("%+v", plain(v))
+}
+
+// GoString hides the secrets the value holds.
+func (v AppPlanUpdate) GoString() string { return v.String() }
+
+// LogValue hides the secrets the value holds.
+func (v AppPlanUpdate) LogValue() slog.Value { return slog.StringValue(v.String()) }
+
+// MarshalJSON sends a list that is not set as an empty one.
+func (v AppPlanUpdate) MarshalJSON() ([]byte, error) {
+	type plain AppPlanUpdate
+	if v.Parts == nil {
+		v.Parts = []AppPlanPartUpdate{}
+	}
+	return json.Marshal(plain(v))
 }

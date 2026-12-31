@@ -82,6 +82,13 @@ describe("plan contracts", () => {
       durationMaxDays: 4,
       durationStartedAt: "2026-12-02T00:00:00Z",
     });
+
+    const clearDeadline: AppPlanUpdate = {
+      expectedRevision: plan.revision,
+      deadline: null,
+      parts: [],
+    };
+    expect(clearDeadline.deadline).toBeNull();
   });
 
   it("carries canceledParts and per-part forecast breakdown on AppPlanForecast", () => {

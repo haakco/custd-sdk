@@ -177,7 +177,7 @@ export type AppPlanProgressBand = { at: string; lower: number; median: number; u
 
 export type AppPlanUpdate = {
   expectedRevision: number;
-  deadline?: string;
+  deadline?: string | null;
   parts: Array<AppPlanPart & { linkToken?: string }>;
 };
 

@@ -161,7 +161,7 @@ export type AppPlanProgressBand = {
 };
 export type AppPlanUpdate = {
     expectedRevision: number;
-    deadline?: string;
+    deadline?: string | null;
     parts: Array<AppPlanPart & {
         linkToken?: string;
     }>;

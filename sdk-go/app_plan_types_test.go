@@ -1,8 +1,12 @@
 package custd
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
+	"log/slog"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -78,15 +82,15 @@ func TestAppItemPlanAndUpdateJSONRoundTrip(t *testing.T) {
 		t.Fatalf("round-trip AppItemPlan mismatch:\ngot:  %+v\nwant: %+v", roundTripped, plan)
 	}
 
-	// Explicit null duration bounds from JS decode cleanly to nil pointers.
+	// Explicit null duration bounds from JS decode cleanly to nil pointers / empty string.
 	jsWire := `{"name":"Launch","revision":2,"deadline":"2026-12-11T00:00:00Z","parts":[` +
-		`{"itemUuid":"11111111-2222-4333-8444-555555555555","required":false,"prerequisites":[],"missing":false,"durationMinDays":null,"durationMaxDays":null}` +
+		`{"itemUuid":"11111111-2222-4333-8444-555555555555","required":false,"prerequisites":[],"missing":false,"durationMinDays":null,"durationMaxDays":null,"durationStartedAt":null}` +
 		`]}`
 	var fromJS AppItemPlan
 	if err := json.Unmarshal([]byte(jsWire), &fromJS); err != nil {
 		t.Fatalf("unmarshal JS wire AppItemPlan: %v", err)
 	}
-	if len(fromJS.Parts) != 1 || fromJS.Parts[0].DurationMinDays != nil || fromJS.Parts[0].DurationMaxDays != nil || fromJS.Parts[0].Missing {
+	if len(fromJS.Parts) != 1 || fromJS.Parts[0].DurationMinDays != nil || fromJS.Parts[0].DurationMaxDays != nil || fromJS.Parts[0].DurationStartedAt != "" || fromJS.Parts[0].Missing {
 		t.Fatalf("unexpected decoded cleared part: %+v", fromJS.Parts)
 	}
 
@@ -207,4 +211,56 @@ func TestAppPlanForecastJSONRoundTrip(t *testing.T) {
 	// Ensure AppPlan (billing/entitlements) and AppItemPlan coexist in package custd.
 	var _ AppPlan
 	var _ AppItemPlan
+}
+
+func TestAppPlanUpdateRedactionAndEmptyLists(t *testing.T) {
+	secret := "sssssssssssssssssssssssssssssssssssssssssss"
+	part := AppPlanPartUpdate{
+		ItemUUID:  "11111111-2222-4333-8444-555555555555",
+		Required:  true,
+		LinkToken: secret,
+	}
+	update := AppPlanUpdate{
+		ExpectedRevision: 2,
+		Parts:            []AppPlanPartUpdate{part},
+	}
+
+	var logBuf bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logBuf, nil))
+	logger.Info("plan update", "part", part, "update", update)
+
+	for name, rendered := range map[string]string{
+		"part %v":     fmt.Sprintf("%v", part),
+		"part %+v":    fmt.Sprintf("%+v", part),
+		"part %#v":    fmt.Sprintf("%#v", part),
+		"update %v":   fmt.Sprintf("%v", update),
+		"update %+v":  fmt.Sprintf("%+v", update),
+		"update %#v":  fmt.Sprintf("%#v", update),
+		"slog output": logBuf.String(),
+	} {
+		if strings.Contains(rendered, secret) {
+			t.Fatalf("%s leaked LinkToken: %s", name, rendered)
+		}
+		if !strings.Contains(rendered, hiddenSecret) {
+			t.Fatalf("%s missing %s marker: %s", name, hiddenSecret, rendered)
+		}
+	}
+
+	// Nil Parts marshals as [] rather than null.
+	emptyUpdateRaw, err := json.Marshal(AppPlanUpdate{ExpectedRevision: 2})
+	if err != nil {
+		t.Fatalf("marshal empty AppPlanUpdate: %v", err)
+	}
+	if string(emptyUpdateRaw) != `{"expectedRevision":2,"parts":[]}` {
+		t.Fatalf("empty AppPlanUpdate JSON = %s, want {\"expectedRevision\":2,\"parts\":[]}", string(emptyUpdateRaw))
+	}
+
+	// Nil Prerequisites inside AppPlanPartUpdate marshals as [] rather than null.
+	partRaw, err := json.Marshal(update)
+	if err != nil {
+		t.Fatalf("marshal AppPlanUpdate with nil prerequisites: %v", err)
+	}
+	if !strings.Contains(string(partRaw), `"prerequisites":[]`) {
+		t.Fatalf("AppPlanPartUpdate nil Prerequisites JSON = %s, want \"prerequisites\":[]", string(partRaw))
+	}
 }
