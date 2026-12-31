@@ -2094,6 +2094,7 @@ export {
 } from "./admin-protected-domains-constants.js";
 export * from "./app-account.js";
 export { MAX_IDEMPOTENCY_LOOKUP_KEYS } from "./app-files-checks.js";
+export { AppHostingClient } from "./app-hosting.js";
 export {
   APP_HOSTING_PROBLEM_CODES,
   type AppHostingProblemCode,

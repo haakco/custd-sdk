@@ -58,8 +58,8 @@ clients:
   domain_releases: {client: DomainReleaseAdminClient, file: admin-domain-releases}
   protected_domains: {client: ProtectedDomainAdminClient, file: admin-protected-domains}
   protected_domain_sync: {client: ProtectedDomainSyncClient, file: protected-domain-sync}
-  app_hosting: {client: AppHostingClient, file: app-hosting, groups: {env: {type: AppHostingEnvironment, fields: [companySlug, projectEnvironmentUuid], default: true, doc: The company and app environment a hosting call acts on.}}, title: "Hosting for an app: its declaration, deployments, domains, storage and databases."}
-  app_hosting_databases: {client: AppHostingClient, file: app-hosting, groups: {env: {type: AppHostingEnvironment, fields: [companySlug, projectEnvironmentUuid], default: true, doc: The company and app environment a hosting call acts on.}}}
+  app_hosting: {client: AppHostingCalls, file: app-hosting-calls, groups: {env: {type: AppHostingEnvironment, fields: [companySlug, projectEnvironmentUuid], default: true, doc: The company and app environment a hosting call acts on.}}, title: "Hosting for an app: its declaration, deployments, domains, storage and databases."}
+  app_hosting_databases: {client: AppHostingCalls, file: app-hosting-calls, groups: {env: {type: AppHostingEnvironment, fields: [companySlug, projectEnvironmentUuid], default: true, doc: The company and app environment a hosting call acts on.}}}
   data_spaces: {client: ProvisioningDataSpaceNamespace, file: provisioning-data-spaces, title: Data spaces of a parent company.}
   producer_reservations: {client: ProvisioningReservationsNamespace, file: provisioning-reservations}
   data_labels: {client: DataLabelAdminClient, file: admin-data-labels}
@@ -357,6 +357,22 @@ operations:
   listAppHostingSiteCopies: {method: siteCopies}
   getAppHostingSiteCopy: {method: siteCopy}
   deleteAppHostingSiteCopy: {method: deleteSiteCopy}
+  issueAppHostingSiteCopyAccessCredential: {method: issueSiteCopyAccessCredential}
+  listAppHostingSiteCopyCapturedMail: {method: siteCopyCapturedMail}
+  getAppHostingSiteCopyCapturedMail: {method: siteCopyCapturedMailMessage}
+  replaceAppHostingSiteCopyFiles: {method: replaceSiteCopyFiles}
+  getAppHostingSiteCopyFileReplacement: {method: siteCopyFileReplacement}
+  openAppHostingSiteCopyImport: {method: openSiteCopyImport}
+  getAppHostingSiteCopyImport: {method: siteCopyImport}
+  discardAppHostingSiteCopyImport: {method: discardSiteCopyImport}
+  updateAppHostingSiteCopyImportSettings: {method: updateSiteCopyImportSettings}
+  retryAppHostingSiteCopyImportStaging: {method: retrySiteCopyImportStaging}
+  confirmAppHostingSiteCopyImport: {method: confirmSiteCopyImport}
+  getAppHostingSiteCopyRecovery: {method: siteCopyRecovery}
+  retryAppHostingSiteCopyRecovery: {method: retrySiteCopyRecovery}
+  cancelAppHostingSiteCopyRecovery: {method: cancelSiteCopyRecovery}
+  checkAppHostingSiteCopyPages: {method: checkSiteCopyPages}
+  getAppHostingSiteCopyPageCheck: {method: siteCopyPageCheck}
   requestAppHostingDatabaseRestore: {prepare: assertDatabaseRestore}
   ensureAppHostingOrgDatabase: {args: [env, body.organisationUuid, options], prepare: assertOrganisationUuid}
   startAppHostingFleetMigration: {method: startAppHostingOrgDatabaseFleetMigration, args: [env, body.releaseVersion, options]}
@@ -2371,3 +2387,4 @@ handwritten:
   importCampaignEmailContacts: CSV upload whose 422 answer carries per-row refusals that become a typed error
   exportAuditEvents: streams a file whose size is not known
   exportProcessingCSV: returns raw text/csv bytes (OpenAPI currently describes base64 JSON string)
+  uploadAppHostingSiteCopyImportFile: multipart upload

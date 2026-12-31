@@ -10551,12 +10551,151 @@
     "deletedAt",
     "reason"
   ],
+  "AppHosting\\SiteCopyAccessCredential": [
+    "address",
+    "expiresAt",
+    "header",
+    "token"
+  ],
+  "AppHosting\\SiteCopyCapturedMailMessage": [
+    "from",
+    "html",
+    "id",
+    "subject",
+    "text",
+    "to",
+    "truncated"
+  ],
+  "AppHosting\\SiteCopyCapturedMailPage": [
+    "messages",
+    "total"
+  ],
+  "AppHosting\\SiteCopyCapturedMailSummary": [
+    "attachments",
+    "capturedAt",
+    "from",
+    "id",
+    "sizeBytes",
+    "subject",
+    "to"
+  ],
+  "AppHosting\\SiteCopyCheckPagesRequest": [
+    "checkoutPath",
+    "pages"
+  ],
+  "AppHosting\\SiteCopyConfirmImportRequest": [
+    "phpVersion"
+  ],
+  "AppHosting\\SiteCopyFileInput": [
+    "contentBase64",
+    "expectedSha256",
+    "path"
+  ],
+  "AppHosting\\SiteCopyFileReplacement": [
+    "files",
+    "startedAt",
+    "state",
+    "uuid",
+    "finishedAt"
+  ],
+  "AppHosting\\SiteCopyFileResult": [
+    "outcome",
+    "path",
+    "sha256"
+  ],
+  "AppHosting\\SiteCopyImport": [
+    "expiresAt",
+    "inputLocation",
+    "restartable",
+    "settings",
+    "stagingRetryable",
+    "status",
+    "uuid",
+    "archiveSha256",
+    "awaitingFiles",
+    "bundleBytes",
+    "consumedAt",
+    "databaseBytes",
+    "detected",
+    "failedAt",
+    "failureReason",
+    "fileCount",
+    "inputTreeSha256",
+    "omissions",
+    "recoveryUuid",
+    "restartableUntil",
+    "stagedAt"
+  ],
+  "AppHosting\\SiteCopyImportDetection": [
+    "prefixSource",
+    "tablePrefix",
+    "wordpressRoot",
+    "completePrefixes",
+    "sourceUrl",
+    "version"
+  ],
+  "AppHosting\\SiteCopyImportDiscard": [
+    "message"
+  ],
+  "AppHosting\\SiteCopyImportSettings": [
+    "checkOldLinks",
+    "oldAddress",
+    "tablePrefix"
+  ],
+  "AppHosting\\SiteCopyImportUploadFile": [
+    "bytes",
+    "name"
+  ],
   "AppHosting\\SiteCopyList": [
     "limit",
     "siteCopies"
   ],
+  "AppHosting\\SiteCopyOpenImportRequest": [
+    "files"
+  ],
+  "AppHosting\\SiteCopyPageCheck": [
+    "pages",
+    "startedAt",
+    "state",
+    "uuid",
+    "finishedAt"
+  ],
+  "AppHosting\\SiteCopyPageResult": [
+    "outcome",
+    "page",
+    "durationMilliseconds",
+    "path",
+    "statusCode",
+    "title"
+  ],
+  "AppHosting\\SiteCopyRecovery": [
+    "action",
+    "canCancel",
+    "holdsWriters",
+    "isOpen",
+    "isRunning",
+    "phase",
+    "status",
+    "uuid",
+    "workloadName",
+    "workloadUuid",
+    "cancelledAt",
+    "completedAt",
+    "completedSteps",
+    "confirmedAt",
+    "failure",
+    "requestedAt"
+  ],
+  "AppHosting\\SiteCopyReplaceFilesRequest": [
+    "files"
+  ],
   "AppHosting\\SiteCopyRequest": [
     "expiresInMinutes"
+  ],
+  "AppHosting\\SiteCopyUpdateImportSettingsRequest": [
+    "checkOldLinks",
+    "oldAddress",
+    "tablePrefix"
   ],
   "AppHosting\\Status": [
     "state",

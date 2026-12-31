@@ -92,6 +92,110 @@ export const appHostingRows: RowArea = {
       params: { ...params, siteCopyUuid: "copy-1" },
       call: (c) => c.custd.appHosting.deleteSiteCopy(env, "copy-1"),
     },
+    {
+      id: `app-delivery POST ${root}/site-copies/{siteCopyUuid}/access-credential`,
+      params: { ...params, siteCopyUuid: "copy-1" },
+      call: (c) => c.custd.appHosting.issueSiteCopyAccessCredential(env, "copy-1"),
+    },
+    {
+      id: `app-delivery GET ${root}/site-copies/{siteCopyUuid}/captured-mail`,
+      params: { ...params, siteCopyUuid: "copy-1" },
+      call: (c) => c.custd.appHosting.siteCopyCapturedMail(env, "copy-1", { search: "reset", limit: 20 }),
+    },
+    {
+      id: `app-delivery GET ${root}/site-copies/{siteCopyUuid}/captured-mail/{messageId}`,
+      params: { ...params, siteCopyUuid: "copy-1", messageId: "msg-1" },
+      call: (c) => c.custd.appHosting.siteCopyCapturedMailMessage(env, "copy-1", "msg-1"),
+    },
+    {
+      id: `app-delivery POST ${root}/site-copies/{siteCopyUuid}/file-replacements`,
+      params: { ...params, siteCopyUuid: "copy-1" },
+      call: (c) =>
+        c.custd.appHosting.replaceSiteCopyFiles(env, "copy-1", {
+          files: [{ path: "wp-content/a.php", expectedSha256: "0123456789abcdef", contentBase64: "PD9waHA=" }],
+        }),
+    },
+    {
+      id: `app-delivery GET ${root}/site-copies/{siteCopyUuid}/file-replacements/{taskUuid}`,
+      params: { ...params, siteCopyUuid: "copy-1", taskUuid: "task-1" },
+      call: (c) => c.custd.appHosting.siteCopyFileReplacement(env, "copy-1", "task-1"),
+    },
+    {
+      id: `app-delivery POST ${root}/site-copies/{siteCopyUuid}/imports`,
+      params: { ...params, siteCopyUuid: "copy-1" },
+      call: (c) => c.custd.appHosting.openSiteCopyImport(env, "copy-1", { files: [{ name: "site.zip", bytes: 1024 }] }),
+    },
+    {
+      id: `app-delivery GET ${root}/site-copies/{siteCopyUuid}/imports/{importUuid}`,
+      params: { ...params, siteCopyUuid: "copy-1", importUuid: "imp-1" },
+      call: (c) => c.custd.appHosting.siteCopyImport(env, "copy-1", "imp-1"),
+    },
+    {
+      id: `app-delivery DELETE ${root}/site-copies/{siteCopyUuid}/imports/{importUuid}`,
+      params: { ...params, siteCopyUuid: "copy-1", importUuid: "imp-1" },
+      call: (c) => c.custd.appHosting.discardSiteCopyImport(env, "copy-1", "imp-1"),
+    },
+    {
+      id: `app-delivery POST ${root}/site-copies/{siteCopyUuid}/imports/{importUuid}/files`,
+      params: { ...params, siteCopyUuid: "copy-1", importUuid: "imp-1" },
+      call: (c) =>
+        c.custd.appHosting.uploadSiteCopyImportFile(
+          env,
+          "copy-1",
+          "imp-1",
+          new Blob([new Uint8Array([80, 75])]),
+          "site.zip",
+        ),
+    },
+    {
+      id: `app-delivery PUT ${root}/site-copies/{siteCopyUuid}/imports/{importUuid}/settings`,
+      params: { ...params, siteCopyUuid: "copy-1", importUuid: "imp-1" },
+      call: (c) =>
+        c.custd.appHosting.updateSiteCopyImportSettings(env, "copy-1", "imp-1", {
+          tablePrefix: "wp_",
+          oldAddress: "https://old.example",
+          checkOldLinks: true,
+        }),
+    },
+    {
+      id: `app-delivery POST ${root}/site-copies/{siteCopyUuid}/imports/{importUuid}/retry-staging`,
+      params: { ...params, siteCopyUuid: "copy-1", importUuid: "imp-1" },
+      call: (c) => c.custd.appHosting.retrySiteCopyImportStaging(env, "copy-1", "imp-1"),
+    },
+    {
+      id: `app-delivery POST ${root}/site-copies/{siteCopyUuid}/imports/{importUuid}/confirm`,
+      params: { ...params, siteCopyUuid: "copy-1", importUuid: "imp-1" },
+      call: (c) => c.custd.appHosting.confirmSiteCopyImport(env, "copy-1", "imp-1", { phpVersion: "8.3" }),
+    },
+    {
+      id: `app-delivery GET ${root}/site-copies/{siteCopyUuid}/recoveries/{recoveryUuid}`,
+      params: { ...params, siteCopyUuid: "copy-1", recoveryUuid: "rec-1" },
+      call: (c) => c.custd.appHosting.siteCopyRecovery(env, "copy-1", "rec-1"),
+    },
+    {
+      id: `app-delivery POST ${root}/site-copies/{siteCopyUuid}/recoveries/{recoveryUuid}/cancel`,
+      params: { ...params, siteCopyUuid: "copy-1", recoveryUuid: "rec-1" },
+      call: (c) => c.custd.appHosting.cancelSiteCopyRecovery(env, "copy-1", "rec-1"),
+    },
+    {
+      id: `app-delivery POST ${root}/site-copies/{siteCopyUuid}/recoveries/{recoveryUuid}/retry`,
+      params: { ...params, siteCopyUuid: "copy-1", recoveryUuid: "rec-1" },
+      call: (c) => c.custd.appHosting.retrySiteCopyRecovery(env, "copy-1", "rec-1"),
+    },
+    {
+      id: `app-delivery POST ${root}/site-copies/{siteCopyUuid}/page-checks`,
+      params: { ...params, siteCopyUuid: "copy-1" },
+      call: (c) =>
+        c.custd.appHosting.checkSiteCopyPages(env, "copy-1", {
+          pages: ["home", "checkout"],
+          checkoutPath: "/checkout",
+        }),
+    },
+    {
+      id: `app-delivery GET ${root}/site-copies/{siteCopyUuid}/page-checks/{taskUuid}`,
+      params: { ...params, siteCopyUuid: "copy-1", taskUuid: "task-1" },
+      call: (c) => c.custd.appHosting.siteCopyPageCheck(env, "copy-1", "task-1"),
+    },
     { id: `app-delivery GET ${root}/domains`, params, call: (c) => c.custd.appHosting.domains(env) },
     {
       id: `app-delivery POST ${root}/domains`,

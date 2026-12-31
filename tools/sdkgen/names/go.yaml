@@ -428,6 +428,22 @@ operations:
   listAppHostingSiteCopies: {method: SiteCopies, args: [AppHostingEnvironment]}
   getAppHostingSiteCopy: {method: SiteCopy, args: [AppHostingEnvironment, siteCopyUuid]}
   deleteAppHostingSiteCopy: {method: DeleteSiteCopy, args: [AppHostingEnvironment, siteCopyUuid]}
+  issueAppHostingSiteCopyAccessCredential: {method: IssueSiteCopyAccessCredential, args: [AppHostingEnvironment, siteCopyUuid]}
+  listAppHostingSiteCopyCapturedMail: {method: SiteCopyCapturedMail, args: [AppHostingEnvironment, siteCopyUuid, search, limit]}
+  getAppHostingSiteCopyCapturedMail: {method: SiteCopyCapturedMailMessage, args: [AppHostingEnvironment, siteCopyUuid, messageId]}
+  replaceAppHostingSiteCopyFiles: {method: ReplaceSiteCopyFiles, args: [AppHostingEnvironment, siteCopyUuid, body]}
+  getAppHostingSiteCopyFileReplacement: {method: SiteCopyFileReplacement, args: [AppHostingEnvironment, siteCopyUuid, taskUuid]}
+  openAppHostingSiteCopyImport: {method: OpenSiteCopyImport, args: [AppHostingEnvironment, siteCopyUuid, body]}
+  getAppHostingSiteCopyImport: {method: SiteCopyImport, args: [AppHostingEnvironment, siteCopyUuid, importUuid]}
+  discardAppHostingSiteCopyImport: {method: DiscardSiteCopyImport, args: [AppHostingEnvironment, siteCopyUuid, importUuid]}
+  updateAppHostingSiteCopyImportSettings: {method: UpdateSiteCopyImportSettings, args: [AppHostingEnvironment, siteCopyUuid, importUuid, body]}
+  retryAppHostingSiteCopyImportStaging: {method: RetrySiteCopyImportStaging, args: [AppHostingEnvironment, siteCopyUuid, importUuid]}
+  confirmAppHostingSiteCopyImport: {method: ConfirmSiteCopyImport, args: [AppHostingEnvironment, siteCopyUuid, importUuid, body]}
+  getAppHostingSiteCopyRecovery: {method: SiteCopyRecovery, args: [AppHostingEnvironment, siteCopyUuid, recoveryUuid]}
+  retryAppHostingSiteCopyRecovery: {method: RetrySiteCopyRecovery, args: [AppHostingEnvironment, siteCopyUuid, recoveryUuid]}
+  cancelAppHostingSiteCopyRecovery: {method: CancelSiteCopyRecovery, args: [AppHostingEnvironment, siteCopyUuid, recoveryUuid]}
+  checkAppHostingSiteCopyPages: {method: CheckSiteCopyPages, args: [AppHostingEnvironment, siteCopyUuid, body]}
+  getAppHostingSiteCopyPageCheck: {method: SiteCopyPageCheck, args: [AppHostingEnvironment, siteCopyUuid, taskUuid]}
   requestAppHostingDatabaseRestore:
     method: RequestDatabaseRestore
     args: [AppHostingEnvironment, body]
@@ -3094,3 +3110,4 @@ handwritten:
   exportProcessingCSV: returns raw text/csv bytes (OpenAPI currently describes base64 JSON string)
   exportWorkflowData: streamed download
   exportReviews: streamed download
+  uploadAppHostingSiteCopyImportFile: multipart upload

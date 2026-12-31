@@ -514,6 +514,7 @@ export * from "./admin-measurement-projects.js";
 export { DOMAIN_CHECK_UNAVAILABLE_CODE, DOMAIN_PROTECTED_CODE, PROTECTED_DOMAIN_EXCEPTION_NOT_FOUND_CODE, PROTECTED_DOMAIN_NAME_INVALID_CODE, PROTECTED_DOMAIN_NOT_FOUND_CODE, PROTECTED_DOMAIN_RANKING_CODE, } from "./admin-protected-domains-constants.js";
 export * from "./app-account.js";
 export { MAX_IDEMPOTENCY_LOOKUP_KEYS } from "./app-files-checks.js";
+export { AppHostingClient } from "./app-hosting.js";
 export { APP_HOSTING_PROBLEM_CODES, type AppHostingProblemCode, } from "./app-hosting-checks.js";
 export { BROWSER_CAPTURE_MECHANISMS, type BrowserCaptureMechanism, type CaptureExceptionRequest, type CaptureMessageRequest, createErrorCaptureClientFromEnv, createErrorCaptureConfigFromEnv, createErrorCaptureEvent, ErrorCaptureClient, type ErrorCaptureConfig, type ErrorCaptureEnvOptions, type ErrorCaptureEvent, type ErrorCaptureEventConfig, type ErrorCaptureResult, type ErrorFrame, hashUserKey, installBrowserErrorCapture, installNativeErrorCapture, installNativeUnhandledRejectionCapture, type NativeErrorHandler, type NativeErrorSource, type NativeRejectionTracker, } from "./error-capture.js";
 export type { ErrorResendOptions } from "./error-resend.js";

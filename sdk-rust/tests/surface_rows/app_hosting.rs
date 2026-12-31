@@ -30,10 +30,16 @@ use custd_sdk::{
     AppHostingPrivateAccessTargetModeRequest, AppHostingPrivateAccessTargetModeRequestAccessMode,
     AppHostingPrivateAccessTargetModeResult, AppHostingResourceStatus, AppHostingScheduleJobs,
     AppHostingScheduleRunAccepted, AppHostingScheduleRunLog, AppHostingScopedDatabaseRestore,
-    AppHostingSelectedRepository, AppHostingSiteCopy, AppHostingSiteCopyList,
-    AppHostingSiteCopyRequest, AppHostingStatus, GetAppHostingPrivateAccessIncludeTls,
-    ListAppHostingPrivateAccessRequestsStatus, ResourceUsageLive, ResourceUsageRange,
-    ResourceUsageReport, ResourceUsageSpeed,
+    AppHostingSelectedRepository, AppHostingSiteCopy, AppHostingSiteCopyAccessCredential,
+    AppHostingSiteCopyCapturedMailMessage, AppHostingSiteCopyCapturedMailPage,
+    AppHostingSiteCopyCheckPagesRequest, AppHostingSiteCopyConfirmImportRequest,
+    AppHostingSiteCopyFileInput, AppHostingSiteCopyFileReplacement, AppHostingSiteCopyImport,
+    AppHostingSiteCopyImportDiscard, AppHostingSiteCopyImportUploadFile, AppHostingSiteCopyList,
+    AppHostingSiteCopyOpenImportRequest, AppHostingSiteCopyPageCheck, AppHostingSiteCopyRecovery,
+    AppHostingSiteCopyReplaceFilesRequest, AppHostingSiteCopyRequest,
+    AppHostingSiteCopyUpdateImportSettingsRequest, AppHostingStatus,
+    GetAppHostingPrivateAccessIncludeTls, ListAppHostingPrivateAccessRequestsStatus,
+    ResourceUsageLive, ResourceUsageRange, ResourceUsageReport, ResourceUsageSpeed,
 };
 
 use super::round_trip;
@@ -268,6 +274,215 @@ fn site_copy_rows() -> Vec<Row> {
                 let _ = c.custd.delete_app_hosting_site_copy(&env(), "copy-1");
             },
             round_trip::<AppHostingSiteCopy>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}/access-credential",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/access-credential",
+            |c| {
+                let _ = c
+                    .custd
+                    .issue_app_hosting_site_copy_access_credential(&env(), "copy-1");
+            },
+            round_trip::<AppHostingSiteCopyAccessCredential>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}/captured-mail",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/captured-mail?search=reset&limit=20",
+            |c| {
+                let _ = c.custd.list_app_hosting_site_copy_captured_mail(
+                    &env(),
+                    "copy-1",
+                    Some("reset"),
+                    Some(20),
+                );
+            },
+            round_trip::<AppHostingSiteCopyCapturedMailPage>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}/captured-mail/{messageId}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/captured-mail/msg-1",
+            |c| {
+                let _ = c
+                    .custd
+                    .get_app_hosting_site_copy_captured_mail(&env(), "copy-1", "msg-1");
+            },
+            round_trip::<AppHostingSiteCopyCapturedMailMessage>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}/file-replacements",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/file-replacements",
+            |c| {
+                let _ = c.custd.replace_app_hosting_site_copy_files(
+                    &env(),
+                    "copy-1",
+                    &AppHostingSiteCopyReplaceFilesRequest {
+                        files: vec![AppHostingSiteCopyFileInput {
+                            path: "wp-content/a.php".to_owned(),
+                            expected_sha256: Some("0123456789abcdef".to_owned()),
+                            content_base64: "PD9waHA=".to_owned(),
+                        }],
+                    },
+                );
+            },
+            round_trip::<AppHostingSiteCopyFileReplacement>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}/file-replacements/{taskUuid}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/file-replacements/task-1",
+            |c| {
+                let _ =
+                    c.custd
+                        .get_app_hosting_site_copy_file_replacement(&env(), "copy-1", "task-1");
+            },
+            round_trip::<AppHostingSiteCopyFileReplacement>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}/imports",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports",
+            |c| {
+                let _ = c.custd.open_app_hosting_site_copy_import(
+                    &env(),
+                    "copy-1",
+                    &AppHostingSiteCopyOpenImportRequest {
+                        files: vec![AppHostingSiteCopyImportUploadFile {
+                            name: "site.zip".to_owned(),
+                            bytes: 1024,
+                        }],
+                    },
+                );
+            },
+            round_trip::<AppHostingSiteCopyImport>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}/imports/{importUuid}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports/imp-1",
+            |c| {
+                let _ = c
+                    .custd
+                    .get_app_hosting_site_copy_import(&env(), "copy-1", "imp-1");
+            },
+            round_trip::<AppHostingSiteCopyImport>,
+        ),
+        row(
+            "app-delivery DELETE /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}/imports/{importUuid}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports/imp-1",
+            |c| {
+                let _ = c
+                    .custd
+                    .discard_app_hosting_site_copy_import(&env(), "copy-1", "imp-1");
+            },
+            round_trip::<AppHostingSiteCopyImportDiscard>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}/imports/{importUuid}/files",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports/imp-1/files",
+            |c| {
+                let _ = c.custd.upload_app_hosting_site_copy_import_file(
+                    &env(),
+                    "copy-1",
+                    "imp-1",
+                    "site.zip",
+                    b"PK",
+                );
+            },
+            round_trip::<AppHostingSiteCopyImport>,
+        ),
+        row(
+            "app-delivery PUT /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}/imports/{importUuid}/settings",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports/imp-1/settings",
+            |c| {
+                let _ = c.custd.update_app_hosting_site_copy_import_settings(
+                    &env(),
+                    "copy-1",
+                    "imp-1",
+                    &AppHostingSiteCopyUpdateImportSettingsRequest {
+                        table_prefix: Some("wp_".to_owned()),
+                        old_address: Some("https://old.example".to_owned()),
+                        check_old_links: true,
+                    },
+                );
+            },
+            round_trip::<AppHostingSiteCopyImport>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}/imports/{importUuid}/retry-staging",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports/imp-1/retry-staging",
+            |c| {
+                let _ =
+                    c.custd
+                        .retry_app_hosting_site_copy_import_staging(&env(), "copy-1", "imp-1");
+            },
+            round_trip::<AppHostingSiteCopyImport>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}/imports/{importUuid}/confirm",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports/imp-1/confirm",
+            |c| {
+                let _ = c.custd.confirm_app_hosting_site_copy_import(
+                    &env(),
+                    "copy-1",
+                    "imp-1",
+                    &AppHostingSiteCopyConfirmImportRequest {
+                        php_version: Some("8.3".to_owned()),
+                    },
+                );
+            },
+            round_trip::<AppHostingSiteCopyRecovery>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}/recoveries/{recoveryUuid}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/recoveries/rec-1",
+            |c| {
+                let _ = c
+                    .custd
+                    .get_app_hosting_site_copy_recovery(&env(), "copy-1", "rec-1");
+            },
+            round_trip::<AppHostingSiteCopyRecovery>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}/recoveries/{recoveryUuid}/cancel",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/recoveries/rec-1/cancel",
+            |c| {
+                let _ = c
+                    .custd
+                    .cancel_app_hosting_site_copy_recovery(&env(), "copy-1", "rec-1");
+            },
+            round_trip::<AppHostingSiteCopyRecovery>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}/recoveries/{recoveryUuid}/retry",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/recoveries/rec-1/retry",
+            |c| {
+                let _ = c
+                    .custd
+                    .retry_app_hosting_site_copy_recovery(&env(), "copy-1", "rec-1");
+            },
+            round_trip::<AppHostingSiteCopyRecovery>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}/page-checks",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/page-checks",
+            |c| {
+                let _ = c.custd.check_app_hosting_site_copy_pages(
+                    &env(),
+                    "copy-1",
+                    &AppHostingSiteCopyCheckPagesRequest {
+                        pages: vec!["home".to_owned(), "checkout".to_owned()],
+                        checkout_path: Some("/checkout".to_owned()),
+                    },
+                );
+            },
+            round_trip::<AppHostingSiteCopyPageCheck>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/site-copies/{siteCopyUuid}/page-checks/{taskUuid}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/page-checks/task-1",
+            |c| {
+                let _ = c
+                    .custd
+                    .get_app_hosting_site_copy_page_check(&env(), "copy-1", "task-1");
+            },
+            round_trip::<AppHostingSiteCopyPageCheck>,
         ),
     ]
 }

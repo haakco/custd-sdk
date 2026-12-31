@@ -27,6 +27,7 @@ secrets:
   admin-api:AppHostingGitHubConnect: [installUrl, authorizeUrl]
   admin-api:AppHostingSecretValue: [value]
   admin-api:AppHostingDatabaseExportDownload: [url]
+  admin-api:AppHostingSiteCopyAccessCredential: [token]
   admin-api:CRMConnectorRequest: [credential]
   admin-api:HostingConnectionSetRequest: [token]
   admin-api:MobileErrorKeyCreateResponse: [mobileKey]

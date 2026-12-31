@@ -449,6 +449,94 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1",
         lambda c: c.app_hosting.delete_site_copy(APP_HOSTING_ENV, "copy-1"),
     ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/access-credential": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/access-credential",
+        lambda c: c.app_hosting.issue_site_copy_access_credential(APP_HOSTING_ENV, "copy-1"),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/captured-mail": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/captured-mail",
+        lambda c: c.app_hosting.site_copy_captured_mail(APP_HOSTING_ENV, "copy-1", search="reset", limit=20),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/captured-mail/{{messageId}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/captured-mail/msg-1",
+        lambda c: c.app_hosting.site_copy_captured_mail_message(APP_HOSTING_ENV, "copy-1", "msg-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/file-replacements": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/file-replacements",
+        lambda c: c.app_hosting.replace_site_copy_files(
+            APP_HOSTING_ENV,
+            "copy-1",
+            {
+                "files": [
+                    {"path": "wp-content/a.php", "expectedSha256": "0123456789abcdef", "contentBase64": "PD9waHA="}
+                ]
+            },
+        ),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/file-replacements/{{taskUuid}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/file-replacements/task-1",
+        lambda c: c.app_hosting.site_copy_file_replacement(APP_HOSTING_ENV, "copy-1", "task-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/imports": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports",
+        lambda c: c.app_hosting.open_site_copy_import(
+            APP_HOSTING_ENV, "copy-1", {"files": [{"name": "site.zip", "bytes": 1024}]}
+        ),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/imports/{{importUuid}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports/imp-1",
+        lambda c: c.app_hosting.site_copy_import(APP_HOSTING_ENV, "copy-1", "imp-1"),
+    ),
+    f"app-delivery DELETE {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/imports/{{importUuid}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports/imp-1",
+        lambda c: c.app_hosting.discard_site_copy_import(APP_HOSTING_ENV, "copy-1", "imp-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/imports/{{importUuid}}/files": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports/imp-1/files",
+        lambda c: c.app_hosting.upload_site_copy_import_file(APP_HOSTING_ENV, "copy-1", "imp-1", "site.zip", b"PK"),
+    ),
+    f"app-delivery PUT {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/imports/{{importUuid}}/settings": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports/imp-1/settings",
+        lambda c: c.app_hosting.update_site_copy_import_settings(
+            APP_HOSTING_ENV,
+            "copy-1",
+            "imp-1",
+            {"tablePrefix": "wp_", "oldAddress": "https://old.example", "checkOldLinks": True},
+        ),
+    ),
+    (
+        f"app-delivery POST {APP_HOSTING_ROUTE}"
+        "/site-copies/{siteCopyUuid}/imports/{importUuid}/retry-staging"
+    ): RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports/imp-1/retry-staging",
+        lambda c: c.app_hosting.retry_site_copy_import_staging(APP_HOSTING_ENV, "copy-1", "imp-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/imports/{{importUuid}}/confirm": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/imports/imp-1/confirm",
+        lambda c: c.app_hosting.confirm_site_copy_import(APP_HOSTING_ENV, "copy-1", "imp-1", {"phpVersion": "8.3"}),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/recoveries/{{recoveryUuid}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/recoveries/rec-1",
+        lambda c: c.app_hosting.site_copy_recovery(APP_HOSTING_ENV, "copy-1", "rec-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/recoveries/{{recoveryUuid}}/cancel": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/recoveries/rec-1/cancel",
+        lambda c: c.app_hosting.cancel_site_copy_recovery(APP_HOSTING_ENV, "copy-1", "rec-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/recoveries/{{recoveryUuid}}/retry": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/recoveries/rec-1/retry",
+        lambda c: c.app_hosting.retry_site_copy_recovery(APP_HOSTING_ENV, "copy-1", "rec-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/page-checks": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/page-checks",
+        lambda c: c.app_hosting.check_site_copy_pages(
+            APP_HOSTING_ENV, "copy-1", {"pages": ["home", "checkout"], "checkoutPath": "/checkout"}
+        ),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/site-copies/{{siteCopyUuid}}/page-checks/{{taskUuid}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/site-copies/copy-1/page-checks/task-1",
+        lambda c: c.app_hosting.site_copy_page_check(APP_HOSTING_ENV, "copy-1", "task-1"),
+    ),
     f"app-delivery GET {APP_HOSTING_ROUTE}/domains": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/domains",
         lambda c: c.app_hosting.domains(APP_HOSTING_ENV),

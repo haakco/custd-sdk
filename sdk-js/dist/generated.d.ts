@@ -51,7 +51,7 @@ export * from "./admin-workflow-timings.js";
 export * from "./analytics-events.js";
 export * from "./app-account-calls.js";
 export * from "./app-files-calls.js";
-export * from "./app-hosting.js";
+export * from "./app-hosting-calls.js";
 export * from "./app-notifications.js";
 export * from "./ingest-operations-calls.js";
 export * from "./ingest-types.js";

@@ -1711,3 +1711,4 @@ handwritten:
   exportProcessingCSV: returns raw text/csv bytes (OpenAPI currently describes base64 JSON string)
   exportWorkflowData: streamed download
   exportReviews: streamed download
+  uploadAppHostingSiteCopyImportFile: file upload
