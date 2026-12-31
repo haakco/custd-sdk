@@ -35,6 +35,7 @@ class AppPlanTypesTests(unittest.TestCase):
             "missing": False,
             "durationMinDays": None,
             "durationMaxDays": None,
+            "durationStartedAt": None,
         }
         waiting_part: AppPlanPart = {
             "itemUuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
@@ -42,6 +43,7 @@ class AppPlanTypesTests(unittest.TestCase):
             "prerequisites": ["11111111-2222-4333-8444-555555555555"],
             "durationMinDays": 3,
             "durationMaxDays": 5.5,
+            "durationStartedAt": "2026-12-01T00:00:00Z",
         }
         plan: AppItemPlan = {
             "name": "Launch",
@@ -56,6 +58,7 @@ class AppPlanTypesTests(unittest.TestCase):
         self.assertIsNone(decoded["parts"][0]["durationMinDays"])
         self.assertEqual(decoded["parts"][1]["durationMinDays"], 3)
         self.assertEqual(decoded["parts"][1]["durationMaxDays"], 5.5)
+        self.assertEqual(decoded["parts"][1]["durationStartedAt"], "2026-12-01T00:00:00Z")
 
         update_parts: list[AppPlanPartUpdate] = [
             {
@@ -66,6 +69,7 @@ class AppPlanTypesTests(unittest.TestCase):
                 "linkToken": SHARE,
                 "durationMinDays": None,
                 "durationMaxDays": None,
+                "durationStartedAt": None,
             },
             {
                 "itemUuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
@@ -73,6 +77,7 @@ class AppPlanTypesTests(unittest.TestCase):
                 "prerequisites": ["11111111-2222-4333-8444-555555555555"],
                 "durationMinDays": 2,
                 "durationMaxDays": 4,
+                "durationStartedAt": "2026-12-02T00:00:00Z",
             },
         ]
         update: AppPlanUpdate = {

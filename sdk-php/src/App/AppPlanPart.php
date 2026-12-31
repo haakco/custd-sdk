@@ -21,6 +21,7 @@ final readonly class AppPlanPart
         public ?bool $missing = null,
         public ?float $durationMinDays = null,
         public ?float $durationMaxDays = null,
+        public ?string $durationStartedAt = null,
     ) {
     }
 
@@ -33,6 +34,7 @@ final readonly class AppPlanPart
             Fields::optionalBoolean($payload, 'missing'),
             Fields::optionalNumber($payload, 'durationMinDays'),
             Fields::optionalNumber($payload, 'durationMaxDays'),
+            Fields::optionalString($payload, 'durationStartedAt'),
         );
     }
 
@@ -52,6 +54,9 @@ final readonly class AppPlanPart
         }
         if ($this->durationMaxDays !== null) {
             $body['durationMaxDays'] = $this->durationMaxDays;
+        }
+        if ($this->durationStartedAt !== null) {
+            $body['durationStartedAt'] = $this->durationStartedAt;
         }
 
         return $body;

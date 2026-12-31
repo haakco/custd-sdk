@@ -21,6 +21,7 @@ fn plan_and_update_json_round_trip() {
                 missing: Some(false),
                 duration_min_days: None,
                 duration_max_days: None,
+                duration_started_at: None,
             },
             AppPlanPart {
                 item_uuid: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee".to_owned(),
@@ -29,6 +30,7 @@ fn plan_and_update_json_round_trip() {
                 missing: None,
                 duration_min_days: Some(3.0),
                 duration_max_days: Some(5.5),
+                duration_started_at: Some("2026-12-01T00:00:00Z".to_owned()),
             },
         ],
     };
@@ -39,19 +41,25 @@ fn plan_and_update_json_round_trip() {
     assert_eq!(value["revision"], 2);
     assert_eq!(value["parts"][1]["durationMinDays"], 3.0);
     assert_eq!(value["parts"][1]["durationMaxDays"], 5.5);
+    assert_eq!(
+        value["parts"][1]["durationStartedAt"],
+        "2026-12-01T00:00:00Z"
+    );
     assert!(value["parts"][0].get("durationMinDays").is_none());
+    assert!(value["parts"][0].get("durationStartedAt").is_none());
 
     let decoded: AppItemPlan = serde_json::from_str(&wire).unwrap();
     assert_eq!(decoded, plan);
 
     // Explicit null duration bounds from JS decode to None.
-    let js_wire = r#"{"name":"Launch","revision":2,"deadline":"2026-12-11T00:00:00Z","parts":[{"itemUuid":"11111111-2222-4333-8444-555555555555","required":false,"prerequisites":null,"missing":false,"durationMinDays":null,"durationMaxDays":null}]}"#;
+    let js_wire = r#"{"name":"Launch","revision":2,"deadline":"2026-12-11T00:00:00Z","parts":[{"itemUuid":"11111111-2222-4333-8444-555555555555","required":false,"prerequisites":null,"missing":false,"durationMinDays":null,"durationMaxDays":null,"durationStartedAt":null}]}"#;
     let from_js: AppItemPlan = serde_json::from_str(js_wire).unwrap();
     assert_eq!(from_js.parts.len(), 1);
     assert_eq!(from_js.parts[0].prerequisites, Vec::<String>::new());
     assert_eq!(from_js.parts[0].missing, Some(false));
     assert_eq!(from_js.parts[0].duration_min_days, None);
     assert_eq!(from_js.parts[0].duration_max_days, None);
+    assert_eq!(from_js.parts[0].duration_started_at, None);
 
     // AppItemRead decodes the plan field alongside the item envelope.
     let item_read_wire = format!(
@@ -72,6 +80,7 @@ fn plan_and_update_json_round_trip() {
                 link_token: Some(share.clone()),
                 duration_min_days: None,
                 duration_max_days: None,
+                duration_started_at: None,
             },
             AppPlanPartUpdate {
                 item_uuid: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee".to_owned(),
@@ -81,6 +90,7 @@ fn plan_and_update_json_round_trip() {
                 link_token: None,
                 duration_min_days: Some(2.0),
                 duration_max_days: Some(4.0),
+                duration_started_at: Some("2026-12-02T00:00:00Z".to_owned()),
             },
         ],
     };

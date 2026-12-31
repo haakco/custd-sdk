@@ -15,6 +15,7 @@ func TestAppItemPlanAndUpdateJSONRoundTrip(t *testing.T) {
 	minDays := 3.0
 	maxDays := 5.5
 	deadline := "2026-12-11T00:00:00Z"
+	startedAt := "2026-12-01T00:00:00Z"
 
 	plan := AppItemPlan{
 		Name:     "Launch",
@@ -27,12 +28,13 @@ func TestAppItemPlanAndUpdateJSONRoundTrip(t *testing.T) {
 				Prerequisites: []string{},
 			},
 			{
-				ItemUUID:        "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
-				Required:        true,
-				Prerequisites:   []string{"11111111-2222-4333-8444-555555555555"},
-				Missing:         true,
-				DurationMinDays: &minDays,
-				DurationMaxDays: &maxDays,
+				ItemUUID:          "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+				Required:          true,
+				Prerequisites:     []string{"11111111-2222-4333-8444-555555555555"},
+				Missing:           true,
+				DurationMinDays:   &minDays,
+				DurationMaxDays:   &maxDays,
+				DurationStartedAt: startedAt,
 			},
 		},
 	}
@@ -60,8 +62,11 @@ func TestAppItemPlanAndUpdateJSONRoundTrip(t *testing.T) {
 	if _, exists := firstPart["durationMinDays"]; exists {
 		t.Fatalf("expected nil durationMinDays to be omitted, got %v", firstPart)
 	}
+	if _, exists := firstPart["durationStartedAt"]; exists {
+		t.Fatalf("expected empty durationStartedAt to be omitted, got %v", firstPart)
+	}
 	secondPart := partsSlice[1].(map[string]any)
-	if secondPart["durationMinDays"] != 3.0 || secondPart["durationMaxDays"] != 5.5 || secondPart["missing"] != true {
+	if secondPart["durationMinDays"] != 3.0 || secondPart["durationMaxDays"] != 5.5 || secondPart["missing"] != true || secondPart["durationStartedAt"] != startedAt {
 		t.Fatalf("unexpected waiting part wire payload: %v", secondPart)
 	}
 
@@ -98,11 +103,12 @@ func TestAppItemPlanAndUpdateJSONRoundTrip(t *testing.T) {
 				LinkToken:     "sssssssssssssssssssssssssssssssssssssssssss",
 			},
 			{
-				ItemUUID:        "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
-				Required:        true,
-				Prerequisites:   []string{"11111111-2222-4333-8444-555555555555"},
-				DurationMinDays: &updateMin,
-				DurationMaxDays: &updateMax,
+				ItemUUID:          "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+				Required:          true,
+				Prerequisites:     []string{"11111111-2222-4333-8444-555555555555"},
+				DurationMinDays:   &updateMin,
+				DurationMaxDays:   &updateMax,
+				DurationStartedAt: &startedAt,
 			},
 		},
 	}

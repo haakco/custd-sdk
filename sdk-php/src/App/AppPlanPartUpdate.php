@@ -23,6 +23,7 @@ final readonly class AppPlanPartUpdate
         public ?string $linkToken = null,
         public ?float $durationMinDays = null,
         public ?float $durationMaxDays = null,
+        public ?string $durationStartedAt = null,
     ) {
     }
 
@@ -36,6 +37,7 @@ final readonly class AppPlanPartUpdate
             Fields::optionalString($payload, 'linkToken'),
             Fields::optionalNumber($payload, 'durationMinDays'),
             Fields::optionalNumber($payload, 'durationMaxDays'),
+            Fields::optionalString($payload, 'durationStartedAt'),
         );
     }
 
@@ -59,6 +61,9 @@ final readonly class AppPlanPartUpdate
         if ($this->durationMaxDays !== null) {
             $body['durationMaxDays'] = $this->durationMaxDays;
         }
+        if ($this->durationStartedAt !== null) {
+            $body['durationStartedAt'] = $this->durationStartedAt;
+        }
 
         return $body;
     }
@@ -74,6 +79,7 @@ final readonly class AppPlanPartUpdate
             'linkToken' => $this->linkToken === null ? null : '<redacted>',
             'durationMinDays' => $this->durationMinDays,
             'durationMaxDays' => $this->durationMaxDays,
+            'durationStartedAt' => $this->durationStartedAt,
         ];
     }
 }

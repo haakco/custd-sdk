@@ -26,6 +26,8 @@ class AppPlanPart(TypedDict):
     durationMinDays: NotRequired[float | None]
     # Maximum days the part takes once its prerequisites finish (for waiting parts).
     durationMaxDays: NotRequired[float | None]
+    # RFC 3339 UTC timestamp when a duration-only part (with no prerequisites) started waiting.
+    durationStartedAt: NotRequired[str | None]
 
 
 class AppItemPlan(TypedDict):
@@ -99,6 +101,7 @@ class AppPlanPartUpdate(TypedDict):
     linkToken: NotRequired[Annotated[str, SECRET]]
     durationMinDays: NotRequired[float | None]
     durationMaxDays: NotRequired[float | None]
+    durationStartedAt: NotRequired[str | None]
 
 
 class AppPlanUpdate(TypedDict):

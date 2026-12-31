@@ -37,6 +37,9 @@ pub struct AppPlanPart {
     /// Maximum days the part takes once its prerequisites finish (for waiting parts).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration_max_days: Option<f64>,
+    /// RFC 3339 UTC timestamp when a duration-only part (with no prerequisites) started waiting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_started_at: Option<String>,
 }
 
 /// The plan payload of a plan app item (mirrors `AppPlan` in `sdk-js/src/app-items.ts`).
@@ -150,6 +153,8 @@ pub struct AppPlanPartUpdate {
     pub duration_min_days: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration_max_days: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_started_at: Option<String>,
 }
 
 impl fmt::Debug for AppPlanPartUpdate {
@@ -165,6 +170,7 @@ impl fmt::Debug for AppPlanPartUpdate {
             )
             .field("duration_min_days", &self.duration_min_days)
             .field("duration_max_days", &self.duration_max_days)
+            .field("duration_started_at", &self.duration_started_at)
             .finish()
     }
 }

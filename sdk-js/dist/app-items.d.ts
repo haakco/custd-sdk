@@ -110,6 +110,8 @@ export type AppPlanPart = {
     durationMinDays?: number | null;
     /** Maximum days the part takes once its prerequisites finish (for waiting parts). */
     durationMaxDays?: number | null;
+    /** RFC 3339 UTC timestamp when a duration-only part (with no prerequisites) started waiting. */
+    durationStartedAt?: string | null;
 };
 export type AppPlan = {
     name?: string;

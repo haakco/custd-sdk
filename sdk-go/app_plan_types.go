@@ -17,6 +17,8 @@ type AppPlanPart struct {
 	DurationMinDays *float64 `json:"durationMinDays,omitempty"`
 	// DurationMaxDays is the maximum days the part takes once its prerequisites finish (for waiting parts).
 	DurationMaxDays *float64 `json:"durationMaxDays,omitempty"`
+	// DurationStartedAt is the RFC 3339 UTC timestamp when a duration-only part (with no prerequisites) started waiting.
+	DurationStartedAt string `json:"durationStartedAt,omitempty"`
 }
 
 // AppItemPlan is the plan payload of a plan app item (mirrors AppPlan in sdk-js/src/app-items.ts;
@@ -88,6 +90,8 @@ type AppPlanPartUpdate struct {
 	DurationMinDays *float64 `json:"durationMinDays,omitempty"`
 	// DurationMaxDays is the maximum days the part takes once its prerequisites finish (for waiting parts).
 	DurationMaxDays *float64 `json:"durationMaxDays,omitempty"`
+	// DurationStartedAt is the RFC 3339 UTC timestamp when a duration-only part (with no prerequisites) started waiting.
+	DurationStartedAt *string `json:"durationStartedAt,omitempty"`
 }
 
 // AppPlanUpdate updates an app item plan's deadline and parts with optimistic concurrency.

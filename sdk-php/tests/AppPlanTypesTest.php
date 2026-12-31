@@ -38,6 +38,7 @@ final class AppPlanTypesTest extends TestCase
                     prerequisites: ['11111111-2222-4333-8444-555555555555'],
                     durationMinDays: 3.0,
                     durationMaxDays: 5.5,
+                    durationStartedAt: '2026-12-01T00:00:00Z',
                 ),
             ],
             name: 'Launch',
@@ -50,13 +51,14 @@ final class AppPlanTypesTest extends TestCase
 
         // Explicit null duration bounds from JS wire payloads decode to null.
         $jsWire = '{"name":"Launch","revision":2,"deadline":"2026-12-11T00:00:00Z","parts":['
-            .'{"itemUuid":"11111111-2222-4333-8444-555555555555","required":false,"prerequisites":[],"missing":false,"durationMinDays":null,"durationMaxDays":null}'
+            .'{"itemUuid":"11111111-2222-4333-8444-555555555555","required":false,"prerequisites":[],"missing":false,"durationMinDays":null,"durationMaxDays":null,"durationStartedAt":null}'
             .']}';
         $fromJs = AppItemPlan::fromPayload(Fields::jsonObject(json_decode($jsWire, false, 512, JSON_THROW_ON_ERROR), 'plan'));
         $this->assertCount(1, $fromJs->parts);
         $this->assertFalse($fromJs->parts[0]->missing);
         $this->assertNull($fromJs->parts[0]->durationMinDays);
         $this->assertNull($fromJs->parts[0]->durationMaxDays);
+        $this->assertNull($fromJs->parts[0]->durationStartedAt);
 
         $update = new AppPlanUpdate(
             expectedRevision: 2,
@@ -74,6 +76,7 @@ final class AppPlanTypesTest extends TestCase
                     prerequisites: ['11111111-2222-4333-8444-555555555555'],
                     durationMinDays: 2.0,
                     durationMaxDays: 4.0,
+                    durationStartedAt: '2026-12-02T00:00:00Z',
                 ),
             ],
             deadline: '2026-12-11T00:00:00Z',
