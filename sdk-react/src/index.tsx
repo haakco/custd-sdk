@@ -218,7 +218,9 @@ export {
   type ContactVerificationMethod,
   type ContactVerificationStatus,
   CUSTD_CONTACT_BADGE_LABELS,
+  CUSTD_CONTACT_VERIFICATION_METHODS,
   CUSTD_CONTACT_VERIFICATION_STATUSES,
+  CUSTD_PHONE_NORMALIZATION_STATUSES,
   formatPhoneGuidance,
   formatPhonePlaceholder,
   getPhoneRegionMetadata,
@@ -226,6 +228,7 @@ export {
   normalizeEmailInput,
   normalizePhoneInput,
   normalizeRegionCode,
+  type PhoneNormalizationStatus,
   resolveContactVerificationStatus,
   stripInvisibleFormatChars,
 } from "./contact-points.js";

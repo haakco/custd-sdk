@@ -96,6 +96,22 @@ describe("ContactStatusBadges", () => {
     expect(screen.getByText("Pending verification").getAttribute("data-custd-badge")).toBe("pending");
   });
 
+  it("renders Verified badge for a provider_asserted ContactEmailPoint", () => {
+    const email: ContactEmailPoint = {
+      id: "cp_email_3",
+      email: "idp@example.com",
+      isPrimary: true,
+      verified: true,
+      verifiedAt: "2026-12-30T10:00:00Z",
+      verificationMethod: "provider_asserted",
+    };
+
+    render(<ContactStatusBadges contact={email} />);
+
+    expect(screen.getByText("Primary").getAttribute("data-custd-badge")).toBe("primary");
+    expect(screen.getByText("Verified").getAttribute("data-custd-badge")).toBe("verified");
+  });
+
   it("renders Unverified when unverified and allows direct prop overrides", () => {
     render(<ContactStatusBadges isPrimary={false} verified={false} data-testid="recovery-status" />);
 

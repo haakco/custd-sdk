@@ -144,10 +144,30 @@ export type CurrentAppProfileClientConfig = {
   fetch?: typeof globalThis.fetch;
 };
 
+export type CurrentAppProfileErrorDetails = {
+  code?: string;
+  detail?: string;
+  fields?: Record<string, string>;
+  retryAt?: string;
+};
+
 export class CurrentAppProfileError extends Error {
-  constructor(readonly status: number) {
-    super(`custd: current app profile request failed (HTTP ${status})`);
+  readonly code?: string;
+  readonly detail?: string;
+  readonly fields?: Record<string, string>;
+  readonly retryAt?: string;
+
+  constructor(
+    readonly status: number,
+    details?: CurrentAppProfileErrorDetails,
+  ) {
+    const suffix = details?.code ? ` [${details.code}]` : "";
+    super(`custd: current app profile request failed (HTTP ${status})${suffix}`);
     this.name = "CurrentAppProfileError";
+    if (details?.code !== undefined) this.code = details.code;
+    if (details?.detail !== undefined) this.detail = details.detail;
+    if (details?.fields !== undefined) this.fields = details.fields;
+    if (details?.retryAt !== undefined) this.retryAt = details.retryAt;
   }
 }
 
@@ -325,9 +345,56 @@ export class CurrentAppProfileClient extends CurrentAppProfileCalls {
       new URL(`${this.baseUrl}/api/v1${path}`),
       init,
     );
-    if (!response.ok) throw new CurrentAppProfileError(response.status);
+    if (!response.ok) {
+      throw new CurrentAppProfileError(response.status, await parseCurrentAppProfileErrorDetails(response));
+    }
     return response;
   }
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() !== "" ? value : undefined;
+}
+
+function parseProblemFields(value: unknown): Record<string, string> | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const fields: Record<string, string> = {};
+  let count = 0;
+  for (const [key, entryValue] of Object.entries(value)) {
+    if (typeof entryValue === "string") {
+      fields[key] = entryValue;
+      count += 1;
+    }
+  }
+  return count > 0 ? fields : undefined;
+}
+
+async function parseCurrentAppProfileErrorDetails(
+  response: Response,
+): Promise<CurrentAppProfileErrorDetails | undefined> {
+  const text = await response.text().catch(() => "");
+  if (text.trim() === "") return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
+  const record = parsed as Record<string, unknown>;
+  const code = nonEmptyString(record.code);
+  const detail = nonEmptyString(record.detail);
+  const fields = parseProblemFields(record.fields);
+  const retryAt = nonEmptyString(record.retryAt);
+  if (code === undefined && detail === undefined && fields === undefined && retryAt === undefined) {
+    return undefined;
+  }
+  return {
+    ...(code === undefined ? {} : { code }),
+    ...(detail === undefined ? {} : { detail }),
+    ...(fields === undefined ? {} : { fields }),
+    ...(retryAt === undefined ? {} : { retryAt }),
+  };
 }
 
 function requestWithAppGrant(

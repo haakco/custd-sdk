@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  type ContactVerificationMethod,
+  CUSTD_CONTACT_VERIFICATION_METHODS,
   formatPhoneGuidance,
   formatPhonePlaceholder,
   getPhoneRegionMetadata,
@@ -43,12 +45,16 @@ describe("contact-points helpers", () => {
     expect(getPhoneRegionMetadata("IS")).toBeNull();
   });
 
-  it("normalizes international, IDD, national, fullwidth, and dirty phone inputs into E.164", () => {
+  it("normalizes international, IDD, national, fullwidth, Unicode dash, and dirty phone inputs into E.164", () => {
     expect(normalizePhoneInput("+27 82 123 4567")).toEqual({
       cleaned: "+27 82 123 4567",
       e164: "+27821234567",
       region: null,
       isValidE164: true,
+      needsServerParsing: false,
+      canSubmit: true,
+      submitValue: "+27821234567",
+      status: "e164",
     });
 
     expect(normalizePhoneInput("+27 (0) 82 123 4567")).toEqual({
@@ -56,13 +62,35 @@ describe("contact-points helpers", () => {
       e164: "+27821234567",
       region: null,
       isValidE164: true,
+      needsServerParsing: false,
+      canSubmit: true,
+      submitValue: "+27821234567",
+      status: "e164",
     });
+
+    // Unicode hyphen/dash variants (U+2010..U+2015, U+2212) normalize to ASCII '-' before validation.
+    for (const dash of ["\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015", "\u2212"]) {
+      expect(normalizePhoneInput(`+27 ${dash} 82 123 4567`)).toEqual({
+        cleaned: "+27 - 82 123 4567",
+        e164: "+27821234567",
+        region: null,
+        isValidE164: true,
+        needsServerParsing: false,
+        canSubmit: true,
+        submitValue: "+27821234567",
+        status: "e164",
+      });
+    }
 
     expect(normalizePhoneInput("082 123 4567", "ZA")).toEqual({
       cleaned: "082 123 4567",
       e164: "+27821234567",
       region: "ZA",
       isValidE164: true,
+      needsServerParsing: false,
+      canSubmit: true,
+      submitValue: "+27821234567",
+      status: "e164",
     });
 
     expect(normalizePhoneInput("(415) 555-0100", "US")).toEqual({
@@ -70,6 +98,10 @@ describe("contact-points helpers", () => {
       e164: "+14155550100",
       region: "US",
       isValidE164: true,
+      needsServerParsing: false,
+      canSubmit: true,
+      submitValue: "+14155550100",
+      status: "e164",
     });
 
     expect(normalizePhoneInput("1-415-555-0100", "US")).toEqual({
@@ -77,14 +109,44 @@ describe("contact-points helpers", () => {
       e164: "+14155550100",
       region: "US",
       isValidE164: true,
+      needsServerParsing: false,
+      canSubmit: true,
+      submitValue: "+14155550100",
+      status: "e164",
     });
 
-    // Italian fixed-line numbers retain their leading trunk zero in E.164.
+    // Italian fixed-line numbers retain their leading trunk zero in E.164 (both national and +39 (0)... / 0039 (0)...).
     expect(normalizePhoneInput("06 1234 5678", "IT")).toEqual({
       cleaned: "06 1234 5678",
       e164: "+390612345678",
       region: "IT",
       isValidE164: true,
+      needsServerParsing: false,
+      canSubmit: true,
+      submitValue: "+390612345678",
+      status: "e164",
+    });
+
+    expect(normalizePhoneInput("+39 (0)6 1234 5678")).toEqual({
+      cleaned: "+39 (0)6 1234 5678",
+      e164: "+390612345678",
+      region: null,
+      isValidE164: true,
+      needsServerParsing: false,
+      canSubmit: true,
+      submitValue: "+390612345678",
+      status: "e164",
+    });
+
+    expect(normalizePhoneInput("0039 (0)6 1234 5678")).toEqual({
+      cleaned: "0039 (0)6 1234 5678",
+      e164: "+390612345678",
+      region: null,
+      isValidE164: true,
+      needsServerParsing: false,
+      canSubmit: true,
+      submitValue: "+390612345678",
+      status: "e164",
     });
 
     expect(normalizePhoneInput("0044 7700 900123", "ZA")).toEqual({
@@ -92,6 +154,10 @@ describe("contact-points helpers", () => {
       e164: "+447700900123",
       region: "ZA",
       isValidE164: true,
+      needsServerParsing: false,
+      canSubmit: true,
+      submitValue: "+447700900123",
+      status: "e164",
     });
 
     expect(normalizePhoneInput("\u200B ＋２７ ８２ １２３ ４５６７ \u200F", "za")).toEqual({
@@ -99,15 +165,78 @@ describe("contact-points helpers", () => {
       e164: "+27821234567",
       region: "ZA",
       isValidE164: true,
+      needsServerParsing: false,
+      canSubmit: true,
+      submitValue: "+27821234567",
+      status: "e164",
     });
   });
 
-  it("keeps cleaned text and returns null E.164 for incomplete, unmapped, or non-numeric inputs", () => {
+  it("defers national numbers in unmapped valid ISO regions to server-side parsing without blocking", () => {
+    for (const [raw, region] of [
+      ["077 123 4567", "ZW"],
+      ["097 123 4567", "ZM"],
+      ["691 234 5678", "GR"],
+      ["082 123 4567", "IS"],
+    ] as const) {
+      expect(normalizePhoneInput(raw, region)).toEqual({
+        cleaned: raw,
+        e164: null,
+        region,
+        isValidE164: false,
+        needsServerParsing: true,
+        canSubmit: true,
+        submitValue: raw,
+        status: "needs_server_parsing",
+      });
+    }
+
+    // Explicit international numbers still normalize to E.164 even with an unmapped defaultRegion.
+    expect(normalizePhoneInput("+263 77 123 4567", "ZW")).toEqual({
+      cleaned: "+263 77 123 4567",
+      e164: "+263771234567",
+      region: "ZW",
+      isValidE164: true,
+      needsServerParsing: false,
+      canSubmit: true,
+      submitValue: "+263771234567",
+      status: "e164",
+    });
+
+    // Non-phone text or empty/too-short input is still rejected even in an unmapped region.
+    expect(normalizePhoneInput("call 077 123 4567", "ZW")).toEqual({
+      cleaned: "call 077 123 4567",
+      e164: null,
+      region: "ZW",
+      isValidE164: false,
+      needsServerParsing: false,
+      canSubmit: false,
+      submitValue: null,
+      status: "invalid",
+    });
+
+    expect(normalizePhoneInput("---", "ZW")).toEqual({
+      cleaned: "---",
+      e164: null,
+      region: "ZW",
+      isValidE164: false,
+      needsServerParsing: false,
+      canSubmit: false,
+      submitValue: null,
+      status: "invalid",
+    });
+  });
+
+  it("keeps cleaned text and marks incomplete, regionless, or non-numeric inputs as invalid", () => {
     expect(normalizePhoneInput("082 123 4567")).toEqual({
       cleaned: "082 123 4567",
       e164: null,
       region: null,
       isValidE164: false,
+      needsServerParsing: false,
+      canSubmit: false,
+      submitValue: null,
+      status: "invalid",
     });
 
     expect(normalizePhoneInput("123", "ZA")).toEqual({
@@ -115,6 +244,10 @@ describe("contact-points helpers", () => {
       e164: null,
       region: "ZA",
       isValidE164: false,
+      needsServerParsing: false,
+      canSubmit: false,
+      submitValue: null,
+      status: "invalid",
     });
 
     expect(normalizePhoneInput("call +27821234567", "ZA")).toEqual({
@@ -122,14 +255,16 @@ describe("contact-points helpers", () => {
       e164: null,
       region: "ZA",
       isValidE164: false,
+      needsServerParsing: false,
+      canSubmit: false,
+      submitValue: null,
+      status: "invalid",
     });
+  });
 
-    expect(normalizePhoneInput("082 123 4567", "IS")).toEqual({
-      cleaned: "082 123 4567",
-      e164: null,
-      region: "IS",
-      isValidE164: false,
-    });
+  it("includes provider_asserted in ContactVerificationMethod", () => {
+    const method: ContactVerificationMethod = "provider_asserted";
+    expect(CUSTD_CONTACT_VERIFICATION_METHODS).toContain(method);
   });
 
   it("resolves verification status with explicit status taking precedence", () => {

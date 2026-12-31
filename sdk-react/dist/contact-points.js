@@ -1,5 +1,16 @@
 /** Verification status values for contact points (email addresses and phone numbers). */
 export const CUSTD_CONTACT_VERIFICATION_STATUSES = ["verified", "unverified", "pending"];
+export const CUSTD_CONTACT_VERIFICATION_METHODS = [
+    "email_link",
+    "email_code",
+    "sms_code",
+    "voice_code",
+    "whatsapp_code",
+    "provider_asserted",
+    "oidc",
+    "admin",
+];
+export const CUSTD_PHONE_NORMALIZATION_STATUSES = ["e164", "needs_server_parsing", "invalid"];
 export const CUSTD_CONTACT_BADGE_LABELS = {
     verified: "Verified",
     unverified: "Unverified",
@@ -9,9 +20,12 @@ export const CUSTD_CONTACT_BADGE_LABELS = {
 const ISO_REGION_PATTERN = /^[A-Z]{2}$/;
 const INVISIBLE_FORMAT_CHARS_PATTERN = /\p{Cf}+/gu;
 const FULLWIDTH_DIGIT_OR_PLUS_PATTERN = /[＋０-９]/g;
+const UNICODE_DASH_PATTERN = /[\u2010-\u2015\u2212\uFF0D]/g;
 const ALLOWED_PHONE_CHARS_PATTERN = /^\+?[\d\s().\-/]+$/;
 const E164_PATTERN = /^\+[1-9]\d{6,14}$/;
 const OPTIONAL_TRUNK_ZERO_PATTERN = /^(\+[1-9]\d{0,2})[\s.\-/]*\(0\)[\s.\-/]*/;
+const PRESERVE_TRUNK_ZERO_CALLING_CODES = new Set(["+39"]);
+const MIN_SERVER_PARSE_DIGITS = 4;
 const PHONE_REGION_METADATA = {
     AE: {
         region: "AE",
@@ -320,11 +334,53 @@ export function formatPhonePlaceholder(defaultRegion) {
 function normalizeFullwidthPhoneChars(value) {
     return value.replace(FULLWIDTH_DIGIT_OR_PLUS_PATTERN, (char) => char === "＋" ? "+" : String.fromCharCode(char.charCodeAt(0) - 0xfee0));
 }
+function normalizeUnicodeDashes(value) {
+    return value.replace(UNICODE_DASH_PATTERN, "-");
+}
+function stripOptionalInternationalTrunkZero(intl) {
+    return intl.replace(OPTIONAL_TRUNK_ZERO_PATTERN, (_match, callingCode) => PRESERVE_TRUNK_ZERO_CALLING_CODES.has(callingCode) ? `${callingCode}0` : callingCode);
+}
 function digitsOnly(value) {
     return value.replace(/\D+/g, "");
 }
 function toValidE164(candidate) {
     return E164_PATTERN.test(candidate) ? candidate : null;
+}
+function buildNormalizedPhoneResult(cleaned, region, e164, needsServerParsing = false) {
+    if (e164 !== null) {
+        return {
+            cleaned,
+            e164,
+            region,
+            isValidE164: true,
+            needsServerParsing: false,
+            canSubmit: true,
+            submitValue: e164,
+            status: "e164",
+        };
+    }
+    if (needsServerParsing) {
+        return {
+            cleaned,
+            e164: null,
+            region,
+            isValidE164: false,
+            needsServerParsing: true,
+            canSubmit: true,
+            submitValue: cleaned,
+            status: "needs_server_parsing",
+        };
+    }
+    return {
+        cleaned,
+        e164: null,
+        region,
+        isValidE164: false,
+        needsServerParsing: false,
+        canSubmit: false,
+        submitValue: null,
+        status: "invalid",
+    };
 }
 function normalizeNationalDigits(digits, metadata) {
     if (metadata.callingCode === "1") {
@@ -348,33 +404,39 @@ function normalizeNationalDigits(digits, metadata) {
     return toValidE164(`+${metadata.callingCode}${digits}`);
 }
 /**
- * Cleans a raw phone input (removing Unicode `Cf` format chars and surrounding whitespace) and attempts
- * deterministic E.164 normalization using either an explicit international prefix (`+` or `00`) or
- * `defaultRegion` (ISO 3166-1 alpha-2).
+ * Cleans a raw phone input (removing Unicode `Cf` format chars, normalizing fullwidth digits/plus and
+ * Unicode dash variants, and trimming surrounding whitespace) and attempts deterministic E.164
+ * normalization using either an explicit international prefix (`+` or `00`) or `defaultRegion`
+ * (ISO 3166-1 alpha-2). When `defaultRegion` is a valid ISO code outside the built-in metadata table,
+ * national inputs keep `cleaned` intact with `needsServerParsing: true` and `canSubmit: true` so
+ * callers defer authoritative parsing to the server instead of falsely blocking submission.
  */
 export function normalizePhoneInput(value, defaultRegion) {
     const region = normalizeRegionCode(defaultRegion);
-    const cleaned = normalizeFullwidthPhoneChars(stripInvisibleFormatChars(value)).trim();
+    const cleaned = normalizeUnicodeDashes(normalizeFullwidthPhoneChars(stripInvisibleFormatChars(value))).trim();
     if (cleaned === "" || !ALLOWED_PHONE_CHARS_PATTERN.test(cleaned)) {
-        return { cleaned, e164: null, region, isValidE164: false };
+        return buildNormalizedPhoneResult(cleaned, region, null);
     }
     if (cleaned.startsWith("+")) {
-        const withoutTrunkZero = cleaned.replace(OPTIONAL_TRUNK_ZERO_PATTERN, "$1");
+        const withoutTrunkZero = stripOptionalInternationalTrunkZero(cleaned);
         const e164 = toValidE164(`+${digitsOnly(withoutTrunkZero)}`);
-        return { cleaned, e164, region, isValidE164: e164 !== null };
+        return buildNormalizedPhoneResult(cleaned, region, e164);
     }
     const digits = digitsOnly(cleaned);
     if (digits.startsWith("00") && digits.length >= 9) {
-        const intl = `+${cleaned.replace(/^00/, "")}`.replace(OPTIONAL_TRUNK_ZERO_PATTERN, "$1");
+        const intl = stripOptionalInternationalTrunkZero(`+${cleaned.replace(/^00[\s.\-/]*/, "")}`);
         const e164 = toValidE164(`+${digitsOnly(intl)}`);
-        return { cleaned, e164, region, isValidE164: e164 !== null };
+        return buildNormalizedPhoneResult(cleaned, region, e164);
     }
-    const metadata = region ? PHONE_REGION_METADATA[region] : undefined;
+    if (!region) {
+        return buildNormalizedPhoneResult(cleaned, null, null);
+    }
+    const metadata = PHONE_REGION_METADATA[region];
     if (!metadata) {
-        return { cleaned, e164: null, region, isValidE164: false };
+        return buildNormalizedPhoneResult(cleaned, region, null, digits.length >= MIN_SERVER_PARSE_DIGITS);
     }
     const e164 = normalizeNationalDigits(digits, metadata);
-    return { cleaned, e164, region, isValidE164: e164 !== null };
+    return buildNormalizedPhoneResult(cleaned, region, e164);
 }
 /** Derives the canonical verification badge state from explicit status or boolean flags. */
 export function resolveContactVerificationStatus(input) {
