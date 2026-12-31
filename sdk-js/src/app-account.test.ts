@@ -263,4 +263,158 @@ describe("current application profile", () => {
       ["DELETE", "/api/v1/app/profile/contacts/phones/phone-1"],
     ]);
   });
+
+  it("decodes RFC 9457 error details for contact verification, rate limits, write pause, and field errors without echoing submitted codes", async () => {
+    const config = { apiBaseUrl: "https://api.custd.test", accessToken: () => "app-token" };
+    const problemResponse = (status: number, body: Record<string, unknown>) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/problem+json" },
+      });
+
+    const expiredClient = new CurrentAppProfileClient({
+      ...config,
+      fetch: async () =>
+        problemResponse(410, {
+          type: "https://custd.dev/problems/gone",
+          title: "Gone",
+          status: 410,
+          code: "contact_verification_expired",
+          detail: "Verification code has expired.",
+        }),
+    });
+    const expiredErr = await expiredClient.confirmEmailVerification("email-1", { code: "998877" }).catch((e) => e);
+    expect(expiredErr).toBeInstanceOf(CurrentAppProfileError);
+    expect(expiredErr).toMatchObject({
+      status: 410,
+      code: "contact_verification_expired",
+      detail: "Verification code has expired.",
+    });
+    expect(expiredErr.fields).toBeUndefined();
+    expect(expiredErr.retryAt).toBeUndefined();
+    expect(String(expiredErr.message)).not.toContain("998877");
+
+    const attemptsExceededClient = new CurrentAppProfileClient({
+      ...config,
+      fetch: async () =>
+        problemResponse(410, {
+          type: "https://custd.dev/problems/gone",
+          title: "Gone",
+          status: 410,
+          code: "contact_verification_attempts_exceeded",
+          detail: "Verification code expired after too many failed attempts.",
+        }),
+    });
+    const attemptsErr = await attemptsExceededClient
+      .confirmPhoneVerification("phone-1", { code: "112233" })
+      .catch((e) => e);
+    expect(attemptsErr).toBeInstanceOf(CurrentAppProfileError);
+    expect(attemptsErr).toMatchObject({
+      status: 410,
+      code: "contact_verification_attempts_exceeded",
+      detail: "Verification code expired after too many failed attempts.",
+    });
+    expect(String(attemptsErr.message)).not.toContain("112233");
+
+    const rateLimitedClient = new CurrentAppProfileClient({
+      ...config,
+      fetch: async () =>
+        problemResponse(429, {
+          type: "https://custd.dev/problems/rate-limited",
+          title: "Too Many Requests",
+          status: 429,
+          code: "contact_verification_rate_limited",
+          detail: "Please wait before requesting another verification code.",
+          retryAt: "2026-12-31T16:25:00Z",
+        }),
+    });
+    const rateErr = await rateLimitedClient.startPhoneVerification("phone-1").catch((e) => e);
+    expect(rateErr).toBeInstanceOf(CurrentAppProfileError);
+    expect(rateErr).toMatchObject({
+      status: 429,
+      code: "contact_verification_rate_limited",
+      detail: "Please wait before requesting another verification code.",
+      retryAt: "2026-12-31T16:25:00Z",
+    });
+
+    const writePauseClient = new CurrentAppProfileClient({
+      ...config,
+      fetch: async () =>
+        problemResponse(503, {
+          type: "unavailable",
+          title: "Service Unavailable",
+          status: 503,
+          code: "identity_write_pause",
+          detail: "Identity writes are temporarily paused; try again shortly",
+        }),
+    });
+    const pauseErr = await writePauseClient.addEmail({ email: "ada@example.com" }).catch((e) => e);
+    expect(pauseErr).toBeInstanceOf(CurrentAppProfileError);
+    expect(pauseErr).toMatchObject({
+      status: 503,
+      code: "identity_write_pause",
+      detail: "Identity writes are temporarily paused; try again shortly",
+    });
+
+    const unavailableClient = new CurrentAppProfileClient({
+      ...config,
+      fetch: async () =>
+        problemResponse(503, {
+          type: "unavailable",
+          title: "Service Unavailable",
+          status: 503,
+          code: "contact_verification_unavailable",
+          detail: "Verification delivery is temporarily unavailable.",
+        }),
+    });
+    const unavailableErr = await unavailableClient.startEmailVerification("email-1").catch((e) => e);
+    expect(unavailableErr).toBeInstanceOf(CurrentAppProfileError);
+    expect(unavailableErr).toMatchObject({
+      status: 503,
+      code: "contact_verification_unavailable",
+      detail: "Verification delivery is temporarily unavailable.",
+    });
+
+    const fieldErrorClient = new CurrentAppProfileClient({
+      ...config,
+      fetch: async () =>
+        problemResponse(400, {
+          type: "https://custd.dev/problems/invalid",
+          title: "Bad Request",
+          status: 400,
+          code: "invalid_request",
+          detail: "One or more contact fields are invalid.",
+          fields: {
+            phone: "must be a valid phone number",
+            region: "must be an ISO 3166-1 alpha-2 code",
+            ignoredNonString: 42,
+          },
+        }),
+    });
+    const fieldErr = await fieldErrorClient.addPhone({ phone: "abc", region: "ZZZ" }).catch((e) => e);
+    expect(fieldErr).toBeInstanceOf(CurrentAppProfileError);
+    expect(fieldErr).toMatchObject({
+      status: 400,
+      code: "invalid_request",
+      detail: "One or more contact fields are invalid.",
+      fields: {
+        phone: "must be a valid phone number",
+        region: "must be an ISO 3166-1 alpha-2 code",
+      },
+    });
+
+    for (const badBody of ["<html>502 Bad Gateway</html>", "", "null", "[]", '"secret"']) {
+      const nonJsonClient = new CurrentAppProfileClient({
+        ...config,
+        fetch: async () => new Response(badBody, { status: 502 }),
+      });
+      const nonJsonErr = await nonJsonClient.listContacts().catch((e) => e);
+      expect(nonJsonErr).toBeInstanceOf(CurrentAppProfileError);
+      expect(nonJsonErr).toEqual(new CurrentAppProfileError(502));
+      expect(nonJsonErr.code).toBeUndefined();
+      expect(nonJsonErr.detail).toBeUndefined();
+      expect(nonJsonErr.fields).toBeUndefined();
+      expect(nonJsonErr.retryAt).toBeUndefined();
+    }
+  });
 });

@@ -120,6 +120,10 @@ describe("PhoneInput", () => {
       e164: "+27821234567",
       region: "ZA",
       isValidE164: true,
+      needsServerParsing: false,
+      canSubmit: true,
+      submitValue: "+27821234567",
+      status: "e164",
     });
 
     fireEvent.blur(input);
@@ -129,7 +133,46 @@ describe("PhoneInput", () => {
       e164: "+27821234567",
       region: "ZA",
       isValidE164: true,
+      needsServerParsing: false,
+      canSubmit: true,
+      submitValue: "+27821234567",
+      status: "e164",
     });
+  });
+
+  it("keeps raw national input intact for unmapped valid ISO regions so server parsing is not blocked", () => {
+    const onChange = vi.fn();
+    let submittedPhone: FormDataEntryValue | null = null;
+    render(
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          submittedPhone = new FormData(event.currentTarget).get("phone");
+        }}
+      >
+        <PhoneInput name="phone" defaultRegion="ZW" label="Phone" defaultValue="077 123 4567" onChange={onChange} />
+        <button type="submit">Save</button>
+      </form>,
+    );
+
+    const input = screen.getByLabelText("Phone") as HTMLInputElement;
+    expect(input.getAttribute("data-custd-region")).toBe("ZW");
+    fireEvent.change(input, { target: { value: "077 – 123 4567" } });
+    expect(onChange).toHaveBeenLastCalledWith("077 – 123 4567", {
+      cleaned: "077 - 123 4567",
+      e164: null,
+      region: "ZW",
+      isValidE164: false,
+      needsServerParsing: true,
+      canSubmit: true,
+      submitValue: "077 - 123 4567",
+      status: "needs_server_parsing",
+    });
+
+    const form = input.closest("form");
+    if (!form) throw new Error("expected enclosing form");
+    fireEvent.submit(form);
+    expect(submittedPhone).toBe("077 - 123 4567");
   });
 
   it("preserves cleaned incomplete numbers without erasing and respects normalizeOnBlur=false", () => {

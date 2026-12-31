@@ -43,9 +43,19 @@ export type CurrentAppProfileClientConfig = {
     accessToken: () => string | Promise<string>;
     fetch?: typeof globalThis.fetch;
 };
+export type CurrentAppProfileErrorDetails = {
+    code?: string;
+    detail?: string;
+    fields?: Record<string, string>;
+    retryAt?: string;
+};
 export declare class CurrentAppProfileError extends Error {
     readonly status: number;
-    constructor(status: number);
+    readonly code?: string;
+    readonly detail?: string;
+    readonly fields?: Record<string, string>;
+    readonly retryAt?: string;
+    constructor(status: number, details?: CurrentAppProfileErrorDetails);
 }
 export declare const CONTACT_POINT_KINDS: readonly ["email", "phone"];
 export type ContactPointKind = (typeof CONTACT_POINT_KINDS)[number];

@@ -60,7 +60,7 @@ export { ArrivalHistogram, } from "./arrival-histogram.js";
 export { CustdBillingPlanScreen, createBillingPlanFetcher, } from "./billing-plan.js";
 export { ContactStatusBadges, PrimaryBadge, VerifiedBadge, } from "./contact-badges.js";
 export { EmailInput, PhoneInput, } from "./contact-inputs.js";
-export { CUSTD_CONTACT_BADGE_LABELS, CUSTD_CONTACT_VERIFICATION_STATUSES, formatPhoneGuidance, formatPhonePlaceholder, getPhoneRegionMetadata, normalizeEmailInput, normalizePhoneInput, normalizeRegionCode, resolveContactVerificationStatus, stripInvisibleFormatChars, } from "./contact-points.js";
+export { CUSTD_CONTACT_BADGE_LABELS, CUSTD_CONTACT_VERIFICATION_METHODS, CUSTD_CONTACT_VERIFICATION_STATUSES, CUSTD_PHONE_NORMALIZATION_STATUSES, formatPhoneGuidance, formatPhonePlaceholder, getPhoneRegionMetadata, normalizeEmailInput, normalizePhoneInput, normalizeRegionCode, resolveContactVerificationStatus, stripInvisibleFormatChars, } from "./contact-points.js";
 export { ConvergenceStory } from "./convergence-story.js";
 export { CustdCsvImporter, createCsvImportHandlers, } from "./csv-importer.js";
 export { CUSTD_CURRENT_APP_PROFILE_QUERY_KEY, useCurrentAppProfile, } from "./current-app-profile.js";

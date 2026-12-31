@@ -79,10 +79,19 @@ export class AppAccountEntryError extends Error {
     }
 }
 export class CurrentAppProfileError extends Error {
-    constructor(status) {
-        super(`custd: current app profile request failed (HTTP ${status})`);
+    constructor(status, details) {
+        const suffix = details?.code ? ` [${details.code}]` : "";
+        super(`custd: current app profile request failed (HTTP ${status})${suffix}`);
         this.status = status;
         this.name = "CurrentAppProfileError";
+        if (details?.code !== undefined)
+            this.code = details.code;
+        if (details?.detail !== undefined)
+            this.detail = details.detail;
+        if (details?.fields !== undefined)
+            this.fields = details.fields;
+        if (details?.retryAt !== undefined)
+            this.retryAt = details.retryAt;
     }
 }
 export const CONTACT_POINT_KINDS = ["email", "phone"];
@@ -180,10 +189,55 @@ export class CurrentAppProfileClient extends CurrentAppProfileCalls {
     }
     async send(path, init) {
         const response = await requestWithAppGrant(this.fetch, await this.config.accessToken(), new URL(`${this.baseUrl}/api/v1${path}`), init);
-        if (!response.ok)
-            throw new CurrentAppProfileError(response.status);
+        if (!response.ok) {
+            throw new CurrentAppProfileError(response.status, await parseCurrentAppProfileErrorDetails(response));
+        }
         return response;
     }
+}
+function nonEmptyString(value) {
+    return typeof value === "string" && value.trim() !== "" ? value : undefined;
+}
+function parseProblemFields(value) {
+    if (typeof value !== "object" || value === null || Array.isArray(value))
+        return undefined;
+    const fields = {};
+    let count = 0;
+    for (const [key, entryValue] of Object.entries(value)) {
+        if (typeof entryValue === "string") {
+            fields[key] = entryValue;
+            count += 1;
+        }
+    }
+    return count > 0 ? fields : undefined;
+}
+async function parseCurrentAppProfileErrorDetails(response) {
+    const text = await response.text().catch(() => "");
+    if (text.trim() === "")
+        return undefined;
+    let parsed;
+    try {
+        parsed = JSON.parse(text);
+    }
+    catch {
+        return undefined;
+    }
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+        return undefined;
+    const record = parsed;
+    const code = nonEmptyString(record.code);
+    const detail = nonEmptyString(record.detail);
+    const fields = parseProblemFields(record.fields);
+    const retryAt = nonEmptyString(record.retryAt);
+    if (code === undefined && detail === undefined && fields === undefined && retryAt === undefined) {
+        return undefined;
+    }
+    return {
+        ...(code === undefined ? {} : { code }),
+        ...(detail === undefined ? {} : { detail }),
+        ...(fields === undefined ? {} : { fields }),
+        ...(retryAt === undefined ? {} : { retryAt }),
+    };
 }
 function requestWithAppGrant(fetcher, token, url, init) {
     if (!token || /\s/.test(token))
