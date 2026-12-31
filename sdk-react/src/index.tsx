@@ -195,6 +195,40 @@ export {
   type CustdBillingUsageMetric,
   createBillingPlanFetcher,
 } from "./billing-plan.js";
+export {
+  type ContactStatusBadgeSubject,
+  ContactStatusBadges,
+  type ContactStatusBadgesProps,
+  PrimaryBadge,
+  type PrimaryBadgeProps,
+  VerifiedBadge,
+  type VerifiedBadgeProps,
+} from "./contact-badges.js";
+export {
+  EmailInput,
+  type EmailInputProps,
+  PhoneInput,
+  type PhoneInputProps,
+} from "./contact-inputs.js";
+export {
+  type ContactEmailPoint,
+  type ContactPhoneNumberType,
+  type ContactPhonePoint,
+  type ContactPhoneRegionMetadata,
+  type ContactVerificationMethod,
+  type ContactVerificationStatus,
+  CUSTD_CONTACT_BADGE_LABELS,
+  CUSTD_CONTACT_VERIFICATION_STATUSES,
+  formatPhoneGuidance,
+  formatPhonePlaceholder,
+  getPhoneRegionMetadata,
+  type NormalizedPhoneInput,
+  normalizeEmailInput,
+  normalizePhoneInput,
+  normalizeRegionCode,
+  resolveContactVerificationStatus,
+  stripInvisibleFormatChars,
+} from "./contact-points.js";
 export { ConvergenceStory, type ConvergenceStoryLabels, type ConvergenceStoryProps } from "./convergence-story.js";
 export {
   type CustdCsvCommitResult,
