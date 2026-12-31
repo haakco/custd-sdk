@@ -393,3 +393,10 @@ export {
   UptimeResponseChart,
   type UptimeResponseChartProps,
 } from "./uptime-charts.js";
+export {
+  type ConfirmContactVerificationVariables,
+  CUSTD_CONTACT_POINTS_QUERY_KEY,
+  type UseContactPointsOptions,
+  type UseContactPointsResult,
+  useContactPoints,
+} from "./use-contact-points.js";

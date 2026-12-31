@@ -2,6 +2,15 @@ import { type ApiRequester, type RequestOptions } from "./request.js";
 import type { AppDiscoveryDocument, ApplicationProfileAddress, CurrentAppProfileUpdate } from "./shared-types.js";
 /** Act on auth directory action. */
 export type AuthProjectDirectoryAction = "enable" | "pause" | "resume" | "release";
+/** Add contact email request. */
+export type AddContactEmailRequest = {
+    email: string;
+};
+/** Add contact phone request. */
+export type AddContactPhoneRequest = {
+    phone: string;
+    region?: string;
+};
 /** App audit event. */
 export type AppAuditEvent = {
     /** The app's id for this event. Same content: duplicate; other content: 409. */
@@ -283,6 +292,16 @@ export type ApplicationMembershipRevocation = {
 export type ApplicationMembershipRevokeRequest = {
     organisationId: string;
 };
+/** Application principal contacts. */
+export type ApplicationPrincipalContacts = {
+    projectId: string;
+    environmentId: string;
+    directoryId: string;
+    principalId: string;
+    emails: ContactEmailPoint[];
+    phones: ContactPhonePoint[];
+    defaultPhoneRegion?: string;
+};
 /** Application principal erasure. */
 export type ApplicationPrincipalErasure = {
     projectId: string;
@@ -315,6 +334,8 @@ export type ApplicationPrincipalExport = {
     identities: ApplicationPrincipalIdentityExport[];
     memberships: ApplicationPrincipalMembershipView[];
     profileValues: ApplicationPrincipalProfileValueView[];
+    emails?: ContactEmailPoint[];
+    phones?: ContactPhonePoint[];
     profileAddress?: ApplicationProfileAddress;
 };
 /** Application principal identity export. */
@@ -823,6 +844,7 @@ export type AuthProjectSummary = {
     purpose: AuthProjectSummaryPurpose;
     identityMode: AuthProjectIdentityMode;
     audienceEntitlementMode: AuthProjectAudienceEntitlementMode;
+    defaultPhoneRegion?: string | null;
 };
 /** Auth project summary purpose. */
 export type AuthProjectSummaryPurpose = "development" | "production";
@@ -954,6 +976,32 @@ export type AuthProjectCompanyBinding = {
     projectId: string;
     companyUuid: string;
 };
+/** Contact email point. */
+export type ContactEmailPoint = {
+    email: string;
+    id: string;
+    isPrimary: boolean;
+    verified: boolean;
+    createdAt: string;
+    updatedAt: string;
+    verificationMethod?: string;
+    verifiedAt?: string;
+};
+/** Contact phone point. */
+export type ContactPhonePoint = {
+    id: string;
+    isPrimary: boolean;
+    verified: boolean;
+    createdAt: string;
+    updatedAt: string;
+    e164: string;
+    epp?: string;
+    international?: string;
+    national?: string;
+    numberType?: string;
+    verificationMethod?: string;
+    verifiedAt?: string;
+};
 /** Create client release request. */
 export type CreateClientReleaseRequest = {
     version: string;
@@ -1019,6 +1067,11 @@ export type AuthProjectDesiredState = {
      * clears it.
      */
     brandSupportUrl?: string | null;
+    /**
+     * Optional uppercase ISO 3166-1 alpha-2 country code (e.g. ZA, GB, US) used as the default region for
+     * parsing local phone numbers. Omitted or null keeps the stored region; "" clears it.
+     */
+    defaultPhoneRegion?: string | null;
     displayName?: string;
     /** Who owns displayName: application, or hosting. Empty leaves it unsaid, which records application. */
     displayNameSource?: AuthProjectDesiredStateDisplayNameSource;
@@ -1578,12 +1631,15 @@ export type PrincipalImportResponse = {
 /** Principal import row. */
 export type PrincipalImportRow = {
     email: string;
+    emails?: string[];
     firstName?: string;
     lastName?: string;
     organisationId?: string;
     organisationSlug?: string;
     /** Secret: never log it. */
     passwordHash?: string;
+    phone?: string;
+    phones?: string[];
     role?: string;
     roles?: string[];
 };
@@ -2681,6 +2737,20 @@ export declare class AuthProjectCalls {
     redeliverInvitation(projectId: string, environmentId: string, body: AuthProjectInvitationRedeliveryRequest, options?: RequestOptions): Promise<AuthProjectInvitationIssued>;
     /** Withdraw a live invitation before it is used. */
     revokeInvitation(projectId: string, environmentId: string, body: AuthProjectInvitationRevocationRequest, options?: RequestOptions): Promise<AuthProjectInvitation>;
+    /** List one application principal's email and phone contact points. */
+    listPrincipalContacts(target: ApplicationPrincipalTarget, options?: RequestOptions): Promise<ApplicationPrincipalContacts>;
+    /** Add an email contact point to an application principal. */
+    addPrincipalEmail(target: ApplicationPrincipalTarget, body: AddContactEmailRequest, options?: RequestOptions): Promise<ContactEmailPoint>;
+    /** Remove an email contact point from an application principal. */
+    removePrincipalEmail(target: ApplicationPrincipalTarget, linkId: string, options?: RequestOptions): Promise<ApplicationPrincipalContacts>;
+    /** Promote one linked email contact point to primary. */
+    promotePrincipalEmail(target: ApplicationPrincipalTarget, linkId: string, options?: RequestOptions): Promise<ContactEmailPoint>;
+    /** Add a phone contact point to an application principal. */
+    addPrincipalPhone(target: ApplicationPrincipalTarget, body: AddContactPhoneRequest, options?: RequestOptions): Promise<ContactPhonePoint>;
+    /** Remove a phone contact point from an application principal. */
+    removePrincipalPhone(target: ApplicationPrincipalTarget, linkId: string, options?: RequestOptions): Promise<ApplicationPrincipalContacts>;
+    /** Promote one linked phone contact point to primary. */
+    promotePrincipalPhone(target: ApplicationPrincipalTarget, linkId: string, options?: RequestOptions): Promise<ContactPhonePoint>;
     /** Erase one application principal and everything it owns. */
     erasePrincipal(target: ApplicationPrincipalTarget, body: ApplicationPrincipalErasureRequest, options?: RequestOptions): Promise<ApplicationPrincipalErasure>;
     /** Export one application principal's complete record. */

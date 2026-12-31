@@ -3574,6 +3574,545 @@
         }
       }
     },
+    "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts": {
+      "get": {
+        "operationId": "listApplicationPrincipalContacts",
+        "summary": "List one application principal's email and phone contact points",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "directoryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "providerSubject",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationPrincipalContacts"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/emails": {
+      "post": {
+        "operationId": "addApplicationPrincipalEmail",
+        "summary": "Add an email contact point to an application principal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "directoryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "providerSubject",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddContactEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactEmailPoint"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/emails/{linkId}": {
+      "delete": {
+        "operationId": "removeApplicationPrincipalEmail",
+        "summary": "Remove an email contact point from an application principal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "directoryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "providerSubject",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "linkId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationPrincipalContacts"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/emails/{linkId}/primary": {
+      "post": {
+        "operationId": "promoteApplicationPrincipalEmail",
+        "summary": "Promote one linked email contact point to primary",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "directoryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "providerSubject",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "linkId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactEmailPoint"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/phones": {
+      "post": {
+        "operationId": "addApplicationPrincipalPhone",
+        "summary": "Add a phone contact point to an application principal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "directoryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "providerSubject",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddContactPhoneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactPhonePoint"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/phones/{linkId}": {
+      "delete": {
+        "operationId": "removeApplicationPrincipalPhone",
+        "summary": "Remove a phone contact point from an application principal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "directoryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "providerSubject",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "linkId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationPrincipalContacts"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/phones/{linkId}/primary": {
+      "post": {
+        "operationId": "promoteApplicationPrincipalPhone",
+        "summary": "Promote one linked phone contact point to primary",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "directoryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "providerSubject",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "linkId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactPhonePoint"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/erase": {
       "post": {
         "operationId": "eraseApplicationPrincipal",
@@ -28556,6 +29095,65 @@
         }
       }
     },
+    "/api/v1/data-spaces/site-checks": {
+      "get": {
+        "operationId": "listDataSpaceSiteChecks",
+        "summary": "List site checks across owned data spaces",
+        "parameters": [
+          {
+            "description": "Platform administrator only: parent company to act for.",
+            "explode": false,
+            "in": "query",
+            "name": "parentCompanySlug",
+            "schema": {
+              "description": "Platform administrator only: parent company to act for.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "nextCursor from the previous page.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "nextCursor from the previous page.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Max verified domains per page (default 1000).",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 1000,
+              "description": "Max verified domains per page (default 1000).",
+              "format": "int64",
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataSpaceSiteCheckList"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/data-spaces/usage": {
       "get": {
         "operationId": "getDataSpaceUsage",
@@ -40198,65 +40796,6 @@
           }
         }
       }
-    },
-    "/api/v1/data-spaces/site-checks": {
-      "get": {
-        "operationId": "listDataSpaceSiteChecks",
-        "summary": "List site checks across owned data spaces",
-        "parameters": [
-          {
-            "description": "Platform administrator only: parent company to act for.",
-            "explode": false,
-            "in": "query",
-            "name": "parentCompanySlug",
-            "schema": {
-              "description": "Platform administrator only: parent company to act for.",
-              "type": "string"
-            }
-          },
-          {
-            "description": "nextCursor from the previous page.",
-            "explode": false,
-            "in": "query",
-            "name": "cursor",
-            "schema": {
-              "description": "nextCursor from the previous page.",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Max verified domains per page (default 1000).",
-            "explode": false,
-            "in": "query",
-            "name": "limit",
-            "schema": {
-              "default": 1000,
-              "description": "Max verified domains per page (default 1000).",
-              "format": "int64",
-              "maximum": 1000,
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DataSpaceSiteCheckList"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
     }
   },
   "components": {
@@ -40569,6 +41108,33 @@
           "key",
           "identity",
           "bucketDays"
+        ],
+        "type": "object"
+      },
+      "AddContactEmailRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
+      "AddContactPhoneRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "phone": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone"
         ],
         "type": "object"
       },
@@ -45735,6 +46301,53 @@
         ],
         "type": "object"
       },
+      "ApplicationPrincipalContacts": {
+        "additionalProperties": false,
+        "properties": {
+          "defaultPhoneRegion": {
+            "type": "string"
+          },
+          "directoryId": {
+            "type": "string"
+          },
+          "emails": {
+            "items": {
+              "$ref": "#/components/schemas/ContactEmailPoint"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "environmentId": {
+            "type": "string"
+          },
+          "phones": {
+            "items": {
+              "$ref": "#/components/schemas/ContactPhonePoint"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "principalId": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "projectId",
+          "environmentId",
+          "directoryId",
+          "principalId",
+          "emails",
+          "phones"
+        ],
+        "type": "object"
+      },
       "ApplicationPrincipalErasure": {
         "additionalProperties": false,
         "properties": {
@@ -45827,6 +46440,15 @@
           "directoryId": {
             "type": "string"
           },
+          "emails": {
+            "items": {
+              "$ref": "#/components/schemas/ContactEmailPoint"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -45845,6 +46467,15 @@
           "memberships": {
             "items": {
               "$ref": "#/components/schemas/ApplicationPrincipalMembershipView"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "phones": {
+            "items": {
+              "$ref": "#/components/schemas/ContactPhonePoint"
             },
             "type": [
               "array",
@@ -48050,6 +48681,12 @@
           },
           "companyUuid": {
             "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "defaultPhoneRegion": {
             "type": [
               "string",
               "null"
@@ -51912,6 +52549,47 @@
         ],
         "type": "object"
       },
+      "ContactEmailPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "verificationMethod": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "verifiedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "id",
+          "isPrimary",
+          "verified",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "ContactLeadScore": {
         "additionalProperties": false,
         "properties": {
@@ -51949,6 +52627,59 @@
         },
         "required": [
           "scores"
+        ],
+        "type": "object"
+      },
+      "ContactPhonePoint": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "e164": {
+            "type": "string"
+          },
+          "epp": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "international": {
+            "type": "string"
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
+          "national": {
+            "type": "string"
+          },
+          "numberType": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "verificationMethod": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "verifiedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "isPrimary",
+          "verified",
+          "createdAt",
+          "updatedAt",
+          "e164"
         ],
         "type": "object"
       },
@@ -54821,6 +55552,13 @@
           },
           "brandSupportUrl": {
             "description": "A support page at a verified HTTPS application origin. Omitted or null keeps it, and an empty string clears it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "defaultPhoneRegion": {
+            "description": "Optional uppercase ISO 3166-1 alpha-2 country code (e.g. ZA, GB, US) used as the default region for parsing local phone numbers. Omitted or null keeps the stored region; \"\" clears it.",
             "type": [
               "string",
               "null"
@@ -67536,6 +68274,15 @@
           "email": {
             "type": "string"
           },
+          "emails": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "firstName": {
             "type": "string"
           },
@@ -67550,6 +68297,18 @@
           },
           "passwordHash": {
             "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "phones": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "role": {
             "type": "string"

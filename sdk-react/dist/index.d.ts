@@ -61,3 +61,4 @@ export { CUSTD_DEFAULT_ADMIN_ROLE, CUSTD_DEFAULT_TEAM_ROLES, type CustdInviteMem
 export { telemetryRuntimeHealthQueryKey, useTelemetryRuntimeHealth } from "./telemetry-runtime-health.js";
 export { telemetrySystemUsageQueryKeys, useTelemetrySystemLive, useTelemetrySystemUsage, } from "./telemetry-system-usage.js";
 export { DailyUptimeChart, type DailyUptimeChartProps, UptimeResponseChart, type UptimeResponseChartProps, } from "./uptime-charts.js";
+export { type ConfirmContactVerificationVariables, CUSTD_CONTACT_POINTS_QUERY_KEY, type UseContactPointsOptions, type UseContactPointsResult, useContactPoints, } from "./use-contact-points.js";

@@ -13,6 +13,8 @@ final readonly class PrincipalImportRow
 {
     /**
      * @param list<string>|null $roles
+     * @param list<string>|null $emails
+     * @param list<string>|null $phones
      */
     public function __construct(
         public string $email,
@@ -23,6 +25,9 @@ final readonly class PrincipalImportRow
         public ?array $roles = null,
         public ?string $organisationId = null,
         public ?string $organisationSlug = null,
+        public ?array $emails = null,
+        public ?string $phone = null,
+        public ?array $phones = null,
     ) {
     }
 
@@ -52,6 +57,15 @@ final readonly class PrincipalImportRow
         }
         if ($this->organisationSlug !== null) {
             $body['organisationSlug'] = $this->organisationSlug;
+        }
+        if ($this->emails !== null) {
+            $body['emails'] = $this->emails;
+        }
+        if ($this->phone !== null) {
+            $body['phone'] = $this->phone;
+        }
+        if ($this->phones !== null) {
+            $body['phones'] = $this->phones;
         }
 
         return $body;

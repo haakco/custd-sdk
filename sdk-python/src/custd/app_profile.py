@@ -10,10 +10,16 @@ import json
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, TypedDict
-from urllib.parse import urlsplit
+from typing import Any, Literal, NotRequired, TypedDict
+from urllib.parse import quote, urlsplit
 
-from ._wire import AdminRequestOptions, answer, decode
+from ._wire import AdminRequestOptions, answer, decode, send
+from .admin_auth_project_calls import (
+    AddContactEmailRequest,
+    AddContactPhoneRequest,
+    ContactEmailPoint,
+    ContactPhonePoint,
+)
 from .app_profile_calls import CurrentAppProfile, CurrentAppProfileCalls
 from .errors import RequestError
 from .transport import AdminTransport, TransportResult, default_admin_transport, header, no_redirect_transport
@@ -22,15 +28,27 @@ from .version import IDENTITY
 __all__ = [
     "AppAccountEntry",
     "AppAccountEntryRequest",
+    "CONTACT_POINT_KIND_EMAIL",
+    "CONTACT_POINT_KIND_PHONE",
     "CURRENT_APP_PROFILE_PHOTO_TYPES",
+    "ConfirmContactVerificationRequest",
+    "ContactPointKind",
+    "ContactPointList",
+    "ContactVerificationChallengeResponse",
     "CurrentAppProfileClient",
     "CurrentAppProfilePhoto",
     "MAX_CURRENT_APP_PROFILE_PHOTO_BYTES",
 ]
 
 CURRENT_APP_PROFILE_PHOTO_PATH = "/api/v1/app/profile/photo"
+CURRENT_APP_PROFILE_CONTACTS_PATH = "/api/v1/app/profile/contacts"
+CURRENT_APP_PROFILE_CONTACT_EMAILS_PATH = f"{CURRENT_APP_PROFILE_CONTACTS_PATH}/emails"
+CURRENT_APP_PROFILE_CONTACT_PHONES_PATH = f"{CURRENT_APP_PROFILE_CONTACTS_PATH}/phones"
 CURRENT_APP_PROFILE_PHOTO_TYPES = ("image/png", "image/webp")
 MAX_CURRENT_APP_PROFILE_PHOTO_BYTES = 256 * 1024
+CONTACT_POINT_KIND_EMAIL: Literal["email"] = "email"
+CONTACT_POINT_KIND_PHONE: Literal["phone"] = "phone"
+ContactPointKind = Literal["email", "phone"]
 APP_SETTINGS_ENTRY_PATH = "/settings/entry"
 MAX_APP_ACCOUNT_RETURN_PATH_BYTES = 512
 # 32 bytes as strict unpadded base64url: the last character carries only two data bits.
@@ -43,6 +61,30 @@ _INVALID_APP_ACCOUNT_ENTRY_RESPONSE = "custd: invalid app account entry response
 class CurrentAppProfilePhoto(TypedDict):
     contentType: str
     data: bytes
+
+
+class ContactPointList(TypedDict):
+    """Email and phone contact points linked to the signed-in application user."""
+
+    emails: list[ContactEmailPoint]
+    phones: list[ContactPhonePoint]
+    defaultPhoneRegion: NotRequired[str]
+
+
+class ConfirmContactVerificationRequest(TypedDict):
+    """One-time verification code submission for a linked email or phone contact point."""
+
+    code: str
+
+
+class ContactVerificationChallengeResponse(TypedDict):
+    """Active verification challenge returned when contact verification starts."""
+
+    contactKind: ContactPointKind
+    linkId: str
+    destination: str
+    expiresAt: str
+    lastSentAt: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +163,88 @@ class CurrentAppProfileClient(CurrentAppProfileCalls):
         """Fill a previously uninitialized photo and return the current profile."""
         return self._photo("POST", data, content_type)
 
+    def list_contacts(self) -> ContactPointList:
+        """List every email and phone contact point linked to the signed-in user."""
+        return decode(ContactPointList, send(self._api, "GET", CURRENT_APP_PROFILE_CONTACTS_PATH))
+
+    def add_email(self, request: AddContactEmailRequest) -> ContactEmailPoint:
+        """Link an additional email address to the signed-in user."""
+        return decode(ContactEmailPoint, send(self._api, "POST", CURRENT_APP_PROFILE_CONTACT_EMAILS_PATH, body=request))
+
+    def remove_email(self, link_id: str) -> ContactPointList:
+        """Remove a linked email address from the signed-in user."""
+        return decode(
+            ContactPointList,
+            send(self._api, "DELETE", f"{CURRENT_APP_PROFILE_CONTACT_EMAILS_PATH}/{_contact_link_id(link_id)}"),
+        )
+
+    def promote_email(self, link_id: str) -> ContactEmailPoint:
+        """Promote a linked email address to primary."""
+        return decode(
+            ContactEmailPoint,
+            send(self._api, "POST", f"{CURRENT_APP_PROFILE_CONTACT_EMAILS_PATH}/{_contact_link_id(link_id)}/primary"),
+        )
+
+    def start_email_verification(self, link_id: str) -> ContactVerificationChallengeResponse:
+        """Start a verification challenge for a linked email address."""
+        return decode(
+            ContactVerificationChallengeResponse,
+            send(self._api, "POST", f"{CURRENT_APP_PROFILE_CONTACT_EMAILS_PATH}/{_contact_link_id(link_id)}/verify"),
+        )
+
+    def confirm_email_verification(
+        self, link_id: str, request: ConfirmContactVerificationRequest
+    ) -> ContactEmailPoint:
+        """Confirm a linked email address verification challenge with its one-time code."""
+        return decode(
+            ContactEmailPoint,
+            send(
+                self._api,
+                "POST",
+                f"{CURRENT_APP_PROFILE_CONTACT_EMAILS_PATH}/{_contact_link_id(link_id)}/verify/confirm",
+                body=request,
+            ),
+        )
+
+    def add_phone(self, request: AddContactPhoneRequest) -> ContactPhonePoint:
+        """Link an additional phone number to the signed-in user."""
+        return decode(ContactPhonePoint, send(self._api, "POST", CURRENT_APP_PROFILE_CONTACT_PHONES_PATH, body=request))
+
+    def remove_phone(self, link_id: str) -> ContactPointList:
+        """Remove a linked phone number from the signed-in user."""
+        return decode(
+            ContactPointList,
+            send(self._api, "DELETE", f"{CURRENT_APP_PROFILE_CONTACT_PHONES_PATH}/{_contact_link_id(link_id)}"),
+        )
+
+    def promote_phone(self, link_id: str) -> ContactPhonePoint:
+        """Promote a linked phone number to primary."""
+        return decode(
+            ContactPhonePoint,
+            send(self._api, "POST", f"{CURRENT_APP_PROFILE_CONTACT_PHONES_PATH}/{_contact_link_id(link_id)}/primary"),
+        )
+
+    def start_phone_verification(self, link_id: str) -> ContactVerificationChallengeResponse:
+        """Start a verification challenge for a linked phone number."""
+        return decode(
+            ContactVerificationChallengeResponse,
+            send(self._api, "POST", f"{CURRENT_APP_PROFILE_CONTACT_PHONES_PATH}/{_contact_link_id(link_id)}/verify"),
+        )
+
+    def confirm_phone_verification(
+        self, link_id: str, request: ConfirmContactVerificationRequest
+    ) -> ContactPhonePoint:
+        """Confirm a linked phone number verification challenge with its one-time code."""
+        return decode(
+            ContactPhonePoint,
+            send(
+                self._api,
+                "POST",
+                f"{CURRENT_APP_PROFILE_CONTACT_PHONES_PATH}/{_contact_link_id(link_id)}/verify/confirm",
+                body=request,
+            ),
+        )
+
     def create_account_entry(self, request: AppAccountEntryRequest) -> AppAccountEntry:
         """Obtain a hosted settings ticket for the signed-in user's application session."""
         token = self._token()
@@ -180,6 +304,13 @@ def _account_entry_origin(raw: str) -> str:
     ):
         raise ValueError("custd: app account entry requires a serialized HTTPS origin")
     return raw
+
+
+def _contact_link_id(link_id: str) -> str:
+    trimmed = link_id.strip()
+    if not trimmed:
+        raise ValueError("custd: contact link_id is required")
+    return quote(trimmed, safe="")
 
 
 def _valid_account_return_path(path: str) -> bool:

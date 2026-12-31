@@ -289,6 +289,13 @@ operations:
   revokeApplicationPrincipalMembership: {method: revoke_principal_membership}
   getApplicationPrincipalProfile: {method: get_principal_profile, args: [target, options]}
   setApplicationPrincipalProfile: {method: set_principal_profile, args: [target, body, options]}
+  listApplicationPrincipalContacts: {method: list_principal_contacts, args: [target, options]}
+  addApplicationPrincipalEmail: {method: add_principal_email, args: [target, body, options]}
+  removeApplicationPrincipalEmail: {method: remove_principal_email, args: [target, link_id, options]}
+  promoteApplicationPrincipalEmail: {method: promote_principal_email, args: [target, link_id, options]}
+  addApplicationPrincipalPhone: {method: add_principal_phone, args: [target, body, options]}
+  removeApplicationPrincipalPhone: {method: remove_principal_phone, args: [target, link_id, options]}
+  promoteApplicationPrincipalPhone: {method: promote_principal_phone, args: [target, link_id, options]}
   restoreApplicationPrincipal: {method: restore_principal, args: [target, options]}
   listApplicationPrincipalSessions: {method: list_principal_sessions}
   revokeApplicationPrincipalSession: {method: revoke_principal_session}

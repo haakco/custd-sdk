@@ -11,8 +11,9 @@ use crate::client::{CustdClient, IDEMPOTENCY_KEY, OWNING_USER, given_headers};
 use crate::transport::Method;
 use crate::wire::null_as_empty;
 use crate::{
-    ApplicationProfileAddress, ApplicationProfileValuesRequest,
-    AuthProjectCreateRequestAudienceEntitlementMode, AuthProjectProfileFieldEditableBy, Result,
+    AddContactEmailRequest, AddContactPhoneRequest, ApplicationProfileAddress,
+    ApplicationProfileValuesRequest, AuthProjectCreateRequestAudienceEntitlementMode,
+    AuthProjectProfileFieldEditableBy, ContactEmailPoint, ContactPhonePoint, Result,
 };
 
 /// Application identity trait.
@@ -65,6 +66,22 @@ pub struct ApplicationMembershipRevokeRequest {
     pub organisation_id: String,
 }
 
+/// Application principal contacts.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplicationPrincipalContacts {
+    pub project_id: String,
+    pub environment_id: String,
+    pub directory_id: String,
+    pub principal_id: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub emails: Vec<ContactEmailPoint>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub phones: Vec<ContactPhonePoint>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_phone_region: Option<String>,
+}
+
 /// Application principal erasure.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -107,6 +124,18 @@ pub struct ApplicationPrincipalExport {
     pub memberships: Vec<ApplicationPrincipalMembershipView>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub profile_values: Vec<ApplicationPrincipalProfileValueView>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub emails: Vec<ContactEmailPoint>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub phones: Vec<ContactPhonePoint>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile_address: Option<ApplicationProfileAddress>,
 }
@@ -444,6 +473,12 @@ pub struct PrincipalImportResponse {
 #[serde(rename_all = "camelCase")]
 pub struct PrincipalImportRow {
     pub email: String,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub emails: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub first_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -455,6 +490,14 @@ pub struct PrincipalImportRow {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub password_hash: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phone: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub phones: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub roles: Option<Vec<String>>,
@@ -464,11 +507,14 @@ impl fmt::Debug for PrincipalImportRow {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("PrincipalImportRow")
             .field("email", &self.email)
+            .field("emails", &self.emails)
             .field("first_name", &self.first_name)
             .field("last_name", &self.last_name)
             .field("organisation_id", &self.organisation_id)
             .field("organisation_slug", &self.organisation_slug)
             .field("password_hash", &"<redacted>")
+            .field("phone", &self.phone)
+            .field("phones", &self.phones)
             .field("role", &self.role)
             .field("roles", &self.roles)
             .finish()
@@ -703,6 +749,177 @@ impl CustdClient {
                 (OWNING_USER, self.owning_user()),
             ]),
             Some(request),
+        )
+    }
+
+    /// List one application principal's email and phone contact points.
+    pub fn list_application_principal_contacts(
+        &self,
+        project_id: &str,
+        environment_id: &str,
+        directory_id: &str,
+        provider_subject: &str,
+    ) -> Result<ApplicationPrincipalContacts> {
+        let path = format!(
+            "/api/v1/admin/auth-projects/{}/environments/{}/directories/{}/principals/{}/contacts",
+            path_value(project_id)?,
+            path_value(environment_id)?,
+            path_value(directory_id)?,
+            path_value(provider_subject)?
+        );
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
+    }
+
+    /// Add an email contact point to an application principal.
+    pub fn add_application_principal_email(
+        &self,
+        project_id: &str,
+        environment_id: &str,
+        directory_id: &str,
+        provider_subject: &str,
+        request: &AddContactEmailRequest,
+    ) -> Result<ContactEmailPoint> {
+        let path = format!(
+            "/api/v1/admin/auth-projects/{}/environments/{}/directories/{}/principals/{}/contacts/emails",
+            path_value(project_id)?,
+            path_value(environment_id)?,
+            path_value(directory_id)?,
+            path_value(provider_subject)?
+        );
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
+    }
+
+    /// Remove an email contact point from an application principal.
+    pub fn remove_application_principal_email(
+        &self,
+        project_id: &str,
+        environment_id: &str,
+        directory_id: &str,
+        provider_subject: &str,
+        link_id: &str,
+    ) -> Result<ApplicationPrincipalContacts> {
+        let path = format!(
+            "/api/v1/admin/auth-projects/{}/environments/{}/directories/{}/principals/{}/contacts/emails/{}",
+            path_value(project_id)?,
+            path_value(environment_id)?,
+            path_value(directory_id)?,
+            path_value(provider_subject)?,
+            path_value(link_id)?
+        );
+        self.call_with_headers(
+            Method::Delete,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
+    }
+
+    /// Promote one linked email contact point to primary.
+    pub fn promote_application_principal_email(
+        &self,
+        project_id: &str,
+        environment_id: &str,
+        directory_id: &str,
+        provider_subject: &str,
+        link_id: &str,
+    ) -> Result<ContactEmailPoint> {
+        let path = format!(
+            "/api/v1/admin/auth-projects/{}/environments/{}/directories/{}/principals/{}/contacts/emails/{}/primary",
+            path_value(project_id)?,
+            path_value(environment_id)?,
+            path_value(directory_id)?,
+            path_value(provider_subject)?,
+            path_value(link_id)?
+        );
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
+    }
+
+    /// Add a phone contact point to an application principal.
+    pub fn add_application_principal_phone(
+        &self,
+        project_id: &str,
+        environment_id: &str,
+        directory_id: &str,
+        provider_subject: &str,
+        request: &AddContactPhoneRequest,
+    ) -> Result<ContactPhonePoint> {
+        let path = format!(
+            "/api/v1/admin/auth-projects/{}/environments/{}/directories/{}/principals/{}/contacts/phones",
+            path_value(project_id)?,
+            path_value(environment_id)?,
+            path_value(directory_id)?,
+            path_value(provider_subject)?
+        );
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
+    }
+
+    /// Remove a phone contact point from an application principal.
+    pub fn remove_application_principal_phone(
+        &self,
+        project_id: &str,
+        environment_id: &str,
+        directory_id: &str,
+        provider_subject: &str,
+        link_id: &str,
+    ) -> Result<ApplicationPrincipalContacts> {
+        let path = format!(
+            "/api/v1/admin/auth-projects/{}/environments/{}/directories/{}/principals/{}/contacts/phones/{}",
+            path_value(project_id)?,
+            path_value(environment_id)?,
+            path_value(directory_id)?,
+            path_value(provider_subject)?,
+            path_value(link_id)?
+        );
+        self.call_with_headers(
+            Method::Delete,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
+    }
+
+    /// Promote one linked phone contact point to primary.
+    pub fn promote_application_principal_phone(
+        &self,
+        project_id: &str,
+        environment_id: &str,
+        directory_id: &str,
+        provider_subject: &str,
+        link_id: &str,
+    ) -> Result<ContactPhonePoint> {
+        let path = format!(
+            "/api/v1/admin/auth-projects/{}/environments/{}/directories/{}/principals/{}/contacts/phones/{}/primary",
+            path_value(project_id)?,
+            path_value(environment_id)?,
+            path_value(directory_id)?,
+            path_value(provider_subject)?,
+            path_value(link_id)?
+        );
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
         )
     }
 

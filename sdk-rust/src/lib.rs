@@ -66,6 +66,8 @@ mod app_models;
 #[cfg(feature = "app")]
 mod app_processing;
 #[cfg(feature = "app")]
+mod app_profile_contacts;
+#[cfg(feature = "app")]
 mod app_profile_photo;
 #[cfg(feature = "app")]
 mod app_realtime;
@@ -290,6 +292,11 @@ pub use app_item_runs::{
 pub use app_processing::{
     ProcessingCsvExportRequest, ProcessingCsvExportResult, ProcessingMergeResult,
     ProcessingMergeStats, ProcessingMergeStrategy, three_way_merge,
+};
+#[cfg(feature = "app")]
+pub use app_profile_contacts::{
+    CONTACT_POINT_KIND_EMAIL, CONTACT_POINT_KIND_PHONE, ConfirmContactVerificationRequest,
+    ContactPointList, ContactVerificationChallengeResponse,
 };
 #[cfg(feature = "app")]
 pub use app_realtime::{

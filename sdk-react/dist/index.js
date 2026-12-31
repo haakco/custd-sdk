@@ -85,3 +85,4 @@ export { CUSTD_DEFAULT_ADMIN_ROLE, CUSTD_DEFAULT_TEAM_ROLES, CustdOrgSwitcher, C
 export { telemetryRuntimeHealthQueryKey, useTelemetryRuntimeHealth } from "./telemetry-runtime-health.js";
 export { telemetrySystemUsageQueryKeys, useTelemetrySystemLive, useTelemetrySystemUsage, } from "./telemetry-system-usage.js";
 export { DailyUptimeChart, UptimeResponseChart, } from "./uptime-charts.js";
+export { CUSTD_CONTACT_POINTS_QUERY_KEY, useContactPoints, } from "./use-contact-points.js";

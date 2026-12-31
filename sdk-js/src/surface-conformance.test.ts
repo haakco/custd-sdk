@@ -243,6 +243,131 @@ const baselineRows: Row[] = [
   },
   { id: "identity-api DELETE /api/v1/app/profile/photo", call: (c) => c.profile.removePhoto() },
   {
+    id: "identity-api GET /api/v1/app/profile/contacts",
+    response: () => Response.json({ emails: [], phones: [], defaultPhoneRegion: "ZA" }),
+    call: (c) => c.profile.listContacts(),
+  },
+  {
+    id: "identity-api POST /api/v1/app/profile/contacts/emails",
+    response: () =>
+      Response.json({
+        id: "link-1",
+        email: "a@example.com",
+        isPrimary: true,
+        verified: false,
+        createdAt: "2026-11-20T06:00:00Z",
+        updatedAt: "2026-11-20T06:00:00Z",
+      }),
+    call: (c) => c.profile.addEmail({ email: "a@example.com" }),
+  },
+  {
+    id: "identity-api DELETE /api/v1/app/profile/contacts/emails/{linkId}",
+    params: { linkId: "link-1" },
+    response: () => Response.json({ emails: [], phones: [] }),
+    call: (c) => c.profile.removeEmail("link-1"),
+  },
+  {
+    id: "identity-api POST /api/v1/app/profile/contacts/emails/{linkId}/primary",
+    params: { linkId: "link-1" },
+    response: () =>
+      Response.json({
+        id: "link-1",
+        email: "a@example.com",
+        isPrimary: true,
+        verified: true,
+        createdAt: "2026-11-20T06:00:00Z",
+        updatedAt: "2026-11-20T06:00:00Z",
+      }),
+    call: (c) => c.profile.promoteEmail("link-1"),
+  },
+  {
+    id: "identity-api POST /api/v1/app/profile/contacts/emails/{linkId}/verify",
+    params: { linkId: "link-1" },
+    response: () =>
+      Response.json({
+        contactKind: "email",
+        linkId: "link-1",
+        destination: "a***@example.com",
+        expiresAt: "2026-11-20T06:15:00Z",
+        lastSentAt: "2026-11-20T06:00:00Z",
+      }),
+    call: (c) => c.profile.startEmailVerification("link-1"),
+  },
+  {
+    id: "identity-api POST /api/v1/app/profile/contacts/emails/{linkId}/verify/confirm",
+    params: { linkId: "link-1" },
+    response: () =>
+      Response.json({
+        id: "link-1",
+        email: "a@example.com",
+        isPrimary: true,
+        verified: true,
+        createdAt: "2026-11-20T06:00:00Z",
+        updatedAt: "2026-11-20T06:00:00Z",
+      }),
+    call: (c) => c.profile.confirmEmailVerification("link-1", { code: "123456" }),
+  },
+  {
+    id: "identity-api POST /api/v1/app/profile/contacts/phones",
+    response: () =>
+      Response.json({
+        id: "link-1",
+        e164: "+27821234567",
+        isPrimary: true,
+        verified: false,
+        createdAt: "2026-11-20T06:00:00Z",
+        updatedAt: "2026-11-20T06:00:00Z",
+      }),
+    call: (c) => c.profile.addPhone({ phone: "+27821234567", region: "ZA" }),
+  },
+  {
+    id: "identity-api DELETE /api/v1/app/profile/contacts/phones/{linkId}",
+    params: { linkId: "link-1" },
+    response: () => Response.json({ emails: [], phones: [] }),
+    call: (c) => c.profile.removePhone("link-1"),
+  },
+  {
+    id: "identity-api POST /api/v1/app/profile/contacts/phones/{linkId}/primary",
+    params: { linkId: "link-1" },
+    response: () =>
+      Response.json({
+        id: "link-1",
+        e164: "+27821234567",
+        isPrimary: true,
+        verified: true,
+        createdAt: "2026-11-20T06:00:00Z",
+        updatedAt: "2026-11-20T06:00:00Z",
+      }),
+    call: (c) => c.profile.promotePhone("link-1"),
+  },
+  {
+    id: "identity-api POST /api/v1/app/profile/contacts/phones/{linkId}/verify",
+    params: { linkId: "link-1" },
+    response: () =>
+      Response.json({
+        contactKind: "phone",
+        linkId: "link-1",
+        destination: "+27 *** 4567",
+        expiresAt: "2026-11-20T06:15:00Z",
+        lastSentAt: "2026-11-20T06:00:00Z",
+      }),
+    call: (c) => c.profile.startPhoneVerification("link-1"),
+  },
+  {
+    id: "identity-api POST /api/v1/app/profile/contacts/phones/{linkId}/verify/confirm",
+    params: { linkId: "link-1" },
+    response: () =>
+      Response.json({
+        id: "link-1",
+        e164: "+27821234567",
+        isPrimary: true,
+        verified: true,
+        createdAt: "2026-11-20T06:00:00Z",
+        updatedAt: "2026-11-20T06:00:00Z",
+      }),
+    call: (c) => c.profile.confirmPhoneVerification("link-1", { code: "123456" }),
+  },
+  {
     id: "admin-api DELETE /api/v1/data-spaces/{slug}",
     params: { slug: "slug-1" },
     query: { parentCompanySlug: "acme" },
@@ -430,6 +555,80 @@ const baselineRows: Row[] = [
       providerSubject: "subject-1",
     },
     call: (c) => c.custd.admin.authProjects.getPrincipalProfile(principal),
+  },
+  {
+    id: "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts",
+    params: {
+      projectId: "project-1",
+      environmentId: "environment-1",
+      directoryId: "directory-1",
+      providerSubject: "subject-1",
+    },
+    call: (c) => c.custd.admin.authProjects.listPrincipalContacts(principal),
+  },
+  {
+    id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/emails",
+    params: {
+      projectId: "project-1",
+      environmentId: "environment-1",
+      directoryId: "directory-1",
+      providerSubject: "subject-1",
+    },
+    call: (c) => c.custd.admin.authProjects.addPrincipalEmail(principal, { email: "a@example.com" }),
+  },
+  {
+    id: "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/emails/{linkId}",
+    params: {
+      projectId: "project-1",
+      environmentId: "environment-1",
+      directoryId: "directory-1",
+      providerSubject: "subject-1",
+      linkId: "link-1",
+    },
+    call: (c) => c.custd.admin.authProjects.removePrincipalEmail(principal, "link-1"),
+  },
+  {
+    id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/emails/{linkId}/primary",
+    params: {
+      projectId: "project-1",
+      environmentId: "environment-1",
+      directoryId: "directory-1",
+      providerSubject: "subject-1",
+      linkId: "link-1",
+    },
+    call: (c) => c.custd.admin.authProjects.promotePrincipalEmail(principal, "link-1"),
+  },
+  {
+    id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/phones",
+    params: {
+      projectId: "project-1",
+      environmentId: "environment-1",
+      directoryId: "directory-1",
+      providerSubject: "subject-1",
+    },
+    call: (c) => c.custd.admin.authProjects.addPrincipalPhone(principal, { phone: "+27821234567", region: "ZA" }),
+  },
+  {
+    id: "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/phones/{linkId}",
+    params: {
+      projectId: "project-1",
+      environmentId: "environment-1",
+      directoryId: "directory-1",
+      providerSubject: "subject-1",
+      linkId: "link-1",
+    },
+    call: (c) => c.custd.admin.authProjects.removePrincipalPhone(principal, "link-1"),
+  },
+  {
+    id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/contacts/phones/{linkId}/primary",
+    params: {
+      projectId: "project-1",
+      environmentId: "environment-1",
+      directoryId: "directory-1",
+      providerSubject: "subject-1",
+      linkId: "link-1",
+    },
+    call: (c) => c.custd.admin.authProjects.promotePrincipalPhone(principal, "link-1"),
   },
   {
     id: "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/sessions",

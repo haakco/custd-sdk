@@ -163,7 +163,8 @@ clients:
 
 features:
   always: [Problem]
-  app: [AppItemInput, AppItemProjectUpdateRequest, AppItemQuantity, AppModelQuantityResult, MeasurementForecastWarning,
+  app: [AddContactEmailRequest, AddContactPhoneRequest, AppItemInput, AppItemProjectUpdateRequest, AppItemQuantity,
+        AppModelQuantityResult, ContactEmailPoint, ContactPhonePoint, MeasurementForecastWarning,
         MeasurementProject, MeasurementSeriesCreateRequest, MeasurementTargetCreateRequest, ProjectEstimateList]
 
 operations:
