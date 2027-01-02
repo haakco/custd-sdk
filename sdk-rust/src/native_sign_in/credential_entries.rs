@@ -60,9 +60,9 @@ fn decode_hex(encoded: &str) -> Option<Vec<u8>> {
 /// The entries of one credential store service. `get` answers `None` for a missing entry, and
 /// removing a missing entry succeeds.
 pub(super) trait CredentialEntries {
-    fn get(&self, account: &str) -> keyring::Result<Option<String>>;
-    fn set(&self, account: &str, value: &str) -> keyring::Result<()>;
-    fn remove(&self, account: &str) -> keyring::Result<()>;
+    fn get(&self, account: &str) -> keyring_core::Result<Option<String>>;
+    fn set(&self, account: &str, value: &str) -> keyring_core::Result<()>;
+    fn remove(&self, account: &str) -> keyring_core::Result<()>;
 }
 
 #[derive(Serialize, Deserialize)]
@@ -77,7 +77,7 @@ struct Manifest {
 pub(super) fn load(
     entries: &impl CredentialEntries,
     account: &str,
-) -> keyring::Result<Option<String>> {
+) -> keyring_core::Result<Option<String>> {
     for _ in 0..LOAD_ATTEMPTS {
         let Some(stored) = entries.get(account)?.map(unwrap_go_keyring_value) else {
             return Ok(None);
@@ -97,7 +97,7 @@ pub(super) fn save(
     entries: &impl CredentialEntries,
     account: &str,
     credential: &str,
-) -> keyring::Result<()> {
+) -> keyring_core::Result<()> {
     if credential.len() <= MAX_ENTRY_LENGTH {
         entries.set(account, credential)?;
         remove_replaced(entries, account, &SLOTS);
@@ -119,7 +119,7 @@ pub(super) fn save(
 }
 
 /// Removes the credential and every part of it.
-pub(super) fn clear(entries: &impl CredentialEntries, account: &str) -> keyring::Result<()> {
+pub(super) fn clear(entries: &impl CredentialEntries, account: &str) -> keyring_core::Result<()> {
     entries.remove(account)?;
     SLOTS
         .iter()
@@ -135,7 +135,7 @@ fn join_parts(
     entries: &impl CredentialEntries,
     account: &str,
     manifest: &Manifest,
-) -> keyring::Result<Option<String>> {
+) -> keyring_core::Result<Option<String>> {
     let mut encoded = String::new();
     for index in 0..manifest.parts {
         let Some(part) = entries
@@ -161,7 +161,7 @@ fn write_parts(
     account: &str,
     slot: &str,
     credential: &str,
-) -> keyring::Result<String> {
+) -> keyring_core::Result<String> {
     let encoded = STANDARD.encode(credential);
     let mut rest = encoded.as_str();
     let mut parts = 0;
@@ -178,7 +178,7 @@ fn write_parts(
         sha256: checksum(&encoded),
     };
     serde_json::to_string(&manifest)
-        .map_err(|error| keyring::Error::PlatformFailure(Box::new(error)))
+        .map_err(|error| keyring_core::Error::PlatformFailure(Box::new(error)))
 }
 
 /// Tidies up after a committed save. The new credential is already stored, so a failure here
@@ -191,7 +191,11 @@ fn remove_replaced(entries: &impl CredentialEntries, account: &str, slots: &[&st
 
 /// Removes the last part first, so an interrupted clear never leaves a gap that would hide the
 /// remaining parts from the next one.
-fn clear_slot(entries: &impl CredentialEntries, account: &str, slot: &str) -> keyring::Result<()> {
+fn clear_slot(
+    entries: &impl CredentialEntries,
+    account: &str,
+    slot: &str,
+) -> keyring_core::Result<()> {
     let mut count = 0;
     while entries.get(&part_account(account, slot, count))?.is_some() {
         count += 1;
@@ -203,25 +207,6 @@ fn clear_slot(entries: &impl CredentialEntries, account: &str, slot: &str) -> ke
 
 fn part_account(account: &str, slot: &str, index: usize) -> String {
     format!("{account}#{slot}#{index}")
-}
-
-/// Canonical Windows Credential Manager target name shared by every Custd SDK.
-/// Matches `github.com/zalando/go-keyring`, which always uses `{service}:{account}`.
-#[cfg(any(target_os = "windows", test))]
-pub(super) fn windows_credential_target(service: &str, account: &str) -> String {
-    format!("{service}:{account}")
-}
-
-/// Reads the canonical entry first and falls back to the legacy entry when absent.
-#[cfg(any(target_os = "windows", test))]
-pub(super) fn get_with_legacy_fallback(
-    canonical: impl FnOnce() -> keyring::Result<Option<String>>,
-    legacy: impl FnOnce() -> keyring::Result<Option<String>>,
-) -> keyring::Result<Option<String>> {
-    match canonical()? {
-        Some(value) => Ok(Some(value)),
-        None => legacy(),
-    }
 }
 
 fn checksum(encoded: &str) -> String {
@@ -251,23 +236,26 @@ mod tests {
     }
 
     impl LimitedEntries {
-        fn count_write(&self) -> keyring::Result<()> {
+        fn count_write(&self) -> keyring_core::Result<()> {
             self.writes.set(self.writes.get() + 1);
             if self.stop_at.get() > 0 && self.writes.get() >= self.stop_at.get() {
-                return Err(keyring::Error::Invalid("store".into(), "stopped".into()));
+                return Err(keyring_core::Error::Invalid(
+                    "store".into(),
+                    "stopped".into(),
+                ));
             }
             Ok(())
         }
     }
 
     impl CredentialEntries for LimitedEntries {
-        fn get(&self, account: &str) -> keyring::Result<Option<String>> {
+        fn get(&self, account: &str) -> keyring_core::Result<Option<String>> {
             Ok(self.values.borrow().get(account).cloned())
         }
 
-        fn set(&self, account: &str, value: &str) -> keyring::Result<()> {
+        fn set(&self, account: &str, value: &str) -> keyring_core::Result<()> {
             if value.encode_utf16().count() * 2 > 2560 {
-                return Err(keyring::Error::TooLong(
+                return Err(keyring_core::Error::TooLong(
                     "password encoded as UTF-16".into(),
                     2560,
                 ));
@@ -279,7 +267,7 @@ mod tests {
             Ok(())
         }
 
-        fn remove(&self, account: &str) -> keyring::Result<()> {
+        fn remove(&self, account: &str) -> keyring_core::Result<()> {
             self.count_write()?;
             self.values.borrow_mut().remove(account);
             Ok(())
@@ -375,16 +363,16 @@ mod tests {
     }
 
     impl CredentialEntries for HookedEntries<'_> {
-        fn get(&self, account: &str) -> keyring::Result<Option<String>> {
+        fn get(&self, account: &str) -> keyring_core::Result<Option<String>> {
             self.inner.get(account)
         }
 
-        fn set(&self, account: &str, value: &str) -> keyring::Result<()> {
+        fn set(&self, account: &str, value: &str) -> keyring_core::Result<()> {
             self.before_write();
             self.inner.set(account, value)
         }
 
-        fn remove(&self, account: &str) -> keyring::Result<()> {
+        fn remove(&self, account: &str) -> keyring_core::Result<()> {
             self.before_write();
             self.inner.remove(account)
         }
@@ -480,51 +468,5 @@ mod tests {
             load(&wrapped, ACCOUNT).unwrap().as_deref(),
             Some(payload.as_str())
         );
-    }
-
-    #[test]
-    fn windows_credential_target_matches_contract_and_falls_back_to_legacy() {
-        let fixture: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../contract-fixtures/native-credential.json"
-        ))
-        .unwrap();
-        let target = &fixture["windowsTarget"];
-        assert_eq!(
-            windows_credential_target(
-                target["service"].as_str().unwrap(),
-                target["account"].as_str().unwrap(),
-            ),
-            target["target"].as_str().unwrap()
-        );
-
-        let calls = RefCell::new(Vec::new());
-        let got = get_with_legacy_fallback(
-            || {
-                calls.borrow_mut().push("canonical");
-                Ok(None)
-            },
-            || {
-                calls.borrow_mut().push("legacy");
-                Ok(Some("legacy-value".to_owned()))
-            },
-        )
-        .unwrap();
-        assert_eq!(got.as_deref(), Some("legacy-value"));
-        assert_eq!(*calls.borrow(), vec!["canonical", "legacy"]);
-
-        let calls = RefCell::new(Vec::new());
-        let got = get_with_legacy_fallback(
-            || {
-                calls.borrow_mut().push("canonical");
-                Ok(Some("canonical-value".to_owned()))
-            },
-            || {
-                calls.borrow_mut().push("legacy");
-                Ok(Some("legacy-value".to_owned()))
-            },
-        )
-        .unwrap();
-        assert_eq!(got.as_deref(), Some("canonical-value"));
-        assert_eq!(*calls.borrow(), vec!["canonical"]);
     }
 }

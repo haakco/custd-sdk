@@ -69,6 +69,9 @@ custd-sdk = { git = "https://github.com/haakco/custd-sdk", tag = "v3.221.0", def
 
 A missing feature is a compile error that names what is missing, never a call that fails at run time.
 
+`native-sign-in` keeps sign-ins in the macOS and iOS keychain, Windows Credential Manager or the Linux (and BSD)
+Secret Service; on another system it returns an error. On Linux and BSD it needs Rust 1.89 or newer.
+
 It uses `ureq` with rustls (ring), `serde` and `serde_json`. By default it has no async runtime,
 and never OpenSSL. Size settings such as `opt-level = "z"`, `lto`, `strip` and `panic = "abort"` belong in
 the consuming binary's `[profile.release]`.
