@@ -62,9 +62,8 @@ _AppSignIn_redirectUri = new WeakMap(), _AppSignIn_browser = new WeakMap(), _App
     const verifier = await __classPrivateFieldGet(this, _AppSignIn_instances, "m", _AppSignIn_randomText).call(this);
     const state = await __classPrivateFieldGet(this, _AppSignIn_instances, "m", _AppSignIn_randomText).call(this);
     const challenge = base64Url(new Uint8Array(await __classPrivateFieldGet(this, _AppSignIn_crypto, "f").digest("SHA-256", asciiBytes(verifier))));
-    const answer = await __classPrivateFieldGet(this, _AppSignIn_browser, "f").openAuthSessionAsync(this.authorizationUrl(__classPrivateFieldGet(this, _AppSignIn_redirectUri, "f"), state, challenge), __classPrivateFieldGet(this, _AppSignIn_redirectUri, "f"), 
-    // No shared browser cookie: after sign-out the next person is asked who they are.
-    { preferEphemeralSession: true });
+    // An ephemeral session shares no browser cookie, so after sign-out the next person is asked who they are.
+    const answer = await __classPrivateFieldGet(this, _AppSignIn_browser, "f").openAuthSessionAsync(this.authorizationUrl(__classPrivateFieldGet(this, _AppSignIn_redirectUri, "f"), state, challenge), __classPrivateFieldGet(this, _AppSignIn_redirectUri, "f"), { preferEphemeralSession: true });
     if (answer.type !== "success" || !answer.url)
         throw new SignInCancelledError();
     return this.exchangeCode(codeFrom(answer.url, state), verifier, __classPrivateFieldGet(this, _AppSignIn_redirectUri, "f"));

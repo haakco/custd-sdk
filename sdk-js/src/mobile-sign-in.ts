@@ -90,10 +90,10 @@ export class AppSignIn extends NativeSession {
     const verifier = await this.#randomText();
     const state = await this.#randomText();
     const challenge = base64Url(new Uint8Array(await this.#crypto.digest("SHA-256", asciiBytes(verifier))));
+    // An ephemeral session shares no browser cookie, so after sign-out the next person is asked who they are.
     const answer = await this.#browser.openAuthSessionAsync(
       this.authorizationUrl(this.#redirectUri, state, challenge),
       this.#redirectUri,
-      // No shared browser cookie: after sign-out the next person is asked who they are.
       { preferEphemeralSession: true },
     );
     if (answer.type !== "success" || !answer.url) throw new SignInCancelledError();

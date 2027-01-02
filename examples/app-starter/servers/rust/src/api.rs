@@ -19,11 +19,11 @@ use uuid::Uuid;
 
 use crate::{
     custd::{blocking, gateway, send_email},
-    visitor::show_visitor,
     requests::{
         Administrator, Cause, JsonObject, RawBody, Refusal, TaskId, bearer_token, filename, header,
     },
     store::{Store, Task, TaskPatch},
+    visitor::show_visitor,
 };
 
 struct App {
