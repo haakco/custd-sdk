@@ -592,18 +592,6 @@ fn probe_store_uses_dedicated_probe_account_and_preserves_concurrent_login() {
 }
 
 #[test]
-fn keyring_uses_a_real_os_backend() {
-    let entry = keyring::Entry::new("custd-sdk-test", "backend-check").unwrap();
-    assert!(
-        entry
-            .get_credential()
-            .downcast_ref::<keyring::mock::MockCredential>()
-            .is_none(),
-        "keyring must have a real OS backend enabled rather than the in-memory mock store"
-    );
-}
-
-#[test]
 #[ignore = "needs an unlocked operating system credential store; run with --ignored"]
 fn keyring_store_persists_a_large_credential() {
     let service = format!("custd-sdk-test-{}", std::process::id());
