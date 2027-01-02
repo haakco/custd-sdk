@@ -89,10 +89,17 @@ declare module "node:crypto" {
     data: Uint8Array,
     key: KeyObject,
   ): Uint8Array & { toString(encoding: string): string };
-  export function verify(algorithm: string, data: Uint8Array, key: KeyObject, signature: Uint8Array): boolean;
+  /** Ed25519 takes no separate digest algorithm. */
+  export function verify(algorithm: string | null, data: Uint8Array, key: KeyObject, signature: Uint8Array): boolean;
 }
 
 declare module "node:net" {
+  export function isIP(input: string): number;
+  export class BlockList {
+    addSubnet(network: string, prefix: number, type: "ipv4" | "ipv6"): void;
+    check(address: string, type: "ipv4" | "ipv6"): boolean;
+  }
+
   export interface AddressInfo {
     address: string;
     family: string;

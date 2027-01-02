@@ -4,7 +4,7 @@
 //
 // The commands come from servers/<language>/custd.yaml, so this also proves what Custd hosting will run.
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { loadManifest, run, serve } from "./app.mjs";
 import { startCustd } from "./custd.mjs";
@@ -29,6 +29,16 @@ let env;
 let admin;
 let member;
 let outsider;
+
+// Stands in for the key Custd signs visitor addresses with.
+const visitorKeys = generateKeyPairSync("ed25519");
+const visitorPublicKey = Buffer.from(visitorKeys.publicKey.export({ format: "jwk" }).x, "base64url").toString("base64");
+
+function signedVisitor(address, signedAt = Math.floor(Date.now() / 1000)) {
+  const message = ["custd-visitor-address-v1", custd.env.CUSTD_ENVIRONMENT_ID, signedAt, address].join("\n");
+  const signature = sign(null, Buffer.from(message), visitorKeys.privateKey).toString("hex");
+  return `t=${signedAt},ip=${address},v1=${signature}`;
+}
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const call = (method, url, options) => app.request(method, url, { token: admin, ...options });
@@ -66,7 +76,12 @@ before(async () => {
   }
   custd = await startCustd();
   database = await startPostgres(databaseUrl, `starter_${language}_${randomBytes(4).toString("hex")}`);
-  env = { ...custd.env, DATABASE_URL: database.url };
+  env = {
+    ...custd.env,
+    DATABASE_URL: database.url,
+    CUSTD_VISITOR_PUBLIC_KEY: visitorPublicKey,
+    CUSTD_TRUSTED_PROXY_CIDRS: "127.0.0.1/32,10.0.0.0/8",
+  };
 }, { timeout: 15 * 60_000 }); // A first Rust build compiles everything.
 
 after(async () => {
@@ -533,5 +548,40 @@ describe(`${language}: daily digest`, () => {
     const unsent = await run(manifest, digest, { ...env, ...recipient });
     custd.controls.failNotify = false;
     assert.notEqual(unsent.code, 0, unsent.output);
+  });
+});
+
+describe(`${language}: visitor address`, () => {
+  before(async () => {
+    app = await serve(manifest, env);
+  });
+  after(async () => {
+    app.stop();
+    await app.exited;
+  });
+
+  const visitor = async (headers) => {
+    const answer = await app.request("GET", "/api/visitor", { headers });
+    assert.equal(answer.status, 200, answer.text);
+    return answer.json;
+  };
+  const forwardedFor = "198.51.100.7, 203.0.113.9, 10.0.0.2";
+
+  test("reads the address both ways, preferring the signed one", async () => {
+    const headers = { "x-custd-visitor-address": signedVisitor("192.0.2.44"), "x-forwarded-for": forwardedFor };
+    assert.deepEqual(await visitor(headers), { address: "192.0.2.44", signed: "192.0.2.44", forwarded: "203.0.113.9" });
+  });
+
+  test("ignores a header Custd did not sign, and an old one", async () => {
+    const forged = signedVisitor("192.0.2.44").replace("ip=192.0.2.44", "ip=192.0.2.45");
+    const old = signedVisitor("192.0.2.44", Math.floor(Date.now() / 1000) - 3600);
+    for (const header of [forged, old]) {
+      const answer = await visitor({ "x-custd-visitor-address": header, "x-forwarded-for": forwardedFor });
+      assert.deepEqual(answer, { address: "203.0.113.9", signed: null, forwarded: "203.0.113.9" });
+    }
+  });
+
+  test("answers null when it cannot tell", async () => {
+    assert.deepEqual(await visitor({}), { address: null, signed: null, forwarded: null });
   });
 });

@@ -578,6 +578,53 @@ await client.admin.schemas.enableVersion("acme", "courib.delivery.created", {
 
 ## React Native
 
+### Expo and React Native entry
+
+Import from `@haakco/custd-sdk/react-native`. It needs no Node module and no browser page. The app passes in the
+browser, randomness and storage, so the SDK adds no native module of its own.
+
+```sh
+npx expo install expo-web-browser expo-crypto expo-secure-store @react-native-async-storage/async-storage
+```
+
+```ts
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Crypto from "expo-crypto";
+import * as SecureStore from "expo-secure-store";
+import * as WebBrowser from "expo-web-browser";
+import { AppEventTracker, AppSignIn, secureTokenStore } from "@haakco/custd-sdk/react-native";
+
+// Sign in with the app's own redirect address, which the app declaration lists under native sign-in.
+const session = await AppSignIn.open("https://my-app.custd.dev", {
+  redirectUri: "myapp://callback",
+  browser: WebBrowser,
+  crypto: Crypto,
+  store: secureTokenStore(SecureStore),
+});
+await session.signIn(); // opens the system browser once, then reuses the stored login
+const token = await session.accessToken(); // refreshed when needed, one refresh at a time
+await session.signOut();
+
+// Screens and events, with the Site's mobile key (`site_mk_...`).
+const events = new AppEventTracker({
+  baseUrl: "https://custd.example.com",
+  mobileKey: "site_mk_...",
+  storage: AsyncStorage,
+  platform: "ios",
+  appVersion: "1.0.0",
+});
+await events.screen("items");
+await events.flush(); // also call it from createMobileFlushTriggers
+```
+
+- **The mobile key is public.** It ships inside the app. It can only write events and error reports for one Site,
+  inside that Site's environments and rate limit, and an administrator can rotate or revoke it.
+- **Screens are page views** whose path is the screen name. Other events need an event type the Site accepts, such as
+  `custom-event`.
+- The same entry exports mobile error capture, `watchChannel` for live updates and the app item link helpers.
+
+### Your own relay
+
 Mobile applications must not contain Custd producer credentials, provisioned
 producer bundles, or tenant-wide `reporting:read` tokens. Send events to an
 application-authenticated relay instead. The relay owns its Custd client and
@@ -1047,6 +1094,26 @@ export default { fetch: tracing.wrapFetch(app.fetch) };
 makes a temporary copy of a WordPress site. `WorkflowHandler` answers the signed calls
 that Custd makes to your app, and needs a result store in your own database.
 [How to use them](https://github.com/haakco/custd-sdk/blob/main/docs/workflows.md).
+
+## The visitor's address (hosted apps)
+
+Custd sends each request to a hosted app with a signed `X-Custd-Visitor-Address` header. Check it, and fall back to
+`X-Forwarded-For` read past the platform's proxies. [Both ways explained](https://github.com/haakco/custd-sdk#the-visitors-address-hosted-apps).
+
+```ts
+import {
+  CUSTD_VISITOR_ADDRESS_HEADER,
+  custdForwardedVisitorAddress,
+  verifyCustdVisitorAddress,
+} from "@haakco/custd-sdk";
+
+const address =
+  verifyCustdVisitorAddress({
+    publicKey: process.env.CUSTD_VISITOR_PUBLIC_KEY,
+    environmentId: process.env.CUSTD_ENVIRONMENT_ID,
+    header: req.headers[CUSTD_VISITOR_ADDRESS_HEADER.toLowerCase()],
+  }) ?? custdForwardedVisitorAddress(req.headers["x-forwarded-for"]?.toString(), process.env.CUSTD_TRUSTED_PROXY_CIDRS);
+```
 
 ## Local development tunneling (`custdctl apps dev`)
 

@@ -27,6 +27,7 @@ from starlette.requests import ClientDisconnect, Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 from store import Task, TaskStore
+from visitor import show_visitor
 
 MAX_JSON_BYTES = 1024 * 1024
 MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
@@ -145,6 +146,8 @@ def create_app(client: CustdClient, store: TaskStore) -> Starlette:
     app = Starlette(
         routes=[
             Route("/healthz", health),
+            # No sign-in: it answers each caller with that caller's own address.
+            Route("/api/visitor", show_visitor, methods=["GET"]),
             Route("/api/me", signed_in(api.me), methods=["GET"]),
             Route("/api/tasks", signed_in(api.list), methods=["GET"]),
             Route("/api/tasks", signed_in(api.create, limit=json_body), methods=["POST"]),

@@ -6,7 +6,7 @@
       "admin-api.openapi.yaml": "b966876e2810e059430f60c120917c342b39befda0b2f11dc15145e81b8590f8",
       "alerts-api.openapi.yaml": "9caf05a607079c943a47ccaf110e1b7135cf8b80d5aeba0d581836a7ebcee0ea",
       "analytics-api.openapi.yaml": "a068dfd11aeb864dec17e3f82182dea2ec2636014e79500fe84297be547ba741",
-      "api-operations.json": "7bde85bebff6df80b80ef6a301bbd0fc1f4961f9ac0f24f72c535908bc7c3b2e",
+      "api-operations.json": "61287625fed239b2b738b460256cb2cb1c977f84fb6a8ac22e15f00bce649049",
       "billing.openapi.yaml": "717784a95c3d3d11f1d92bd9bfb0b16b028c6e47a6332e2b894847f46b698054",
       "files-api.openapi.yaml": "8f5814519b3314282ce4adb6e760098c05520c27bfdb838c2fe5d6390408695a",
       "ingest-api.openapi.yaml": "6840dd56690e2d313805518204a30c7bd48b486ff7efe9cd76da0eab5f6ee5a9",
@@ -12362,6 +12362,14 @@
       "service": "admin-api",
       "method": "POST",
       "path": "/internal/error-releases/in-use",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
+      "id": "admin-api POST /internal/identity-bridge/source-environments/resolve",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/internal/identity-bridge/source-environments/resolve",
       "sdk": "excluded",
       "reason": "infrastructure, debug or private internal transport"
     },

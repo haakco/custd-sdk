@@ -23,6 +23,7 @@ use crate::{
         Administrator, Cause, JsonObject, RawBody, Refusal, TaskId, bearer_token, filename, header,
     },
     store::{Store, Task, TaskPatch},
+    visitor::show_visitor,
 };
 
 struct App {
@@ -64,6 +65,8 @@ pub fn router(client: CustdClient, store: Store) -> custd_sdk::Result<Router> {
         .layer(from_fn_with_state(Arc::clone(&app), signed_in));
     Ok(Router::new()
         .route("/healthz", get(health))
+        // No sign-in: it answers each caller with that caller's own address.
+        .route("/api/visitor", get(show_visitor))
         .nest("/api", api)
         .fallback(not_found)
         .with_state(app))

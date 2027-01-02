@@ -14,14 +14,16 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::net::TcpListener;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 mod credential_entries;
 mod credential_lock;
+mod os_store;
 
 use credential_entries::CredentialEntries;
 pub use credential_lock::TokenStoreLock;
+use os_store::{OsEntries, Platform};
 use serde::{Deserialize, Serialize};
 
 use crate::browser_login::{BrowserLogin, bind_loopback_listeners};
@@ -130,6 +132,8 @@ pub trait TokenStore: Send + Sync {
 #[derive(Debug, Clone)]
 pub struct KeyringTokenStore {
     service: String,
+    /// Opened on first use: on Linux it holds the D-Bus connection.
+    store: OnceLock<Arc<keyring_core::CredentialStore>>,
 }
 
 impl Default for KeyringTokenStore {
@@ -140,66 +144,39 @@ impl Default for KeyringTokenStore {
 
 impl KeyringTokenStore {
     pub fn new() -> Self {
-        Self {
-            service: DEFAULT_KEYRING_SERVICE.to_owned(),
-        }
+        Self::with_service(DEFAULT_KEYRING_SERVICE.to_owned())
     }
 
     pub fn with_service(service: String) -> Self {
-        Self { service }
-    }
-
-    fn entry(&self, account: &str) -> keyring::Result<keyring::Entry> {
-        #[cfg(target_os = "windows")]
-        {
-            let target = credential_entries::windows_credential_target(&self.service, account);
-            return keyring::Entry::new_with_target(&target, &self.service, account);
+        Self {
+            service,
+            store: OnceLock::new(),
         }
-        #[cfg(not(target_os = "windows"))]
-        keyring::Entry::new(&self.service, account)
     }
 
-    #[cfg(target_os = "windows")]
-    fn legacy_entry(&self, account: &str) -> keyring::Result<keyring::Entry> {
-        keyring::Entry::new(&self.service, account)
-    }
-}
-
-fn get_entry_password(entry: keyring::Entry) -> keyring::Result<Option<String>> {
-    match entry.get_password() {
-        Ok(value) => Ok(Some(value)),
-        Err(keyring::Error::NoEntry) => Ok(None),
-        Err(error) => Err(error),
-    }
-}
-
-fn delete_entry_if_present(entry: keyring::Entry) -> keyring::Result<()> {
-    match entry.delete_credential() {
-        Err(keyring::Error::NoEntry) => Ok(()),
-        result => result,
+    fn entries<'a>(&self, account: &'a str) -> keyring_core::Result<OsEntries<'a>> {
+        let store = match self.store.get() {
+            Some(store) => store,
+            None => {
+                let opened = os_store::open()?;
+                self.store.get_or_init(|| opened)
+            }
+        };
+        OsEntries::find(store.as_ref(), Platform::CURRENT, &self.service, account)
     }
 }
 
 impl CredentialEntries for KeyringTokenStore {
-    fn get(&self, account: &str) -> keyring::Result<Option<String>> {
-        #[cfg(target_os = "windows")]
-        return credential_entries::get_with_legacy_fallback(
-            || get_entry_password(self.entry(account)?),
-            || get_entry_password(self.legacy_entry(account)?),
-        );
-        #[cfg(not(target_os = "windows"))]
-        get_entry_password(self.entry(account)?)
+    fn get(&self, account: &str) -> keyring_core::Result<Option<String>> {
+        self.entries(account)?.get()
     }
 
-    fn set(&self, account: &str, value: &str) -> keyring::Result<()> {
-        self.entry(account)?.set_password(value)
+    fn set(&self, account: &str, value: &str) -> keyring_core::Result<()> {
+        self.entries(account)?.set(value)
     }
 
-    fn remove(&self, account: &str) -> keyring::Result<()> {
-        delete_entry_if_present(self.entry(account)?)?;
-        #[cfg(target_os = "windows")]
-        delete_entry_if_present(self.legacy_entry(account)?)?;
-        Ok(())
+    fn remove(&self, account: &str) -> keyring_core::Result<()> {
+        self.entries(account)?.remove()
     }
 }
 

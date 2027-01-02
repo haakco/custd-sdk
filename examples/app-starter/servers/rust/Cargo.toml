@@ -7,7 +7,7 @@ publish = false
 [dependencies]
 axum = "0.8.9"
 chrono = { version = "0.4.46", default-features = false, features = ["clock", "serde"] }
-custd-sdk = { git = "https://github.com/haakco/custd-sdk", tag = "v3.228.0", default-features = false, features = ["app"] }
+custd-sdk = { git = "https://github.com/haakco/custd-sdk", tag = "v3.233.0", default-features = false, features = ["app"] }
 http-body-util = "0.1.5"
 percent-encoding = "2.3.2"
 serde = { version = "1", features = ["derive"] }
@@ -17,7 +17,7 @@ tokio = { version = "1.55", features = ["macros", "net", "rt-multi-thread", "sig
 uuid = { version = "1.30", features = ["v4"] }
 
 [dev-dependencies]
-custd-sdk = { git = "https://github.com/haakco/custd-sdk", tag = "v3.228.0", default-features = false, features = ["testing"] }
+custd-sdk = { git = "https://github.com/haakco/custd-sdk", tag = "v3.233.0", default-features = false, features = ["testing"] }
 tower = { version = "0.5", features = ["util"] }
 
 # Optimising the SDK takes most of a release build and gains nothing here: it mostly waits for the network.

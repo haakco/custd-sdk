@@ -57,55 +57,8 @@ function a() {
 function o(e, t, n) {
 	n !== void 0 && Number.isFinite(n) && n >= 0 && (e[t] = Math.round(n));
 }
-// src/event-envelope.ts
-var s = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/, c = /^[a-z][a-z0-9-]{0,31}$/;
-function l(e) {
-	if (e !== "") {
-		if (e !== e.trim() || !c.test(e)) throw Error(`custd: environment ${JSON.stringify(e)} must be lowercase letters, digits and hyphens, at most 32 characters`);
-		if (e === "unclassified") throw Error("custd: environment \"unclassified\" is reserved");
-	}
-}
-function u(e, t) {
-	let n = e.environment || t || "";
-	n !== "" && (e.labels = { ...e.labels ?? {} }, e.labels["custd.environment"] === void 0 && (e.labels["custd.environment"] = n));
-}
-function d(e) {
-	if ("resolvedLabels" in e || "vocabularyFingerprint" in e) throw Error("custd: server-owned label fields are not accepted");
-	if (e.labels === void 0) return;
-	if (e.labels === null || typeof e.labels != "object" || Array.isArray(e.labels)) throw Error("custd: labels must be an object of strings");
-	let t = Object.entries(e.labels);
-	if (t.length > 16) throw Error("custd: labels may contain at most 16 entries");
-	for (let [e, n] of t) {
-		if (!s.test(e) || f(e) > 64 || e.startsWith("custd.")) throw Error(`custd: labels.${e} has an invalid key`);
-		if (typeof n != "string" || n === "" || n !== n.trim() || f(n) > 128) throw Error(`custd: labels.${e} has an invalid value`);
-	}
-}
-function f(e) {
-	return new TextEncoder().encode(e).length;
-}
-function ee(e) {
-	let t = [];
-	if (e.eventUuid || t.push("eventUuid"), e.eventTypeSlug || t.push("eventTypeSlug"), e.schemaVersion || t.push("schemaVersion"), e.timestamp || t.push("timestamp"), e.context || t.push("context"), e.payload || t.push("payload"), e.payload?.siteUuid || t.push("payload.siteUuid"), e.context?.device?.type || t.push("context.device.type"), t.length > 0) throw Error(`custd: missing required browser fields: ${t.join(", ")}`);
-	l(e.environment ?? ""), d(e);
-}
-function te(e, t = {}) {
-	return t.mode === "browser-cookieless" ? {
-		...e,
-		eventUuid: e.eventUuid || p(),
-		sessionId: e.sessionId ?? "",
-		anonymousId: e.anonymousId ?? ""
-	} : {
-		...e,
-		eventUuid: e.eventUuid || p(),
-		sessionId: e.sessionId || p(),
-		anonymousId: e.anonymousId || p()
-	};
-}
-function p() {
-	return typeof crypto < "u" && typeof crypto.randomUUID == "function" ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (e) => (Number(e) ^ Math.random() * 16 >> Number(e) / 4).toString(16));
-}
 // src/event-queue.ts
-var ne = class {
+var s = class {
 	constructor() {
 		this.events = [];
 	}
@@ -118,7 +71,7 @@ var ne = class {
 	clear() {
 		this.events = [];
 	}
-}, re = class {
+}, c = class {
 	constructor(e = "custd_event_queue") {
 		this.key = e;
 	}
@@ -140,8 +93,8 @@ var ne = class {
 	clear() {
 		typeof localStorage < "u" && localStorage.removeItem(this.key);
 	}
-}, m = class extends Error {};
-function ie(e) {
+}, l = class extends Error {};
+function u(e) {
 	return {
 		maxAttempts: e?.maxAttempts ?? 3,
 		baseDelayMs: e?.baseDelayMs ?? 200,
@@ -157,57 +110,143 @@ function ie(e) {
 		]
 	};
 }
-async function h(e, t) {
+async function d(e, t) {
 	let n = 0;
 	for (;;) {
 		n++;
 		try {
 			return await t();
 		} catch (t) {
-			if (!(t instanceof m || t instanceof TypeError) || n >= e.maxAttempts) throw t;
-			await g(ae(e, n));
+			if (!(t instanceof l || t instanceof TypeError) || n >= e.maxAttempts) throw t;
+			await ee(f(e, n));
 		}
 	}
 }
-function ae(e, t) {
+function f(e, t) {
 	let n = e.baseDelayMs * 2 ** (t - 1), r = Math.min(n, e.maxDelayMs), i = r * e.jitter * (Math.random() * 2 - 1);
 	return Math.max(0, r + i);
 }
-function g(e) {
+function ee(e) {
 	return new Promise((t) => setTimeout(t, e));
 }
-// src/handwritten-lists.ts
-var _ = ["allowedOrigins"];
-// src/request.ts
+// src/collector-batch.ts
+var p = /* @__PURE__ */ new Set([
+	408,
+	429,
+	500,
+	502,
+	503,
+	504
+]);
+async function m(e, t) {
+	let n;
+	try {
+		n = await e.json();
+	} catch {
+		throw new h();
+	}
+	let r = typeof n == "object" && n ? n.results : void 0;
+	if (!Array.isArray(r) || r.length !== t) throw new h();
+	return r.map((e) => {
+		let t = typeof e == "object" && e ? e : {};
+		if (typeof t.success != "boolean" || typeof t.status != "number") throw new h();
+		return {
+			success: t.success,
+			status: t.status
+		};
+	});
+}
+function te(e, t) {
+	let n = {
+		rejected: [],
+		retryable: []
+	};
+	return t.forEach((t, r) => {
+		t.success || (p.has(t.status) ? (n.retryable.push(e[r]), n.retryableStatus ??= t.status) : n.rejected.push(e[r]));
+	}), n;
+}
+var h = class extends l {
+	constructor() {
+		super("custd: collector response did not match the batch contract");
+	}
+}, ne = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/, re = "custd.environment", g = /^[a-z][a-z0-9-]{0,31}$/;
+function _(e) {
+	if (e !== "") {
+		if (e !== e.trim() || !g.test(e)) throw Error(`custd: environment ${JSON.stringify(e)} must be lowercase letters, digits and hyphens, at most 32 characters`);
+		if (e === "unclassified") throw Error("custd: environment \"unclassified\" is reserved");
+	}
+}
 function v(e, t) {
+	let n = e.environment || t || "";
+	n !== "" && (e.labels = { ...e.labels ?? {} }, e.labels["custd.environment"] === void 0 && (e.labels[re] = n));
+}
+function y(e) {
+	if ("resolvedLabels" in e || "vocabularyFingerprint" in e) throw Error("custd: server-owned label fields are not accepted");
+	if (e.labels === void 0) return;
+	if (e.labels === null || typeof e.labels != "object" || Array.isArray(e.labels)) throw Error("custd: labels must be an object of strings");
+	let t = Object.entries(e.labels);
+	if (t.length > 16) throw Error("custd: labels may contain at most 16 entries");
+	for (let [e, n] of t) {
+		if (!ne.test(e) || b(e) > 64 || e.startsWith("custd.")) throw Error(`custd: labels.${e} has an invalid key`);
+		if (typeof n != "string" || n === "" || n !== n.trim() || b(n) > 128) throw Error(`custd: labels.${e} has an invalid value`);
+	}
+}
+function b(e) {
+	return new TextEncoder().encode(e).length;
+}
+function ie(e) {
+	let t = [];
+	if (e.eventUuid || t.push("eventUuid"), e.eventTypeSlug || t.push("eventTypeSlug"), e.schemaVersion || t.push("schemaVersion"), e.timestamp || t.push("timestamp"), e.context || t.push("context"), e.payload || t.push("payload"), e.payload?.siteUuid || t.push("payload.siteUuid"), e.context?.device?.type || t.push("context.device.type"), t.length > 0) throw Error(`custd: missing required browser fields: ${t.join(", ")}`);
+	_(e.environment ?? ""), y(e);
+}
+function ae(e, t = {}) {
+	return t.mode === "browser-cookieless" ? {
+		...e,
+		eventUuid: e.eventUuid || x(),
+		sessionId: e.sessionId ?? "",
+		anonymousId: e.anonymousId ?? ""
+	} : {
+		...e,
+		eventUuid: e.eventUuid || x(),
+		sessionId: e.sessionId || x(),
+		anonymousId: e.anonymousId || x()
+	};
+}
+function x() {
+	return typeof crypto < "u" && typeof crypto.randomUUID == "function" ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (e) => (Number(e) ^ Math.random() * 16 >> Number(e) / 4).toString(16));
+}
+// src/handwritten-lists.ts
+var oe = ["allowedOrigins"];
+// src/request.ts
+function se(e, t) {
 	let n = { answer: e };
 	for (let e of t) {
 		let t = e.replace(/\[\]/g, ".[]").split(".").filter(Boolean);
-		y(n, e === "[]" ? ["answer"] : ["answer", ...t]);
+		S(n, e === "[]" ? ["answer"] : ["answer", ...t]);
 	}
 	return n.answer;
 }
-function y(e, [t = "", ...n]) {
+function S(e, [t = "", ...n]) {
 	if (typeof e != "object" || !e) return;
 	if (t === "[]" || t === "{}") {
-		for (let t of Object.values(e)) y(t, n);
+		for (let t of Object.values(e)) S(t, n);
 		return;
 	}
 	let r = e, i = t.replace("{}", "");
-	n.length > 0 ? y(r[i], n) : r[i] === null && (r[i] = i === t ? [] : {});
+	n.length > 0 ? S(r[i], n) : r[i] === null && (r[i] = i === t ? [] : {});
 }
 // src/secure-url.ts
-var oe = [
+var ce = [
 	"localhost",
 	"127.0.0.1",
 	"[::1]",
 	"host.docker.internal"
 ];
-function se(e) {
-	return oe.includes(e);
+function le(e) {
+	return ce.includes(e);
 }
 // src/browser-tracker.ts
-var ce = "1.0.0", b = "page-view", x = "web-vitals", le = "1.0.0", ue = "ai-assistant", de = /* @__PURE__ */ new Map([
+var ue = "1.0.0", C = "page-view", w = "web-vitals", T = "1.0.0", E = "ai-assistant", D = /* @__PURE__ */ new Map([
 	["chatgpt.com", "chatgpt"],
 	["chat.openai.com", "chatgpt"],
 	["perplexity.ai", "perplexity"],
@@ -221,30 +260,23 @@ var ce = "1.0.0", b = "page-view", x = "web-vitals", le = "1.0.0", ue = "ai-assi
 	["meta.ai", "meta-ai"],
 	["you.com", "you"],
 	["phind.com", "phind"]
-]), S = /^[0-9]+\.[0-9]+\.[0-9]+$/u, C = 1e3, w = "[redacted]", T = /^[A-Za-z][A-Za-z0-9._~-]{0,63}$/u, E = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu, D = /^[A-Za-z0-9_-]{24,}$/u, O = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u, k = [
+]), O = /^[0-9]+\.[0-9]+\.[0-9]+$/u, k = 1e3, A = "[redacted]", j = /^[A-Za-z][A-Za-z0-9._~-]{0,63}$/u, M = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu, N = /^[A-Za-z0-9_-]{24,}$/u, P = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u, F = [
 	["utm_source", "utmSource"],
 	["utm_medium", "utmMedium"],
 	["utm_campaign", "utmCampaign"],
 	["utm_term", "utmTerm"],
 	["utm_content", "utmContent"]
-], A = 100, j = /^[A-Za-z0-9._~:{}*[\]-]*$/u, M = 1024, N = 200, P = /* @__PURE__ */ new Set([
-	408,
-	429,
-	500,
-	502,
-	503,
-	504
-]);
-function F(e) {
-	return new I(e);
+], I = 100, L = /^[A-Za-z0-9._~:{}*[\]-]*$/u, R = 1024, z = 200;
+function B(e) {
+	return new V(e);
 }
-var I = class {
+var V = class {
 	constructor(t) {
 		this.queue = [], this.installedSpaTracking = !1, this.lastTrackedPath = null, this.referrerClassified = !1, this.webVitals = null, this.originalPushState = null, this.originalReplaceState = null, this.onlineHandler = () => this.detach("flush", () => this.flush()), this.pagehideHandler = () => {
 			this.enqueueWebVitals(), this.flushWithKeepalive();
 		}, this.visibilityHandler = () => {
 			document.visibilityState === "hidden" && this.enqueueWebVitals() && this.flushWithKeepalive();
-		}, this.popstateHandler = () => this.detachPathChange(() => this.trackPageView()), this.config = t, this.baseUrl = t.baseUrl.replace(/\/$/, ""), this.schemaVersion = Y(t.schemaVersion), this.pageViewSchemaVersion = t.pageViewSchemaVersion === void 0 ? this.schemaVersion : Y(t.pageViewSchemaVersion), this.labels = { ...t.labels ?? {} }, this.queueStorage = t.queueStorage ?? De(t.siteUuid, t.persistentQueue === !0), this.retry = ie(t.retry), this.maxQueueSize = t.maxQueueSize ?? 1e3, this.queue = this.queueStorage.load(), this.trimQueue(), this.consent = t.consent === "required" ? "denied" : "granted", this.trackingDisabled() && this.clearStoredState(), $(this.baseUrl, "baseUrl"), xe(t), window.addEventListener("online", this.onlineHandler), window.addEventListener("pagehide", this.pagehideHandler), t.webVitals === !0 && (this.webVitalsPath = this.pageContext().path, this.webVitals = e(), window.addEventListener("visibilitychange", this.visibilityHandler));
+		}, this.popstateHandler = () => this.detachPathChange(() => this.trackPageView()), this.config = t, this.baseUrl = t.baseUrl.replace(/\/$/, ""), this.schemaVersion = Y(t.schemaVersion), this.pageViewSchemaVersion = t.pageViewSchemaVersion === void 0 ? this.schemaVersion : Y(t.pageViewSchemaVersion), this.labels = { ...t.labels ?? {} }, this.queueStorage = t.queueStorage ?? Oe(t.siteUuid, t.persistentQueue === !0), this.retry = u(t.retry), this.maxQueueSize = t.maxQueueSize ?? 1e3, this.queue = this.queueStorage.load(), this.trimQueue(), this.consent = t.consent === "required" ? "denied" : "granted", this.trackingDisabled() && this.clearStoredState(), $(this.baseUrl, "baseUrl"), Se(t), window.addEventListener("online", this.onlineHandler), window.addEventListener("pagehide", this.pagehideHandler), t.webVitals === !0 && (this.webVitalsPath = this.pageContext().path, this.webVitals = e(), window.addEventListener("visibilitychange", this.visibilityHandler));
 	}
 	async track(e, t = {}) {
 		if (this.trackingDisabled()) return;
@@ -255,7 +287,7 @@ var I = class {
 		this.lastTrackedPath = window.location.pathname;
 		let e = this.trackingDisabled() ? {} : this.landingReferral();
 		return this.track("page-view", {
-			...ge(new URL(window.location.href).searchParams),
+			...ye(new URL(window.location.href).searchParams),
 			...e
 		});
 	}
@@ -270,14 +302,14 @@ var I = class {
 			this.clearStoredState();
 			return;
 		}
-		if (this.queue.length === 0 || !Me()) return;
+		if (this.queue.length === 0 || !Ne()) return;
 		let e = this.queue.splice(0, this.queue.length), t;
 		try {
 			t = await this.sendBatch(e);
 		} catch (t) {
 			throw this.queue.unshift(...e), this.trimQueue(), this.queueStorage.save(this.queue), t;
 		}
-		if (this.applyBatchOutcome("flush", t), t.retryable.length > 0) throw new K(t.retryableStatus ?? 503);
+		if (this.applyBatchOutcome("flush", t), t.retryable.length > 0) throw new q(t.retryableStatus ?? 503);
 	}
 	close() {
 		window.removeEventListener("online", this.onlineHandler), window.removeEventListener("pagehide", this.pagehideHandler), window.removeEventListener("popstate", this.popstateHandler), window.removeEventListener("visibilitychange", this.visibilityHandler), this.webVitals?.stop(), this.webVitals = null, this.originalPushState && (window.history.pushState = this.originalPushState), this.originalReplaceState && (window.history.replaceState = this.originalReplaceState), this.installedSpaTracking = !1, this.originalPushState = null, this.originalReplaceState = null;
@@ -289,7 +321,7 @@ var I = class {
 		});
 	}
 	trackingDisabled() {
-		return !!(this.consent !== "granted" || je());
+		return !!(this.consent !== "granted" || Me());
 	}
 	enqueue(e) {
 		this.queue.push(e), this.trimQueue(), this.queueStorage.save(this.queue);
@@ -298,7 +330,7 @@ var I = class {
 		this.queue.length > this.maxQueueSize && (this.queue = this.queue.slice(this.queue.length - this.maxQueueSize));
 	}
 	clearStoredState() {
-		this.queue = [], this.queueStorage.clear(), typeof localStorage < "u" && (localStorage.removeItem(L(this.config.siteUuid)), localStorage.removeItem(z(this.config.siteUuid))), typeof sessionStorage < "u" && sessionStorage.removeItem(R(this.config.siteUuid));
+		this.queue = [], this.queueStorage.clear(), typeof localStorage < "u" && (localStorage.removeItem(H(this.config.siteUuid)), localStorage.removeItem(de(this.config.siteUuid))), typeof sessionStorage < "u" && sessionStorage.removeItem(U(this.config.siteUuid));
 	}
 	buildEvent(e, t) {
 		let n = this.identityFields(), r = this.pageContext(), i = {
@@ -306,28 +338,28 @@ var I = class {
 			schemaVersion: this.schemaVersionOf(e),
 			timestamp: (/* @__PURE__ */ new Date()).toISOString(),
 			...n,
-			context: H(r),
+			context: me(r),
 			payload: {
 				siteUuid: this.config.siteUuid,
-				...e === b && r.path !== void 0 ? { path: r.path } : {},
+				...e === C && r.path !== void 0 ? { path: r.path } : {},
 				...t
 			}
 		};
 		Object.keys(this.labels).length > 0 && (i.labels = { ...this.labels });
-		let a = te(i, { mode: this.config.identityMode === "extended" ? "producer" : "browser-cookieless" });
-		return ee(a), u(a, this.config.environment), a;
+		let a = ae(i, { mode: this.config.identityMode === "extended" ? "producer" : "browser-cookieless" });
+		return ie(a), v(a, this.config.environment), a;
 	}
 	landingReferral() {
 		if (this.referrerClassified) return {};
 		this.referrerClassified = !0;
-		let e = he(document.referrer);
+		let e = ve(document.referrer);
 		return e ? {
-			referrerClass: ue,
+			referrerClass: E,
 			aiAssistant: e
 		} : {};
 	}
 	schemaVersionOf(e) {
-		return e === x ? le : e === b ? this.pageViewSchemaVersion : this.schemaVersion;
+		return e === w ? T : e === C ? this.pageViewSchemaVersion : this.schemaVersion;
 	}
 	enqueueWebVitals() {
 		let e = this.webVitals;
@@ -337,7 +369,7 @@ var I = class {
 		if (Object.keys(t).length === 0) return !1;
 		let n = this.webVitalsPath === void 0 ? {} : { path: this.webVitalsPath };
 		try {
-			this.enqueue(this.buildEvent(x, {
+			this.enqueue(this.buildEvent(w, {
 				...n,
 				...t
 			}));
@@ -348,33 +380,33 @@ var I = class {
 	}
 	identityFields() {
 		return this.config.identityMode === "extended" ? {
-			anonymousId: Z(L(this.config.siteUuid), localStorage),
-			sessionId: Z(R(this.config.siteUuid), sessionStorage)
+			anonymousId: Z(H(this.config.siteUuid), localStorage),
+			sessionId: Z(U(this.config.siteUuid), sessionStorage)
 		} : {
 			anonymousId: "",
 			sessionId: ""
 		};
 	}
 	async sendEvent(e) {
-		await h(this.retry, async () => {
-			W(await fetch(`${this.baseUrl}/api/v1/collect/events`, {
+		await d(this.retry, async () => {
+			G(await fetch(`${this.baseUrl}/api/v1/collect/events`, {
 				method: "POST",
-				headers: U(this.config.writeKey),
+				headers: W(this.config.writeKey),
 				body: JSON.stringify(e),
 				credentials: "omit"
 			}));
 		});
 	}
 	async sendBatch(e, t = !1) {
-		return be(e, await h(this.retry, async () => {
+		return te(e, await d(this.retry, async () => {
 			let n = await fetch(`${this.baseUrl}/api/v1/collect/events/batch`, {
 				method: "POST",
-				headers: U(this.config.writeKey),
+				headers: W(this.config.writeKey),
 				body: JSON.stringify({ events: e }),
 				credentials: "omit",
 				keepalive: t
 			});
-			return W(n), ye(n, e.length);
+			return G(n), m(n, e.length);
 		}));
 	}
 	applyBatchOutcome(e, t) {
@@ -385,7 +417,7 @@ var I = class {
 	}
 	pageContext() {
 		let e = {
-			path: _e(window.location.pathname),
+			path: be(window.location.pathname),
 			title: document.title
 		}, t = this.config.pageContext;
 		if (!t) return e;
@@ -395,7 +427,7 @@ var I = class {
 		} catch {
 			return {};
 		}
-		return fe(n, e.path);
+		return he(n, e.path);
 	}
 	detach(e, t) {
 		t().catch((t) => this.notifyFailure({
@@ -432,31 +464,31 @@ var I = class {
 		});
 	}
 };
-function L(e) {
+function H(e) {
 	return `custd:${e}:anonymous_id`;
 }
-function R(e) {
+function U(e) {
 	return `custd:${e}:session_id`;
 }
-function z(e) {
+function de(e) {
 	return `custd:${e}:event_queue`;
 }
-async function B(e) {
-	let t = e ?? Oe(), n = Se();
+async function fe(e) {
+	let t = e ?? Q(), n = Ce();
 	try {
 		let e = t.dataset.siteUuid, r = t.dataset.writeKey;
 		if (!e || !r) throw Error("custd: browser script requires data-site-uuid and data-write-key");
 		let i = t.dataset.baseUrl ?? new URL(t.src).origin;
 		$(i, "baseUrl");
-		let a = await V(i, e), o = F({
+		let a = await pe(i, e), o = B({
 			baseUrl: i,
 			siteUuid: e,
 			writeKey: r,
 			identityMode: a.identityMode,
 			allowedOrigins: a.allowedOrigins,
-			pageViewSchemaVersion: Fe(a.pageViewSchemaVersion),
-			batchSize: Number(t.dataset.batchSize || Ae(a)),
-			consent: Q(t, a),
+			pageViewSchemaVersion: Ie(a.pageViewSchemaVersion),
+			batchSize: Number(t.dataset.batchSize || je(a)),
+			consent: ke(t, a),
 			persistentQueue: t.dataset.persistentQueue === "true",
 			webVitals: t.dataset.webVitals === "true"
 		});
@@ -464,39 +496,39 @@ async function B(e) {
 			track: (e, t) => o.track(e, t),
 			trackPageView: () => o.trackPageView(),
 			setConsent: (e) => o.setConsent(e)
-		}, await we(o, n), o;
+		}, await Te(o, n), o;
 	} catch (e) {
-		throw Te(n, e), Ee(e), e;
+		throw Ee(n, e), De(e), e;
 	}
 }
-async function V(e, t, n = (e, t) => globalThis.fetch(e, t)) {
+async function pe(e, t, n = (e, t) => globalThis.fetch(e, t)) {
 	let r = `/api/v1/sites/${encodeURIComponent(t)}/config`, i = await n(`${e.replace(/\/$/, "")}${r}`, { credentials: "omit" });
 	if (!i.ok) throw Error(`custd: site config request failed with status ${i.status}`);
-	return v(await i.json(), _);
+	return se(await i.json(), oe);
 }
-function H(e) {
+function me(e) {
 	let t = {
-		device: { type: Ne() },
+		device: { type: Pe() },
 		locale: navigator.language,
 		timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
 	};
 	return (e.path !== void 0 || e.title !== void 0) && (t.page = e), t;
 }
-function fe(e, t) {
+function he(e, t) {
 	let n = {};
-	typeof e?.path == "string" && (n.path = pe(e.path) ? e.path : t);
-	let r = me(e?.title);
+	typeof e?.path == "string" && (n.path = ge(e.path) ? e.path : t);
+	let r = _e(e?.title);
 	return r !== void 0 && (n.title = r), n;
 }
-function pe(e) {
-	return e.length === 0 || e.length > M || !e.startsWith("/") || e.startsWith("//") ? !1 : e.split("/").every((e) => j.test(e));
+function ge(e) {
+	return e.length === 0 || e.length > R || !e.startsWith("/") || e.startsWith("//") ? !1 : e.split("/").every((e) => L.test(e));
 }
-function me(e) {
+function _e(e) {
 	if (typeof e != "string") return;
 	let t = e.replace(/[\p{Cc}]/gu, "").trim();
-	return t === "" ? void 0 : t.slice(0, N);
+	return t === "" ? void 0 : t.slice(0, z);
 }
-function he(e) {
+function ve(e) {
 	if (!e) return;
 	let t;
 	try {
@@ -504,97 +536,66 @@ function he(e) {
 	} catch {
 		return;
 	}
-	return de.get(t.replace(/^www\./u, ""));
+	return D.get(t.replace(/^www\./u, ""));
 }
-function ge(e) {
+function ye(e) {
 	let t = e.get("ref") ?? "";
-	if (e.get("source") === "powered-by" && O.test(t)) return {
+	if (e.get("source") === "powered-by" && P.test(t)) return {
 		utmSource: t,
 		utmMedium: "powered-by"
 	};
 	let n = {};
-	for (let [t, r] of k) {
+	for (let [t, r] of F) {
 		let i = e.get(t)?.toLowerCase().split(/\p{White_Space}+/u).filter(Boolean).join("_");
-		i && [...i].length <= A && !/\p{Cc}/u.test(i) && (n[r] = i);
+		i && [...i].length <= I && !/\p{Cc}/u.test(i) && (n[r] = i);
 	}
 	return n;
 }
-function _e(e) {
-	return (e.startsWith("/") ? e : `/${e}`).split("/").map(ve).join("/") || "/";
+function be(e) {
+	return (e.startsWith("/") ? e : `/${e}`).split("/").map(xe).join("/") || "/";
 }
-function ve(e) {
+function xe(e) {
 	if (e === "") return "";
 	let t;
 	try {
 		t = decodeURIComponent(e);
 	} catch {
-		return w;
+		return A;
 	}
-	return !T.test(t) || E.test(t) || /^\d+$/u.test(t) || D.test(t) ? w : t;
+	return !j.test(t) || M.test(t) || /^\d+$/u.test(t) || N.test(t) ? A : t;
 }
-function U(e) {
+function W(e) {
 	return {
 		"Content-Type": "application/json",
 		Authorization: `Bearer ${e}`
 	};
 }
-function W(e) {
-	if (!e.ok) throw P.has(e.status) ? new K(e.status) : new G(e.status);
+function G(e) {
+	if (!e.ok) throw p.has(e.status) ? new q(e.status) : new K(e.status);
 }
-var G = class extends Error {
+var K = class extends Error {
 	constructor(e) {
 		super(`custd: collector request failed with status ${e}`), this.status = e;
 	}
-}, K = class extends m {
+}, q = class extends l {
 	constructor(e) {
 		super(`custd: retryable collector status ${e}`), this.status = e;
 	}
-}, q = class extends m {
-	constructor() {
-		super("custd: collector response did not match the batch contract");
-	}
 };
 function J(e) {
-	if (e instanceof K || e instanceof G) return e.status;
-}
-async function ye(e, t) {
-	let n;
-	try {
-		n = await e.json();
-	} catch {
-		throw new q();
-	}
-	let r = typeof n == "object" && n ? n.results : void 0;
-	if (!Array.isArray(r) || r.length !== t) throw new q();
-	return r.map((e) => {
-		let t = typeof e == "object" && e ? e : {};
-		if (typeof t.success != "boolean" || typeof t.status != "number") throw new q();
-		return {
-			success: t.success,
-			status: t.status
-		};
-	});
-}
-function be(e, t) {
-	let n = {
-		rejected: [],
-		retryable: []
-	};
-	return t.forEach((t, r) => {
-		t.success || (P.has(t.status) ? (n.retryable.push(e[r]), n.retryableStatus ??= t.status) : n.rejected.push(e[r]));
-	}), n;
+	if (e instanceof q || e instanceof K) return e.status;
 }
 function Y(e) {
-	if (e === void 0) return ce;
-	if (!S.test(e)) throw Error(`custd: schemaVersion ${JSON.stringify(e)} must be a dotted numeric version such as "1.0.0"`);
+	if (e === void 0) return ue;
+	if (!O.test(e)) throw Error(`custd: schemaVersion ${JSON.stringify(e)} must be a dotted numeric version such as "1.0.0"`);
 	return e;
 }
-function xe(e) {
+function Se(e) {
 	let t = e.allowedOrigins ?? [];
 	if (t.length === 0) throw Error("custd: site config must include allowed origins for this site");
 	if (!t.includes(window.location.origin)) throw Error("custd: origin is not allowed for this site");
 }
-function Se() {
+function Ce() {
 	let e = {
 		calls: [],
 		promises: []
@@ -607,7 +608,7 @@ function Se() {
 		}),
 		trackPageView: () => X(e, { type: "trackPageView" }),
 		setConsent: (t) => {
-			Ce(e, {
+			we(e, {
 				type: "setConsent",
 				state: t
 			});
@@ -615,17 +616,17 @@ function Se() {
 	}, e;
 }
 function X(e, t) {
-	return e.calls.length >= C ? Promise.reject(/* @__PURE__ */ Error("custd: queued global call limit exceeded")) : new Promise((n, r) => {
+	return e.calls.length >= k ? Promise.reject(/* @__PURE__ */ Error("custd: queued global call limit exceeded")) : new Promise((n, r) => {
 		e.calls.push(t), e.promises.push({
 			resolve: n,
 			reject: r
 		});
 	});
 }
-function Ce(e, t) {
-	e.calls.length >= C || e.calls.push(t);
+function we(e, t) {
+	e.calls.length >= k || e.calls.push(t);
 }
-async function we(e, t) {
+async function Te(e, t) {
 	for (let n of t.calls) {
 		let r = n.type === "setConsent" ? void 0 : t.promises.shift();
 		try {
@@ -635,10 +636,10 @@ async function we(e, t) {
 		}
 	}
 }
-function Te(e, t) {
+function Ee(e, t) {
 	for (let n of e.promises.splice(0, e.promises.length)) n.reject(t);
 }
-function Ee(e) {
+function De(e) {
 	window.custd = {
 		track: () => Promise.reject(e),
 		trackPageView: () => Promise.reject(e),
@@ -650,44 +651,44 @@ function Ee(e) {
 function Z(e, t) {
 	let n = t.getItem(e);
 	if (n) return n;
-	let r = Pe();
+	let r = Fe();
 	return t.setItem(e, r), r;
 }
-function De(e, t) {
-	return !t || typeof localStorage > "u" ? new ne() : new re(`custd:${e}:event_queue`);
+function Oe(e, t) {
+	return !t || typeof localStorage > "u" ? new s() : new c(`custd:${e}:event_queue`);
 }
-function Oe() {
+function Q() {
 	let e = document.currentScript;
 	if (!e) throw Error("custd: browser script could not find document.currentScript");
 	return e;
 }
-function Q(e, t) {
-	return e.dataset.consent === "granted" ? "granted" : ke(t);
-}
-function ke(e) {
-	return e.identityMode === "extended" ? "required" : void 0;
+function ke(e, t) {
+	return e.dataset.consent === "granted" ? "granted" : Ae(t);
 }
 function Ae(e) {
+	return e.identityMode === "extended" ? "required" : void 0;
+}
+function je(e) {
 	return e.identityMode === "extended" ? 25 : 1;
 }
-function je() {
+function Me() {
 	let e = navigator.doNotTrack;
 	return e === "1" || e === "yes";
 }
-function Me() {
+function Ne() {
 	return typeof navigator.onLine != "boolean" || navigator.onLine;
 }
-function Ne() {
+function Pe() {
 	return /Mobi|Android/i.test(navigator.userAgent) ? "mobile" : "desktop";
 }
 function $(e, t) {
 	let n = new URL(e);
-	if (n.protocol !== "https:" && !(n.protocol === "http:" && se(n.hostname))) throw Error(`custd: ${t} must use https unless it targets localhost`);
+	if (n.protocol !== "https:" && !(n.protocol === "http:" && le(n.hostname))) throw Error(`custd: ${t} must use https unless it targets localhost`);
 }
-function Pe() {
+function Fe() {
 	return typeof crypto < "u" && typeof crypto.randomUUID == "function" ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (e) => (Number(e) ^ Math.random() * 16 >> Number(e) / 4).toString(16));
 }
-function Fe(e) {
-	return typeof e == "string" && S.test(e) ? e : void 0;
+function Ie(e) {
+	return typeof e == "string" && O.test(e) ? e : void 0;
 }
-B(Array.from(document.scripts).find((e) => e.src === import.meta.url)).then((e) => e.installSpaTracking()).catch(() => void 0);
+fe(Array.from(document.scripts).find((e) => e.src === import.meta.url)).then((e) => e.installSpaTracking()).catch(() => void 0);

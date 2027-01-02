@@ -50,7 +50,7 @@ sed -i -E "s#^(custd-sdk = .*tag = \")v[0-9.]+\"#\1$version\"#" Cargo.toml
 # Cargo also reads the .cargo/config.toml of every parent of the working directory, so run it from elsewhere.
 (cd "$settings" && cargo update --manifest-path "$starter/servers/rust/Cargo.toml" -p custd-sdk)
 
-# The Python SDK needs no other package.
+# The SDK pin is the only Python line that moves with a release.
 sed -i -E "s#(custd-sdk\.git@)v[0-9.]+(\#)#\1$version\2#" "$starter/servers/python/requirements.txt"
 
 # Every place that names an SDK release must now name this one.

@@ -3706,6 +3706,13 @@ from .uncertainty_models import (
     UncertaintyVersionList,
     UncertaintyVersionSummary,
 )
+from .visitor_address import (
+    CUSTD_TRUSTED_PROXY_CIDRS_ENV,
+    CUSTD_VISITOR_ADDRESS_HEADER,
+    CUSTD_VISITOR_PUBLIC_KEY_ENV,
+    forwarded_visitor_address,
+    verify_custd_visitor_address,
+)
 from .workflow_calls import (
     ListWorkflowDefinitionsResponse,
     ListWorkflowEnvironmentsResponse,
@@ -4702,6 +4709,9 @@ __all__ = [
     "CUSTD_JOB_SIGNATURE_PREVIOUS_HEADER",
     "CUSTD_NOTIFICATION_SIGNATURE_HEADER",
     "CUSTD_NOTIFICATION_TIMESTAMP_HEADER",
+    "CUSTD_TRUSTED_PROXY_CIDRS_ENV",
+    "CUSTD_VISITOR_ADDRESS_HEADER",
+    "CUSTD_VISITOR_PUBLIC_KEY_ENV",
     "CUSTD_WEBHOOK_SIGNATURE_HEADER",
     "CUSTD_WORKFLOW_SIGNATURE_HEADER",
     "CUSTD_WORKFLOW_SIGNATURE_PREVIOUS_HEADER",
@@ -5043,6 +5053,7 @@ __all__ = [
     "FileUsageRecord",
     "FilterDefinition",
     "FlowRule",
+    "forwarded_visitor_address",
     "get_private_uptime_work",
     "GetAppHostingPrivateAccessIncludeTls",
     "GetMonitoringSummaryCounters",
@@ -7215,6 +7226,7 @@ __all__ = [
     "ValidationError",
     "verify_custd_notification_signature",
     "verify_custd_signature",
+    "verify_custd_visitor_address",
     "VerifyKeyRequest",
     "VerifyKeyResponse",
     "VerifyMerchant",

@@ -69,6 +69,9 @@ custd-sdk = { git = "https://github.com/haakco/custd-sdk", tag = "v3.221.0", def
 
 A missing feature is a compile error that names what is missing, never a call that fails at run time.
 
+`native-sign-in` keeps sign-ins in the macOS and iOS keychain, Windows Credential Manager or the Linux (and BSD)
+Secret Service; on another system it returns an error. On Linux and BSD it needs Rust 1.89 or newer.
+
 It uses `ureq` with rustls (ring), `serde` and `serde_json`. By default it has no async runtime,
 and never OpenSSL. Size settings such as `opt-level = "z"`, `lto`, `strip` and `panic = "abort"` belong in
 the consuming binary's `[profile.release]`.
@@ -308,6 +311,26 @@ The certificate must still be signed by that authority, name the host and be in 
 site (feature `app-hosting`). `WorkflowHandler` answers the signed calls
 that Custd makes to your app, and needs a result store in your own database.
 [How to use them](https://github.com/haakco/custd-sdk/blob/main/docs/workflows.md).
+
+## The visitor's address (hosted apps)
+
+Custd sends each request to a hosted app with a signed `X-Custd-Visitor-Address` header. Check it, and fall back to
+`X-Forwarded-For` read past the platform's proxies. [Both ways explained](https://github.com/haakco/custd-sdk#the-visitors-address-hosted-apps).
+
+```rust
+use custd_sdk::{CUSTD_VISITOR_ADDRESS_HEADER, forwarded_visitor_address, verify_custd_visitor_address};
+
+let env = |name| std::env::var(name).unwrap_or_default();
+let address = verify_custd_visitor_address(
+    &env("CUSTD_VISITOR_PUBLIC_KEY"),
+    &env("CUSTD_ENVIRONMENT_ID"),
+    headers.get(CUSTD_VISITOR_ADDRESS_HEADER).unwrap_or(""),
+)
+.or_else(|| {
+    let forwarded_for = headers.get("X-Forwarded-For").unwrap_or("");
+    forwarded_visitor_address(forwarded_for, &env("CUSTD_TRUSTED_PROXY_CIDRS"))
+});
+```
 
 ## Local development tunneling (`custdctl apps dev`)
 

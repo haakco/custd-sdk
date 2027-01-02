@@ -11,6 +11,7 @@ mod custd;
 mod digest;
 mod requests;
 mod store;
+mod visitor;
 
 use std::{env, error::Error, time::Duration};
 

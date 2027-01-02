@@ -159,6 +159,7 @@ mod testing_steps_2_to_6;
 pub mod tracing_capture;
 mod transport;
 mod uploads;
+mod visitor_address;
 mod wire;
 #[cfg(feature = "workflows")]
 mod workflow_handler;
@@ -281,6 +282,10 @@ pub use org_db_router::{
 };
 #[cfg(feature = "native-sign-in")]
 pub use transport::TrustedRoot;
+pub use visitor_address::{
+    CUSTD_TRUSTED_PROXY_CIDRS_ENV, CUSTD_VISITOR_ADDRESS_HEADER, CUSTD_VISITOR_PUBLIC_KEY_ENV,
+    forwarded_visitor_address, verify_custd_visitor_address, verify_custd_visitor_address_at,
+};
 
 #[cfg(any(feature = "admin", feature = "app"))]
 pub use admin_apps::{

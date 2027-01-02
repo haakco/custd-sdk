@@ -667,14 +667,14 @@ export class AppPushChannel {
   }
 
   private ensureNetworkListeners(): void {
-    if (this.listeningNetwork || typeof window === "undefined") return;
+    if (this.listeningNetwork || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
     window.addEventListener("offline", this.onOffline);
     window.addEventListener("online", this.onOnline);
     this.listeningNetwork = true;
   }
 
   private removeNetworkListeners(): void {
-    if (!this.listeningNetwork || typeof window === "undefined") return;
+    if (!this.listeningNetwork) return;
     window.removeEventListener("offline", this.onOffline);
     window.removeEventListener("online", this.onOnline);
     this.listeningNetwork = false;

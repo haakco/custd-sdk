@@ -113,3 +113,4 @@ export type HostedAppOptions = {
 };
 /** Reads the hosted app's discovery file and starts what it enables. Never rejects. */
 export declare function startHostedApp<TEvents extends AppEventMap = AppEventMap>(options?: HostedAppOptions): Promise<HostedAppStart<TEvents>>;
+export declare function fetchHostedAppDiscovery(url: string, fetchImpl: typeof fetch): Promise<HostedAppDiscovery>;
