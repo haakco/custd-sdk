@@ -3,7 +3,7 @@ module server
 go 1.27.0
 
 require (
-	github.com/haakco/custd-sdk-go/v3 v3.233.0
+	github.com/haakco/custd-sdk-go/v3 v3.234.0
 	github.com/jackc/pgx/v5 v5.14.1
 )
 
