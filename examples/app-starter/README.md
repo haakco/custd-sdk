@@ -18,6 +18,8 @@ files, with the one server you choose.
 - **CSV imports that become tasks,** once each. Undoing an import removes them.
 - **Private files** with `app.files`, and **emails** with `app.inbox.notify`, with no template to create first.
 - **A daily digest job.** Set `DIGEST_RECIPIENT_EMAIL` to have it emailed.
+- **The visitor's address,** both ways, at `GET /api/visitor`: the header Custd signs, and `X-Forwarded-For` read past
+  Custd's proxies. [Both ways explained](../../README.md#the-visitors-address-hosted-apps).
 - **Tests that need no network.** The SDK's `FakeCustd` stands in for Custd.
 
 ## Layout

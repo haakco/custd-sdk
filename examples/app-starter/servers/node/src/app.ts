@@ -9,6 +9,7 @@ import {
 import { sendEmail } from "./email.js";
 import { notFound, Refusal, readBody, readJson, writeJson } from "./http.js";
 import { createGateway } from "./imports.js";
+import { visitorOf } from "./visitor.js";
 import type { Task, TaskPatch, TaskStore } from "./store.js";
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -26,6 +27,8 @@ export function createApp(client: CustdClient, store: TaskStore): RequestListene
     const { pathname, searchParams } = new URL(req.url ?? "/", "http://localhost");
     if (pathname === "/healthz") return writeJson(res, 200, { ok: true, storage: store.storageName });
     if (!pathname.startsWith("/api/")) throw notFound();
+    // No sign-in: it answers each caller with that caller's own address.
+    if (pathname === "/api/visitor" && req.method === "GET") return writeJson(res, 200, visitorOf(req.headers));
 
     // Check the sign-in before anything else, so a stranger's body is never read.
     const [scheme, token] = (req.headers.authorization ?? "").split(" ");

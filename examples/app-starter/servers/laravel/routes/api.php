@@ -5,11 +5,15 @@ declare(strict_types=1);
 use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\CustdGatewayController;
 use App\Http\Controllers\TaskController;
+use App\Http\Controllers\VisitorController;
 use App\Http\Middleware\SignedIn;
 use HaakCo\Custd\App\AppUserGateway;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/healthz', static fn (): array => ['ok' => true, 'storage' => 'postgres']);
+
+// No sign-in: it answers each caller with that caller's own address.
+Route::get('/api/visitor', VisitorController::class);
 
 // Everything under /api needs a Custd sign-in, even a path that does not exist.
 Route::middleware(SignedIn::class)->group(function (): void {

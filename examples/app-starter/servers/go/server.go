@@ -43,6 +43,8 @@ func NewHandler(client *custd.CustdClient, store TaskStore) (http.Handler, error
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "storage": s.store.StorageName()})
 	})
+	// No sign-in: it answers each caller with that caller's own address.
+	mux.HandleFunc("GET /api/visitor", showVisitor)
 	mux.Handle("GET /api/me", s.signedIn(s.showMe))
 	mux.Handle("GET /api/tasks", s.signedIn(s.listTasks))
 	mux.Handle("POST /api/tasks", s.signedIn(s.createTask))

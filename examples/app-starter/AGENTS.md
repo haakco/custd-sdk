@@ -7,6 +7,8 @@
 - **`servers/{go,node,python,laravel,rust}/`:** the same server five times. Each folder holds everything that server
   needs in production, including its migrations. The routes:
   - `GET /healthz`: the server is running, and where it keeps tasks.
+  - `GET /api/visitor`: the caller's own address (`address`, `signed`, `forwarded`). The one `/api` route with no
+    sign-in.
   - `GET /api/me`: the signed-in person (`subject`, `organisationId`, `role`, `roles`).
   - `GET /api/tasks` and `POST /api/tasks`: list and create tasks.
   - `PATCH /api/tasks/{id}`: change `title`, `completed` or both.
