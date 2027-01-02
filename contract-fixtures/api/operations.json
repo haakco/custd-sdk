@@ -3,12 +3,11 @@
     "apiReviewedAt": "2026-12-31",
     "sha256": {
       "accounting-api.openapi.yaml": "8407a94883eb0339cc071d82082b2e53376e49d94e09c4d188b491ac18a0ebe5",
-      "admin-api.openapi.yaml": "60b26230351d138df52b994ffb37a0fc08be42115f8d0eb7cf93e45f8712e0ad",
+      "admin-api.openapi.yaml": "b966876e2810e059430f60c120917c342b39befda0b2f11dc15145e81b8590f8",
       "alerts-api.openapi.yaml": "9caf05a607079c943a47ccaf110e1b7135cf8b80d5aeba0d581836a7ebcee0ea",
       "analytics-api.openapi.yaml": "a068dfd11aeb864dec17e3f82182dea2ec2636014e79500fe84297be547ba741",
-      "api-operations.json": "0cb1f476b91895135a8e041ef5d0e33620845d33b980bbf2fd9dcbae49a03130",
+      "api-operations.json": "61287625fed239b2b738b460256cb2cb1c977f84fb6a8ac22e15f00bce649049",
       "billing.openapi.yaml": "717784a95c3d3d11f1d92bd9bfb0b16b028c6e47a6332e2b894847f46b698054",
-      "dashboards-api.openapi.yaml": "beef1514b2649fba1311308726274efc292774ea1aebb80f61ef0243ca73ceaf",
       "files-api.openapi.yaml": "8f5814519b3314282ce4adb6e760098c05520c27bfdb838c2fe5d6390408695a",
       "ingest-api.openapi.yaml": "6840dd56690e2d313805518204a30c7bd48b486ff7efe9cd76da0eab5f6ee5a9",
       "notification-api.openapi.yaml": "c16aeec02a5b82cfe456e709cd5270f1afcd109eddc9cc9c6a2f4e3223080360",
@@ -12367,6 +12366,14 @@
       "reason": "infrastructure, debug or private internal transport"
     },
     {
+      "id": "admin-api POST /internal/identity-bridge/source-environments/resolve",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/internal/identity-bridge/source-environments/resolve",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
       "id": "admin-api POST /internal/identity-removals/user-email-recipients",
       "service": "admin-api",
       "method": "POST",
@@ -16688,6 +16695,12 @@
       "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/deploys",
       "sdk": "required",
       "operationId": "deployAppHosting",
+      "body": [
+        {
+          "name": "commitSha",
+          "required": false
+        }
+      ],
       "example": "examples/deployAppHosting.json"
     },
     {
@@ -17930,38 +17943,6 @@
       "example": "examples/getSharedDashboard.json"
     },
     {
-      "id": "dashboards-api GET /health/live",
-      "service": "dashboards-api",
-      "method": "GET",
-      "path": "/health/live",
-      "sdk": "excluded",
-      "reason": "infrastructure, debug or private internal transport"
-    },
-    {
-      "id": "dashboards-api GET /health/ready",
-      "service": "dashboards-api",
-      "method": "GET",
-      "path": "/health/ready",
-      "sdk": "excluded",
-      "reason": "infrastructure, debug or private internal transport"
-    },
-    {
-      "id": "dashboards-api GET /healthz",
-      "service": "dashboards-api",
-      "method": "GET",
-      "path": "/healthz",
-      "sdk": "excluded",
-      "reason": "infrastructure, debug or private internal transport"
-    },
-    {
-      "id": "dashboards-api GET /metrics",
-      "service": "dashboards-api",
-      "method": "GET",
-      "path": "/metrics",
-      "sdk": "excluded",
-      "reason": "infrastructure, debug or private internal transport"
-    },
-    {
       "id": "dashboards-api PATCH /api/v1/dashboards/{uuid}",
       "service": "dashboards-api",
       "method": "PATCH",
@@ -18758,14 +18739,18 @@
       "service": "identity-api",
       "method": "DELETE",
       "path": "/api/v1/app/profile/contacts/emails/{linkId}",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "removeCurrentAppProfileEmail",
+      "example": "examples/removeCurrentAppProfileEmail.json"
     },
     {
       "id": "identity-api DELETE /api/v1/app/profile/contacts/phones/{linkId}",
       "service": "identity-api",
       "method": "DELETE",
       "path": "/api/v1/app/profile/contacts/phones/{linkId}",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "removeCurrentAppProfilePhone",
+      "example": "examples/removeCurrentAppProfilePhone.json"
     },
     {
       "id": "identity-api DELETE /api/v1/app/profile/photo",
@@ -18798,7 +18783,9 @@
       "service": "identity-api",
       "method": "GET",
       "path": "/api/v1/app/profile/contacts",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "listCurrentAppProfileContacts",
+      "example": "examples/listCurrentAppProfileContacts.json"
     },
     {
       "id": "identity-api GET /api/v1/app/profile/photo",
@@ -19020,56 +19007,100 @@
       "service": "identity-api",
       "method": "POST",
       "path": "/api/v1/app/profile/contacts/emails",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "addCurrentAppProfileEmail",
+      "body": [
+        {
+          "name": "email",
+          "required": true
+        }
+      ],
+      "example": "examples/addCurrentAppProfileEmail.json"
     },
     {
       "id": "identity-api POST /api/v1/app/profile/contacts/emails/{linkId}/primary",
       "service": "identity-api",
       "method": "POST",
       "path": "/api/v1/app/profile/contacts/emails/{linkId}/primary",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "promoteCurrentAppProfileEmail",
+      "example": "examples/promoteCurrentAppProfileEmail.json"
     },
     {
       "id": "identity-api POST /api/v1/app/profile/contacts/emails/{linkId}/verify",
       "service": "identity-api",
       "method": "POST",
       "path": "/api/v1/app/profile/contacts/emails/{linkId}/verify",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "startCurrentAppProfileEmailVerification",
+      "example": "examples/startCurrentAppProfileEmailVerification.json"
     },
     {
       "id": "identity-api POST /api/v1/app/profile/contacts/emails/{linkId}/verify/confirm",
       "service": "identity-api",
       "method": "POST",
       "path": "/api/v1/app/profile/contacts/emails/{linkId}/verify/confirm",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "confirmCurrentAppProfileEmailVerification",
+      "body": [
+        {
+          "name": "code",
+          "required": true
+        }
+      ],
+      "example": "examples/confirmCurrentAppProfileEmailVerification.json"
     },
     {
       "id": "identity-api POST /api/v1/app/profile/contacts/phones",
       "service": "identity-api",
       "method": "POST",
       "path": "/api/v1/app/profile/contacts/phones",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "addCurrentAppProfilePhone",
+      "body": [
+        {
+          "name": "phone",
+          "required": true
+        },
+        {
+          "name": "region",
+          "required": false
+        }
+      ],
+      "example": "examples/addCurrentAppProfilePhone.json"
     },
     {
       "id": "identity-api POST /api/v1/app/profile/contacts/phones/{linkId}/primary",
       "service": "identity-api",
       "method": "POST",
       "path": "/api/v1/app/profile/contacts/phones/{linkId}/primary",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "promoteCurrentAppProfilePhone",
+      "example": "examples/promoteCurrentAppProfilePhone.json"
     },
     {
       "id": "identity-api POST /api/v1/app/profile/contacts/phones/{linkId}/verify",
       "service": "identity-api",
       "method": "POST",
       "path": "/api/v1/app/profile/contacts/phones/{linkId}/verify",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "startCurrentAppProfilePhoneVerification",
+      "example": "examples/startCurrentAppProfilePhoneVerification.json"
     },
     {
       "id": "identity-api POST /api/v1/app/profile/contacts/phones/{linkId}/verify/confirm",
       "service": "identity-api",
       "method": "POST",
       "path": "/api/v1/app/profile/contacts/phones/{linkId}/verify/confirm",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "confirmCurrentAppProfilePhoneVerification",
+      "body": [
+        {
+          "name": "code",
+          "required": true
+        }
+      ],
+      "example": "examples/confirmCurrentAppProfilePhoneVerification.json"
     },
     {
       "id": "identity-api POST /api/v1/app/profile/photo",

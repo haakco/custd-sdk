@@ -23217,6 +23217,15 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppHostingDeployRequest"
+              }
+            }
+          }
+        },
         "security": [
           {
             "bearerAuth": []
@@ -28038,6 +28047,403 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CurrentApplicationProfile"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/app/profile/contacts": {
+      "get": {
+        "operationId": "listCurrentAppProfileContacts",
+        "summary": "List the signed-in principal's contact points",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactPointList"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/app/profile/contacts/emails": {
+      "post": {
+        "operationId": "addCurrentAppProfileEmail",
+        "summary": "Add a email address to the signed-in principal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddContactEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactEmailPoint"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        }
+      }
+    },
+    "/api/v1/app/profile/contacts/emails/{linkId}": {
+      "delete": {
+        "operationId": "removeCurrentAppProfileEmail",
+        "summary": "Remove a email address from the signed-in principal",
+        "parameters": [
+          {
+            "description": "Contact point link UUID",
+            "in": "path",
+            "name": "linkId",
+            "required": true,
+            "schema": {
+              "description": "Contact point link UUID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactPointList"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/app/profile/contacts/emails/{linkId}/primary": {
+      "post": {
+        "operationId": "promoteCurrentAppProfileEmail",
+        "summary": "Make a email address primary",
+        "parameters": [
+          {
+            "description": "Contact point link UUID",
+            "in": "path",
+            "name": "linkId",
+            "required": true,
+            "schema": {
+              "description": "Contact point link UUID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactEmailPoint"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/app/profile/contacts/emails/{linkId}/verify": {
+      "post": {
+        "operationId": "startCurrentAppProfileEmailVerification",
+        "summary": "Send a email verification code",
+        "parameters": [
+          {
+            "description": "Contact point link UUID",
+            "in": "path",
+            "name": "linkId",
+            "required": true,
+            "schema": {
+              "description": "Contact point link UUID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactVerificationChallengeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/app/profile/contacts/emails/{linkId}/verify/confirm": {
+      "post": {
+        "operationId": "confirmCurrentAppProfileEmailVerification",
+        "summary": "Confirm a email verification code",
+        "parameters": [
+          {
+            "description": "Contact point link UUID",
+            "in": "path",
+            "name": "linkId",
+            "required": true,
+            "schema": {
+              "description": "Contact point link UUID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmContactVerificationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactEmailPoint"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/app/profile/contacts/phones": {
+      "post": {
+        "operationId": "addCurrentAppProfilePhone",
+        "summary": "Add a phone number to the signed-in principal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddContactPhoneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactPhonePoint"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        }
+      }
+    },
+    "/api/v1/app/profile/contacts/phones/{linkId}": {
+      "delete": {
+        "operationId": "removeCurrentAppProfilePhone",
+        "summary": "Remove a phone number from the signed-in principal",
+        "parameters": [
+          {
+            "description": "Contact point link UUID",
+            "in": "path",
+            "name": "linkId",
+            "required": true,
+            "schema": {
+              "description": "Contact point link UUID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactPointList"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/app/profile/contacts/phones/{linkId}/primary": {
+      "post": {
+        "operationId": "promoteCurrentAppProfilePhone",
+        "summary": "Make a phone number primary",
+        "parameters": [
+          {
+            "description": "Contact point link UUID",
+            "in": "path",
+            "name": "linkId",
+            "required": true,
+            "schema": {
+              "description": "Contact point link UUID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactPhonePoint"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/app/profile/contacts/phones/{linkId}/verify": {
+      "post": {
+        "operationId": "startCurrentAppProfilePhoneVerification",
+        "summary": "Send a SMS verification code",
+        "parameters": [
+          {
+            "description": "Contact point link UUID",
+            "in": "path",
+            "name": "linkId",
+            "required": true,
+            "schema": {
+              "description": "Contact point link UUID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactVerificationChallengeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/app/profile/contacts/phones/{linkId}/verify/confirm": {
+      "post": {
+        "operationId": "confirmCurrentAppProfilePhoneVerification",
+        "summary": "Confirm a SMS verification code",
+        "parameters": [
+          {
+            "description": "Contact point link UUID",
+            "in": "path",
+            "name": "linkId",
+            "required": true,
+            "schema": {
+              "description": "Contact point link UUID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmContactVerificationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactPhonePoint"
                 }
               }
             },
@@ -43965,6 +44371,16 @@
         ],
         "type": "object"
       },
+      "AppHostingDeployRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "commitSha": {
+            "description": "Optional 40-char lowercase hex commit SHA to deploy instead of branch head.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "AppHostingDomain": {
         "additionalProperties": false,
         "properties": {
@@ -54724,6 +55140,18 @@
         ],
         "type": "object"
       },
+      "ConfirmContactVerificationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
       "Confirmation": {
         "additionalProperties": false,
         "properties": {
@@ -54883,6 +55311,71 @@
           "createdAt",
           "updatedAt",
           "e164"
+        ],
+        "type": "object"
+      },
+      "ContactPointList": {
+        "additionalProperties": false,
+        "properties": {
+          "defaultPhoneRegion": {
+            "type": "string"
+          },
+          "emails": {
+            "items": {
+              "$ref": "#/components/schemas/ContactEmailPoint"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "phones": {
+            "items": {
+              "$ref": "#/components/schemas/ContactPhonePoint"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "emails",
+          "phones"
+        ],
+        "type": "object"
+      },
+      "ContactVerificationChallengeResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "contactKind": {
+            "enum": [
+              "email",
+              "phone"
+            ],
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastSentAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "linkId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contactKind",
+          "linkId",
+          "destination",
+          "expiresAt",
+          "lastSentAt"
         ],
         "type": "object"
       },
