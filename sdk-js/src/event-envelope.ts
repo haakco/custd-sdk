@@ -175,7 +175,7 @@ export function createEventId(): string {
   return randomUUID();
 }
 
-function randomUUID(): string {
+export function randomUUID(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }

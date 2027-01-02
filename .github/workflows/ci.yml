@@ -118,6 +118,8 @@ jobs:
         run: pnpm -C sdk-js test
       - name: Build JS SDK
         run: pnpm -C sdk-js run build
+      - name: Bundle the React Native entry with Metro
+        run: npm --prefix sdk-js/metro-check ci --no-audit --no-fund && npm --prefix sdk-js/metro-check run bundle
       - name: Check committed JS dist is current
         run: git diff --exit-code -- sdk-js/dist
       - name: Check JS source archive

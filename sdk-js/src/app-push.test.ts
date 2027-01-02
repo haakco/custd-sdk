@@ -53,6 +53,19 @@ describe("AppPushChannel", () => {
     return subscribe;
   }
 
+  it("watches where `window` has no events, as in React Native", async () => {
+    vi.stubGlobal("window", {});
+    const channel = createChannel();
+    const stop = channel.watchChannel(
+      { channel: "run.42", getGrant: async () => makeGrant("v1.grant", 100_000) },
+      { changed: vi.fn(), pushed: vi.fn() },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sockets).toHaveLength(1);
+    stop();
+    vi.unstubAllGlobals();
+  });
+
   it("sends grant hello, subscribe, renew without subscription, and unsubscribe frames", async () => {
     let seq = 0;
     const getGrant = vi.fn(async () => {

@@ -62,6 +62,8 @@ test-js:
   pnpm -C sdk-js test
   pnpm -C sdk-js run build
   git diff --exit-code -- sdk-js/dist
+  npm --prefix sdk-js/metro-check ci --no-audit --no-fund
+  npm --prefix sdk-js/metro-check run bundle
   bash scripts/check-js-source-archive.sh
   pnpm -C sdk-react install --frozen-lockfile
   pnpm -C sdk-react run lint

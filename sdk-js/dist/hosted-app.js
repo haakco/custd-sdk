@@ -108,7 +108,7 @@ function hostedApp(pieces) {
         },
     };
 }
-async function fetchHostedAppDiscovery(url, fetchImpl) {
+export async function fetchHostedAppDiscovery(url, fetchImpl) {
     let response;
     try {
         response = await fetchImpl(url, { credentials: "omit", headers: { accept: "application/json" } });

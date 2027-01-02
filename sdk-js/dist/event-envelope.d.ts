@@ -63,3 +63,4 @@ export declare function validateBrowserEvent(event: EventEnvelope): void;
 export declare function prepareEvent(event: EventEnvelope, options?: PrepareEventOptions): EventEnvelope;
 /** Opaque per-event identity, including runtimes without Web Crypto. Not an authentication token. */
 export declare function createEventId(): string;
+export declare function randomUUID(): string;

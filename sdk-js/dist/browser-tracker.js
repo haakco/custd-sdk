@@ -1,4 +1,5 @@
 import { startWebVitals } from "./browser-web-vitals.js";
+import { classifyBatchResults, readCollectorBatchResults, retryableCollectorStatuses, } from "./collector-batch.js";
 import { applyEnvironmentLabel, prepareEvent, validateBrowserEvent } from "./event-envelope.js";
 import { LocalStorageQueueStorage, MemoryQueueStorage, normalizeRetryOptions, RetryableError, withRetry, } from "./event-queue.js";
 import { getSiteConfigLists } from "./handwritten-lists.js";
@@ -48,7 +49,6 @@ const maxCampaignValueLength = 100;
 const safeRoutePathSegment = /^[A-Za-z0-9._~:{}*[\]-]*$/u;
 const maxRoutePathLength = 1024;
 const maxPageTitleLength = 200;
-const retryableCollectorStatuses = new Set([408, 429, 500, 502, 503, 504]);
 export function createBrowserTracker(config) {
     return new DefaultBrowserTracker(config);
 }
@@ -584,52 +584,11 @@ class RetryableCollectorStatusError extends RetryableError {
         this.status = status;
     }
 }
-/** A 2xx answer whose body does not match the collector batch contract. */
-class MalformedCollectorResponseError extends RetryableError {
-    constructor() {
-        super("custd: collector response did not match the batch contract");
-    }
-}
 function collectorStatus(error) {
     if (error instanceof RetryableCollectorStatusError || error instanceof CollectorStatusError) {
         return error.status;
     }
     return undefined;
-}
-async function readCollectorBatchResults(response, expectedCount) {
-    let body;
-    try {
-        body = await response.json();
-    }
-    catch {
-        throw new MalformedCollectorResponseError();
-    }
-    const results = typeof body === "object" && body !== null ? body.results : undefined;
-    if (!Array.isArray(results) || results.length !== expectedCount) {
-        throw new MalformedCollectorResponseError();
-    }
-    return results.map((item) => {
-        const result = typeof item === "object" && item !== null ? item : {};
-        if (typeof result.success !== "boolean" || typeof result.status !== "number") {
-            throw new MalformedCollectorResponseError();
-        }
-        return { success: result.success, status: result.status };
-    });
-}
-function classifyBatchResults(events, results) {
-    const outcome = { rejected: [], retryable: [] };
-    results.forEach((result, index) => {
-        if (result.success) {
-            return;
-        }
-        if (retryableCollectorStatuses.has(result.status)) {
-            outcome.retryable.push(events[index]);
-            outcome.retryableStatus ?? (outcome.retryableStatus = result.status);
-            return;
-        }
-        outcome.rejected.push(events[index]);
-    });
-    return outcome;
 }
 /**
  * Resolve the declared schema version, refusing a malformed value at

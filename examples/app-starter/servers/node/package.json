@@ -8,7 +8,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@haakco/custd-sdk": "^3.232.1",
+    "@haakco/custd-sdk": "^3.233.0",
     "pg": "^8.14.1"
   },
   "devDependencies": {
