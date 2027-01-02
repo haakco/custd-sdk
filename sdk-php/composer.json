@@ -12,8 +12,10 @@
   "require": {
     "php": ">=8.3",
     "ext-curl": "*",
-    "ext-sodium": "*",
     "ext-zlib": "*"
+  },
+  "suggest": {
+    "ext-sodium": "Needed to check the signed visitor address in hosted apps"
   },
   "require-dev": {
     "phpunit/phpunit": "^12.5",
