@@ -1187,4 +1187,5 @@ export * from "./public-reads-constants.js";
 export { resourceUsageDelayMs, resourceUsageIntervalMs, watchResourceUsage, } from "./resource-usage.js";
 export { SiteAIOwnerSession } from "./site-ai-owner.js";
 export * from "./site-monitor-reports.js";
+export { CUSTD_TRUSTED_PROXY_CIDRS_ENV, CUSTD_VISITOR_ADDRESS_HEADER, CUSTD_VISITOR_PUBLIC_KEY_ENV, custdForwardedVisitorAddress, verifyCustdVisitorAddress, } from "./visitor-address.js";
 export * from "./workflow-handler.js";

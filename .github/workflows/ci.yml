@@ -151,7 +151,7 @@ jobs:
           cache: pip
           cache-dependency-path: .github/workflows/ci.yml
       - name: Install Python lint tools
-        run: python3 -m pip install --quiet ruff==0.17.6 mypy==2.4.1
+        run: python3 -m pip install --quiet ruff==0.17.6 mypy==2.4.1 cryptography==51.0.1
       - name: Lint Python SDK
         run: cd sdk-python && ruff check
       - name: Typecheck Python SDK

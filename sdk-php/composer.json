@@ -3,7 +3,7 @@
   "description": "custd ingestion SDK (minimal Phase 1)",
   "type": "library",
   "license": "MIT",
-  "version": "3.232.1",
+  "version": "3.233.0",
   "autoload": {
     "psr-4": {
       "HaakCo\\Custd\\": "src/"
@@ -12,6 +12,7 @@
   "require": {
     "php": ">=8.3",
     "ext-curl": "*",
+    "ext-sodium": "*",
     "ext-zlib": "*"
   },
   "require-dev": {

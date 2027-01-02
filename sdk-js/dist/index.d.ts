@@ -531,4 +531,5 @@ export * from "./public-reads-constants.js";
 export { type ResourceUsageReading, resourceUsageDelayMs, resourceUsageIntervalMs, type WatchResourceUsageOptions, watchResourceUsage, } from "./resource-usage.js";
 export { SiteAIOwnerSession, type SiteAIOwnerTransport } from "./site-ai-owner.js";
 export * from "./site-monitor-reports.js";
+export { CUSTD_TRUSTED_PROXY_CIDRS_ENV, CUSTD_VISITOR_ADDRESS_HEADER, CUSTD_VISITOR_PUBLIC_KEY_ENV, type CustdVisitorAddressInput, custdForwardedVisitorAddress, verifyCustdVisitorAddress, } from "./visitor-address.js";
 export * from "./workflow-handler.js";

@@ -1048,6 +1048,26 @@ makes a temporary copy of a WordPress site. `WorkflowHandler` answers the signed
 that Custd makes to your app, and needs a result store in your own database.
 [How to use them](https://github.com/haakco/custd-sdk/blob/main/docs/workflows.md).
 
+## The visitor's address (hosted apps)
+
+Custd sends each request to a hosted app with a signed `X-Custd-Visitor-Address` header. Check it, and fall back to
+`X-Forwarded-For` read past the platform's proxies. [Both ways explained](https://github.com/haakco/custd-sdk#the-visitors-address-hosted-apps).
+
+```ts
+import {
+  CUSTD_VISITOR_ADDRESS_HEADER,
+  custdForwardedVisitorAddress,
+  verifyCustdVisitorAddress,
+} from "@haakco/custd-sdk";
+
+const address =
+  verifyCustdVisitorAddress({
+    publicKey: process.env.CUSTD_VISITOR_PUBLIC_KEY,
+    environmentId: process.env.CUSTD_ENVIRONMENT_ID,
+    header: req.headers[CUSTD_VISITOR_ADDRESS_HEADER.toLowerCase()],
+  }) ?? custdForwardedVisitorAddress(req.headers["x-forwarded-for"]?.toString(), process.env.CUSTD_TRUSTED_PROXY_CIDRS);
+```
+
 ## Local development tunneling (`custdctl apps dev`)
 
 Webhook and durable job URLs that target `localhost` are tunneled over the open `custdctl apps dev` WebSocket, so no
