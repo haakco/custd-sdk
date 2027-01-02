@@ -8,7 +8,7 @@ import { AsyncEventQueue } from "./mobile-queue.js";
 const BATCH_SIZE = 50;
 
 export type AppEventTrackerConfig = {
-  /** The Custd API, such as `https://api.custd.com`. */
+  /** The Custd API, such as `https://custd.com`. */
   baseUrl: string;
   /** The Site's mobile key (`site_mk_...`). It ships in the app and can only write. */
   mobileKey: string;

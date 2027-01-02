@@ -1,7 +1,7 @@
 import { type MobileKeyValueStorage } from "./mobile-adapter.js";
 import { type MobilePlatform } from "./mobile-context.js";
 export type AppEventTrackerConfig = {
-    /** The Custd API, such as `https://api.custd.com`. */
+    /** The Custd API, such as `https://custd.com`. */
     baseUrl: string;
     /** The Site's mobile key (`site_mk_...`). It ships in the app and can only write. */
     mobileKey: string;

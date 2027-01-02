@@ -607,7 +607,7 @@ await session.signOut();
 
 // Screens and events, with the Site's mobile key (`site_mk_...`).
 const events = new AppEventTracker({
-  baseUrl: "https://api.custd.com",
+  baseUrl: "https://custd.example.com",
   mobileKey: "site_mk_...",
   storage: AsyncStorage,
   platform: "ios",
