@@ -1,5 +1,5 @@
 # Exact versions, so every install is the same. Custd installs this file beside the server, in .hosting-deps.
-custd-sdk @ git+https://github.com/haakco/custd-sdk.git@v3.232.1#subdirectory=sdk-python
+custd-sdk @ git+https://github.com/haakco/custd-sdk.git@v3.233.0#subdirectory=sdk-python
 # Checks the visitor address Custd signs.
 cryptography==51.0.1
 psycopg[binary]==3.3.11
