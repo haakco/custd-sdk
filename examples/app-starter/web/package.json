@@ -9,8 +9,8 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173"
   },
   "dependencies": {
-    "@haakco/custd-react": "^3.228.0",
-    "@haakco/custd-sdk": "^3.228.0",
+    "@haakco/custd-react": "^3.232.1",
+    "@haakco/custd-sdk": "^3.232.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
