@@ -29,6 +29,11 @@
       "import": "./dist/native.js",
       "default": "./dist/native.js"
     },
+    "./react-native": {
+      "types": "./dist/react-native.d.ts",
+      "import": "./dist/react-native.js",
+      "default": "./dist/react-native.js"
+    },
     "./error-capture": {
       "types": "./dist/error-capture.d.ts",
       "import": "./dist/error-capture.js",

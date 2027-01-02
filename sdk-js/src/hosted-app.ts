@@ -226,7 +226,7 @@ function hostedApp<TEvents extends AppEventMap>(pieces: StartedPieces): HostedAp
   };
 }
 
-async function fetchHostedAppDiscovery(url: string, fetchImpl: typeof fetch): Promise<HostedAppDiscovery> {
+export async function fetchHostedAppDiscovery(url: string, fetchImpl: typeof fetch): Promise<HostedAppDiscovery> {
   let response: Response;
   try {
     response = await fetchImpl(url, { credentials: "omit", headers: { accept: "application/json" } });

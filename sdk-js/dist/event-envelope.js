@@ -126,7 +126,7 @@ export function prepareEvent(event, options = {}) {
 export function createEventId() {
     return randomUUID();
 }
-function randomUUID() {
+export function randomUUID() {
     if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
         return crypto.randomUUID();
     }
