@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d64f0d3f6ca90fca7ef294fedadf735d",
+    "content-hash": "56ff88af0c4090244c50ce360a0cdd01",
     "packages": [
         {
             "name": "brick/math",
@@ -1076,16 +1076,16 @@
         },
         {
             "name": "haakco/custd-sdk",
-            "version": "v3.233.0",
+            "version": "v3.234.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/haakco/custd-sdk.git",
-                "reference": "72f13b43b8831660991377d7e84d0b53c2755eb8"
+                "reference": "8666492ddd88700b5f20f1bb969a66dcbef1800d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/haakco/custd-sdk/zipball/72f13b43b8831660991377d7e84d0b53c2755eb8",
-                "reference": "72f13b43b8831660991377d7e84d0b53c2755eb8",
+                "url": "https://api.github.com/repos/haakco/custd-sdk/zipball/8666492ddd88700b5f20f1bb969a66dcbef1800d",
+                "reference": "8666492ddd88700b5f20f1bb969a66dcbef1800d",
                 "shasum": ""
             },
             "require": {
@@ -1122,10 +1122,10 @@
             ],
             "description": "Custd ingestion PHP SDK (pure PHP)",
             "support": {
-                "source": "https://github.com/haakco/custd-sdk/tree/v3.233.0",
+                "source": "https://github.com/haakco/custd-sdk/tree/v3.234.0",
                 "issues": "https://github.com/haakco/custd-sdk/issues"
             },
-            "time": "2027-01-02T12:30:42+00:00"
+            "time": "2027-01-02T14:23:15+00:00"
         },
         {
             "name": "laravel/framework",
