@@ -837,6 +837,24 @@ subject identifiers outside opaque IDs.
 that Custd makes to your app, and needs a result store in your own database.
 [How to use them](https://github.com/haakco/custd-sdk/blob/main/docs/workflows.md).
 
+## The visitor's address (hosted apps)
+
+Custd sends each request to a hosted app with a signed `X-Custd-Visitor-Address` header. Check it, and fall back to
+`X-Forwarded-For` read past the platform's proxies. [Both ways explained](https://github.com/haakco/custd-sdk#the-visitors-address-hosted-apps). The signed header needs `ext-sodium`.
+
+```php
+use HaakCo\Custd\CustdVisitorAddress;
+
+$address = CustdVisitorAddress::verify(
+    getenv(CustdVisitorAddress::PUBLIC_KEY_ENV) ?: null,
+    getenv('CUSTD_ENVIRONMENT_ID') ?: null,
+    $request->header(CustdVisitorAddress::HEADER),
+) ?? CustdVisitorAddress::forwarded(
+    $request->header('X-Forwarded-For'),
+    getenv(CustdVisitorAddress::TRUSTED_PROXY_CIDRS_ENV) ?: null,
+);
+```
+
 ## Local development tunneling (`custdctl apps dev`)
 
 Webhook and durable job URLs that target `localhost` are tunneled over the open `custdctl apps dev` WebSocket, so no

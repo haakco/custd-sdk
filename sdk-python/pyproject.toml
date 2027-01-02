@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "custd-sdk"
-version = "3.232.1"
+version = "3.233.0"
 description = "custd ingestion SDK"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -14,8 +14,10 @@ authors = [
 ]
 
 [project.optional-dependencies]
-dev = ["ruff", "mypy"]
+dev = ["ruff", "mypy", "cryptography>=46"]
 native = ["keyring"]
+# verify_custd_visitor_address checks Ed25519 signatures, which the standard library cannot.
+visitor = ["cryptography>=46"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -49,6 +49,7 @@ mod support;
 mod support_desk;
 mod surface_conformance;
 mod tracing_capture;
+mod visitor_address;
 mod workflow_handler;
 
 #[test]

@@ -312,6 +312,26 @@ site (feature `app-hosting`). `WorkflowHandler` answers the signed calls
 that Custd makes to your app, and needs a result store in your own database.
 [How to use them](https://github.com/haakco/custd-sdk/blob/main/docs/workflows.md).
 
+## The visitor's address (hosted apps)
+
+Custd sends each request to a hosted app with a signed `X-Custd-Visitor-Address` header. Check it, and fall back to
+`X-Forwarded-For` read past the platform's proxies. [Both ways explained](https://github.com/haakco/custd-sdk#the-visitors-address-hosted-apps).
+
+```rust
+use custd_sdk::{CUSTD_VISITOR_ADDRESS_HEADER, forwarded_visitor_address, verify_custd_visitor_address};
+
+let env = |name| std::env::var(name).unwrap_or_default();
+let address = verify_custd_visitor_address(
+    &env("CUSTD_VISITOR_PUBLIC_KEY"),
+    &env("CUSTD_ENVIRONMENT_ID"),
+    headers.get(CUSTD_VISITOR_ADDRESS_HEADER).unwrap_or(""),
+)
+.or_else(|| {
+    let forwarded_for = headers.get("X-Forwarded-For").unwrap_or("");
+    forwarded_visitor_address(forwarded_for, &env("CUSTD_TRUSTED_PROXY_CIDRS"))
+});
+```
+
 ## Local development tunneling (`custdctl apps dev`)
 
 Webhook and durable job URLs that target `localhost` are tunneled over the open `custdctl apps dev` WebSocket, so no

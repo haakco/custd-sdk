@@ -868,6 +868,31 @@ not need a public URL during local development. The request path comes from your
 comes from `apps dev`. When two developers share a dev environment, the last-connected developer wins. Verify the raw
 request body with the language helper above before parsing JSON.
 
+## The visitor's address (hosted apps)
+
+An app that Custd hosts is reached through Custd, so the connection it sees is never the visitor's. Read the address
+one of two ways. Both are part of every SDK.
+
+**Signed header (preferred).** Custd sends `X-Custd-Visitor-Address` with each request, signed with its private key for
+your environment, and removes any copy the caller sent. Your app checks it with the public values
+`CUSTD_VISITOR_PUBLIC_KEY` and `CUSTD_ENVIRONMENT_ID`, which Custd sets. No secret is involved, and it stays right
+whatever stands between Custd and your app. A signature older than 5 minutes is refused.
+
+**`X-Forwarded-For`.** Read it from the right and take the first address that is not in `CUSTD_TRUSTED_PROXY_CIDRS`.
+Never take the leftmost entry: the caller writes it.
+
+| Language | Signed header | `X-Forwarded-For` |
+| --- | --- | --- |
+| Go | `custd.VerifyVisitorAddress(custd.VisitorAddressInput{PublicKey: key, EnvironmentID: id, Header: header})` | `custd.ForwardedVisitorAddress(forwardedFor, cidrs)` |
+| JavaScript | `verifyCustdVisitorAddress({ publicKey, environmentId, header })` | `custdForwardedVisitorAddress(forwardedFor, cidrs)` |
+| Python | `verify_custd_visitor_address(public_key, environment_id, header)` | `forwarded_visitor_address(forwarded_for, cidrs)` |
+| PHP | `CustdVisitorAddress::verify($publicKey, $environmentId, $header)` | `CustdVisitorAddress::forwarded($forwardedFor, $cidrs)` |
+| Rust | `verify_custd_visitor_address(public_key, environment_id, header)` | `forwarded_visitor_address(forwarded_for, cidrs)` |
+
+Each call answers nothing (`ok == false`, `null` or `None`) when it cannot tell, so you can try the signed header
+first and fall back to `X-Forwarded-For`. Python needs the extra for the signed header: `custd-sdk[visitor]`. PHP needs
+`ext-sodium`.
+
 ## Audit Admin Readers
 
 Go, TypeScript, Python, and PHP expose the canonical admin audit readers:
